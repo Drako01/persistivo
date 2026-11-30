@@ -22,3 +22,8 @@ Original geometric vector construction for Persistivo, no third-party imagery, f
 | tokens.json / tokens.css | n/a | Brand tokens |
 
 PNG icons derive from canonical paths, 4×4 coverage sampling. Additional marketing raster exports, rendered visual QA, font fallback and actual Extension Host screenshots remain release tasks. Verify PNG dimensions/transparency and logo parity, SVG safety, token consistency and Activity Bar contrast in real themes. No actual runtime UI yet.
+
+## Animated walkthrough
+
+- `control-center-demo.gif`: 960 × 540, five frames, 12.2-second loop, indexed brand palette. Original programmatically rendered conceptual asset; no live execution, third-party imagery or real data. GIF frame compression round-trip checked when created; independent browser rendering QA pending.
+- `control-center-concept.svg`: preserved editable static design reference.

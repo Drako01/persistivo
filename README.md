@@ -39,7 +39,11 @@ Target relational engines: PostgreSQL first, then MySQL, MariaDB and SQLite qual
 4. Approve and run the isolated migration; inspect before/after snapshots and integrity assertions.
 5. Rehearse recovery when explicitly configured; compare compatible evidence and export a report.
 
-![Conceptual Control Center, synthetic data](branding/assets/control-center-concept.svg)
+![Animated conceptual Control Center walkthrough with synthetic data](branding/assets/control-center-demo.gif)
+
+*Animated product concept · 12.2-second loop · synthetic data only. Migration analysis, static risk, explicit rehearsal approval, execution journal, integrity and recovery evidence. Not a live recording or proof of implemented features.*
+
+[Static Control Center concept](branding/assets/control-center-concept.svg)
 
 Design benchmark: [Vivativo](https://github.com/Drako01/vivativo). Concept only, not a real screenshot.
 
