@@ -1,0 +1,33 @@
+# Seguridad, privacidad y threat model
+
+## Trust boundaries
+
+Workspace y SQL importado son input no confiable. Webview, filesystem, catálogo remoto, driver, Docker daemon, runner, reportes y adapters externos son límites separados. Workspace Trust obligatorio antes de lecturas sensibles o ejecución. Default offline sin telemetría ni red.
+
+| Amenaza | Control | Prueba |
+| --- | --- | --- |
+| Mutar origen por error | Tipos SourceReadOnly/OwnedDisposable separados, permisos mínimos, consultas de catálogo fijas, sin arbitrary SQL a fuente | Spy driver y credencial sin write; target swap |
+| Ejecutar SQL malicioso | Parser fail-closed, allowlist capacidad, bloquear operaciones externas/privilegiadas, aislamiento y usuario SQL sin permisos de host | COPY PROGRAM, ATTACH, LOAD DATA, UDF, dblink/FDW, role change y variantes dialecto |
+| Escape de container | Sin host mounts/socket/privileged, red egress bloqueada, límites, imágenes digest verificadas; Docker host trust documentado | Inspect exact config y negativos |
+| Borrar recursos ajenos | IDs exactos + nonce + labels + journal; revalidación antes de cleanup; no prune | Nombre colisionado, target reemplazado, journal corrupto |
+| SSRF/red | Loopback por defecto; source externo exacto con consentimiento, DNS/IP/TLS y sin redirects/proxy implícito | DNS rebinding, IPv4/IPv6, metadata, TLS |
+| Credenciales | SecretStorage, env CI efímero, alias en config; jamás argv/log/webview/report; no almacenar raw DSN | Canary en todos los canales |
+| Fuga de datos | Metadata read-only, sin filas de negocio; fixture sintética; export preview, redacción y omisión fail-closed | Secrets/PII sintéticos en errores/catalog/default |
+| Recurso agotado | Bounds archivos, nesting, statement/run, bytes, rows, CPU/RAM/disk, cancelación y no retry | Bombas, queries lentas y disco lleno |
+| Traversal/symlink | Root allowlist, realpath/file identity y atomic write | Parent symlink, TOCTOU, escape de root |
+| Webview XSS | CSP nonce, localResourceRoots, schema validation, no scripts externos, escape | HTML/JS malicioso, mensajes stale |
+| Shell injection | spawn argv fijo, no shell, no ORM scripts/import hooks | Metacaracteres, path/args hostiles |
+| Replay | Plan hash, expiry, target identity, scope, engine, fixture, policy; aprobación single run | Mutación de config/archivo/destino |
+| Supply chain | Lockfile, imágenes/acciones fijadas, SBOM, least privilege | Release exact-SHA y auditoría |
+
+## Fuente read-only
+
+Solo metadata, ledger configurado y version probes predefinidos; conexión autorizada explícitamente, no ejecutar SQL suministrado por usuario, no credenciales con permisos de escritura deliberados. Si permisos/read-only no pueden verificarse al nivel exigido, bloquear. No consultar filas de negocio, dumps, replicación ni backups reales. No TLS insecure. Cualquier necesidad futura de copiar datos anonimizados requiere ADR, revisión independiente y autorización; no incluida en v1.
+
+## Sandbox
+
+No confiar en SQL analysis como sandbox. SQL puede ejecutar funciones, acceder a filesystem o red según privilegios; usar aislamiento real, no mounts del usuario, rol mínimo, resource limits, red restringida y adapter capaz de verificar condiciones. Si no se puede asegurar, no ejecutar. No conectar a un container existente ni usar Docker context remoto implícito; revisar context y bloquear no soportados.
+
+## Privacidad y retención
+
+Guardar solo hashes, metadata mínima, observaciones agregadas y fragmentos redacted; nombres de schema pueden ser sensibles, permitir alias/omisión. No reportar raw rows, DSN, query values ni dumps. Redactar SQL literals donde no sea necesaria evidencia; si no es seguro, guardar hash y source pointer relativo. Historial 30 días/100 runs por proyecto como propuesta, límites de bytes, eliminación explícita. Nunca enviar archivos a IA ni telemetría por defecto. No afirmar compliance ni seguridad certificada.

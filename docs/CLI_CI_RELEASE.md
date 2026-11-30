@@ -1,0 +1,27 @@
+# CLI, CI/CD y release
+
+Propuesta, comandos no disponibles aún.
+
+```sh
+persistivo validate --config .persistivo/config.yaml
+persistivo analyze --config .persistivo/config.yaml --out analysis.json
+persistivo plan --config .persistivo/config.yaml --fixture synthetic-orders --out plan.json
+persistivo rehearse --plan plan.json --allow-owned-sandbox --report report.json
+persistivo compare --baseline base.json --current report.json
+persistivo gate --input report.json --policy strict
+persistivo report --input report.json --format junit --out result.xml
+```
+
+validate/analyze/plan offline por defecto. Rehearse exige política explícita de provisioning/ejecución, allowlist de engine/image digest, límites y validación de identidad del recurso recién creado antes de SQL. En CI no prompts: aprobación declarativa limitada al plan y target verificado, no flag genérico que permita escritura en cualquier base. Descarga de imágenes opt-in aparte. No comando apply a origen, ni cleanup global, ni credenciales en args. Exit codes: 0 gate satisfecho; 1 FAIL funcional/policy; 2 config inválida; 3 error operativo/inconclusive obligatorio; 4 bloqueo de seguridad; 130 cancelación. Strict y regression-only distinguen unknown y baseline no comparable; cleanup pendiente obligatorio bloquea.
+
+## CI
+Monorepo pnpm frozen lockfile, TypeScript strict, Prettier, ESLint, unit/integration/build. Scripts propuestos pnpm format:check, lint, typecheck, test, build, test:e2e, package, verify. Gates docs/brand: enlaces relativos, SVG seguro, PNG dimensions, JSON/CSS token parity. Pin actions SHA; permissions contents:read default, sin secretos en fork PRs, sin pull_request_target ejecutando código no confiable. Matrices con cache, timeouts y cancel-in-progress. Rehearsal jobs con runner aislado y fixtures; no credenciales reales. No reducir cobertura crítica para ahorrar costo.
+
+## Release
+1. Checklist exact-SHA, changelog SemVer, manifest publisher armotusitio/name persistivo, engines comprobado.
+2. Construir VSIX único, checksum SHA-256, SBOM CycloneDX, provenance verificable. Instalar el mismo artifact y ejecutar smoke.
+3. Matrix real de motores/versiones, plataformas, CLI y Extension Host; manual UX, screenshots reales con synthetic fixture.
+4. Verificar nombre, registro, requerimientos actuales de Marketplace y Open VSX; README con PNG compatibles, licencia y limitaciones.
+5. Publicación protegida y explícitamente autorizada por owner, credenciales mínimas/OIDC si soportado, comprobar versión descargable y documentar recuperación/rollback de release.
+
+No publicación automática ni claims de 1.0 hasta completar gates. Mantener MIT original. No prometer RPO/RTO ni garantía de ausencia de pérdida de datos.
