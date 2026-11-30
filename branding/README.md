@@ -22,9 +22,3 @@ Three connected layers represent persistent data and schema evolution. The upwar
 ![Central editor concept, synthetic data](assets/control-center-concept.svg)
 
 **Vivativo is the mandatory UX reference.** One click on the Activity Bar icon opens/reveals the central editor panel, never a sidebar dashboard. See [UX contract](../docs/UX_UI.md). The concept is not a screenshot or executed test. Original editable vector sources; no external photos or bundled fonts.
-
-## Animated concept
-
-![Animated central editor concept](assets/control-center-demo.gif)
-
-960 × 540, five frames, 12.2-second continuous loop. Migration analysis, static risk, explicit rehearsal approval, execution journal, integrity and recovery evidence. Programmatically rendered from the proposed identity and UI layout; entirely synthetic, not a real Extension Host recording. The original SVG remains the editable static concept.
