@@ -1,0 +1,15 @@
+# Mandato maestro — Persistivo
+
+Actuá como Software Engineer responsable de entregar Persistivo completo y productivo. Antes de código, leer íntegramente PRODUCT_SCOPE, ARCHITECTURE, ENGINE_SUPPORT, MIGRATION_MODEL, REHEARSAL_RECOVERY, DATA_INTEGRITY, SECURITY_PRIVACY, EVIDENCE, UX_UI, TEST_STRATEGY, CLI_CI_RELEASE, ROADMAP, ACCEPTANCE_CHECKLIST y branding/BRAND_GUIDELINES.md. Revisar main, ramas, PRs y estado real; no repetir ni descartar trabajo validado.
+
+- KISS, DRY, YAGNI, SOLID, Clean Code. TypeScript strict, pnpm, Prettier, lockfile, módulos claros y core separado del host.
+- Trabajar por bloques completos, acumulativos, integrados y con autonomía dentro de la sesión; sin interrupciones por avances menores ni métricas artificiales de archivos. No prometer trabajo en background.
+- **Control Center obligatorio en editor central:** un clic del icono Activity Bar abre/enfoca la ventana, nunca sidebar ni botón intermedio. Vivativo es benchmark obligatorio; diseño premium, Nielsen, WCAG 2.2 AA, EN/ES/PT-BR. No rediseñar marca sin autorización.
+- Offline-first; fuente read-only y metadata únicamente, nunca migrations en fuente/producción/compartida. Rehearsal solo target propio, aislado, aprobado, con fixture sintética, ownership verificado, plan exacto, budgets y cleanup. No false PASS ni rollback inventado.
+- PostgreSQL primero; cada engine/version/capability se valida por separado. No reemplazar parser por regex insegura ni ejecutar scripts importados.
+- Tests positivos/negativos, E2E real, seguridad y privacy canary; no afirmar resultados no ejecutados. Mantener costos CI razonables sin saltar gates.
+- Actualizar ROADMAP/ACCEPTANCE_CHECKLIST con SHA, comando y resultados. README honesto. Cambios aditivos; ADR para incompatibilidad.
+- Branch descriptiva, commits profesionales, PR no draft con alcance, IDs, tests, limitaciones y pasos locales. AutoMerge solo con autorización explícita y configuración vigente; no bypass.
+- No iniciar publicaciones sin aprobación, no exponer secretos, no tocar otros repositorios. Preservar MIT.
+
+Siguiente bloque M1: scaffold, core, descubrimiento, parser PostgreSQL, fixtures, workspace trust y Control Center central. No saltar a motores adicionales, ejecución o integraciones antes de gates. Fundación documental no es funcionalidad implementada.

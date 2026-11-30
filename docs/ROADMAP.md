@@ -1,0 +1,93 @@
+# Roadmap — Persistivo
+
+Fuente de verdad: [PRODUCT_SCOPE](PRODUCT_SCOPE.md) y [ACCEPTANCE_CHECKLIST](ACCEPTANCE_CHECKLIST.md). Todos los hitos de código pendientes. Versiones son objetivos, no releases.
+
+| Hito | Versión objetivo | Entrega | Gate de salida |
+| --- | --- | --- | --- |
+| M0 | Foundation | Documentación, identidad, riesgos y roadmap | Revisión owner y assets |
+| M1 | 0.1.0-dev | Core, parser, proyecto, PostgreSQL y Control Center | Offline, workspace trust, clic único en Activity Bar abre panel central real |
+| M2 | 0.2.0-dev | Riesgos SQL, drift, ledger y dependencia | Golden fixtures y reglas por dialecto |
+| M3 | 0.3.0-dev | Rehearsal aislado | Ownership, plan hash, fixture, cancelación y limpieza |
+| M4 | 0.4.0-dev | Integridad, rollback/restore y recuperación | E2E fixture good/regressed y DDL parcial |
+| M5 | 0.5.0-dev | Evidencia, comparación, gates | Golden report y canary secrets |
+| M6 | 0.7.0-beta | CLI, CI, adaptadores, MySQL/MariaDB/SQLite, UX completa | Paridad y matriz real independiente |
+| M7 | 0.9.0-rc | Hardening, benchmark, plataformas y packaging | RNF, pruebas de seguridad, VSIX real |
+| M8 | 1.0.0 | Release relacional estable | Aceptación, autorización y registros verificados |
+| M9 | 1.x | SQL Server/MongoDB | RFC y gates propios por motor |
+
+## M1 — Discovery and foundation
+
+- [ ] RF-01 Workspace isolation: Select a root/subproject, invalidate plans on switch, isolate history.
+- [ ] RF-02 Migration discovery: Recognize explicit SQL directories and configured migration tools; list ordered files, exact hashes, gaps and duplicates.
+- [ ] RF-03 Engine capabilities: Identify dialect/version from declared configuration or approved probe; unsupported features stay unknown.
+- [ ] RF-04 SQL inspection: Parse statements with dialect-aware locations; flag unsupported constructs, never split on semicolons naively.
+- [ ] RF-05 Schema snapshot: Normalize catalog objects with provenance, namespace, columns, constraints, indexes and supported metadata.
+- [ ] RF-06 Control Center: One Activity Bar click opens/reveals central WebviewPanel, never sidebar; Vivativo benchmark.
+
+## M2 — Risk and schema intelligence
+
+- [ ] RF-07 Destructive DDL: Identify DROP, TRUNCATE, column removal and destructive transformations; distinguish static inference from observed effect.
+- [ ] RF-08 Type and nullability changes: Identify narrowing, conversion, NOT NULL, defaults and validation requirements.
+- [ ] RF-09 Constraint changes: Identify PK/FK/unique/check changes, referential actions and validation gaps.
+- [ ] RF-10 Index and lock risks: Explain likely blocking/rewrite risk per engine/version; unknown when insufficient evidence.
+- [ ] RF-11 Data migrations: Detect broad UPDATE/DELETE, backfills, unsafe assumptions and irreversible steps, without executing.
+- [ ] RF-12 Schema drift: Compare expected and observed snapshots by object identity, dialect and scope; no silent normalization of semantic differences.
+- [ ] RF-13 Migration ledger: Read approved ledger metadata; detect missing, duplicate, reordered, checksum-changed or unapplied migrations; never edit ledger.
+- [ ] RF-14 Dependencies and ordering: Build evidence-backed object dependency and migration graph; detect cycles and unresolved links.
+- [ ] RF-15 Risk policy: Versioned rules, severity, rationale, source span and explicit waivers with reason/expiry; no numeric certainty score.
+
+## M3 — Isolated rehearsal
+
+- [ ] RF-16 Environment classification: Default offline; read-only source optional; execution restricted to tool-owned disposable target.
+- [ ] RF-17 Disposable provisioning: Provision uniquely labeled local container or owned SQLite copy, isolated network, limits and cleanup manifest.
+- [ ] RF-18 Plan and approval: Show exact statements, ordered files, tool versions, target identity, limits and cleanup; bind approval to immutable plan digest.
+- [ ] RF-19 Synthetic fixtures: Seed deterministic test data with edge cases and expected invariants; never copy live rows implicitly.
+- [ ] RF-20 Migration runner: Execute reviewed SQL in engine-specific sequence; journal per statement, stop on failure; handle nontransactional DDL.
+- [ ] RF-21 Pre/post snapshots: Capture supported catalog and invariant observations before and after apply.
+- [ ] RF-22 Cancellation and cleanup: Abort own operations, preserve partial outcome, only remove owned resources; show residual resources.
+- [ ] RF-23 Rehearsal recovery: Persist minimal run journal, identify interrupted or stale runs, offer explicit safe cleanup.
+
+## M4 — Data integrity and rollback
+
+- [ ] RF-24 Invariant DSL: Typed declarative checks of counts, nulls, uniqueness, FK integrity, ranges and aggregate reconciliation.
+- [ ] RF-25 Data preservation: Compare synthetic fixture IDs, row counts and selected checksums/values according to explicit invariants.
+- [ ] RF-26 Backfill verification: Measure completion, remaining nulls, duplicate and out-of-range counts on fixture.
+- [ ] RF-27 Rollback rehearsal: Execute authored down migration only in disposable target; compare schema/data and state before/after.
+- [ ] RF-28 Backup restore rehearsal: Create and restore backup of disposable fixture into second owned target; verify integrity and report limitations.
+- [ ] RF-29 Forward recovery: Rehearse explicitly authored compensating migration on disposable target; never invent a rollback.
+- [ ] RF-30 Expand/contract: Model compatibility windows, old/new consumers and staged backfill with explicit tests.
+- [ ] RF-31 Failure injection: Test interruption, bad SQL and partial DDL in owned fixture; record recovery path and uncertainty.
+- [ ] RF-32 Lock observations: Collect bounded actual timings/lock metadata from fixture; not extrapolate production downtime.
+
+## M5 — Evidence and regression
+
+- [ ] RF-33 Evidence report: Versioned JSON, Markdown and JUnit, source hashes, target class, engine version, observations, verdicts and scope.
+- [ ] RF-34 Baseline comparison: Compare semantically equivalent checks, fixture versions and engine; label new/existing/resolved/unknown.
+- [ ] RF-35 Run history: Per-project bounded atomic persistence, retention, corruption recovery and import validation.
+- [ ] RF-36 Release readiness gate: Policy distinguishes proven failure, unknown, unsupported, blocked and skip; no green when evidence required but absent.
+- [ ] RF-37 Redaction and export: No raw rows or credentials by default; preview redacted reports, fail closed when unsafe.
+- [ ] RF-38 Change review: Generate migration review summary linked to exact file/line and evidence; no automatic code edits.
+
+## M6 — Automation and portability
+
+- [ ] RF-39 CLI parity: validate, analyze, plan, rehearse, compare, report and gate share engine; documented exit codes.
+- [ ] RF-40 CI integration: Offline analysis and opt-in disposable rehearsal with explicit limits; artifacts redacted, no production secrets.
+- [ ] RF-41 Framework adapters: Support explicit SQL outputs/manifests from Flyway, Liquibase, Prisma, TypeORM, Alembic and Go migration tools incrementally; unsupported formats clear.
+- [ ] RF-42 Ecosystem adapters: Optional evidence exchanges with Noditrivo, Probato PR, Orquestivo, Vinculivo, Contractivo and Vivativo.
+- [ ] RF-43 Localization and onboarding: Complete EN/es-AR/pt-BR, synthetic demo, actionable setup and real screenshots.
+- [ ] RF-44 Multi-engine parity: Qualify PostgreSQL, MySQL, MariaDB and SQLite separately with capability matrix and real fixtures.
+
+## M9 — Expansion after stable relational release
+
+- [ ] RF-45 SQL Server expansion: Versioned adapter, separate dialect/runtime/permission tests and acceptance.
+- [ ] RF-46 Document databases: MongoDB schema/data evolution and validators as separate capability model; no fake SQL equivalence.
+
+## Hardening y publicación
+
+- [ ] Ejecutar matrix Windows/Linux/macOS, seguridad y UX manual comparada con Vivativo.
+- [ ] Medir límites, performance y recuperación; publicar resultados y ambiente.
+- [ ] VSIX único, SBOM, SHA-256, changelog, capturas reales y smoke install.
+- [ ] Verificar trademark/nombre y requisitos de registries; publicación solo autorizada.
+- [ ] Actualizar cada RF/RNF con SHA, comando y evidencia; no contabilizar docs como funcionalidades.
+
+No inflar PRs ni dividir funcionalidades artificialmente. Implementación acumulativa, funcional y no destructiva; gates no se eliminan para reducir minutos. Antes de pasar de PostgreSQL a otro motor completar las pruebas de su adapter; no generalizar resultados.
