@@ -5,7 +5,7 @@ import {exactRecord} from "../../core/src/rehearsal-contract.js";
 import {readLocalJson,readBounded} from "./local-file.js";
 import {hash} from "./runtime-preflight.js";
 import {rootGuard} from "./runtime-journal-store.js";
-import {parseWorkspaceStatement,compileWorkspaceOperation,validateWorkspaceState,workspacePolicy,workspaceSchema,workspaceLimits,type WorkspaceOperation} from "../../core/src/workspace-sql.js";
+import {parseWorkspaceStatement,compileWorkspaceOperation,validateWorkspaceState,workspacePolicy,workspaceSchema,workspaceLimits,workspaceNontransactional,workspaceSchedule,type WorkspaceOperation} from "../../core/src/workspace-sql.js";
 import {inspectPostgres} from "../../core/src/lexical.js";
 type State=ReturnType<typeof validateWorkspaceState>;
 type Step={ordinal:number;sourceOrdinal:number;sourceSha256:string;statementSha256:string;compiledSha256:string;sql:string};
@@ -14,8 +14,14 @@ const empty=():State=>({schema:{tables:[],indexes:[]},data:[]});
 function stagePlan(version:string,projectSha256:string,sources:Source[],steps:Step[],state:State,baseline:State,stage:"up"|"down"|"forward",parentPlanSha256:string|null,operations:WorkspaceOperation[]){
  if(!steps.length||steps.length>workspaceLimits.statements-2)throw Error("WORKSPACE_STATEMENT_LIMIT");
  const boundary=(sql:"BEGIN"|"COMMIT")=>({ordinal:0,sourceOrdinal:0,sourceSha256:hash(workspacePolicy),statementSha256:hash("transaction:"+sql),compiledSha256:hash(sql),sql});
- const transactional=[boundary("BEGIN"),...steps,boundary("COMMIT")].map((s,i)=>({...s,ordinal:i+1}));
- const manifest={schemaVersion:1,transaction:"atomic" as const,stage,parentPlanSha256,kind:"workspace-rehearsal-plan",policy:workspacePolicy,engine:"postgresql",version,schema:workspaceSchema,projectSha256,sources,steps:transactional.map(({sql,...s})=>s),baselineSha256:hash(JSON.stringify(baseline)),modelSha256:hash(JSON.stringify(state.schema)),dataSha256:hash(JSON.stringify(state.data))};
+ const ordered:Step[]=[];let open=false;
+ for(const step of steps){
+  if(workspaceNontransactional(step.sql)){if(open){ordered.push(boundary("COMMIT"));open=false;}ordered.push(step);}
+  else{if(!open){ordered.push(boundary("BEGIN"));open=true;}ordered.push(step);}
+ }
+ if(open)ordered.push(boundary("COMMIT"));
+ const transactional=ordered.map((s,i)=>({...s,ordinal:i+1})),transaction=workspaceSchedule(transactional.map(s=>s.sql));
+ const manifest={schemaVersion:1,transaction,stage,parentPlanSha256,kind:"workspace-rehearsal-plan",policy:workspacePolicy,engine:"postgresql",version,schema:workspaceSchema,projectSha256,sources,steps:transactional.map(({sql,...s})=>s),baselineSha256:hash(JSON.stringify(baseline)),modelSha256:hash(JSON.stringify(state.schema)),dataSha256:hash(JSON.stringify(state.data))};
  return {manifest,planSha256:hash(JSON.stringify(manifest)),steps:transactional,model:state.schema,data:state.data,baseline,operations};
 }
 export async function buildWorkspacePlan(root:string,projectFile:string){

@@ -25,7 +25,7 @@ export function workspaceReviewProgram(plan:WorkspacePlan,config:RuntimeConfig){
   const {sql,...binding}=s;
   if(hash(sql)!==s.compiledSha256||JSON.stringify(binding)!==JSON.stringify(plan.manifest.steps[i]))throw Error("WORKSPACE_RUNTIME_PLAN_MISMATCH");
  }
- return {policy:workspaceRuntimePolicy,planSha256:plan.planSha256,manifest:plan.manifest,statements:plan.steps.map(s=>s.sql),setup:plan.manifest.stage==="up"?workspaceSetup:[],roleProbe:workspaceRoleProbe,snapshot:workspaceSnapshotQuery,baselineDataQueries:plan.baseline.data.map(workspaceDataQuery),dataQueries:plan.data.map(workspaceDataQuery),lockProbe:workspaceLockQuery,recovery:"atomic transaction; verify baseline on failure; no automatic retry",cleanup:"owned-container-only"};
+ return {policy:workspaceRuntimePolicy,planSha256:plan.planSha256,manifest:plan.manifest,statements:plan.steps.map(s=>s.sql),setup:plan.manifest.stage==="up"?workspaceSetup:[],roleProbe:workspaceRoleProbe,snapshot:workspaceSnapshotQuery,baselineDataQueries:plan.baseline.data.map(workspaceDataQuery),dataQueries:plan.data.map(workspaceDataQuery),lockProbe:workspaceLockQuery,recovery:"atomic groups plus explicitly supported standalone concurrent index DDL; verify baseline on failure; no automatic retry",cleanup:"owned-container-only"};
 }
 export function workspaceRuntimeReview(options:WorkspaceRuntimeOptions,config:RuntimeConfig){
  const up=options.plan,r=options.recovery;
@@ -68,7 +68,7 @@ export async function executeWorkspaceRuntime(options:WorkspaceRuntimeOptions,ct
   try{
    if(!await role())throw Error("WORKSPACE_ROLE_BLOCKED");
    const raw=await query(workspaceSnapshotQuery);after=observeWorkspaceSnapshot(raw,plan.model);
-   if(execution.result!=="PASS"&&execution.sessionClosed&&!execution.commitAcknowledged&&observeWorkspaceSnapshot(raw,plan.baseline.schema).matched)rollbackVerified=(await observeWorkspaceData(plan.baseline.data,query)).matched;
+   if(execution.result!=="PASS"&&execution.sessionClosed&&!execution.commitAcknowledged&&!execution.potentialPartialEffect&&observeWorkspaceSnapshot(raw,plan.baseline.schema).matched)rollbackVerified=(await observeWorkspaceData(plan.baseline.data,query)).matched;
    if(after.matched&&execution.result==="PASS")data=await observeWorkspaceData(plan.data,query);
   }catch{}
   const result=execution.result==="PASS"&&after?.matched&&data?.matched?"PASS" as const:execution.result==="FAIL"||execution.result==="PASS"&&(after&&!after.matched||data&&!data.matched)?"FAIL" as const:"INCONCLUSIVE" as const;

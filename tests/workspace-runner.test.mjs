@@ -72,3 +72,15 @@ test("cancel in flight aborts session, records uncertainty and never sends COMMI
  assert.equal(r.result,"INCONCLUSIVE");assert.equal(r.cancellationObserved,true);assert.equal(r.commitAcknowledged,false);assert.ok(!seen.includes("COMMIT"));
  const review=await readWorkspaceJournal(root,j.runId,p.planSha256,p.steps);assert.equal(review.unknown,true);
 }));
+
+test("nontransactional DDL has separate durable boundaries and stops with partial outcome",async()=>fixture(async(root)=>{
+ await writeFile(join(root,"migrations","1_a.sql"),"CREATE TABLE orders (id integer PRIMARY KEY); CREATE INDEX CONCURRENTLY ix ON orders (id); ALTER TABLE orders ADD COLUMN active boolean;");
+ const p=await buildWorkspacePlan(root,"persistivo.json");assert.equal(p.manifest.transaction,"segmented");assert.equal(p.steps.length,7);
+ assert.equal(p.steps[0].sql,"BEGIN");assert.equal(p.steps[2].sql,"COMMIT");assert.match(p.steps[3].sql,/CONCURRENTLY/);assert.equal(p.steps[4].sql,"BEGIN");
+ for(const options of [{failAt:4},{unknownAt:4},{failAt:6}]){
+  const j=await createWorkspaceJournal(root,p.planSha256,p.steps),run=await runWorkspaceStatements(p,mock(options),j.append);
+  assert.notEqual(run.result,"PASS");assert.ok(run.durableBoundaries>=1);assert.equal(run.potentialPartialEffect,true);assert.equal(run.commitAcknowledged,false);
+  const {reviewWorkspaceRun}=await import("../dist/packages/adapters/src/workspace-recovery-review.js");const review=await reviewWorkspaceRun(root,"persistivo.json",j.runId);assert.equal(review.potentialPartialEffect,true);assert.equal(review.resumeAuthorized,false);
+ }
+ const j=await createWorkspaceJournal(root,p.planSha256,p.steps),run=await runWorkspaceStatements(p,mock(),j.append);assert.equal(run.result,"PASS");assert.equal(run.durableBoundaries,3);assert.equal(run.potentialPartialEffect,false);
+}));

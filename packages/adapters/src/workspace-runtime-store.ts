@@ -1,3 +1,4 @@
+import {workspaceDurability} from "../../core/src/workspace-sql.js";
 import {buildWorkspacePlan,buildWorkspaceRecovery} from "./workspace-plan.js";
 import {readIndependentJournal} from "./independent-journal-store.js";
 import {exactRecord,sha256} from "../../core/src/rehearsal-contract.js";
@@ -32,7 +33,7 @@ export async function reviewBoundWorkspace(root:string,plan:WorkspacePlan,input:
  const parentClean=parentMatched&&!p.residual&&!p.interrupted&&p.claimedCleanup==="CLEANED";
  if(hash((await readLocalJson(selected,file,8192)).bytes)!==hash(raw.bytes))throw Error("WORKSPACE_BINDING_CHANGED");
  await verify();
- return {...child,commitAcknowledged:child.completed===plan.steps.length,commitUncertain:child.completed===plan.steps.length-1&&(child.pending||child.unknown),kind:"bound-workspace-review" as const,parentMatched,parentClean,parentClaimedResult:p.claimedResult,parentChainSha256:p.chainSha256,bindingSha256:hash(raw.bytes),release:"INCONCLUSIVE" as const,executable:false as const};
+ return {...child,commitAcknowledged:child.completed===plan.steps.length,...workspaceDurability(plan.steps.map(s=>s.sql),child.completed,child.pending||child.unknown,child.failed),kind:"bound-workspace-review" as const,parentMatched,parentClean,parentClaimedResult:p.claimedResult,parentChainSha256:p.chainSha256,bindingSha256:hash(raw.bytes),release:"INCONCLUSIVE" as const,executable:false as const};
 }
 
 export async function reviewRecoveryWorkspace(root:string,config:string,selection:string,input:string){

@@ -1,7 +1,7 @@
 import {inspectPostgres} from "./lexical.js";
 export const workspaceSchema="persistivo_workspace";
 export const workspaceRole="persistivo_workspace";
-export const workspacePolicy="postgres-workspace-subset-v4-recovery";
+export const workspacePolicy="postgres-workspace-subset-v5-segmented";
 export const workspaceLimits=Object.freeze({statements:100,columns:32,tables:32,statementBytes:1024,files:100,rows:100});
 function fail():never{throw Error("WORKSPACE_SQL_UNSUPPORTED");}
 export type WorkspaceValue=number|boolean|null;
@@ -12,8 +12,8 @@ export type WorkspaceOperation=
  |{kind:"drop-column";table:string;column:string}
  |{kind:"rename-column";table:string;column:string;next:string}
  |{kind:"set-not-null"|"drop-not-null";table:string;column:string}
- |{kind:"create-index";table:string;name:string;columns:string[];unique:boolean}
- |{kind:"drop-index";name:string}
+ |{kind:"create-index";table:string;name:string;columns:string[];unique:boolean;concurrent?:true}
+ |{kind:"drop-index";name:string;concurrent?:true}
  |{kind:"insert-row";table:string;columns:string[];values:WorkspaceValue[]}
  |{kind:"backfill-null";table:string;column:string;value:WorkspaceValue}
  |{kind:"drop-table";table:string}
@@ -69,8 +69,8 @@ class Parser{
     if(new Set(columns.map(c=>c.name)).size!==columns.length||columns.filter(c=>c.primary).length>1)fail();
     op={kind:"create-table",table,columns};
    }else{
-    this.need("index");const name=this.id();this.need("on");const table=this.id();
-    op={kind:"create-index",table,name,columns:this.list(),unique};
+    this.need("index");const concurrent=this.take("concurrently"),name=this.id();this.need("on");const table=this.id();
+    op={kind:"create-index",table,name,columns:this.list(),unique,...(concurrent?{concurrent:true as const}:{})};
    }
   }else if(this.take("alter")){
    this.need("table");const table=this.id();
@@ -95,7 +95,7 @@ class Parser{
    this.need("from");const table=this.id();this.need("where");const key=this.id();this.need("=");const id=this.value();if(typeof id!=="number")return fail();op={kind:"delete-key",table,key,id};
   }else if(this.take("drop")){
    if(this.take("table"))op={kind:"drop-table",table:this.id()};
-   else{this.need("index");op={kind:"drop-index",name:this.id()};}
+   else{this.need("index");const concurrent=this.take("concurrently");op={kind:"drop-index",name:this.id(),...(concurrent?{concurrent:true as const}:{})};}
   }
   else return fail();
   this.need(";");if(this.i!==this.t.length)fail();return op;
@@ -129,8 +129,8 @@ export function compileWorkspaceOperation(op:WorkspaceOperation):string{
   case "drop-column":return "ALTER TABLE "+scoped(op.table)+" DROP COLUMN "+quote(op.column)+" RESTRICT";
   case "rename-column":return "ALTER TABLE "+scoped(op.table)+" RENAME COLUMN "+quote(op.column)+" TO "+quote(op.next);
   case "set-not-null":case "drop-not-null":return "ALTER TABLE "+scoped(op.table)+" ALTER COLUMN "+quote(op.column)+(op.kind==="set-not-null"?" SET NOT NULL":" DROP NOT NULL");
-  case "create-index":return "CREATE "+(op.unique?"UNIQUE ":"")+"INDEX "+quote(op.name)+" ON "+scoped(op.table)+" ("+op.columns.map(quote).join(", ")+")";
-  case "drop-index":return "DROP INDEX "+scoped(op.name)+" RESTRICT";
+  case "create-index":return "CREATE "+(op.unique?"UNIQUE ":"")+"INDEX "+(op.concurrent?"CONCURRENTLY ":"")+quote(op.name)+" ON "+scoped(op.table)+" ("+op.columns.map(quote).join(", ")+")";
+  case "drop-index":return "DROP INDEX "+(op.concurrent?"CONCURRENTLY ":"")+scoped(op.name)+" RESTRICT";
   case "drop-table":return "DROP TABLE "+scoped(op.table)+" RESTRICT";
   case "delete-key":return "DELETE FROM "+scoped(op.table)+" WHERE "+quote(op.key)+" = "+valueSql(op.id);
   case "update-key":return "UPDATE "+scoped(op.table)+" SET "+quote(op.column)+" = "+valueSql(op.value)+" WHERE "+quote(op.key)+" = "+valueSql(op.id);
@@ -228,3 +228,25 @@ export function workspaceDataQuery(table:WorkspaceDataModel[number]){
  return "SELECT COALESCE(json_agg(r), '[]'::json) FROM (SELECT json_build_array("+table.columns.map(quote).join(", ")+") AS r FROM "+scoped(table.table)+" LIMIT "+(workspaceLimits.rows+1)+") AS bounded";
 }
 
+
+// The only supported standalone DDL is the closed compiler's concurrent index subset.
+export function workspaceNontransactional(sql:string){
+ return /^CREATE (?:UNIQUE )?INDEX CONCURRENTLY "[a-z][a-z0-9_]{0,39}" ON "persistivo_workspace"\."[a-z][a-z0-9_]{0,39}" \("[a-z][a-z0-9_]{0,39}"(?:, "[a-z][a-z0-9_]{0,39}")*\)$/.test(sql)||/^DROP INDEX CONCURRENTLY "persistivo_workspace"\."[a-z][a-z0-9_]{0,39}" RESTRICT$/.test(sql);
+}
+export function workspaceSchedule(statements:readonly string[]){
+ let open=false,mutations=0,standalone=0,groupStatements=0;
+ for(const sql of statements){
+  if(sql==="BEGIN"){if(open)fail();open=true;groupStatements=0;}
+  else if(sql==="COMMIT"){if(!open||!groupStatements)fail();open=false;}
+  else if(workspaceNontransactional(sql)){if(open)fail();standalone++;mutations++;}
+  else {if(!open)fail();groupStatements++;mutations++;}
+ }
+ if(open||!mutations||statements.length>workspaceLimits.statements)fail();
+ return standalone?"segmented" as const:"atomic" as const;
+}
+export function workspaceDurability(statements:readonly string[],completed:number,uncertain:boolean,failed=false){
+ const prefix=statements.slice(0,completed),next=statements[completed];
+ const boundaries=prefix.filter(s=>s==="COMMIT"||workspaceNontransactional(s)).length;
+ const uncertainBoundary=!!next&&(uncertain&&(next==="COMMIT"||workspaceNontransactional(next))||failed&&workspaceNontransactional(next));
+ return {durableBoundaries:boundaries,commitUncertain:uncertainBoundary,potentialPartialEffect:completed<statements.length&&(boundaries>0||uncertainBoundary)};
+}

@@ -40,7 +40,7 @@ WITH tables AS (
  EXISTS(SELECT 1 FROM pg_constraint p WHERE p.conrelid=t.oid AND p.contype='u' AND p.conkey=ARRAY[a.attnum]) AS unique_key
  FROM tables t JOIN pg_attribute a ON a.attrelid=t.oid WHERE a.attnum>0 AND NOT a.attisdropped
 ), indexes AS (
- SELECT i.relname AS name,t.relname AS table_name,x.indisunique,
+ SELECT i.relname AS name,t.relname AS table_name,x.indisunique,x.indisvalid,
  ARRAY(SELECT a.attname FROM unnest(x.indkey) WITH ORDINALITY k(num,pos)
  JOIN pg_attribute a ON a.attrelid=t.oid AND a.attnum=k.num ORDER BY k.pos) AS columns
  FROM tables t JOIN pg_index x ON x.indrelid=t.oid JOIN pg_class i ON i.oid=x.indexrelid
@@ -49,13 +49,13 @@ WITH tables AS (
 SELECT json_build_object(
  'tables',COALESCE((SELECT json_agg(json_build_object('table',t.relname,'columns',
  COALESCE((SELECT json_agg(json_build_object('name',c.attname,'type',c.type,'notNull',c.attnotnull,'primary',c.primary_key,'unique',c.unique_key) ORDER BY c.attname COLLATE "C") FROM cols c WHERE c.oid=t.oid),'[]'::json)) ORDER BY t.relname COLLATE "C") FROM tables t),'[]'::json),
- 'indexes',COALESCE((SELECT json_agg(json_build_object('name',name,'table',table_name,'columns',columns,'unique',indisunique) ORDER BY name COLLATE "C") FROM indexes),'[]'::json)
+ 'indexes',COALESCE((SELECT json_agg(json_build_object('name',name,'table',table_name,'columns',columns,'unique',indisunique,'valid',indisvalid) ORDER BY name COLLATE "C") FROM indexes),'[]'::json)
 )`;
 const byName=(a:string,b:string)=>a<b?-1:a>b?1:0;
 export function expectedWorkspaceSnapshot(model:Model){
  return {
   tables:model.tables.map(t=>({table:t.table,columns:t.columns.map(c=>({name:c.name,type:c.type.replace(/^varchar\(/,"character varying("),notNull:c.notNull,primary:c.primary,unique:c.unique})).sort((a,b)=>byName(a.name,b.name))})).sort((a,b)=>byName(a.table,b.table)),
-  indexes:model.indexes.map(i=>({name:i.name,table:i.table,columns:i.columns,unique:i.unique})).sort((a,b)=>byName(a.name,b.name))
+  indexes:model.indexes.map(i=>({name:i.name,table:i.table,columns:i.columns,unique:i.unique,valid:true})).sort((a,b)=>byName(a.name,b.name))
  };
 }
 export function observeWorkspaceSnapshot(raw:string,expected:Model){

@@ -13,8 +13,8 @@ export async function runWorkspaceSmoke({bin,env,socket,root}){
  const admin=sql=>execFileSync(bin+"/psql",[...base,"-U","postgres","-c",sql],{env,encoding:"utf8",timeout:20000,maxBuffer:16384,stdio:["ignore","pipe","pipe"]}).trim();
  const project=join(root,"workspace-project");await mkdir(project);await mkdir(join(project,"migrations"));
  await writeFile(join(project,"persistivo.json"),JSON.stringify({schemaVersion:1,engine:"postgresql",version:"16.16",directory:"migrations",mode:"offline"}));
- await writeFile(join(project,"migrations","001_initial.sql"),"CREATE TABLE orders (id integer PRIMARY KEY, reference text);\nCREATE INDEX ref_idx ON orders (reference);\nINSERT INTO orders (id) VALUES (1);\n");
- await writeFile(join(project,"migrations","002_change.sql"),"ALTER TABLE orders ADD COLUMN active boolean;\nALTER TABLE orders RENAME COLUMN reference TO ref;\nUPDATE orders SET active=true WHERE active IS NULL;\nDROP INDEX ref_idx;\nALTER TABLE orders DROP COLUMN active;\n");
+ await writeFile(join(project,"migrations","001_initial.sql"),"CREATE TABLE orders (id integer PRIMARY KEY, reference text);\nCREATE INDEX CONCURRENTLY ref_idx ON orders (reference);\nINSERT INTO orders (id) VALUES (1);\n");
+ await writeFile(join(project,"migrations","002_change.sql"),"ALTER TABLE orders ADD COLUMN active boolean;\nALTER TABLE orders RENAME COLUMN reference TO ref;\nUPDATE orders SET active=true WHERE active IS NULL;\nDROP INDEX CONCURRENTLY ref_idx;\nALTER TABLE orders DROP COLUMN active;\n");
  const p=await buildWorkspacePlan(project,"persistivo.json"),j=await createWorkspaceJournal(project,p.planSha256,p.steps);
  // Only the harness owns this private cluster. The runner logs in directly as
  // a restricted role, never via SET ROLE on a superuser session.
@@ -23,8 +23,8 @@ export async function runWorkspaceSmoke({bin,env,socket,root}){
  assert.equal(restricted(workspaceRoleProbe),workspaceRoleExpected);
  assert.equal(observeWorkspaceSnapshot(restricted(workspaceSnapshotQuery),emptyWorkspaceModel).matched,true);
  const r=await runWorkspaceStatements(p,{open:async allowed=>fixedPsqlSession(spawn(bin+"/psql",[...base,"-U","persistivo_workspace"],{env,shell:false,stdio:["pipe","pipe","pipe"]}),allowed),current:async()=>p.planSha256===(await buildWorkspacePlan(project,"persistivo.json")).planSha256,cancelled:()=>false,remaining:()=>20000,statementTimeoutMs:10000},j.append);
- assert.equal(r.result,"PASS",JSON.stringify(r));assert.equal(r.completed,10);assert.equal(r.sessionClosed,true);
- const review=await readWorkspaceJournal(project,j.runId,p.planSha256,p.steps);assert.equal(review.claimedResult,"PASS");assert.equal(review.entries,20);
+ assert.equal(r.result,"PASS",JSON.stringify(r));assert.equal(r.completed,p.steps.length);assert.equal(p.manifest.transaction,"segmented");assert.equal(r.durableBoundaries,5);assert.equal(r.sessionClosed,true);
+ const review=await readWorkspaceJournal(project,j.runId,p.planSha256,p.steps);assert.equal(review.claimedResult,"PASS");assert.equal(review.entries,p.steps.length*2);
  assert.equal(observeWorkspaceSnapshot(restricted(workspaceSnapshotQuery),p.model).matched,true);
  assert.equal((await observeWorkspaceData(p.data,async sql=>restricted(sql))).matched,true);
  assert.equal(admin("SELECT string_agg(column_name||':'||is_nullable,',' ORDER BY column_name) FROM information_schema.columns WHERE table_schema='persistivo_workspace' AND table_name='orders';"),"id:NO,ref:YES");
@@ -39,8 +39,8 @@ export async function runWorkspaceSmoke({bin,env,socket,root}){
  assert.equal(await tx.close(),true);
  assert.equal(observeWorkspaceSnapshot(restricted(workspaceSnapshotQuery),p.model).matched,true);
  assert.equal((await observeWorkspaceData(p.data,async sql=>restricted(sql))).matched,true);
- await writeFile(join(project,"down.sql"),"ALTER TABLE orders RENAME COLUMN ref TO reference;\nCREATE INDEX ref_idx ON orders (reference);\n");
- await writeFile(join(project,"forward.sql"),"ALTER TABLE orders ADD COLUMN active boolean;\nALTER TABLE orders RENAME COLUMN reference TO ref;\nUPDATE orders SET active=true WHERE active IS NULL;\nDROP INDEX ref_idx;\nALTER TABLE orders DROP COLUMN active;\n");
+ await writeFile(join(project,"down.sql"),"ALTER TABLE orders RENAME COLUMN ref TO reference;\nCREATE INDEX CONCURRENTLY ref_idx ON orders (reference);\n");
+ await writeFile(join(project,"forward.sql"),"ALTER TABLE orders ADD COLUMN active boolean;\nALTER TABLE orders RENAME COLUMN reference TO ref;\nUPDATE orders SET active=true WHERE active IS NULL;\nDROP INDEX CONCURRENTLY ref_idx;\nALTER TABLE orders DROP COLUMN active;\n");
  await writeFile(join(project,"recovery.json"),JSON.stringify({schemaVersion:1,kind:"workspace-recovery-selection",down:"down.sql",forward:"forward.sql"}));
  const recovery=await buildWorkspaceRecovery(project,"persistivo.json","recovery.json");
  for(const stage of [recovery.down,recovery.forward]){
@@ -54,6 +54,6 @@ export async function runWorkspaceSmoke({bin,env,socket,root}){
   assert.equal((await observeWorkspaceData(stage.data,async sql=>restricted(sql))).matched,true);
  }
  console.log("PASS explicit down and forward recovery: exact schema and data at both boundaries");
- console.log("PASS workspace migration subset: 8 real file-derived statements plus BEGIN/COMMIT, 20 immutable checkpoints, exact final catalog, restricted login role, denied privileged operations; private cluster only.");
+ console.log("PASS workspace migration subset: 8 real file-derived statements plus transaction boundaries and standalone concurrent DDL, all immutable checkpoints, exact final catalog, restricted login role, denied privileged operations; private cluster only.");
  return p;
 }
