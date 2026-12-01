@@ -1,0 +1,18 @@
+{
+  "databaseChangeLog": [
+    {
+      "changeSet": {
+        "id": "initial",
+        "author": "synthetic",
+        "changes": [
+          {
+            "sqlFile": {
+              "path": "native/V2__initial.sql",
+              "relativeToChangelogFile": true
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

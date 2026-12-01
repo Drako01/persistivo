@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "kind": "runtime-retention-review",
+  "asOf": "2026-12-01T00:00:00.000Z",
+  "days": 30,
+  "keep": 10
+}

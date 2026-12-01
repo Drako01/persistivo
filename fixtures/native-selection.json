@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "kind": "native-framework-selection",
+  "framework": "flyway",
+  "version": "16.16",
+  "paths": [
+    "native/V10__next.sql",
+    "native/V2__initial.sql"
+  ]
+}

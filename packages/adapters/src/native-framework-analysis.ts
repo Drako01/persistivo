@@ -1,3 +1,4 @@
+import {parseLiquibaseChangelog} from "../../core/src/liquibase-native.js";
 import { parseNativeSelection, compareMigrationVersions, normalizeNativeLedger } from "../../core/src/native-framework.js";
 import { parseFrameworkManifest } from "../../core/src/framework-manifest.js";
 import { compareFrameworkLedger } from "../../core/src/framework-ledger.js";
@@ -7,10 +8,10 @@ import { rootGuard } from "./runtime-journal-store.js";
 import { checkedPath, analyzeFramework } from "./framework-analysis.js";
 import { hash } from "./runtime-preflight.js";
 
-export async function generateNativeManifest(root: string, file: string) {
+export async function generateNativeManifest(root: string, file: string, liquibaseVersion?:string) {
   const {selected, verify} = await rootGuard(root);
   const raw = await readLocalJson(selected, file, 262144);
-  const selection = parseNativeSelection(raw.value);
+  const selection = liquibaseVersion===undefined ? parseNativeSelection(raw.value) : parseLiquibaseChangelog(raw.value,liquibaseVersion);
   let bytes = 0;
   const entries = [];
   for (const e of selection.entries) {
