@@ -13,7 +13,7 @@ export async function runReadOnlySmoke({bin,env,socket}){
  const capture=run("persistivo_metadata_reader",["-v","scope=persistivo_typed","-f",fileURLToPath(new URL("./catalog-capture.sql",import.meta.url))]);
  const imported=importCatalogCapture(JSON.parse(capture));assert.equal(imported.snapshot.tables.length,1);assert.equal(imported.snapshot.tables[0].columns.length,2);assert.equal(imported.snapshot.tables[0].indexes.length,1);assert.equal(imported.executable,false);
  for(const sql of ["SELECT * FROM persistivo_typed.orders","UPDATE persistivo_typed.orders SET amount=999","DELETE FROM persistivo_typed.orders","CREATE TABLE persistivo_typed.forbidden(id int)","CREATE TEMP TABLE forbidden(id int)","SET ROLE persistivo_typed_role"]){
-  assert.throws(()=>reader("SET default_transaction_read_only=off; "+sql),e=>/ERROR:\s+42501:/.test(String(e.stderr)));
+  assert.throws(()=>run("persistivo_metadata_reader",["-c","SET default_transaction_read_only=off","-c",sql]),e=>/ERROR:\s+42501:/.test(String(e.stderr)));
  }
  const unsafe=run("persistivo_metadata_reader",["-v","scope=pg_catalog","-f",fileURLToPath(new URL("./catalog-capture.sql",import.meta.url))]);assert.throws(()=>importCatalogCapture(JSON.parse(unsafe)));
  assert.equal(admin("SELECT count(*),sum(amount) FROM persistivo_typed.orders;"),"4|100");
