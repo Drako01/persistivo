@@ -9,10 +9,7 @@ import {createArguments,fixtureProgram,psqlArguments,startupCommand} from "./pos
 import {independentProgram,validateArchive,verifyArchiveDigest,parseFixtureSnapshot} from "./independent-backup-program.js";
 import type {DockerCommand} from "./docker-local.js";
 import type {Approve,RuntimeGuard} from "./runtime-qualification.js";
-export type RecoverySide="origin"|"destination";
-export type RecoveryCleanup="NOT_REQUIRED"|"UNKNOWN"|"CLEANED";
-export type RecoveryResult="PASS"|"FAIL"|"BLOCKED"|"INCONCLUSIVE";
-export type IndependentCheckpoint={phase:IndependentPhase|"cleanup"|"terminal";at:string;configSha256:string;planSha256:string|null;executionSha256:string|null;originSha256:string|null;destinationSha256:string|null;result:RecoveryResult|null;originCleanup:RecoveryCleanup|null;destinationCleanup:RecoveryCleanup|null};
+import type {RecoverySide,RecoveryCleanup,RecoveryResult,IndependentCheckpoint} from "../../core/src/independent-journal.js";
 type Snapshot=ReturnType<typeof parseFixtureSnapshot>;
 
 export async function qualifyIndependentRecovery(run:DockerCommand,input:RuntimeConfig,configSha256:string,approve:Approve,guard:RuntimeGuard,sink:(c:IndependentCheckpoint)=>Promise<void>,now=()=>Date.now()){
@@ -43,6 +40,7 @@ export async function qualifyIndependentRecovery(run:DockerCommand,input:Runtime
     phase=next;
     try{await sink({phase,at:new Date(now()).toISOString(),configSha256,planSha256:planSha256||null,executionSha256:executionSha256||null,
       originSha256:targets.origin?hash(targets.origin.id):null,destinationSha256:targets.destination?hash(targets.destination.id):null,
+      archiveSha256:archive?.sha256??null,originSnapshotSha256:originSnapshot?.sha256??null,destinationSnapshotSha256:destinationSnapshot?.sha256??null,
       result:terminal?result:null,originCleanup:terminal?cleanup.origin:null,destinationCleanup:terminal?cleanup.destination:null});}
     catch{journalPersisted=false;throw new Error("INDEPENDENT_JOURNAL_FAILED");}
   };
@@ -106,7 +104,7 @@ export async function qualifyIndependentRecovery(run:DockerCommand,input:Runtime
     if(!verifyArchiveDigest(await exec("destination",independentProgram.digest),archive.sha256)){result="FAIL";throw new Error("ARCHIVE_MISMATCH");}checks.push("verify-archive");
     await mark("restore-role");if((await sql("destination",independentProgram.role)).trim()!=="")throw new Error("ROLE_OUTPUT");checks.push("restore-role");
     await mark("restore");if((await exec("destination",independentProgram.restore)).trim()!=="")throw new Error("RESTORE_OUTPUT");checks.push("restore");
-    await mark("destination-snapshot");destinationSnapshot=parseFixtureSnapshot(await sql("destination",independentProgram.snapshot));checks.push("destination-snapshot");
+    await mark("destination-snapshot");const restored=await sql("destination",independentProgram.snapshot);try{destinationSnapshot=parseFixtureSnapshot(restored);}catch{result="FAIL";throw new Error("RESTORED_FIXTURE_MISMATCH");}checks.push("destination-snapshot");
     await mark("compare");if(originSnapshot.sha256!==destinationSnapshot.sha256){result="FAIL";throw new Error("SNAPSHOT_MISMATCH");}checks.push("compare");
     await mark("completed");result="PASS";
   }catch{if(result!=="FAIL")result=checks.length?"INCONCLUSIVE":"BLOCKED";}

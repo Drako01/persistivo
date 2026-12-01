@@ -1,5 +1,6 @@
 import {socketMount} from "../../core/src/runtime-contract.js";
 import {archiveMaxBytes} from "../../core/src/independent-recovery-contract.js";
+import {parseStrictJson} from "../../core/src/strict-json.js";
 import {hash} from "./runtime-preflight.js";
 const archive="/tmp/persistivo-independent.dump";
 const auth=["-h",socketMount,"-U","postgres","-w"] as const;
@@ -24,7 +25,7 @@ export function verifyArchiveDigest(raw:string,expected:string){
 }
 export function parseFixtureSnapshot(raw:string){
   if(Buffer.byteLength(raw)>16384)throw new Error("SNAPSHOT_LIMIT");
-  const d=JSON.parse(raw) as unknown;
+  const d=parseStrictJson(raw);
   if(!d||typeof d!=="object"||Array.isArray(d))throw new Error("INVALID_SNAPSHOT");
   const v=d as Record<string,unknown>;
   const rows=[[1,10,"synthetic"],[2,20,"synthetic"],[3,30,"fixed"],[4,40,"fixed"]];
