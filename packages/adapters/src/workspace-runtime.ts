@@ -35,6 +35,7 @@ export async function executeWorkspaceRuntime(options:WorkspaceRuntimeOptions,ct
   if(timeout<1||ctx.cancelled())throw Error("WORKSPACE_RUNTIME_EXPIRED");
   return (await ctx.run(args,timeout)).trim();
  };
+ if(!await current())throw Error("WORKSPACE_RUNTIME_STALE");
  const child=await options.open({planSha256:options.plan.planSha256,targetSha256:hash(ctx.id),executionSha256:ctx.executionSha256,configSha256:ctx.configSha256});
  for(const sql of workspaceSetup)if(await call(psqlArguments(ctx.id,sql))!=="")throw Error("WORKSPACE_SETUP_MISMATCH");
  const role=async()=>await call(restrictedWorkspaceArgs(ctx.id,workspaceRoleProbe))===workspaceRoleExpected;
@@ -47,7 +48,7 @@ export async function executeWorkspaceRuntime(options:WorkspaceRuntimeOptions,ct
   cancelled:ctx.cancelled,remaining:ctx.remaining,statementTimeoutMs:ctx.config.budgets.statementSeconds*1000
  },child.append);
  let after:ReturnType<typeof observeWorkspaceSnapshot>|null=null;
- try{after=observeWorkspaceSnapshot(await call(restrictedWorkspaceArgs(ctx.id,workspaceSnapshotQuery)),options.plan.model);}catch{}
+ try{if(!await role())throw Error("WORKSPACE_ROLE_BLOCKED");after=observeWorkspaceSnapshot(await call(restrictedWorkspaceArgs(ctx.id,workspaceSnapshotQuery)),options.plan.model);}catch{}
  return {runId:child.runId,planSha256:options.plan.planSha256,before,after,execution:result,
   result:result.result==="PASS"&&after?.matched?"PASS" as const:result.result==="FAIL"||result.result==="PASS"&&after&&!after.matched?"FAIL" as const:"INCONCLUSIVE" as const,
   release:"INCONCLUSIVE" as const};

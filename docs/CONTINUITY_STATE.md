@@ -8,7 +8,7 @@ Updated: 2026-12-01. Package 1/5: PostgreSQL Productive Runtime.
 - Last merged PR: [#26](https://github.com/Drako01/persistivo/pull/26).
 - Observed main: `0bffddbb0b665d6cf4c0fcd95445e38917d14a1a`.
 - Active branch: `feat/postgresql-productive-runtime`.
-- Last observed code checkpoint before this increment: `c9efe174730511714e272f8a582d9c9022a549ad`.
+- Last observed code checkpoint before this increment: `3f9e54119f0b4e917af8656c63c4310d94836f46`.
 - Branch was ahead by 3 commits, behind by 0 before this increment.
 - No open PR identified for this branch in the recent PR lookup; verify live before opening.
 - AutoMerge: owner authorizes it subject to required checks; PR to be opened after this commit. Scheduled automation disabled by owner.
@@ -41,3 +41,5 @@ This increment: interactive Docker workspace execution candidate; exact approval
 Open the cumulative PR, enable AutoMerge subject to required checks, validate this branch, then complete outstanding workspace data/recovery and external connector requirements. Docker local command: pnpm build && node tools/postgres/rehearse-workspace-docker.mjs ROOT CONFIG DRAFT. Keep source metadata-only/read-only. Do not open a documentation-only PR or begin Package 2 until Package 1 is integrated and required gates are satisfied.
 
 Next packages in order: Multi-Engine Architecture (MySQL, MariaDB, SQLite); Complete Product Experience (nine views, actual host, EN/ES-AR/PT-BR); Ecosystem & Enterprise Integration; Production Release Candidate. SQL Server/MongoDB excluded from v1.0; publication requires express owner approval.
+
+Additional increment: artifact allowlist for parent/child binding and redacted evidence, explicit separate USAGE/CREATE privilege probes, pre-binding source/ownership checks, final role revalidation, and bound-journal regression. Tests remain not run until CI/local evidence.

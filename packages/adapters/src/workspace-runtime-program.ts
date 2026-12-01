@@ -20,7 +20,7 @@ export const workspaceRoleProbe=`SELECT current_user,session_user,
  NOT has_database_privilege(current_user,current_database(),'CREATE'),
  NOT has_schema_privilege(current_user,'public','CREATE'),
  NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname NOT IN ('persistivo_workspace') AND has_schema_privilege(current_user,oid,'CREATE')),
- has_schema_privilege(current_user,'persistivo_workspace','USAGE,CREATE'),
+ (has_schema_privilege(current_user,'persistivo_workspace','USAGE') AND has_schema_privilege(current_user,'persistivo_workspace','CREATE')),
  current_setting('search_path')
  FROM pg_roles WHERE rolname=current_user`;
 export const workspaceRoleExpected=[workspaceRole,workspaceRole,"t","t","t","t","t","t","t","pg_catalog"].join("|");
