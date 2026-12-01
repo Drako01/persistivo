@@ -25,7 +25,7 @@ export function render(locale: Locale, state: State, nonce: string): string {
   if (!/^[a-f0-9]{32}$/.test(nonce)) throw new Error("INVALID_NONCE");
   const t = messages(locale);
   const e = escapeHtml;
-  const status = state.kind === "result" ? t.partial : state.kind === "metadata" ? (state.metadata.kind==="plan"?t.planBlocked:["evidence","baseline","capture"].includes(state.metadata.kind)?t.externalEvidence:t.metadata) : t[state.kind];
+  const status = state.kind === "result" ? t.partial : state.kind === "metadata" ? (state.metadata.kind==="journal"?t.journalBlocked:state.metadata.kind==="plan"?t.planBlocked:["evidence","baseline","capture"].includes(state.metadata.kind)?t.externalEvidence:t.metadata) : t[state.kind];
   const disabled = ["blocked", "noFolder", "busy"].includes(state.kind);
   const report = state.kind === "result" ? state.report : undefined;
   const stats = report ? '<dl class="stats">' + [
@@ -54,11 +54,11 @@ export function render(locale: Locale, state: State, nonce: string): string {
     '</tr></thead><tbody>' + findingRows + '</tbody></table></div>' : '<p>' + e(t.noFindings) + '</p>') +
     (findings.length > 200 ? '<p>' + e(t.detailsLimit) + '</p>' : '') + '</section>' : "";
   const button = (action: Action, label: string, id?: string) => '<button ' + (id ? 'id="' + id + '" ' : '') + 'type="button"' + (disabled ? ' disabled' : '') + ' data-action="' + action + '">' + e(label) + '</button>';
-  const actionLabels = {analyze:t.analyze,configured:t.configured,catalog:t.catalog,compare:t.compare,ledger:t.ledger,evidence:t.evidence,baseline:t.baseline,capture:t.capture,plan:t.plan,previewJson:t.previewJson,previewMarkdown:t.previewMarkdown,previewJUnit:t.previewJUnit};
+  const actionLabels = {analyze:t.analyze,configured:t.configured,catalog:t.catalog,compare:t.compare,ledger:t.ledger,evidence:t.evidence,baseline:t.baseline,capture:t.capture,plan:t.plan,journal:t.journal,previewJson:t.previewJson,previewMarkdown:t.previewMarkdown,previewJUnit:t.previewJUnit};
   const operations = operationActions.filter(a=>a!=="analyze").map(a=>button(a,actionLabels[a])).join(" ");
   const previews = report ? '<section><p>' + e(t.previewNotice) + '</p><div class="actions">' + previewActions.map(a=>button(a,actionLabels[a])).join(" ") + '</div></section>' : "";
   const metadataRows = state.kind === "metadata" ? presentMetadata(state.metadata) : [];
-  const metadataSection = metadataRows.length ? '<section><h2>' + e(state.kind==="metadata"&&state.metadata.kind==="plan"?t.planBlocked:["evidence","baseline","capture"].includes(state.kind==="metadata"?state.metadata.kind:"")?t.externalEvidence:t.metadata) + '</h2><dl class="stats">' + metadataRows.map(({label,value})=>'<div><dt>'+e(t[label])+'</dt><dd class="metric">'+e(typeof value==="boolean"?(value?t.yes:t.no):typeof value==="number"?value.toLocaleString(locale):value)+'</dd></div>').join("")+'</dl></section>' : "";
+  const metadataSection = metadataRows.length ? '<section><h2>' + e(state.kind==="metadata"&&state.metadata.kind==="journal"?t.journalBlocked:state.kind==="metadata"&&state.metadata.kind==="plan"?t.planBlocked:["evidence","baseline","capture"].includes(state.kind==="metadata"?state.metadata.kind:"")?t.externalEvidence:t.metadata) + '</h2><dl class="stats">' + metadataRows.map(({label,value})=>'<div><dt>'+e(t[label])+'</dt><dd class="metric">'+e(typeof value==="boolean"?(value?t.yes:t.no):typeof value==="number"?value.toLocaleString(locale):value)+'</dd></div>').join("")+'</dl></section>' : "";
   const config = state.kind === "result" && state.configSha256 ? '<p>'+e(t.configSummary)+': <code>'+e(state.configSha256)+'</code></p>' : "";
   return '<!doctype html><html lang="' + locale + '"><head><meta charset="UTF-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +

@@ -168,3 +168,9 @@ No inflar PRs ni dividir funcionalidades artificialmente. Implementación acumul
 
 - PR #12 head `340e952433e9d8e735d3156ff8183b21d3508418`, merged main `17b0accac35334e1534ed018c6d4e5e7bb6dad00`, [PR Quality 46733973552](https://github.com/Drako01/persistivo/actions/runs/46733973552) and [main Quality 46734145010](https://github.com/Drako01/persistivo/actions/runs/46734145010): frozen install, typecheck and tests PASS on Ubuntu/Windows/macOS.
 - RF-16/18/19/24/39/43 partial foundation: offline draft schema, fixed resource/isolation bounds, deterministic synthetic rows and expected aggregates, exact input/fixture/plan SHA-256, static blockers, offline declared target identity check, redacted CLI and central three-locale plan summary. No M3 execution gate advanced: source/runtime/real host qualification still pending; imported claims cannot authorize operations. Candidate NOT RUN; no RF closed.
+
+
+### Verified PR #13 and journal recovery candidate
+
+- PR #13 head `026f304afb8adaf56c2fcdc76700eaaf18bdddf0`, merged main `bfbe48f0d4ad89f16ff693e029a5f0672ccfeaca`, [PR Quality 46736128898](https://github.com/Drako01/persistivo/actions/runs/46736128898) PASS; [main Quality 46736317287](https://github.com/Drako01/persistivo/actions/runs/46736317287) all three platform jobs PASS.
+- RF-20/22/23/35/37/39/43 partial: strict imported run journal event/state validation, interrupted/provisioning/statement/cancel/cleanup diagnostics, redacted review, explicit immutable archive, CLI and central three-locale inspection, transition and archive tests. No real runner, cancellation, cleanup, persistent runtime journal, retention or ownership attestation; external claims remain BLOCKED. Candidate NOT RUN; no RF closed.

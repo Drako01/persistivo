@@ -115,7 +115,18 @@ const catalogs = {
     "fixtureDigest": "Synthetic fixture digest",
     "planBlockers": "Execution blockers",
     "fixtureRows": "Synthetic order rows",
-    "runSeconds": "Run budget (seconds)"
+    "runSeconds": "Run budget (seconds)",
+    "journal": "Inspect rehearsal journal",
+    "journalFile": "Run journal JSON filename",
+    "journalBlocked": "External journal unverified — execution and cleanup blocked.",
+    "journalEvents": "Journal events",
+    "completedStatements": "Declared completed statements",
+    "failedStatements": "Declared failed statements",
+    "interruptedRun": "Interrupted operation",
+    "residualResource": "Declared residual resource",
+    "resourceUncertain": "Resource identity unknown",
+    "cleanupClaimed": "Cleanup claimed, unverified",
+    "cancelRequested": "Cancellation requested"
   },
   "es-AR": {
     "title": "Centro de control",
@@ -233,7 +244,18 @@ const catalogs = {
     "fixtureDigest": "Digest de fixture sintética",
     "planBlockers": "Bloqueos de ejecución",
     "fixtureRows": "Filas de pedidos sintéticos",
-    "runSeconds": "Presupuesto de ejecución (segundos)"
+    "runSeconds": "Presupuesto de ejecución (segundos)",
+    "journal": "Inspeccionar journal de ensayo",
+    "journalFile": "Nombre del JSON del journal",
+    "journalBlocked": "Journal externo sin verificar: ejecución y limpieza bloqueadas.",
+    "journalEvents": "Eventos del journal",
+    "completedStatements": "Sentencias declaradas completadas",
+    "failedStatements": "Sentencias declaradas fallidas",
+    "interruptedRun": "Operación interrumpida",
+    "residualResource": "Recurso residual declarado",
+    "resourceUncertain": "Identidad del recurso desconocida",
+    "cleanupClaimed": "Limpieza declarada sin verificar",
+    "cancelRequested": "Cancelación solicitada"
   },
   "pt-BR": {
     "title": "Central de controle",
@@ -351,7 +373,18 @@ const catalogs = {
     "fixtureDigest": "Digest da fixture sintética",
     "planBlockers": "Bloqueios de execução",
     "fixtureRows": "Linhas de pedidos sintéticos",
-    "runSeconds": "Orçamento de execução (segundos)"
+    "runSeconds": "Orçamento de execução (segundos)",
+    "journal": "Inspecionar journal de ensaio",
+    "journalFile": "Nome do JSON do journal",
+    "journalBlocked": "Journal externo não verificado: execução e limpeza bloqueadas.",
+    "journalEvents": "Eventos do journal",
+    "completedStatements": "Instruções declaradas concluídas",
+    "failedStatements": "Instruções declaradas com falha",
+    "interruptedRun": "Operação interrompida",
+    "residualResource": "Recurso residual declarado",
+    "resourceUncertain": "Identidade do recurso desconhecida",
+    "cleanupClaimed": "Limpeza declarada não verificada",
+    "cancelRequested": "Cancelamento solicitado"
   }
 } as const;
 
