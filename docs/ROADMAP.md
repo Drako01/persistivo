@@ -142,3 +142,9 @@ No inflar PRs ni dividir funcionalidades artificialmente. Implementación acumul
 
 - 2026-12-01 UTC, PR head `c163cbb3c3b1311d0106d428ef22ccdb4ef5bf17`, tested merge `42d26c4cb840ad2b5ba376e8a701b0726497250e`, [Quality 46729385973](https://github.com/Drako01/persistivo/actions/runs/46729385973): frozen install PASS on all three platforms; typecheck FAIL on all three; tests skipped. Linux/Windows logs confirm TS2739 at host.ts:56:64: VS Code showInputBox returns Thenable rather than native Promise.
 - Correction: accept PromiseLike at prompt boundary, preserve strict typing and awaited cancellation checks, add thenable regression and use thenable in mock host. New candidate NOT RUN until matrix completes; no gate bypass or RF closure.
+
+
+### Verified PR #9 and PostgreSQL offline intelligence candidate
+
+- PR #9 corrected head `9ad7cd1090206522dc074f55693e666d2ba58afd`, squash main `99d4b0e8d6af1f0afc385ba1a667ab172846fad6`, [main Quality 46729992520](https://github.com/Drako01/persistivo/actions/runs/46729992520): frozen install, typecheck and tests PASS on Ubuntu, Windows and macOS; cumulative main validated. No real host/DB E2E implied.
+- RF-04/05/07–12/15/37 partial: additional bounded PostgreSQL grammar (literal defaults, scalar updates, null filters, renames, FK actions, ordered indexes, temporal/array types), versioned static findings, optional declared catalog metadata and conservative difference certainty, strict JSON structure and duplicate-key rejection across imports, final statement budget correction and regression tests. Candidate CI NOT RUN at authoring; no RF closed. No source connection, execution, publication or new dependencies.

@@ -1,7 +1,7 @@
 import type { StatementKind, GrammarReport } from "./postgres-grammar.js";
 import type { Span } from "./lexical.js";
 
-export const RULE_VERSION = "1.0.0";
+export const RULE_VERSION = "1.1.0";
 export type Severity = "critical" | "high" | "medium" | "low" | "info";
 export type Rule = { id: string; severity: Severity; rationale: string; waivable: boolean };
 const rule = (id: string, severity: Severity, rationale: string, waivable = true): Rule => ({ id, severity, rationale, waivable });
@@ -22,6 +22,13 @@ export const rules: Readonly<Partial<Record<StatementKind, readonly Rule[]>>> = 
   "drop-index-concurrently": [rule("DDL-005", "medium", "CONCURRENT_INDEX_RUNTIME_UNKNOWN")],
   "update-unfiltered": [rule("DML-001", "high", "UNFILTERED_UPDATE"), rule("DML-002", "medium", "BACKFILL_COMPLETENESS_UNKNOWN")],
   "delete-unfiltered": [rule("DML-001", "critical", "UNFILTERED_DELETE", false)],
+  "set-default": [rule("DDL-003", "medium", "DEFAULT_CONTRACT_CHANGED")],
+  "drop-default": [rule("DDL-003", "medium", "DEFAULT_CONTRACT_REMOVED")],
+  "rename-table": [rule("DDL-001", "high", "TABLE_CONSUMER_COMPATIBILITY_UNKNOWN")],
+  "rename-column": [rule("DDL-001", "high", "COLUMN_CONSUMER_COMPATIBILITY_UNKNOWN")],
+  "rename-constraint": [rule("DDL-004", "medium", "CONSTRAINT_CONSUMER_COMPATIBILITY_UNKNOWN")],
+  "update-null-filtered": [rule("DML-002", "medium", "BACKFILL_COMPLETENESS_UNKNOWN"), rule("DML-001", "medium", "FILTER_SELECTIVITY_UNKNOWN")],
+  "delete-null-filtered": [rule("DML-001", "high", "FILTERED_DELETE_IMPACT_UNKNOWN", false)],
   "unsupported": [rule("SQL-UNKNOWN", "high", "GRAMMAR_INCOMPLETE", false)],
 };
 export type Finding = Rule & { ruleVersion: string; sourceHash: string; span: Span; line: number; column: number; evidence: "STATIC_RISK" };

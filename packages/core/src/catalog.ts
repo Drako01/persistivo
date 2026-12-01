@@ -1,6 +1,7 @@
-export type Column = { name: string; ordinal: number; type: string; nullable: boolean; defaultPresent: boolean };
-export type Constraint = { name: string; kind: "primary" | "unique" | "foreign" | "check"; columns: string[]; validated: boolean; references?: { namespace: string; table: string; columns: string[] } };
-export type Index = { name: string; columns: string[]; unique: boolean; valid: boolean };
+export type Column = { name: string; ordinal: number; type: string; nullable: boolean; defaultPresent: boolean; collation?: { namespace: string; name: string }; identity?: "always" | "by-default" | "none"; generated?: boolean };
+export type Constraint = { name: string; kind: "primary" | "unique" | "foreign" | "check"; columns: string[]; validated: boolean; references?: { namespace: string; table: string; columns: string[]; onDelete?: ReferentialAction; onUpdate?: ReferentialAction; match?: "simple" | "full" } };
+export type ReferentialAction = "no-action" | "restrict" | "cascade" | "set-null" | "set-default";
+export type Index = { name: string; columns: string[]; unique: boolean; valid: boolean; method?: "btree" | "hash" | "gist" | "spgist" | "gin" | "brin"; order?: ("asc" | "desc" | "not-applicable")[] };
 export type Table = { namespace: string; name: string; columns: Column[]; constraints: Constraint[]; indexes: Index[] };
 export type Snapshot = { schemaVersion: 1; engine: { family: "postgresql"; version: string }; scope: string[]; provenance: "declared-metadata"; completeness: "partial"; omissions: string[]; tables: Table[] };
 
@@ -33,12 +34,23 @@ function unique<T>(items: T[], key: (item: T) => string): T[] {
   if (new Set(keys).size !== keys.length) throw new Error("DUPLICATE_OBJECT");
   return items;
 }
+function enumeration<T extends string>(value: unknown, allowed: readonly T[]): T {
+  if (typeof value !== "string" || !allowed.includes(value as T)) throw new Error("INVALID_ENUM");
+  return value as T;
+}
 function column(value: unknown): Column {
-  const row = record(value, ["name", "ordinal", "type", "nullable", "defaultPresent"]);
+  const row = record(value, ["name", "ordinal", "type", "nullable", "defaultPresent"], ["collation", "identity", "generated"]);
   if (typeof row.ordinal !== "number" || !Number.isInteger(row.ordinal) || row.ordinal < 1 || row.ordinal > 1600) throw new Error("INVALID_ORDINAL");
   // Only allow an explicit safe type descriptor, not a raw expression or SQL fragment.
   if (typeof row.type !== "string" || !/^[a-zA-Z_][a-zA-Z0-9_. ]{0,79}(?:\([0-9]{1,7}(?:, ?[0-9]{1,7})?\))?(?:\[\])?$/.test(row.type)) throw new Error("INVALID_TYPE");
-  return { name: identifier(row.name), ordinal: row.ordinal, type: row.type, nullable: bool(row.nullable), defaultPresent: bool(row.defaultPresent) };
+  const result: Column = { name: identifier(row.name), ordinal: row.ordinal, type: row.type, nullable: bool(row.nullable), defaultPresent: bool(row.defaultPresent) };
+  if (Object.hasOwn(row, "collation")) {
+    const c = record(row.collation, ["namespace", "name"]);
+    result.collation = {namespace: identifier(c.namespace), name: identifier(c.name)};
+  }
+  if (Object.hasOwn(row, "identity")) result.identity = enumeration(row.identity, ["always", "by-default", "none"]);
+  if (Object.hasOwn(row, "generated")) result.generated = bool(row.generated);
+  return result;
 }
 function constraint(value: unknown): Constraint {
   const row = record(value, ["name","kind","columns","validated"], ["references"]);
@@ -48,18 +60,28 @@ function constraint(value: unknown): Constraint {
   if (kind !== "check" && columns.length === 0) throw new Error("EMPTY_CONSTRAINT");
   const result: Constraint = { name: identifier(row.name), kind, columns, validated: bool(row.validated) };
   if (kind === "foreign") {
-    const ref = record(row.references, ["namespace","table","columns"]);
+    const ref = record(row.references, ["namespace","table","columns"], ["onDelete","onUpdate","match"]);
     const targetColumns = names(ref.columns);
     if (targetColumns.length !== columns.length) throw new Error("REFERENCE_ARITY");
     result.references = { namespace: identifier(ref.namespace), table: identifier(ref.table), columns: targetColumns };
+    const actions: readonly ReferentialAction[] = ["no-action","restrict","cascade","set-null","set-default"];
+    if (Object.hasOwn(ref, "onDelete")) result.references.onDelete = enumeration(ref.onDelete, actions);
+    if (Object.hasOwn(ref, "onUpdate")) result.references.onUpdate = enumeration(ref.onUpdate, actions);
+    if (Object.hasOwn(ref, "match")) result.references.match = enumeration(ref.match, ["simple","full"]);
   } else if (Object.hasOwn(row, "references")) throw new Error("UNEXPECTED_REFERENCE");
   return result;
 }
 function index(value: unknown): Index {
-  const row = record(value, ["name","columns","unique","valid"]);
+  const row = record(value, ["name","columns","unique","valid"], ["method","order"]);
   const columns = names(row.columns);
   if (!columns.length) throw new Error("EMPTY_INDEX");
-  return { name: identifier(row.name), columns, unique: bool(row.unique), valid: bool(row.valid) };
+  const result: Index = { name: identifier(row.name), columns, unique: bool(row.unique), valid: bool(row.valid) };
+  if (Object.hasOwn(row, "method")) result.method = enumeration(row.method, ["btree","hash","gist","spgist","gin","brin"]);
+  if (Object.hasOwn(row, "order")) {
+    result.order = list(row.order, 256).map(v => enumeration(v, ["asc","desc","not-applicable"] as const));
+    if (result.order.length !== columns.length) throw new Error("INDEX_ORDER_ARITY");
+  }
+  return result;
 }
 function table(value: unknown): Table {
   const row = record(value, ["namespace","name","columns","constraints","indexes"]);
@@ -89,7 +111,7 @@ export function normalizeCatalog(input: unknown): Snapshot {
     scope,
     provenance: "declared-metadata",
     completeness: "partial",
-    omissions: ["DEFAULT_EXPRESSIONS","CHECK_EXPRESSIONS","REFERENTIAL_ACTIONS","INDEX_EXPRESSIONS","INDEX_ORDER","OTHER_OBJECT_KINDS","LIVE_CATALOG_UNVERIFIED"],
+    omissions: ["DEFAULT_EXPRESSIONS","CHECK_EXPRESSIONS","OPTIONAL_METADATA_MAY_BE_ABSENT","INDEX_EXPRESSIONS","INDEX_NULL_ORDER","OTHER_OBJECT_KINDS","LIVE_CATALOG_UNVERIFIED"],
     tables,
   };
 }

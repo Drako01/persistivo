@@ -1,7 +1,7 @@
 import { declaredPostgres } from "./migrations.js";
 export type ProjectConfig = {schemaVersion:1; engine:"postgresql"; version:string; directory:string; mode:"offline"};
 export function parseProjectConfig(input: unknown): ProjectConfig {
-  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("INVALID_CONFIG");
+  if (!input || typeof input !== "object" || Array.isArray(input) || ![Object.prototype, null].includes(Object.getPrototypeOf(input))) throw new Error("INVALID_CONFIG");
   const row=input as Record<string,unknown>;
   const keys=["schemaVersion","engine","version","directory","mode"];
   if(Object.keys(row).length!==keys.length||keys.some(k=>!Object.hasOwn(row,k)))throw new Error("INVALID_CONFIG_FIELDS");
