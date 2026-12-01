@@ -51,3 +51,6 @@ See [CENTRAL_OFFLINE_WORKFLOWS](CENTRAL_OFFLINE_WORKFLOWS.md). Actions remain in
 An explicit local real Extension Host smoke harness is available after build: `node tools/vscode/run-host-smoke.mjs ABSOLUTE_CODE_EXECUTABLE`. It uses a separate temporary VS Code profile and tests activation, command, central editor tab, singleton and close/reopen through public APIs. NOT RUN here; Activity Bar click, trust dialogs, keyboard, theme, visual benchmark and packaging remain separately pending. No VS Code download or publication.
 
 The central workbench groups actions under migrations/ordering, schema/drift, rehearsal/recovery and evidence/history. The primary Analyze button stays separate. Three locales, same allowlisted bridge; real host and visual benchmark remain NOT RUN.
+
+
+See [PRODUCT_QUALIFICATION](PRODUCT_QUALIFICATION.md) for the per-statement private-cluster candidate, native review, redacted evidence removal, combined interactive Docker qualification and exact installed VSIX/Extension Host checks. Candidate execution remains subject to the documented gates; no publication or production authority.

@@ -15,3 +15,6 @@ Independencia por defecto, adapters opt-in y versiones verificadas. No afirmar i
 | [Vestigivo](https://github.com/Drako01/vestigivo) | RCA; transferir evidencia de incidente redactada, sin causalidad automática. |
 
 Envelope versionado: producer/version, artifact kind, digest, scope, createdAt, limitations, findings/assertions redacted. Imported = external/unverified, validación de schema no prueba veracidad. Primero archivos explícitos, luego API opcional si hay necesidad. Sin IPC o instalación obligatoria; no compartir secretos, raw rows, dumps ni conexión a DB de otro producto.
+
+
+See [PRODUCT_QUALIFICATION](PRODUCT_QUALIFICATION.md) for the per-statement private-cluster candidate, native review, redacted evidence removal, combined interactive Docker qualification and exact installed VSIX/Extension Host checks. Candidate execution remains subject to the documented gates; no publication or production authority.

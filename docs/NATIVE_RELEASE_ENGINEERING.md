@@ -27,3 +27,6 @@ pnpm persistivo retention fixtures retention.json
 ## Remaining gates
 
 Native scripts, general Liquibase changelogs, Goose up/down directives, TypeORM/Alembic native execution, real consumer compatibility, per-statement runtime observation inside multi-statement transaction groups, true retention deletion, actual Docker/Extension Host qualification, additional database engines, signed provenance and release acceptance remain pending. No source writes, arbitrary SQL, other-repository writes, publication or scheduled continuation.
+
+
+See [PRODUCT_QUALIFICATION](PRODUCT_QUALIFICATION.md) for the per-statement private-cluster candidate, native review, redacted evidence removal, combined interactive Docker qualification and exact installed VSIX/Extension Host checks. Candidate execution remains subject to the documented gates; no publication or production authority.

@@ -61,3 +61,6 @@ Framework manifests accept only bounded relative SQL paths and exact hashes. Eac
 
 
 Native manifest generation requires explicit bounded relative paths or strict local Liquibase JSON sqlFile entries, reuses checked reads, and returns a local draft without writing. Native ledgers are metadata projections, not live observations. Indexed project roots cannot overlap; retention flags review only and protects incomplete/residual evidence. Candidate packaging uses an explicit trusted operator tool and never publishes.
+
+
+See [PRODUCT_QUALIFICATION](PRODUCT_QUALIFICATION.md) for the per-statement private-cluster candidate, native review, redacted evidence removal, combined interactive Docker qualification and exact installed VSIX/Extension Host checks. Candidate execution remains subject to the documented gates; no publication or production authority.
