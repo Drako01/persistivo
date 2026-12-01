@@ -1,6 +1,7 @@
 import type {buildWorkspacePlan} from "./workspace-plan.js";
 import type {BoundedPsqlSession} from "./fixed-psql-session.js";
 import type {WorkspaceEvent} from "../../core/src/workspace-journal.js";
+import {workspaceLimits} from "../../core/src/workspace-sql.js";
 import {hash} from "./runtime-preflight.js";
 type Plan=Awaited<ReturnType<typeof buildWorkspacePlan>>;
 export type WorkspaceTransport={open:(allowed:readonly string[])=>Promise<BoundedPsqlSession>;current:()=>Promise<boolean>;cancelled:()=>boolean;remaining:()=>number;statementTimeoutMs:number};
@@ -12,7 +13,7 @@ export async function runWorkspaceStatements(plan:Plan,transport:WorkspaceTransp
  const emit=async(e:WorkspaceEvent)=>{try{await sink(e);}catch{persisted=false;throw Error("WORKSPACE_JOURNAL_WRITE_FAILED");}};
  const current=async()=>!transport.cancelled()&&transport.remaining()>0&&await transport.current();
  try{
-  if(hash(JSON.stringify(plan.manifest))!==plan.planSha256||steps.length!==plan.manifest.steps.length||steps.some((s,i)=>s.ordinal!==i+1||hash(s.sql)!==s.compiledSha256))throw Error("WORKSPACE_PLAN_MISMATCH");
+  if(!steps.length||steps.length>workspaceLimits.statements||!Number.isSafeInteger(transport.statementTimeoutMs)||transport.statementTimeoutMs<1||transport.statementTimeoutMs>60000||hash(JSON.stringify(plan.manifest))!==plan.planSha256||steps.length!==plan.manifest.steps.length||steps.some((s,i)=>s.ordinal!==i+1||hash(s.sql)!==s.compiledSha256))throw Error("WORKSPACE_PLAN_MISMATCH");
   for(const [i,s] of steps.entries()){
    const {sql,...binding}=s;
    if(JSON.stringify(binding)!==JSON.stringify(plan.manifest.steps[i]))throw Error("WORKSPACE_PLAN_MISMATCH");

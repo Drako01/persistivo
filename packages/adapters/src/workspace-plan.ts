@@ -8,7 +8,7 @@ import {parseWorkspaceStatement,compileWorkspaceOperation,validateWorkspaceSeque
 import {inspectPostgres} from "../../core/src/lexical.js";
 export async function buildWorkspacePlan(root:string,projectFile:string){
  const {selected,verify}=await rootGuard(root),{project,report}=await analyzeProject(selected,projectFile);
- if(report.duplicates.length||report.gaps.length||!report.migrations.length)throw Error("WORKSPACE_ORDER_BLOCKED");
+ if(report.duplicates.length||report.gaps.length||!report.migrations.length||report.migrations.length>workspaceLimits.files)throw Error("WORKSPACE_ORDER_BLOCKED");
  const operations:WorkspaceOperation[]=[],steps:{ordinal:number;sourceOrdinal:number;sourceSha256:string;statementSha256:string;compiledSha256:string;sql:string}[]=[];
  const sources=report.migrations.map(m=>({ordinal:m.ordinal,sha256:m.sha256,bytes:m.bytes}));
  for(const m of report.migrations){

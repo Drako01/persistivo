@@ -5,6 +5,7 @@ import {join} from "node:path";
 import {buildWorkspacePlan} from "../../dist/packages/adapters/src/workspace-plan.js";
 import {createWorkspaceJournal,readWorkspaceJournal} from "../../dist/packages/adapters/src/workspace-journal-store.js";
 import {runWorkspaceStatements} from "../../dist/packages/adapters/src/workspace-runner.js";
+import {workspaceSetup,workspaceRoleProbe,workspaceRoleExpected,workspaceSnapshotQuery,observeWorkspaceSnapshot,emptyWorkspaceModel} from "../../dist/packages/adapters/src/workspace-runtime-program.js";
 import {fixedPsqlSession} from "../../dist/packages/adapters/src/fixed-psql-session.js";
 export async function runWorkspaceSmoke({bin,env,socket,root}){
  const base=["-h",socket,"-p","55432","-d","postgres","-w","-X","-q","-A","-t","-v","ON_ERROR_STOP=1","-v","VERBOSITY=verbose"];
@@ -16,10 +17,14 @@ export async function runWorkspaceSmoke({bin,env,socket,root}){
  const p=await buildWorkspacePlan(project,"persistivo.json"),j=await createWorkspaceJournal(project,p.planSha256,p.steps);
  // Only the harness owns this private cluster. The runner logs in directly as
  // a restricted role, never via SET ROLE on a superuser session.
- admin("CREATE ROLE persistivo_workspace LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS; CREATE SCHEMA persistivo_workspace AUTHORIZATION persistivo_workspace; REVOKE CREATE ON SCHEMA public FROM PUBLIC; REVOKE TEMP ON DATABASE postgres FROM PUBLIC;");
+ for(const sql of workspaceSetup)admin(sql);
+ const restricted=sql=>execFileSync(bin+"/psql",[...base,"-U","persistivo_workspace","-c",sql],{env,encoding:"utf8",timeout:20000,maxBuffer:262144,stdio:["ignore","pipe","pipe"]}).trim();
+ assert.equal(restricted(workspaceRoleProbe),workspaceRoleExpected);
+ assert.equal(observeWorkspaceSnapshot(restricted(workspaceSnapshotQuery),emptyWorkspaceModel).matched,true);
  const r=await runWorkspaceStatements(p,{open:async allowed=>fixedPsqlSession(spawn(bin+"/psql",[...base,"-U","persistivo_workspace"],{env,shell:false,stdio:["pipe","pipe","pipe"]}),allowed),current:async()=>p.planSha256===(await buildWorkspacePlan(project,"persistivo.json")).planSha256,cancelled:()=>false,remaining:()=>20000,statementTimeoutMs:10000},j.append);
  assert.equal(r.result,"PASS",JSON.stringify(r));assert.equal(r.completed,7);assert.equal(r.sessionClosed,true);
  const review=await readWorkspaceJournal(project,j.runId,p.planSha256,p.steps);assert.equal(review.claimedResult,"PASS");assert.equal(review.entries,14);
+ assert.equal(observeWorkspaceSnapshot(restricted(workspaceSnapshotQuery),p.model).matched,true);
  assert.equal(admin("SELECT string_agg(column_name||':'||is_nullable,',' ORDER BY column_name) FROM information_schema.columns WHERE table_schema='persistivo_workspace' AND table_name='orders';"),"id:NO,ref:NO");
  assert.equal(admin("SELECT count(*) FROM pg_indexes WHERE schemaname='persistivo_workspace' AND indexname='ref_idx';"),"0");
  for(const sql of ["CREATE ROLE persistivo_forbidden","CREATE TABLE public.persistivo_forbidden (id integer)","CREATE TEMP TABLE persistivo_forbidden (id integer)","SET ROLE postgres"]){

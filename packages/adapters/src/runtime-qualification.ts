@@ -1,3 +1,4 @@
+import {executeWorkspaceRuntime,workspaceReviewProgram,type WorkspaceRuntimeOptions} from "./workspace-runtime.js";
 import {qualifyStatements} from "./statement-qualification.js";
 import {statementProgram} from "./statement-program.js";
 import type {StatementEvent} from "../../core/src/statement-journal.js";
@@ -22,8 +23,9 @@ type Outcome="NOT_RUN"|"PASS"|"FAIL"|"BLOCKED"|"INCONCLUSIVE";
 export type RuntimeGuard={current:()=>Promise<boolean>;cancelled:()=>boolean};
 
 export type StatementRuntimeOptions={parentRunId:string;open:(binding:StatementBinding)=>Promise<{runId:string;append:(e:StatementEvent)=>Promise<void>}>;session:DockerStatementOpen};
-export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,configSha256:string,approve:Approve,guard:RuntimeGuard,now=()=>Date.now(),sink?:(checkpoint:RuntimeCheckpoint)=>Promise<void>,typed?:{parentRunId:string;open:(binding:TypedJournalBinding)=>Promise<{runId:string;append:(c:TypedCheckpoint)=>Promise<void>}>},statement?:StatementRuntimeOptions){
-  sha256(configSha256);if(typed&&statement)throw Error("FIXTURE_MODE_CONFLICT");
+export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,configSha256:string,approve:Approve,guard:RuntimeGuard,now=()=>Date.now(),sink?:(checkpoint:RuntimeCheckpoint)=>Promise<void>,typed?:{parentRunId:string;open:(binding:TypedJournalBinding)=>Promise<{runId:string;append:(c:TypedCheckpoint)=>Promise<void>}>},statement?:StatementRuntimeOptions,workspace?:WorkspaceRuntimeOptions){
+  sha256(configSha256);if(Number(!!typed)+Number(!!statement)+Number(!!workspace)>1)throw Error("FIXTURE_MODE_CONFLICT");
+  const workspaceReview=workspace?workspaceReviewProgram(workspace.plan,config):null;
   const statementPlan=statement?statementProgram():null;
   const statementReview=statementPlan?{planSha256:statementPlan.planSha256,steps:statementPlan.steps.map(s=>({spec:s.spec,sql:s.sql}))}:null;
   const start=now(),deadline=start+config.budgets.runSeconds*1000;
@@ -33,6 +35,7 @@ export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,conf
   let result:Outcome="BLOCKED",planSha256="",executionSha256="",phase="preflight";
   let journalPersisted=!!sink;
   let typedRunId:string|null=null,typedResult:Awaited<ReturnType<typeof qualifyTypedFixture>>|null=null;
+  let workspaceResult:Awaited<ReturnType<typeof executeWorkspaceRuntime>>|null=null;
   let statementRunId:string|null=null,statementResult:Awaited<ReturnType<typeof qualifyStatements>>|null=null;
   const persist=async(next:RuntimePhase,terminal=false)=>{
     if(!sink)return;
@@ -62,7 +65,7 @@ export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,conf
     const image=await imageObservation(call,config);if(!image.ready)throw new Error("IMAGE_UNQUALIFIED");
     const nonce=hash(randomBytes(32)),args=createArguments(config,image.id,nonce);
     const plan={policyVersion:runtimePolicyVersion,daemonSha256:hash(daemonId),configSha256,expiresAt:deadline,imageId:image.id,create:args,
-      program:fixtureProgram,backupProgram,...(typed?{typedProgram:typedReviewProgram()}:{}),...(statementReview?{statementProgram:statementReview}:{}),cleanup:"inspect ownership then remove exact ID; no volume removal"};
+      program:fixtureProgram,backupProgram,...(typed?{typedProgram:typedReviewProgram()}:{}),...(statementReview?{statementProgram:statementReview}:{}),...(workspaceReview?{workspaceProgram:workspaceReview}:{}),cleanup:"inspect ownership then remove exact ID; no volume removal"};
     await mark("provision-approval");
     if(!await review("provision",plan))throw new Error("APPROVAL_DENIED");
     await assertConfig();await assertDaemon(call);const again=await imageObservation(call,config);
@@ -71,7 +74,7 @@ export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,conf
     const id=exactContainerId((await call(args,30000)).trim());target={id,imageId:image.id,nonce};
     await mark("inspect-created");await verify(false);
     await mark("execution-approval");
-    if(!await review("execute",{planSha256,targetId:id,targetSha256:hash(id),expiresAt:deadline,command:startupCommand(config),program:fixtureProgram,backupProgram,...(typed?{typedProgram:typedReviewProgram()}: {}),...(statementReview?{statementProgram:statementReview}:{})}))throw new Error("APPROVAL_DENIED");
+    if(!await review("execute",{planSha256,targetId:id,targetSha256:hash(id),expiresAt:deadline,command:startupCommand(config),program:fixtureProgram,backupProgram,...(typed?{typedProgram:typedReviewProgram()}: {}),...(statementReview?{statementProgram:statementReview}:{}),...(workspaceReview?{workspaceProgram:workspaceReview}:{})}))throw new Error("APPROVAL_DENIED");
     await verify(false);
     await mark("start");await call(["container","start",id],30000);
     await mark("readiness");
@@ -138,6 +141,11 @@ export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,conf
       },child.append);
       if(statementResult.result!=="PASS"||!statementResult.journalPersisted||!statementResult.sessionClosed)throw Error("STATEMENT_QUALIFICATION_INCONCLUSIVE");
     }
+    if(workspace){
+      if(!sink||!journalPersisted)throw Error("PARENT_JOURNAL_REQUIRED");
+      workspaceResult=await executeWorkspaceRuntime(workspace,{id,executionSha256,configSha256,config,run:call,verify:()=>verify(true),remaining,cancelled:guard.cancelled});
+      if(workspaceResult.result!=="PASS"){if(workspaceResult.result==="FAIL")result="FAIL";throw Error("WORKSPACE_QUALIFICATION_INCONCLUSIVE");}
+    }
     result="PASS";await mark("completed");
   }catch{
     if(result!=="FAIL")result=checks.length?"INCONCLUSIVE":"BLOCKED";
@@ -163,5 +171,5 @@ export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,conf
   try{await persist("terminal",true);}catch{if(result==="PASS")result="BLOCKED";}
   return {kind:"postgres-runtime-qualification" as const,policyVersion:runtimePolicyVersion,configSha256,planSha256,executionSha256,
     phase,checks,journal,journalPersisted,result,cleanup,typedRunId,typedResult,statementRunId,statementResult,backupScope:"same-owned-container-distinct-database" as const,attempted,cancelled:guard.cancelled(),elapsedMs:Math.max(0,now()-start),
-    verdict:"INCONCLUSIVE" as const,release:"INCONCLUSIVE" as const,userMigrationsExecuted:false as const};
+    verdict:"INCONCLUSIVE" as const,release:"INCONCLUSIVE" as const,userMigrationsExecuted:workspaceResult!==null&&workspaceResult.execution.attempted>0,...(workspace?{workspaceResult}:{})};
 }

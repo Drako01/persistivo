@@ -102,7 +102,7 @@ export function compileWorkspaceOperation(op:WorkspaceOperation):string{
 }
 export function validateWorkspaceSequence(operations:readonly WorkspaceOperation[]){
  if(!operations.length||operations.length>workspaceLimits.statements)fail();
- const tables=new Map<string,Map<string,Column>>(),indexes=new Map<string,{table:string;columns:string[]}>();
+ const tables=new Map<string,Map<string,Column>>(),indexes=new Map<string,{table:string;columns:string[];unique:boolean}>();
  const blocked=()=>{throw Error("WORKSPACE_PRECONDITION_BLOCKED");};
  for(const op of operations){
   if(op.kind==="create-table"){
@@ -114,7 +114,7 @@ export function validateWorkspaceSequence(operations:readonly WorkspaceOperation
   const table=tables.get(op.table);if(!table)return blocked();
   if(op.kind==="create-index"){
    if(tables.has(op.name)||indexes.has(op.name)||op.columns.some(c=>!table.has(c)))blocked();
-   indexes.set(op.name,{table:op.table,columns:[...op.columns]});continue;
+   indexes.set(op.name,{table:op.table,columns:[...op.columns],unique:op.unique});continue;
   }
   if(op.kind==="add-column"){
    if(table.has(op.column.name)||table.size>=workspaceLimits.columns||op.column.primary&&[...table.values()].some(c=>c.primary))blocked();
