@@ -12,7 +12,7 @@ import {limits} from "../../core/src/migrations.js";
 import {readBounded,readLocalJson} from "./local-file.js";
 import {rootGuard} from "./runtime-journal-store.js";
 import {hash} from "./runtime-preflight.js";
-async function checkedPath(root:string,path:string){
+export async function checkedPath(root:string,path:string){
  const parts=sqlPath(path).split("/");let current=root;
  for(const [i,p] of parts.entries()){
   current=join(current,p);const s=await lstat(current);
