@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "kind": "disposable-run-journal",
+  "runId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "planSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "statementCount": 2,
+  "events": [
+    {
+      "seq": 1,
+      "at": "2026-01-01T00:00:00.000Z",
+      "kind": "created",
+      "targetSha256": null,
+      "statement": null
+    },
+    {
+      "seq": 2,
+      "at": "2026-01-01T00:00:01.000Z",
+      "kind": "provision-started",
+      "targetSha256": null,
+      "statement": null
+    },
+    {
+      "seq": 3,
+      "at": "2026-01-01T00:00:02.000Z",
+      "kind": "target-recorded",
+      "targetSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "statement": null
+    },
+    {
+      "seq": 4,
+      "at": "2026-01-01T00:00:03.000Z",
+      "kind": "fixture-started",
+      "targetSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "statement": null
+    },
+    {
+      "seq": 5,
+      "at": "2026-01-01T00:00:04.000Z",
+      "kind": "fixture-ready",
+      "targetSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "statement": null
+    },
+    {
+      "seq": 6,
+      "at": "2026-01-01T00:00:05.000Z",
+      "kind": "statement-started",
+      "targetSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "statement": 1
+    },
+    {
+      "seq": 7,
+      "at": "2026-01-01T00:00:06.000Z",
+      "kind": "cancel-requested",
+      "targetSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "statement": null
+    },
+    {
+      "seq": 8,
+      "at": "2026-01-01T00:00:07.000Z",
+      "kind": "outcome-unknown",
+      "targetSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "statement": null
+    }
+  ]
+}

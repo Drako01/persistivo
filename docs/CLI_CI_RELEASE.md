@@ -35,3 +35,5 @@ Offline evidence import and baseline comparison: `persistivo evidence ROOT FILE 
 `persistivo capture ROOT FILE [SHA256]` imports an external PostgreSQL catalog capture and emits a redacted summary (exit 3; malformed/blocked 4, invalid usage 2). No network or database execution.
 
 `persistivo plan ROOT CONFIG DRAFT` generates a deterministic, redacted offline rehearsal draft and SHA-256. Exit 4 (BLOCKED) even for valid drafts; exit 2 for usage errors. No rehearsal or approval command. See [OFFLINE_REHEARSAL_PLAN](OFFLINE_REHEARSAL_PLAN.md).
+
+`persistivo journal ROOT FILE [SHA256]` inspects a declared run journal. `persistivo journal-archive ROOT FILE` explicitly creates a redacted review in ROOT (no overwrite, exact-content idempotence). Both return 4 because execution/cleanup remain blocked, including successful archival; inspect JSON created flag. Invalid usage returns 2. No automatic archive from UI.

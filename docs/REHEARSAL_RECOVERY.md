@@ -34,3 +34,7 @@ Journal persistente mínimo: runId, target IDs, ownership nonce digest, createdA
 ## Offline preparation subset
 
 See [OFFLINE_REHEARSAL_PLAN](OFFLINE_REHEARSAL_PLAN.md). Drafts and synthetic fixtures are deterministic and hash-bound, always BLOCKED and non-executable. No approvals, provisioning, SQL apply or cleanup operations exposed. Imported target claims are diagnostic only. No M3 runtime gate bypass.
+
+## Journal inspection subset
+
+See [OFFLINE_JOURNAL_REVIEW](OFFLINE_JOURNAL_REVIEW.md). Strict replay detects malformed transitions and reports declared interruption, unknown outcome and residual resources. Cleanup claims and exact digests do not attest ownership; no resume or cleanup action. Explicit CLI archive writes only a redacted review; no runtime journal producer yet.

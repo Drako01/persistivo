@@ -2,6 +2,7 @@ import type { catalogSummary, ledgerSummary, schemaSummary } from "../../adapter
 import type { evidenceSummary,baselineSummary } from "../../adapters/src/evidence-analysis.js";
 import type { captureSummary } from "../../adapters/src/catalog-capture-analysis.js";
 import type { planSummary } from "../../adapters/src/rehearsal-analysis.js";
+import type { journalSummary } from "../../adapters/src/journal-analysis.js";
 import type { MessageKey } from "./i18n.js";
 export type Metadata =
   | {kind:"catalog";data:Awaited<ReturnType<typeof catalogSummary>>}
@@ -10,7 +11,8 @@ export type Metadata =
   | {kind:"evidence";data:Awaited<ReturnType<typeof evidenceSummary>>}
   | {kind:"baseline";data:Awaited<ReturnType<typeof baselineSummary>>}
   | {kind:"capture";data:Awaited<ReturnType<typeof captureSummary>>}
-  | {kind:"plan";data:Awaited<ReturnType<typeof planSummary>>};
+  | {kind:"plan";data:Awaited<ReturnType<typeof planSummary>>}
+  | {kind:"journal";data:Awaited<ReturnType<typeof journalSummary>>};
 export type Metric={label:MessageKey;value:number|string|boolean};
 const metric=(label:MessageKey,value:Metric["value"]):Metric=>({label,value});
 const digest=(value:string)=>/^[a-f0-9]{64}$/.test(value)?value:"—";
@@ -21,6 +23,13 @@ const ledgerCodes=[
 ] as const;
 // No arbitrary keys, free text, schema names, ledger filenames or SQL appear here.
 export function presentMetadata(metadata:Metadata):Metric[]{
+  if(metadata.kind==="journal"){
+    const d=metadata.data;
+    return [metric("inputDigest",digest(d.inputSha256)),metric("planDigest",digest(d.planSha256)),
+      metric("journalEvents",count(d.events)),metric("completedStatements",count(d.completedStatements)),metric("failedStatements",count(d.failedStatements)),
+      metric("interruptedRun",d.interrupted===true),metric("residualResource",d.residual===true),metric("resourceUncertain",d.resourceUncertain===true),
+      metric("cleanupClaimed",d.claimedCleanup===true),metric("cancelRequested",d.cancelRequested===true)];
+  }
   if(metadata.kind==="plan"){
     const d=metadata.data;
     return [metric("planDigest",digest(d.planSha256)),metric("fixtureDigest",digest(d.fixtureSha256)),metric("files",count(d.files)),
