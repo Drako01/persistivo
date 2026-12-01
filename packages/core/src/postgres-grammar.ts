@@ -250,8 +250,7 @@ class Parser {
 }
 
 // Only categories and locations leave this module. Recognition is not server validation.
-export function summarizeGrammar(sql: string): GrammarReport {
-  const lexical = inspectPostgres(sql);
+export function summarizeGrammar(sql: string, lexical = inspectPostgres(sql)): GrammarReport {
   if (lexical.status !== "partial") return { statements: [], status: lexical.status, executable: false };
   const statements: StatementSummary[] = [];
   let line = 1;

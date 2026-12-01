@@ -1,0 +1,30 @@
+{
+  "version": "16",
+  "scope": [
+    "public"
+  ],
+  "tables": [
+    {
+      "namespace": "public",
+      "name": "orders",
+      "columns": [
+        {
+          "name": "id",
+          "ordinal": 1,
+          "type": "bigint",
+          "nullable": false,
+          "defaultPresent": false
+        },
+        {
+          "name": "status",
+          "ordinal": 2,
+          "type": "text",
+          "nullable": true,
+          "defaultPresent": false
+        }
+      ],
+      "constraints": [],
+      "indexes": []
+    }
+  ]
+}

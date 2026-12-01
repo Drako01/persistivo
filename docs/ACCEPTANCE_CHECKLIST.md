@@ -112,3 +112,8 @@ Local CLI and core tests added; no verified test results yet. Commands: `pnpm in
 
 - PR #7 head `ed315822afccc247d38fa3557bc9affab3a95ce8`, merged main `853d5516ba5e4188c09a3db35ab65e867359f2cf`, [Quality 46725828478](https://github.com/Drako01/persistivo/actions/runs/46725828478): completed SUCCESS for existing three-platform matrix (Node 22.16.0/pnpm 10.11.0; frozen install, typecheck, tests). No live catalog or runtime validation.
 - RF-01/02/05/12/13/14/33/36/37/38/39/43 partial: strict local JSON config and ledger import, bounded file reader reuse, catalog digest/summary, compare/ledger CLI, allowlist redacted evidence, Markdown/JUnit, fail-closed gate, localized detailed findings. Shared offline foundations only; no M1 gate closed, no live connection, rehearsal, persistence or publishing. See [OFFLINE_CLI_EVIDENCE](OFFLINE_CLI_EVIDENCE.md). Candidate NOT RUN; E2E pending.
+
+### Verified PR #8 and central workflow candidate
+
+- PR #8 head `e753e97c5cb3cc45b3a423755db2ce9b5287a7d5`, merged main `66e45401de69fd1337e4492a143de274e13a0ef4`, [Quality 46728027663](https://github.com/Drako01/persistivo/actions/runs/46728027663): frozen install, typecheck, tests PASS on Linux, Windows, macOS (Node 22.16.0/pnpm 10.11.0).
+- RF-01/05/06/12/13/33/37/38/43 partial: central configured project analysis, declared catalog/comparison/ledger, redacted evidence preview, localized controls, strict action bridge and session ticket invalidation, config digest revalidation, aggregate statement/finding limits and host-contract tests. See [CENTRAL_OFFLINE_WORKFLOWS](CENTRAL_OFFLINE_WORKFLOWS.md). No live DB, automatic file writes, E2E or M1 closure; candidate NOT RUN.

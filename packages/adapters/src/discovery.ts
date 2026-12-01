@@ -33,6 +33,7 @@ export async function discover(root: string, directory: string, version: string)
   }
   const order = orderMigrations(names);
   let totalBytes = 0;
+  let totalStatements=0,totalFindings=0;
   const migrations = [];
   for (const item of order.files) {
     if ((await realpath(folder)) !== folder) throw new Error("SOURCE_CHANGED");
@@ -43,15 +44,19 @@ export async function discover(root: string, directory: string, version: string)
     if ((await realpath(folder)) !== folder) throw new Error("SOURCE_CHANGED");
     const sql = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(buffer);
     const sha256 = createHash("sha256").update(buffer).digest("hex");
-    const grammar = summarizeGrammar(sql);
+    const inspection=inspectPostgres(sql);
+    const grammar = summarizeGrammar(sql,inspection);
+    const findings=staticRisks(grammar,sha256);
+    totalStatements+=grammar.statements.length;totalFindings+=findings.length;
+    if(totalStatements>10000||totalFindings>20000)throw new Error("ANALYSIS_LIMIT");
     migrations.push({
       ...item,
       relativePath: directory + "/" + item.name,
       sha256,
       bytes: buffer.length,
-      inspection: inspectPostgres(sql),
+      inspection,
       grammar,
-      findings: staticRisks(grammar, sha256),
+      findings,
     });
   }
   return {

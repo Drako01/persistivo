@@ -1,0 +1,49 @@
+import { discover } from "../../adapters/src/discovery.js";
+import { analyzeProject,catalogSummary,ledgerSummary,schemaSummary } from "../../adapters/src/metadata-analysis.js";
+import type { State } from "../../ui/src/panel.js";
+import type { OperationAction } from "../../ui/src/actions.js";
+export type Request =
+  | {action:"analyze";directory:string;version:string}
+  | {action:"configured";config:string}
+  | {action:"catalog";file:string}
+  | {action:"compare";before:string;after:string}
+  | {action:"ledger";config:string;file:string};
+export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFile"|"afterFile"|"ledgerFile";
+export type Ask=(key:PromptKey,initial:string)=>Promise<string|undefined>;
+export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>boolean):Promise<Request|undefined>{
+  const read=async(key:PromptKey,initial:string)=>{
+    if(!valid())return;
+    const value=await ask(key,initial);
+    return valid()&&value?.trim()?value:undefined;
+  };
+  if(action==="analyze"){
+    const directory=await read("directory","migrations");if(!directory)return;
+    const version=await read("version","16");if(!version)return;
+    return {action,directory,version};
+  }
+  if(action==="configured"||action==="ledger"){
+    const config=await read("configFile","persistivo.json");if(!config)return;
+    if(action==="configured")return {action,config};
+    const file=await read("ledgerFile","ledger.json");if(!file)return;
+    return {action,config,file};
+  }
+  if(action==="catalog"){
+    const file=await read("catalogFile","catalog.json");if(!file)return;
+    return {action,file};
+  }
+  const before=await read("beforeFile","before.json");if(!before)return;
+  const after=await read("afterFile","after.json");if(!after)return;
+  return {action,before,after};
+}
+export async function runWorkflow(root:string,request:Request):Promise<State>{
+  switch(request.action){
+    case "analyze":return {kind:"result",report:await discover(root,request.directory,request.version)};
+    case "configured":{
+      const {project,report}=await analyzeProject(root,request.config);
+      return {kind:"result",report,configSha256:project.configSha256};
+    }
+    case "catalog":return {kind:"metadata",metadata:{kind:"catalog",data:await catalogSummary(root,request.file)}};
+    case "compare":return {kind:"metadata",metadata:{kind:"compare",data:await schemaSummary(root,request.before,request.after)}};
+    case "ledger":return {kind:"metadata",metadata:{kind:"ledger",data:await ledgerSummary(root,request.config,request.file)}};
+  }
+}
