@@ -1,3 +1,4 @@
+import {ownershipRecorder} from "../../dist/packages/adapters/src/workspace-owned-recovery.js";
 // Interactive Linux-only operator rehearsal. No source connections, image pulls or arbitrary SQL.
 import {createInterface} from "node:readline/promises";
 import {buildWorkspacePlan,buildWorkspaceRecovery} from "../../dist/packages/adapters/src/workspace-plan.js";
@@ -14,6 +15,7 @@ if(!root||!project||!draft||extra.length||!process.stdin.isTTY||!process.stdout.
  rl.on("SIGINT",cancel);process.on("SIGINT",cancel);
  try{
   const recovery=selection?await buildWorkspaceRecovery(root,project,selection):undefined,plan=recovery?.up??await buildWorkspacePlan(root,project),{config,configSha256}=await loadRuntimeConfig(root,draft),parent=await createRuntimeJournal(root);
+  const recordOwnership=await ownershipRecorder(root,parent.runId,configSha256);
   const current=async()=>{try{const now=selection?await buildWorkspaceRecovery(root,project,selection):undefined;return (now?.up??await buildWorkspacePlan(root,project)).planSha256===plan.planSha256&&(!recovery||now?.down.planSha256===recovery.down.planSha256&&now?.forward.planSha256===recovery.forward.planSha256&&now?.selectionSha256===recovery.selectionSha256)&&(await loadRuntimeConfig(root,draft)).configSha256===configSha256;}catch{return false;}};
   console.log(JSON.stringify({parentRunId:parent.runId,planSha256:plan.planSha256}));
   const report=await withLocalDocker((run,_fixed,session)=>qualifyRuntime(run,config,configSha256,async review=>{
@@ -21,7 +23,7 @@ if(!root||!project||!draft||extra.length||!process.stdin.isTTY||!process.stdout.
    const ms=review.expiresAt-Date.now();if(ms<=0||stop.signal.aborted)return false;
    try{return (await rl.question("Type the exact review SHA-256 to approve: ",{signal:AbortSignal.any([stop.signal,AbortSignal.timeout(ms)])})).trim()===review.digest;}catch{return false;}
   },{current,cancelled:()=>stop.signal.aborted},undefined,parent.append,undefined,undefined,{
-   plan,recovery,session,current,open:async (b,stage)=>{const j=await bindWorkspaceRuntime(root,parent.runId,stage,b);console.log(JSON.stringify({workspaceRunId:j.runId}));return j;}
+   plan,recovery,session,current,recordOwnership,open:async (b,stage)=>{const j=await bindWorkspaceRuntime(root,parent.runId,stage,b);console.log(JSON.stringify({workspaceRunId:j.runId}));return j;}
   }));
   const review=report.workspaceResult?await reviewBoundWorkspace(root,plan,report.workspaceResult.runId).catch(()=>null):null;
   const recoveryReviews=await Promise.all((report.workspaceResult?.recovery??[]).map(x=>reviewBoundWorkspace(root,x.stage==="down"?recovery.down:recovery.forward,x.runId).catch(()=>null)));

@@ -1,3 +1,4 @@
+import {ownershipRecorder} from "../../dist/packages/adapters/src/workspace-owned-recovery.js";
 import {reviewIndependentWorkspace} from "../../dist/packages/adapters/src/workspace-runtime-store.js";
 import {buildWorkspacePlan} from "../../dist/packages/adapters/src/workspace-plan.js";
 import {createWorkspaceJournal,readWorkspaceJournal} from "../../dist/packages/adapters/src/workspace-journal-store.js";
@@ -15,11 +16,12 @@ else{
  rl.on("SIGINT",cancel);process.on("SIGINT",cancel);
  try{
   const {config,configSha256}=await loadRuntimeConfig(root,file),journal=await createIndependentJournal(root),plan=project?await buildWorkspacePlan(root,project):null;
+  const recordOwnership=plan?await ownershipRecorder(root,journal.runId,configSha256):undefined;
   console.log(JSON.stringify({runId:journal.runId,scope:plan?"two new owned containers; reviewed bounded workspace subset":"two new owned containers; fixed synthetic fixture only"}));
   const report=await withLocalDocker((run,_fixed,session)=>qualifyIndependentRecovery(run,config,configSha256,async review=>{
    console.log(JSON.stringify(review,null,2));const ms=review.expiresAt-Date.now();if(ms<=0||stop.signal.aborted)return false;
    try{return (await rl.question("Type the exact review SHA-256 to approve (or Enter to decline): ",{signal:AbortSignal.any([stop.signal,AbortSignal.timeout(ms)])})).trim()===review.digest;}catch{return false;}
-  },{current:async()=>{try{return (await loadRuntimeConfig(root,file)).configSha256===configSha256&&(!plan||(await buildWorkspacePlan(root,project)).planSha256===plan.planSha256);}catch{return false;}},cancelled:()=>stop.signal.aborted},journal.append,undefined,plan?{plan,session,open:async binding=>{const j=await createWorkspaceJournal(root,plan.planSha256,plan.steps);await publishRuntimeArtifact(root,"workspace-independent-binding-"+j.runId+".json",JSON.stringify({schemaVersion:1,kind:"workspace-independent-binding",parentRunId:journal.runId,runId:j.runId,...binding})+"\n");return j;}}:undefined));
+  },{current:async()=>{try{return (await loadRuntimeConfig(root,file)).configSha256===configSha256&&(!plan||(await buildWorkspacePlan(root,project)).planSha256===plan.planSha256);}catch{return false;}},cancelled:()=>stop.signal.aborted},journal.append,undefined,plan?{plan,session,recordOwnership,open:async binding=>{const j=await createWorkspaceJournal(root,plan.planSha256,plan.steps);await publishRuntimeArtifact(root,"workspace-independent-binding-"+j.runId+".json",JSON.stringify({schemaVersion:1,kind:"workspace-independent-binding",parentRunId:journal.runId,runId:j.runId,...binding})+"\n");return j;}}:undefined));
   console.log(JSON.stringify(report,null,2));
   const parentReview=report.journalPersisted?await readIndependentJournal(root,journal.runId):null;
   if(parentReview)console.log(JSON.stringify(parentReview,null,2));

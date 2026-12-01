@@ -73,6 +73,7 @@ export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,conf
     await mark("create");attempted=true;cleanup="UNKNOWN";
     const id=exactContainerId((await call(args,30000)).trim());target={id,imageId:image.id,nonce};
     await mark("inspect-created");await verify(false);
+    if(workspace?.recordOwnership)await workspace.recordOwnership("runtime",target,hash(daemonId),planSha256);
     await mark("execution-approval");
     if(!await review("execute",{planSha256,targetId:id,targetSha256:hash(id),expiresAt:deadline,command:startupCommand(config),program:fixtureProgram,backupProgram,...(typed?{typedProgram:typedReviewProgram()}: {}),...(statementReview?{statementProgram:statementReview}:{}),...(workspaceReview?{workspaceProgram:workspaceReview}:{})}))throw new Error("APPROVAL_DENIED");
     await verify(false);

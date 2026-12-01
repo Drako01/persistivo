@@ -1,3 +1,4 @@
+import type {RecordOwnership} from "./workspace-owned-recovery.js";
 import {workspaceBackupProgram,independentWorkspaceReview,independentWorkspaceSnapshot} from "./workspace-independent-program.js";
 import {workspaceReviewProgram,type WorkspacePlan} from "./workspace-runtime.js";
 import {workspaceSetup,workspaceRoleExpected,workspaceRoleProbe,restrictedWorkspaceArgs,observeWorkspaceSnapshot,workspaceSnapshotQuery,emptyWorkspaceModel} from "./workspace-runtime-program.js";
@@ -17,7 +18,7 @@ import type {DockerCommand} from "./docker-local.js";
 import type {Approve,RuntimeGuard} from "./runtime-qualification.js";
 import type {RecoverySide,RecoveryCleanup,RecoveryResult,IndependentCheckpoint} from "../../core/src/independent-journal.js";
 type Snapshot=ReturnType<typeof parseFixtureSnapshot>;
-export type IndependentWorkspace={plan:WorkspacePlan;session:DockerWorkspaceOpen;open:(binding:{planSha256:string;targetSha256:string;executionSha256:string;configSha256:string})=>Promise<{runId:string;append:(e:WorkspaceEvent)=>Promise<void>}>};
+export type IndependentWorkspace={plan:WorkspacePlan;recordOwnership?:RecordOwnership;session:DockerWorkspaceOpen;open:(binding:{planSha256:string;targetSha256:string;executionSha256:string;configSha256:string})=>Promise<{runId:string;append:(e:WorkspaceEvent)=>Promise<void>}>};
 
 export async function qualifyIndependentRecovery(run:DockerCommand,input:RuntimeConfig,configSha256:string,approve:Approve,guard:RuntimeGuard,sink:(c:IndependentCheckpoint)=>Promise<void>,now=()=>Date.now(),workspace?:IndependentWorkspace){
   sha256(configSha256);if(workspace){workspaceReviewProgram(workspace.plan,input);if(workspace.plan.manifest.stage!=="up"||workspace.plan.baseline.schema.tables.length||workspace.plan.baseline.data.length)throw Error("WORKSPACE_BACKUP_BASELINE_INVALID");}
@@ -90,6 +91,7 @@ export async function qualifyIndependentRecovery(run:DockerCommand,input:Runtime
       const id=exactContainerId((await call(args[side],30000)).trim());
       if(targets.origin?.id===id)throw new Error("DUPLICATE_TARGET");
       targets[side]={id,imageId:image.id,nonce:nonces[side]};await verify(side,false);
+      if(workspace?.recordOwnership)await workspace.recordOwnership(side,targets[side]!,hash(daemonId),planSha256);
     }
     await mark("execute-review");
     await review("execute",{planSha256,expiresAt:deadline,originId:targets.origin!.id,destinationId:targets.destination!.id,program});

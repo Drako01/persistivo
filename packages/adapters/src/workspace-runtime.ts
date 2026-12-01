@@ -1,3 +1,4 @@
+import type {RecordOwnership} from "./workspace-owned-recovery.js";
 import {workspaceLockQuery,parseWorkspaceLocks} from "./workspace-lock-observation.js";
 import {workspaceDataQuery} from "../../core/src/workspace-sql.js";
 import {observeWorkspaceData} from "./workspace-data-evidence.js";
@@ -14,6 +15,7 @@ export type WorkspacePlan=Awaited<ReturnType<typeof buildWorkspacePlan>>;
 export type WorkspaceRuntimeOptions={
  plan:WorkspacePlan;
  recovery?:Awaited<ReturnType<typeof buildWorkspaceRecovery>>;
+ recordOwnership?:RecordOwnership;
  session:DockerWorkspaceOpen;
  current:()=>Promise<boolean>;
  open:(binding:{planSha256:string;targetSha256:string;executionSha256:string;configSha256:string},plan:WorkspacePlan)=>Promise<{runId:string;append:(e:WorkspaceEvent)=>Promise<void>}>;
