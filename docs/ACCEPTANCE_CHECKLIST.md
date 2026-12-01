@@ -27,14 +27,14 @@ Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, S
 | RF-21 Pre/post snapshots | Pendiente | Capture supported catalog and invariant observations before and after apply. | M3 |
 | RF-22 Cancellation and cleanup | Pendiente | Abort own operations, preserve partial outcome, only remove owned resources; show residual resources. | M3 |
 | RF-23 Rehearsal recovery | Pendiente | Persist minimal run journal, identify interrupted or stale runs, offer explicit safe cleanup. | M3 |
-| RF-24 Invariant DSL | Pendiente | Typed declarative checks of counts, nulls, uniqueness, FK integrity, ranges and aggregate reconciliation. | M4 |
-| RF-25 Data preservation | Pendiente | Compare synthetic fixture IDs, row counts and selected checksums/values according to explicit invariants. | M4 |
-| RF-26 Backfill verification | Pendiente | Measure completion, remaining nulls, duplicate and out-of-range counts on fixture. | M4 |
-| RF-27 Rollback rehearsal | Pendiente | Execute authored down migration only in disposable target; compare schema/data and state before/after. | M4 |
-| RF-28 Backup restore rehearsal | Pendiente | Create and restore backup of disposable fixture into second owned target; verify integrity and report limitations. | M4 |
-| RF-29 Forward recovery | Pendiente | Rehearse explicitly authored compensating migration on disposable target; never invent a rollback. | M4 |
-| RF-30 Expand/contract | Pendiente | Model compatibility windows, old/new consumers and staged backfill with explicit tests. | M4 |
-| RF-31 Failure injection | Pendiente | Test interruption, bad SQL and partial DDL in owned fixture; record recovery path and uncertainty. | M4 |
+| RF-24 Invariant DSL | Parcial / NOT RUN | Typed declarative checks of counts, nulls, uniqueness, FK integrity, ranges and aggregate reconciliation. | M4 |
+| RF-25 Data preservation | Parcial / NOT RUN | Compare synthetic fixture IDs, row counts and selected checksums/values according to explicit invariants. | M4 |
+| RF-26 Backfill verification | Parcial / NOT RUN | Measure completion, remaining nulls, duplicate and out-of-range counts on fixture. | M4 |
+| RF-27 Rollback rehearsal | Parcial / NOT RUN | Execute authored down migration only in disposable target; compare schema/data and state before/after. | M4 |
+| RF-28 Backup restore rehearsal | Parcial / NOT RUN | Create and restore backup of disposable fixture into second owned target; verify integrity and report limitations. | M4 |
+| RF-29 Forward recovery | Parcial / NOT RUN | Rehearse explicitly authored compensating migration on disposable target; never invent a rollback. | M4 |
+| RF-30 Expand/contract | Parcial / NOT RUN | Model compatibility windows, old/new consumers and staged backfill with explicit tests. | M4 |
+| RF-31 Failure injection | Parcial / NOT RUN | Test interruption, bad SQL and partial DDL in owned fixture; record recovery path and uncertainty. | M4 |
 | RF-32 Lock observations | Pendiente | Collect bounded actual timings/lock metadata from fixture; not extrapolate production downtime. | M4 |
 | RF-33 Evidence report | Parcial / NOT RUN | Versioned JSON, Markdown and JUnit, source hashes, target class, engine version, observations, verdicts and scope. | M5 |
 | RF-34 Baseline comparison | Parcial / NOT RUN | Compare semantically equivalent checks, fixture versions and engine; label new/existing/resolved/unknown. | M5 |
@@ -160,3 +160,11 @@ Local CLI and core tests added; no verified test results yet. Commands: `pnpm in
 
 - PR #14 head `19cb36f826145d3a5a25b0a7a94bb309d6612fee`, merged main `e536004706c07f2958d643bb41a650ea3500e079`, [PR Quality 46737000333](https://github.com/Drako01/persistivo/actions/runs/46737000333) and [main Quality 46737167521](https://github.com/Drako01/persistivo/actions/runs/46737167521) PASS.
 - RF-19/24/25/26/30/31/37/39/43 partial: strict synthetic-only assertion DSL, deterministic in-memory mutation scenarios, row count/identity/value preservation, null/empty/duplicate/FK/range/backfill checks, integer aggregate reconciliation, status transition, fail-closed partial simulation, redacted digest-bound summary, CLI and central three-locale workflow; good/regressed fixtures and tests. Assertion verdict is limited to in-memory simulation; database and release remain INCONCLUSIVE. No live runner, rollback, recovery or real M4 gate closure. Candidate NOT RUN.
+
+
+### Verified PR #15 and synthetic recovery candidate
+
+- PR #15 head `f49c5f97849382b4e15171569a037957b7707ece`, merged main `6e048ed83aea0201e71e707a3b1751951ab25d75`, [PR Quality 46737763076](https://github.com/Drako01/persistivo/actions/runs/46737763076) success; [main Quality 46737920799](https://github.com/Drako01/persistivo/actions/runs/46737920799) frozen install, typecheck and tests PASS on Ubuntu/Windows/macOS.
+- RF-24–31/37/39/43 partial: strict synthetic recovery contract, explicit down/forward paths, modeled transaction rollback, independent in-memory restore copy, exact identity/value comparison, fixed legacy/new projections, failure injection and unknown outcome blocking, shared assertions, digest-bound redacted CLI and three-locale central panel. Seven scenarios and negative tests. Candidate NOT RUN at authoring; real PostgreSQL, actual schema/DDL, runtime isolation, backup tooling, real consumers and host E2E remain pending. No RF or M3/M4 gate closed.
+
+- PR #16 initial head `e64180cf9751ce5ef034d70159bbc7d934b83667`, [Quality 46738860486](https://github.com/Drako01/persistivo/actions/runs/46738860486): Ubuntu frozen install/typecheck PASS, 327/328 tests PASS; the disabled-action test expected 11 instead of 12. Correction derives count from the operation allowlist and checks every action explicitly; no gate skipped. Corrected candidate NOT RUN at authoring.

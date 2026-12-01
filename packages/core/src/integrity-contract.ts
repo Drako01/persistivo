@@ -1,7 +1,7 @@
 import { boundedInteger, exactRecord, syntheticFixture } from "./rehearsal-contract.js";
 
 export const integrityVersion=1;
-const operations=["drop-order","duplicate-order","orphan-order","alter-amount","clear-reference","backfill-references","mark-paid","drop-customer"] as const;
+const operations=["drop-order","duplicate-order","orphan-order","alter-amount","clear-reference","backfill-references","mark-paid","mark-pending","mark-cancelled","drop-customer"] as const;
 type Operation=typeof operations[number];
 export type Mutation={kind:Operation;id:number|null};
 export type Assertion =

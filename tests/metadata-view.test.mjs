@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
+import {operationActions} from "../dist/packages/ui/src/actions.js";
 import {render} from "../dist/packages/ui/src/panel.js";
 import {presentMetadata} from "../dist/packages/ui/src/metadata-view.js";
 const nonce="a".repeat(32);
@@ -13,7 +14,8 @@ test("metadata view uses fixed projection and never displays arbitrary values",(
 test("all operation actions disabled while untrusted or busy",()=>{
  for(const kind of ["blocked","busy","noFolder"]){
  const html=render("en",{kind},nonce);
- assert.equal((html.match(/type="button" disabled data-action=/g)??[]).length,11);
+ assert.equal((html.match(/type="button" disabled data-action=/g)??[]).length,operationActions.length);
+ for(const action of operationActions)assert.ok(html.includes(`type="button" disabled data-action="${action}"`),action);
  }
 });
 test("schema metadata renders unknown rather than removed",()=>{

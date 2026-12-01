@@ -38,3 +38,7 @@ See [OFFLINE_REHEARSAL_PLAN](OFFLINE_REHEARSAL_PLAN.md). Drafts and synthetic fi
 ## Journal inspection subset
 
 See [OFFLINE_JOURNAL_REVIEW](OFFLINE_JOURNAL_REVIEW.md). Strict replay detects malformed transitions and reports declared interruption, unknown outcome and residual resources. Cleanup claims and exact digests do not attest ownership; no resume or cleanup action. Explicit CLI archive writes only a redacted review; no runtime journal producer yet.
+
+## Synthetic recovery candidate
+
+See [SYNTHETIC_RECOVERY](SYNTHETIC_RECOVERY.md). Fixed synthetic scenarios now exercise rollback, authored down/forward mutations, separate in-memory restore, comparisons and compatibility projections. These do not attest real SQL, schema, backup, isolation or deployment. The plan-bound target diagnostic checks declared identity and approved resource ceilings; it cannot grant runtime authority.
