@@ -4,10 +4,10 @@ Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, S
 
 | ID | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
-| RF-01 Workspace isolation | Pendiente | Select a root/subproject, invalidate plans on switch, isolate history. | M1 |
-| RF-02 Migration discovery | Pendiente | Recognize explicit SQL directories and configured migration tools; list ordered files, exact hashes, gaps and duplicates. | M1 |
-| RF-03 Engine capabilities | Pendiente | Identify dialect/version from declared configuration or approved probe; unsupported features stay unknown. | M1 |
-| RF-04 SQL inspection | Pendiente | Parse statements with dialect-aware locations; flag unsupported constructs, never split on semicolons naively. | M1 |
+| RF-01 Workspace isolation | Parcial / NOT RUN | Select a root/subproject, invalidate plans on switch, isolate history. | M1 |
+| RF-02 Migration discovery | Parcial / NOT RUN | Recognize explicit SQL directories and configured migration tools; list ordered files, exact hashes, gaps and duplicates. | M1 |
+| RF-03 Engine capabilities | Parcial / NOT RUN | Identify dialect/version from declared configuration or approved probe; unsupported features stay unknown. | M1 |
+| RF-04 SQL inspection | Parcial / NOT RUN | Parse statements with dialect-aware locations; flag unsupported constructs, never split on semicolons naively. | M1 |
 | RF-05 Schema snapshot | Pendiente | Normalize catalog objects with provenance, namespace, columns, constraints, indexes and supported metadata. | M1 |
 | RF-06 Control Center | Pendiente | One Activity Bar click opens/reveals central WebviewPanel, never sidebar; Vivativo benchmark. | M1 |
 | RF-07 Destructive DDL | Pendiente | Identify DROP, TRUNCATE, column removal and destructive transformations; distinguish static inference from observed effect. | M2 |
@@ -73,3 +73,13 @@ Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, S
 - [ ] Verificar diferencia entre rollback transaccional, down migration y restore; DDL parcial no se oculta.
 - [ ] Credenciales canary ausentes en UI, logs, JSON, Markdown, JUnit y artifacts.
 - [ ] Aprobación identidad, exportaciones, nombre comercial, documentación real, SBOM, checksum y publicación autorizada.
+
+## M1 increment — 2026-12-01
+
+Local CLI and core tests added; no verified test results yet. Commands: `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`. CI matrix configured; exact tested SHA and run links pending. See [limitations](M1_OFFLINE_ANALYSIS.md). No E2E or release authorization implied.
+
+### CI evidence — initial M1 candidate
+
+- 2026-12-01 UTC, PR head `17d573ca75e25abdf476ad8f61b51cc0e9a6dda6`, tested merge SHA `25bd2a3c06706dfefea0b1b83194af51cdac0c2f`, Node 22.16.0 / pnpm 10.11.0, [Quality run 46720753940](https://github.com/Drako01/persistivo/actions/runs/46720753940).
+- `pnpm install --frozen-lockfile`, `pnpm typecheck`: PASS on Linux, macOS and Windows. `pnpm test`: PASS Linux/macOS; Windows 8 PASS / 1 FAIL (`SOURCE_CHANGED` at path/handle identity comparison).
+- Correction uses handle-to-handle identity verification with bounded reads and unchanged symlink rejection. New candidate remains NOT RUN until CI completes. No RF closed; adversarial race protection and E2E pending.
