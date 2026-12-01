@@ -69,3 +69,5 @@ See [RELEASE_DOSSIER](RELEASE_DOSSIER.md) for exact source revalidation, strict 
 ## Workspace journal recovery review
 
 `persistivo workspace-review ROOT CONFIG RUNID` reconstructs the current workspace plan, reads its immutable checkpoints and classifies the next recovery review step. A changed source, mismatched plan or invalid journal blocks the operation. Exit 4 is conservative; even a complete journal is local-unverified and requires final target verification. No connection, mutation, resume or release authorization is performed.
+
+For explicit independent workspace backup/restore: `pnpm build && node tools/postgres/qualify-independent.mjs ROOT DRAFT WORKSPACE_CONFIG`. Both owned container IDs and exact reviewed program are approved; no external archive imports. Evidence remains local-unverified until qualification.

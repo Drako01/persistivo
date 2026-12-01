@@ -1,3 +1,9 @@
+import {workspaceBackupProgram,independentWorkspaceReview,independentWorkspaceSnapshot} from "./workspace-independent-program.js";
+import {workspaceReviewProgram,type WorkspacePlan} from "./workspace-runtime.js";
+import {workspaceSetup,workspaceRoleExpected,workspaceRoleProbe,restrictedWorkspaceArgs,observeWorkspaceSnapshot,workspaceSnapshotQuery,emptyWorkspaceModel} from "./workspace-runtime-program.js";
+import {runWorkspaceStatements} from "./workspace-runner.js";
+import type {DockerWorkspaceOpen} from "./docker-local.js";
+import type {WorkspaceEvent} from "../../core/src/workspace-journal.js";
 import {randomBytes} from "node:crypto";
 import {parseStrictJson} from "../../core/src/strict-json.js";
 import {sha256} from "../../core/src/rehearsal-contract.js";
@@ -11,11 +17,15 @@ import type {DockerCommand} from "./docker-local.js";
 import type {Approve,RuntimeGuard} from "./runtime-qualification.js";
 import type {RecoverySide,RecoveryCleanup,RecoveryResult,IndependentCheckpoint} from "../../core/src/independent-journal.js";
 type Snapshot=ReturnType<typeof parseFixtureSnapshot>;
+export type IndependentWorkspace={plan:WorkspacePlan;session:DockerWorkspaceOpen;open:(binding:{planSha256:string;targetSha256:string;executionSha256:string;configSha256:string})=>Promise<{runId:string;append:(e:WorkspaceEvent)=>Promise<void>}>};
 
-export async function qualifyIndependentRecovery(run:DockerCommand,input:RuntimeConfig,configSha256:string,approve:Approve,guard:RuntimeGuard,sink:(c:IndependentCheckpoint)=>Promise<void>,now=()=>Date.now()){
-  sha256(configSha256);const config=splitRecoveryBudget(input),deadline=now()+input.budgets.runSeconds*1000;
+export async function qualifyIndependentRecovery(run:DockerCommand,input:RuntimeConfig,configSha256:string,approve:Approve,guard:RuntimeGuard,sink:(c:IndependentCheckpoint)=>Promise<void>,now=()=>Date.now(),workspace?:IndependentWorkspace){
+  sha256(configSha256);if(workspace){workspaceReviewProgram(workspace.plan,input);if(workspace.plan.manifest.stage!=="up"||workspace.plan.baseline.schema.tables.length||workspace.plan.baseline.data.length)throw Error("WORKSPACE_BACKUP_BASELINE_INVALID");}
+  const config=splitRecoveryBudget(input),deadline=now()+input.budgets.runSeconds*1000;
   const targets:Partial<Record<RecoverySide,OwnedTarget>>={},cleanup:Record<RecoverySide,RecoveryCleanup>={origin:"NOT_REQUIRED",destination:"NOT_REQUIRED"};
   const checks:IndependentPhase[]=[];let phase:IndependentCheckpoint["phase"]="preflight",daemonId="",planSha256="",executionSha256="",result:RecoveryResult="BLOCKED",journalPersisted=true;
+  let workspaceRunId:string|null=null;
+  let workspaceExecution:Awaited<ReturnType<typeof runWorkspaceStatements>>|null=null;
   let archive:ReturnType<typeof validateArchive>|null=null,originSnapshot:Snapshot|null=null,destinationSnapshot:Snapshot|null=null;
   const remaining=()=>deadline-now();
   const call:DockerCommand=(args,timeout,input)=>{const ms=Math.min(timeout,remaining());if(ms<1||guard.cancelled())throw new Error("EXPIRED_OR_CANCELLED");return run(args,ms,input);};
@@ -36,6 +46,7 @@ export async function qualifyIndependentRecovery(run:DockerCommand,input:Runtime
   const sql=async(side:RecoverySide,statement:string)=>{
     await verify(side,true);return call(psqlArguments(targets[side]!.id,statement),config.budgets.statementSeconds*1000);
   };
+  const restricted=async(side:RecoverySide,statement:string)=>{await verify(side,true);return (await call(restrictedWorkspaceArgs(targets[side]!.id,statement),config.budgets.statementSeconds*1000)).trim();};
   const mark=async(next:IndependentCheckpoint["phase"],terminal=false)=>{
     phase=next;
     try{await sink({phase,at:new Date(now()).toISOString(),configSha256,planSha256:planSha256||null,executionSha256:executionSha256||null,
@@ -69,7 +80,7 @@ export async function qualifyIndependentRecovery(run:DockerCommand,input:Runtime
     const image=await imageObservation(call,config);if(!image.ready)throw new Error("IMAGE_UNQUALIFIED");
     const nonces={origin:hash(randomBytes(32)),destination:hash(randomBytes(32))};
     const args={origin:createArguments(config,image.id,nonces.origin),destination:createArguments(config,image.id,nonces.destination)};
-    const program={fixtureProgram,independentProgram,archiveLimit:384*1024,cleanup:"exact owned IDs only",budget:config.budgets};
+    const program={...(workspace?{workspace:independentWorkspaceReview(workspace.plan)}:{fixtureProgram,independentProgram}),archiveLimit:384*1024,cleanup:"exact owned IDs only",budget:config.budgets};
     await mark("provision-review");
     await review("provision",{policy:independentPolicy,configSha256,daemonSha256:hash(daemonId),expiresAt:deadline,args,program});
     for(const side of ["origin","destination"] as const){
@@ -89,10 +100,18 @@ export async function qualifyIndependentRecovery(run:DockerCommand,input:Runtime
     if(!distinctNamespaces(await n("origin"),await n("destination")))throw new Error("SHARED_NAMESPACE");
     checks.push("namespace-isolation");
     await mark("fixture");
-    for(const step of fixtureProgram){if((await sql("origin",step.sql)).trim()!==step.expected){result="FAIL";throw new Error("FIXTURE_MISMATCH");}}
+    if(workspace){
+      for(const statement of workspaceSetup)if((await sql("origin",statement)).trim()!=="")throw Error("WORKSPACE_SETUP_MISMATCH");
+      const role=async()=>await restricted("origin",workspaceRoleProbe)===workspaceRoleExpected;
+      if(!await role()||!observeWorkspaceSnapshot(await restricted("origin",workspaceSnapshotQuery),emptyWorkspaceModel).matched)throw Error("WORKSPACE_BACKUP_BASELINE_INVALID");
+      const target=targets.origin!.id,child=await workspace.open({planSha256:workspace.plan.planSha256,targetSha256:hash(target),executionSha256,configSha256});
+      workspaceRunId=child.runId;
+      workspaceExecution=await runWorkspaceStatements(workspace.plan,{open:async allowed=>{await verify("origin",true);if(!await role())throw Error("WORKSPACE_ROLE_BLOCKED");return workspace.session(target,allowed);},current:async()=>{await verify("origin",true);return await role();},remaining,cancelled:guard.cancelled,statementTimeoutMs:config.budgets.statementSeconds*1000},child.append);
+      if(workspaceExecution.result!=="PASS"){if(workspaceExecution.result==="FAIL")result="FAIL";throw Error("WORKSPACE_BACKUP_EXECUTION_FAILED");}
+    }else for(const step of fixtureProgram){if((await sql("origin",step.sql)).trim()!==step.expected){result="FAIL";throw new Error("FIXTURE_MISMATCH");}}
     checks.push("fixture");
-    await mark("origin-snapshot");originSnapshot=parseFixtureSnapshot(await sql("origin",independentProgram.snapshot));checks.push("origin-snapshot");
-    await mark("dump");if((await exec("origin",independentProgram.dump)).trim()!=="")throw new Error("DUMP_OUTPUT");checks.push("dump");
+    await mark("origin-snapshot");originSnapshot=workspace?await independentWorkspaceSnapshot(workspace.plan,q=>restricted("origin",q)):parseFixtureSnapshot(await sql("origin",independentProgram.snapshot));checks.push("origin-snapshot");
+    await mark("dump");if((await exec("origin",workspace?workspaceBackupProgram.dump:independentProgram.dump)).trim()!=="")throw new Error("DUMP_OUTPUT");checks.push("dump");
     await mark("read-archive");let encoded=await exec("origin",independentProgram.read);
     try{
       archive=validateArchive(encoded);
@@ -102,9 +121,9 @@ export async function qualifyIndependentRecovery(run:DockerCommand,input:Runtime
     }finally{encoded="";}
     await mark("verify-archive");
     if(!verifyArchiveDigest(await exec("destination",independentProgram.digest),archive.sha256)){result="FAIL";throw new Error("ARCHIVE_MISMATCH");}checks.push("verify-archive");
-    await mark("restore-role");if((await sql("destination",independentProgram.role)).trim()!=="")throw new Error("ROLE_OUTPUT");checks.push("restore-role");
-    await mark("restore");if((await exec("destination",independentProgram.restore)).trim()!=="")throw new Error("RESTORE_OUTPUT");checks.push("restore");
-    await mark("destination-snapshot");const restored=await sql("destination",independentProgram.snapshot);try{destinationSnapshot=parseFixtureSnapshot(restored);}catch{result="FAIL";throw new Error("RESTORED_FIXTURE_MISMATCH");}checks.push("destination-snapshot");
+    await mark("restore-role");if(workspace){for(const q of workspaceBackupProgram.role)if((await sql("destination",q)).trim()!=="")throw Error("ROLE_OUTPUT");}else if((await sql("destination",independentProgram.role)).trim()!=="")throw new Error("ROLE_OUTPUT");checks.push("restore-role");
+    await mark("restore");if((await exec("destination",workspace?workspaceBackupProgram.restore:independentProgram.restore)).trim()!=="")throw new Error("RESTORE_OUTPUT");checks.push("restore");
+    await mark("destination-snapshot");try{if(workspace){if((await sql("destination",workspaceBackupProgram.revoke)).trim()!=="")throw Error("ROLE_OUTPUT");destinationSnapshot=await independentWorkspaceSnapshot(workspace.plan,q=>restricted("destination",q));}else destinationSnapshot=parseFixtureSnapshot(await sql("destination",independentProgram.snapshot));}catch{result="FAIL";throw new Error("RESTORED_FIXTURE_MISMATCH");}checks.push("destination-snapshot");
     await mark("compare");if(originSnapshot.sha256!==destinationSnapshot.sha256){result="FAIL";throw new Error("SNAPSHOT_MISMATCH");}checks.push("compare");
     await mark("completed");result="PASS";
   }catch{if(result!=="FAIL")result=checks.length?"INCONCLUSIVE":"BLOCKED";}
@@ -127,5 +146,5 @@ export async function qualifyIndependentRecovery(run:DockerCommand,input:Runtime
   if(result==="PASS"&&(guard.cancelled()||!journalPersisted||cleanup.origin!=="CLEANED"||cleanup.destination!=="CLEANED"))result="BLOCKED";
   try{await mark("terminal",true);}catch{if(result==="PASS")result="BLOCKED";}
   return {kind:"independent-recovery-qualification" as const,policy:independentPolicy,configSha256,planSha256,executionSha256,
-    result,cleanup,checks,journalPersisted,archive,originSnapshot,destinationSnapshot,verdict:"BLOCKED" as const,release:"INCONCLUSIVE" as const,userMigrationsExecuted:false as const};
+    result,cleanup,checks,journalPersisted,archive,originSnapshot,destinationSnapshot,verdict:"BLOCKED" as const,release:"INCONCLUSIVE" as const,userMigrationsExecuted:workspaceExecution!==null&&workspaceExecution.attempted>0,...(workspace?{workspaceRunId,workspaceExecution,workspacePlanSha256:workspace.plan.planSha256}:{})};
 }
