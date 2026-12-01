@@ -59,7 +59,7 @@ export async function readRuntimeJournal(root:string,input:string){
 
 // Shared append-only artifact publication; filenames are reserved and input is bounded.
 export async function publishRuntimeArtifact(root:string,file:string,bytes:string){
-  if(!/^(?:runtime-[a-f0-9]{32}-\d{3}|runtime-evidence-[a-f0-9]{32}|independent-[a-f0-9]{32}-\d{3}|typed-[a-f0-9]{32}-\d{3}|statement-[a-f0-9]{32}-\d{3}|statement-binding-[a-f0-9]{32})\.json$/.test(file)||Buffer.byteLength(bytes)>65536)throw new Error("INVALID_RUNTIME_ARTIFACT");
+  if(!/^(?:runtime-[a-f0-9]{32}-\d{3}|runtime-evidence-[a-f0-9]{32}|independent-[a-f0-9]{32}-\d{3}|typed-[a-f0-9]{32}-\d{3}|statement-[a-f0-9]{32}-\d{3}|statement-binding-[a-f0-9]{32}|workspace-[a-f0-9]{32}-\d{3})\.json$/.test(file)||Buffer.byteLength(bytes)>65536)throw new Error("INVALID_RUNTIME_ARTIFACT");
   const {selected,verify}=await rootGuard(root),digest=hash(bytes);
   await verify();
   const temp=join(selected,".persistivo-runtime-"+randomBytes(16).toString("hex")+".tmp"),out=join(selected,file);
