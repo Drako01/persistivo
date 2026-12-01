@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import {runReadOnlySmoke} from "./read-only-capture-smoke.mjs";
 import {runTypedSmoke} from "./typed-fixture-smoke.mjs";
 import {runStatementSmoke} from "./statement-smoke.mjs";
+import {runSourceTlsSmoke} from "./source-tls-smoke.mjs";
 import {runWorkspaceSmoke} from "./workspace-smoke.mjs";
 import {workspaceBackupProgram,independentWorkspaceSnapshot} from "../../dist/packages/adapters/src/workspace-independent-program.js";
 if(process.platform!=="linux"||process.getuid?.()===0)throw Error("NONROOT_LINUX_REQUIRED");
@@ -49,6 +50,7 @@ try{
  assert.equal(sql(b,workspaceBackupProgram.revoke),"");
  assert.deepEqual(await independentWorkspaceSnapshot(workspacePlan,async statement=>restricted(b,statement)),expected);
  console.log("PASS independent workspace backup and restore with exact restricted-role schema/data snapshots");
+ await runSourceTlsSmoke({bin,env,root,clusters});
  console.log("PASS PostgreSQL "+version+" fixed SQL, logical archive, independent cluster restore, exact synthetic snapshot; Docker NOT RUN");
 }finally{
  let safe=true;
