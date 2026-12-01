@@ -30,7 +30,7 @@ test("manual extractor is read-only, fixed, bounded and metadata-only by constru
  const sql=await readFile(new URL("../tools/postgres/catalog-capture.sql",import.meta.url),"utf8");
  assert.match(sql,/BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;/);
  assert.match(sql,/SET LOCAL search_path = pg_catalog;/);assert.match(sql,/statement_timeout/);assert.match(sql,/lock_timeout/);
- assert.match(sql,/:'scope'::text/);assert.match(sql,/LIMIT 10001/);assert.match(sql,/ROLLBACK;/);
+ assert.match(sql,/:'scope'::text/);assert.match(sql,/information_schema/);assert.match(sql,/LIMIT 10001/);assert.match(sql,/ROLLBACK;/);
  assert.doesNotMatch(sql,/\b(INSERT INTO|UPDATE\s+\w+\s+SET|DELETE FROM|DROP TABLE|COPY\s+.*PROGRAM|pg_get_expr)\b/i);
 });
 test("CLI and Control Center share redacted capture summaries without writes",async()=>{
