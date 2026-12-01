@@ -41,3 +41,13 @@ export function readinessJUnit(r:Readiness){
  cases.push('<testcase classname="persistivo.release.gate" name="publication"><error message="release not authorized"/></testcase>');
  return '<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="persistivo.release.unverified" tests="'+cases.length+'" failures="'+(r.counts.blocked+r.counts.inconsistent)+'" skipped="'+(r.counts.notRun+r.counts.unverified)+'" errors="1">'+cases.join("")+'</testsuite>\n';
 }
+
+export function parseReleaseSelection(value:unknown){
+ const r=exactRecord(value,["schemaVersion","kind","project","policy","draft","suite","statementRunId"]);
+ if(r.schemaVersion!==1||r.kind!=="release-selection")return fail();
+ const project=file(r.project),policy=r.policy===null?null:file(r.policy),draft=r.draft===null?null:file(r.draft),suite=r.suite===null?null:file(r.suite),statementRunId=r.statementRunId===null?null:runtimeRunId(r.statementRunId);
+ if((suite||statementRunId)&&!draft)return fail();
+ const names=[project,policy,draft,suite].filter(x=>x!==null).map(x=>x.toLowerCase());
+ if(new Set(names).size!==names.length)return fail();
+ return {project,policy,draft,suite,statementRunId};
+}

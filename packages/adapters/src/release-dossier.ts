@@ -1,4 +1,4 @@
-import {parseReleaseDossier,summarizeReadiness,type GateState,type ReadinessId} from "../../core/src/release-readiness.js";
+import {parseReleaseSelection,parseReleaseDossier,summarizeReadiness,type GateState,type ReadinessId} from "../../core/src/release-readiness.js";
 import {buildOfflineEvidence} from "../../core/src/offline-evidence.js";
 import {parseWaiverPolicy,evaluateWaiverPolicy} from "../../core/src/waiver-contract.js";
 import {analyzeProject} from "./metadata-analysis.js";
@@ -50,11 +50,25 @@ export async function reviewReleaseDossier(root:string,file:string){
  for(const id of ["installed-vsix","extension-host","ux-accessibility","coverage","performance","engine-parity","signed-provenance","owner-release-approval"] as const)add(id,"NOT_RUN");
  // Recheck explicitly bound files after the review. No claim of hostile directory atomicity.
  for(const a of [d.project,d.policy,d.draft,d.suite])if(a){
-  if(hash((await readLocalJson(selected,a.file,1024*1024)).bytes)!==a.sha256){
+  let matches=false;try{matches=hash((await readLocalJson(selected,a.file,1024*1024)).bytes)===a.sha256;}catch{}
+  if(!matches){
    const id=a===d.project?"source":a===d.policy?"waiver-policy":a===d.draft?"runtime-draft":"docker-suite";
    checks.find(r=>r.id===id)!.state="INCONSISTENT";
   }
  }
  if(hash((await readLocalJson(selected,file,8192)).bytes)!==hash(raw.bytes))throw Error("DOSSIER_CHANGED");
  await verify();return {kind:"release-dossier-review" as const,inputSha256:hash(raw.bytes),offlineReportSha256,configSha256:project.configSha256,staticOpen:{critical,high,unknownFiles:evidence.summary.unknownFiles},...summarizeReadiness(checks)};
+}
+
+export async function prepareReleaseDossier(root:string,file:string){
+ const {selected,verify}=await rootGuard(root),raw=await readLocalJson(selected,file,8192),selection=parseReleaseSelection(raw.value);
+ if([selection.project,selection.policy,selection.draft,selection.suite].some(a=>a?.toLowerCase()===file.toLowerCase()))throw Error("RECURSIVE_DOSSIER");
+ const {project,report}=await analyzeProject(selected,selection.project);
+ const artifact=async(name:string|null,max:number)=>name?{file:name,sha256:hash((await readLocalJson(selected,name,max)).bytes)}:null;
+ const policy=await artifact(selection.policy,1024*1024),draft=await artifact(selection.draft,16384),suite=await artifact(selection.suite,8192);
+ const r=selection.statementRunId?await readBoundStatementJournal(selected,selection.statementRunId):null;
+ const dossier=parseReleaseDossier({schemaVersion:1,kind:"release-dossier",project:{file:selection.project,sha256:project.configSha256},offlineReportSha256:hash(JSON.stringify(buildOfflineEvidence(report))),policy,draft,suite,statement:r?{runId:r.runId,chainSha256:r.chainSha256,bindingSha256:r.bindingSha256}:null});
+ for(const a of [dossier.project,policy,draft,suite])if(a&&hash((await readLocalJson(selected,a.file,1024*1024)).bytes)!==a.sha256)throw Error("DOSSIER_SOURCE_CHANGED");
+ if(hash((await readLocalJson(selected,file,8192)).bytes)!==hash(raw.bytes))throw Error("DOSSIER_SELECTION_CHANGED");
+ await verify();return dossier;
 }

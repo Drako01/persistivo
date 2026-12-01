@@ -3,9 +3,10 @@ import {join} from "node:path";
 import {parseProjectIndex,parseRetentionPolicy,planRetention} from "../../core/src/project-index.js";
 import {compareMigrationVersions} from "../../core/src/native-framework.js";
 import {frameworkId,parseFrameworkManifest} from "../../core/src/framework-manifest.js";
-import {readLocalJson} from "./local-file.js";
+import {readLocalJson,readBounded} from "./local-file.js";
+import {limits} from "../../core/src/migrations.js";
 import {rootGuard} from "./runtime-journal-store.js";
-import {analyzeFramework} from "./framework-analysis.js";
+import {analyzeFramework,checkedPath} from "./framework-analysis.js";
 import {runtimeHistory} from "./runtime-evidence-store.js";
 import {hash} from "./runtime-preflight.js";
 async function index(root:string,file:string){
@@ -22,7 +23,14 @@ async function index(root:string,file:string){
   const raw=await readLocalJson(directory,p.manifest,262144),report=await analyzeFramework(directory,p.manifest);
   if(hash(raw.bytes)!==report.inputSha256)throw Error("PROJECT_MANIFEST_CHANGED");
   await projectGuard.verify();await verify();
-  return {manifest:parseFrameworkManifest(raw.value),report,verify:projectGuard.verify};
+  const manifest=parseFrameworkManifest(raw.value);
+  const verifyProject=async()=>{
+   await projectGuard.verify();
+   if(hash((await readLocalJson(directory,p.manifest,262144)).bytes)!==report.inputSha256)throw Error("PROJECT_MANIFEST_CHANGED");
+   for(const e of manifest.entries)if(hash(await readBounded(await checkedPath(directory,e.path),limits.bytes))!==e.sha256)throw Error("PROJECT_SOURCE_CHANGED");
+   await projectGuard.verify();
+  };
+  return {manifest,report,verify:verifyProject};
  };
  return {projects,digest,verify,resolveProject};
 }
@@ -41,4 +49,23 @@ export async function retentionReview(root:string,file:string){
  const history=await runtimeHistory(selected);
  if(hash((await readLocalJson(selected,file,8192)).bytes)!==hash(raw.bytes))throw Error("RETENTION_POLICY_CHANGED");
  await verify();return {...planRetention(history.runs,policy),policySha256:hash(raw.bytes)};
+}
+
+// The index itself is explicit selection. Review every project once; do not hide
+// unavailable roots as a successful aggregate or return their raw paths.
+export async function reviewProjectPortfolio(root:string,file:string){
+ const i=await index(root,file),rows:({ordinal:number;status:"REVIEWED";manifestSha256:string;reportSha256:string;files:number;bytes:number;statements:number;unknown:number;critical:number;high:number;blocked:number}|{ordinal:number;status:"UNAVAILABLE"})[]=[],verifiers:{ordinal:number;verify:()=>Promise<void>}[]=[];
+ let bytes=0,files=0,statements=0;
+ for(const [n,p] of i.projects.entries()){
+  let result:Awaited<ReturnType<typeof i.resolveProject>>;
+  try{result=await i.resolveProject(p.id);}catch{rows.push({ordinal:n+1,status:"UNAVAILABLE"});continue;}
+  const r=result.report;bytes+=r.totalBytes;files+=r.files.length;statements+=r.analysis.statements;
+  if(bytes>limits.bytes*4||files>limits.files*4||statements>20000)throw Error("PORTFOLIO_LIMIT");
+  rows.push({ordinal:n+1,status:"REVIEWED",manifestSha256:r.inputSha256,reportSha256:r.reportSha256,files:r.files.length,bytes:r.totalBytes,statements:r.analysis.statements,unknown:r.analysis.unknownFiles,critical:r.analysis.severity.critical,high:r.analysis.severity.high,blocked:r.dependencies.blocked.length});
+  verifiers.push({ordinal:n+1,verify:result.verify});
+ }
+ for(const v of verifiers)await v.verify();
+ await i.verify();
+ const reviewed=rows.filter(r=>r.status==="REVIEWED");
+ return {kind:"project-portfolio-review" as const,indexSha256:i.digest,projects:rows,counts:{total:rows.length,reviewed:reviewed.length,unavailable:rows.length-reviewed.length,files,bytes,statements,unknown:reviewed.reduce((n,r)=>n+r.unknown,0),critical:reviewed.reduce((n,r)=>n+r.critical,0),high:reviewed.reduce((n,r)=>n+r.high,0),blocked:reviewed.reduce((n,r)=>n+r.blocked,0)},verdict:"INCONCLUSIVE" as const,executable:false as const};
 }
