@@ -27,7 +27,7 @@ export async function createRuntimeJournal(root:string){
     if(writing||failed)throw new Error("JOURNAL_WRITE_BLOCKED");writing=true;
     try{
       const seq=records.length+1;
-      const entry=parseRuntimeJournalEntry({schemaVersion:1,kind:"runtime-checkpoint",runId,seq,previousSha256:records.at(-1)?.sha256??null,checkpoint});
+      const entry=parseRuntimeJournalEntry({schemaVersion:2,kind:"runtime-checkpoint",runId,seq,previousSha256:records.at(-1)?.sha256??null,checkpoint});
       const bytes=JSON.stringify(entry)+"\n",digest=hash(bytes);
       inspectRuntimeJournal([...records,{entry,sha256:digest}]);
       await verify();

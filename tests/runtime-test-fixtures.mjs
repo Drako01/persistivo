@@ -1,5 +1,6 @@
 import {readFile} from "node:fs/promises";
 import {runtimeConfig,runtimeTmpfs,runtimeMounts} from "../dist/packages/core/src/runtime-contract.js";
+import {backupProgram} from "../dist/packages/adapters/src/postgres-backup-program.js";
 import {startupCommand,fixtureProgram} from "../dist/packages/adapters/src/postgres-runtime-program.js";
 export const config=runtimeConfig(JSON.parse(await readFile(new URL("../fixtures/rehearsal-draft.json",import.meta.url),"utf8")));
 export const image="sha256:"+"b".repeat(64),id="a".repeat(64),digest="c".repeat(64),owner="d".repeat(64);
@@ -34,6 +35,8 @@ export function mockDocker(options={}){
    if(args[3]==="ls")return options.badNetwork?"eth0\nlo":"lo";
    if(args[4]==="/proc/self/status")return liveStatus;
    if(args[4]==="/sys/fs/cgroup/cpu.max")return options.badBudget?liveBudgets.replace("536870912","max"):liveBudgets;
+   const backup=backupProgram.find(s=>JSON.stringify(s.argv)===JSON.stringify(args.slice(3)));
+   if(backup){if(options.backupError===backup.id)throw Error("CANARY_BACKUP");if(options.backupMismatch===backup.id)return "unexpected";return backup.expected;}
    if(args[3]==="psql"){
     sqlCount++;if(sqlCount===1)return "160004||20000|3000";
     if(options.badSql&&sqlCount===3)return "unexpected";
