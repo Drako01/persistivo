@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "kind": "offline-rehearsal-draft",
+  "engine": {
+    "family": "postgresql",
+    "version": "16.4"
+  },
+  "imageDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "fixture": {
+    "kind": "synthetic",
+    "fixtureVersion": 1,
+    "seed": 42,
+    "rows": 32,
+    "profile": "orders-edge-cases"
+  },
+  "budgets": {
+    "cpuMillis": 1000,
+    "memoryMiB": 512,
+    "diskMiB": 1024,
+    "runSeconds": 120,
+    "statementSeconds": 20,
+    "lockSeconds": 3
+  },
+  "isolation": {
+    "localOnly": true,
+    "network": "none",
+    "hostMounts": false,
+    "privileged": false,
+    "dockerSocket": false,
+    "publishPorts": false,
+    "imagePull": false
+  },
+  "cleanup": "owned-only-explicit"
+}

@@ -2,6 +2,7 @@ import { discover } from "../../adapters/src/discovery.js";
 import { analyzeProject,catalogSummary,ledgerSummary,schemaSummary } from "../../adapters/src/metadata-analysis.js";
 import { evidenceSummary, baselineSummary } from "../../adapters/src/evidence-analysis.js";
 import { captureSummary } from "../../adapters/src/catalog-capture-analysis.js";
+import { planSummary } from "../../adapters/src/rehearsal-analysis.js";
 import type { State } from "../../ui/src/panel.js";
 import type { OperationAction } from "../../ui/src/actions.js";
 export type Request =
@@ -12,8 +13,9 @@ export type Request =
   | {action:"ledger";config:string;file:string}
   | {action:"evidence";file:string}
   | {action:"baseline";before:string;after:string}
-  | {action:"capture";file:string};
-export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFile"|"afterFile"|"ledgerFile"|"evidenceFile"|"baselineFile"|"currentFile"|"captureFile";
+  | {action:"capture";file:string}
+  | {action:"plan";config:string;draft:string};
+export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFile"|"afterFile"|"ledgerFile"|"evidenceFile"|"baselineFile"|"currentFile"|"captureFile"|"planFile";
 // VS Code returns Thenable, not necessarily a native Promise.
 export type Ask=(key:PromptKey,initial:string)=>PromiseLike<string|undefined>;
 export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>boolean):Promise<Request|undefined>{
@@ -26,6 +28,11 @@ export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>bo
     const directory=await read("directory","migrations");if(!directory)return;
     const version=await read("version","16");if(!version)return;
     return {action,directory,version};
+  }
+  if(action==="plan"){
+    const config=await read("configFile","persistivo.json");if(!config)return;
+    const draft=await read("planFile","rehearsal-draft.json");if(!draft)return;
+    return {action,config,draft};
   }
   if(action==="configured"||action==="ledger"){
     const config=await read("configFile","persistivo.json");if(!config)return;
@@ -61,6 +68,7 @@ export async function runWorkflow(root:string,request:Request):Promise<State>{
       const {project,report}=await analyzeProject(root,request.config);
       return {kind:"result",report,configSha256:project.configSha256};
     }
+    case "plan":return {kind:"metadata",metadata:{kind:"plan",data:await planSummary(root,request.config,request.draft)}};
     case "capture":return {kind:"metadata",metadata:{kind:"capture",data:await captureSummary(root,request.file)}};
     case "catalog":return {kind:"metadata",metadata:{kind:"catalog",data:await catalogSummary(root,request.file)}};
     case "compare":return {kind:"metadata",metadata:{kind:"compare",data:await schemaSummary(root,request.before,request.after)}};

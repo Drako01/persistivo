@@ -162,3 +162,9 @@ No inflar PRs ni dividir funcionalidades artificialmente. Implementación acumul
 
 - PR #11 head `7d26cf0d3f5bfd4268cc71555e73951161ca7942`, merged main `634e577c19bc2749b15e128c4403144ef24083ed`, [PR Quality 46731982237](https://github.com/Drako01/persistivo/actions/runs/46731982237) and [main Quality 46733059151](https://github.com/Drako01/persistivo/actions/runs/46733059151): frozen install, typecheck and tests PASS on Ubuntu/Windows/macOS.
 - RF-03/05/12/14/16/37/39/43 partial: reviewed manual PostgreSQL metadata extraction script (fixed pg_catalog queries, read-only transaction, limits, omissions), strict external capture import, redacted SHA-256 summary, CLI and central workflow in three locales, explicit strongly connected dependency components and unresolved-dependent propagation. SQL script has NOT RUN against a real server; no source connector or permissions attestation, no engine qualification, no runtime/host E2E, no RF closed. Candidate CI NOT RUN.
+
+
+### Verified PR #12 and offline rehearsal planning candidate
+
+- PR #12 head `340e952433e9d8e735d3156ff8183b21d3508418`, merged main `17b0accac35334e1534ed018c6d4e5e7bb6dad00`, [PR Quality 46733973552](https://github.com/Drako01/persistivo/actions/runs/46733973552) and [main Quality 46734145010](https://github.com/Drako01/persistivo/actions/runs/46734145010): frozen install, typecheck and tests PASS on Ubuntu/Windows/macOS.
+- RF-16/18/19/24/39/43 partial foundation: offline draft schema, fixed resource/isolation bounds, deterministic synthetic rows and expected aggregates, exact input/fixture/plan SHA-256, static blockers, offline declared target identity check, redacted CLI and central three-locale plan summary. No M3 execution gate advanced: source/runtime/real host qualification still pending; imported claims cannot authorize operations. Candidate NOT RUN; no RF closed.
