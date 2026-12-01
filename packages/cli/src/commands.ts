@@ -1,21 +1,27 @@
 import { analyzeProject, catalogSummary, ledgerSummary, loadProject, schemaSummary } from "../../adapters/src/metadata-analysis.js";
+import { evidenceSummary, baselineSummary } from "../../adapters/src/evidence-analysis.js";
 import { buildOfflineEvidence } from "../../core/src/offline-evidence.js";
 import { evidenceJUnit, evidenceMarkdown } from "../../core/src/evidence-formats.js";
 export type CliResult={code:number;stdout:string;stderr:string};
 const json=(value:unknown)=>JSON.stringify(value,null,2)+"\n";
 const success=(stdout:string,code=3):CliResult=>({code,stdout,stderr:""});
-const invalid=():CliResult=>({code:2,stdout:"",stderr:"Usage: persistivo validate ROOT CONFIG | analyze ROOT CONFIG | report ROOT CONFIG json|markdown|junit | gate ROOT CONFIG | catalog ROOT FILE | compare ROOT BEFORE AFTER | ledger ROOT CONFIG FILE\n"});
+const invalid=():CliResult=>({code:2,stdout:"",stderr:"Usage: persistivo validate ROOT CONFIG | analyze ROOT CONFIG | report ROOT CONFIG json|markdown|junit | gate ROOT CONFIG | catalog ROOT FILE | compare ROOT BEFORE AFTER | ledger ROOT CONFIG FILE | evidence ROOT FILE [SHA256] | baseline ROOT BEFORE AFTER\n"});
 export async function dispatch(args:readonly string[]):Promise<CliResult>{
   const [command,root,file,extra]=args;
   if(!command||!root||!file||args.length>4)return invalid();
-  if(!["validate","analyze","report","gate","catalog","compare","ledger"].includes(command))return invalid();
-  if(["compare","ledger","report"].includes(command)?!extra:args.length!==3)return invalid();
+  if(!["validate","analyze","report","gate","catalog","compare","ledger","evidence","baseline"].includes(command))return invalid();
+  if(command==="evidence"){
+    if(args.length!==3&&args.length!==4)return invalid();
+    if(extra!==undefined&&!/^[a-f0-9]{64}$/.test(extra))return invalid();
+  }else if(["compare","ledger","report","baseline"].includes(command)?!extra:args.length!==3)return invalid();
   if(command==="report"&&!["json","markdown","junit"].includes(extra!))return invalid();
   try{
     if(command==="validate"){
       const p=await loadProject(root,file);
       return success(json({kind:"config-validation",configSha256:p.configSha256,mode:p.config.mode,version:p.config.version,valid:true,release:"INCONCLUSIVE"}),0);
     }
+    if(command==="evidence")return success(json(await evidenceSummary(root,file,extra)));
+    if(command==="baseline")return success(json(await baselineSummary(root,file,extra!)));
     if(command==="catalog")return success(json(await catalogSummary(root,file)));
     if(command==="compare")return success(json(await schemaSummary(root,file,extra!)));
     if(command==="ledger")return success(json(await ledgerSummary(root,file,extra!)));

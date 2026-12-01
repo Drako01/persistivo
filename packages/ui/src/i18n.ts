@@ -83,7 +83,22 @@ const catalogs = {
     "beforeDigest": "Before digest",
     "afterDigest": "After digest",
     "ledgerDigest": "Ledger digest",
-    "versionLabel": "Declared version"
+    "versionLabel": "Declared version",
+    "evidence": "Inspect imported evidence",
+    "baseline": "Compare evidence baselines",
+    "evidenceFile": "Offline evidence JSON filename",
+    "baselineFile": "Baseline evidence JSON filename",
+    "currentFile": "Current evidence JSON filename",
+    "externalEvidence": "External, unverified static evidence — not release approval.",
+    "unchanged": "Matching sources",
+    "added": "New sources",
+    "removed": "Missing sources (unknown)",
+    "modified": "Changed sources (unknown)",
+    "ambiguous": "Ambiguous source ordinals",
+    "conflicting": "Conflicting same-hash evidence",
+    "existingFindings": "Matching static findings",
+    "newFindings": "Findings in new sources",
+    "unknownFindings": "Noncomparable findings"
   },
   "es-AR": {
     "title": "Centro de control",
@@ -169,7 +184,22 @@ const catalogs = {
     "beforeDigest": "Digest anterior",
     "afterDigest": "Digest posterior",
     "ledgerDigest": "Digest de ledger",
-    "versionLabel": "Versión declarada"
+    "versionLabel": "Versión declarada",
+    "evidence": "Inspeccionar evidencia importada",
+    "baseline": "Comparar baselines de evidencia",
+    "evidenceFile": "Nombre del JSON de evidencia offline",
+    "baselineFile": "Nombre del JSON de evidencia base",
+    "currentFile": "Nombre del JSON de evidencia actual",
+    "externalEvidence": "Evidencia estática externa sin verificar; no aprueba una versión.",
+    "unchanged": "Fuentes coincidentes",
+    "added": "Fuentes nuevas",
+    "removed": "Fuentes ausentes (desconocido)",
+    "modified": "Fuentes modificadas (desconocido)",
+    "ambiguous": "Ordinales ambiguos",
+    "conflicting": "Evidencia conflictiva con igual hash",
+    "existingFindings": "Hallazgos estáticos coincidentes",
+    "newFindings": "Hallazgos en fuentes nuevas",
+    "unknownFindings": "Hallazgos no comparables"
   },
   "pt-BR": {
     "title": "Central de controle",
@@ -255,7 +285,22 @@ const catalogs = {
     "beforeDigest": "Digest anterior",
     "afterDigest": "Digest posterior",
     "ledgerDigest": "Digest do ledger",
-    "versionLabel": "Versão declarada"
+    "versionLabel": "Versão declarada",
+    "evidence": "Inspecionar evidência importada",
+    "baseline": "Comparar baselines de evidência",
+    "evidenceFile": "Nome do JSON de evidência offline",
+    "baselineFile": "Nome do JSON de evidência base",
+    "currentFile": "Nome do JSON de evidência atual",
+    "externalEvidence": "Evidência estática externa não verificada; não aprova uma versão.",
+    "unchanged": "Fontes correspondentes",
+    "added": "Novas fontes",
+    "removed": "Fontes ausentes (desconhecido)",
+    "modified": "Fontes alteradas (desconhecido)",
+    "ambiguous": "Ordinais ambíguos",
+    "conflicting": "Evidência conflitante com mesmo hash",
+    "existingFindings": "Achados estáticos correspondentes",
+    "newFindings": "Achados em novas fontes",
+    "unknownFindings": "Achados não comparáveis"
   }
 } as const;
 

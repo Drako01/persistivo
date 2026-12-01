@@ -37,7 +37,7 @@ Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, S
 | RF-31 Failure injection | Pendiente | Test interruption, bad SQL and partial DDL in owned fixture; record recovery path and uncertainty. | M4 |
 | RF-32 Lock observations | Pendiente | Collect bounded actual timings/lock metadata from fixture; not extrapolate production downtime. | M4 |
 | RF-33 Evidence report | Parcial / NOT RUN | Versioned JSON, Markdown and JUnit, source hashes, target class, engine version, observations, verdicts and scope. | M5 |
-| RF-34 Baseline comparison | Pendiente | Compare semantically equivalent checks, fixture versions and engine; label new/existing/resolved/unknown. | M5 |
+| RF-34 Baseline comparison | Parcial / NOT RUN | Compare semantically equivalent checks, fixture versions and engine; label new/existing/resolved/unknown. | M5 |
 | RF-35 Run history | Pendiente | Per-project bounded atomic persistence, retention, corruption recovery and import validation. | M5 |
 | RF-36 Release readiness gate | Parcial / NOT RUN | Policy distinguishes proven failure, unknown, unsupported, blocked and skip; no green when evidence required but absent. | M5 |
 | RF-37 Redaction and export | Parcial / NOT RUN | No raw rows or credentials by default; preview redacted reports, fail closed when unsafe. | M5 |
@@ -130,3 +130,9 @@ Local CLI and core tests added; no verified test results yet. Commands: `pnpm in
 - RF-04/05/07–12/15/37 partial: additional bounded PostgreSQL grammar (literal defaults, scalar updates, null filters, renames, FK actions, ordered indexes, temporal/array types), versioned static findings, optional declared catalog metadata and conservative difference certainty, strict JSON structure and duplicate-key rejection across imports, final statement budget correction and regression tests. Candidate CI NOT RUN at authoring; no RF closed. No source connection, execution, publication or new dependencies.
 
 - PR #10 initial head `f253b7446d3375c3350575f8794612130eda6982`, [Quality 46730711914](https://github.com/Drako01/persistivo/actions/runs/46730711914): Ubuntu/macOS typecheck FAIL (TS2322, enum literal widening); tests skipped on failed jobs. Fix literal tuple inference for identity, FK match and index method. Corrected candidate NOT RUN at authoring. No bypass.
+
+
+### Verified PR #10 and offline evidence baseline candidate
+
+- PR #10 head `c3ce48688309af6daea500498ef9e09a1a3a9944`, merged main `f03e80b454bfea0599a04fab35cbd08701b11cae`, [PR Quality 46730882619](https://github.com/Drako01/persistivo/actions/runs/46730882619) and [main Quality 46731028620](https://github.com/Drako01/persistivo/actions/runs/46731028620): frozen install, typecheck and tests PASS Ubuntu/Windows/macOS.
+- RF-33/34/36/37/38/39/43 partial: strict offline evidence import with exact field projection, count/order reconciliation, optional input digest pin, explicit external-unverified provenance, conservative source/finding baseline comparison, redacted CLI and central three-locale workflows. Shared offline foundation, not runtime regression qualification. Candidate NOT RUN; no RF closed, no live DB or execution.

@@ -13,7 +13,7 @@ test("metadata view uses fixed projection and never displays arbitrary values",(
 test("all operation actions disabled while untrusted or busy",()=>{
  for(const kind of ["blocked","busy","noFolder"]){
  const html=render("en",{kind},nonce);
- assert.equal((html.match(/type="button" disabled data-action=/g)??[]).length,5);
+ assert.equal((html.match(/type="button" disabled data-action=/g)??[]).length,7);
  }
 });
 test("schema metadata renders unknown rather than removed",()=>{

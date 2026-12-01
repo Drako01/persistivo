@@ -1,5 +1,6 @@
 import { discover } from "../../adapters/src/discovery.js";
 import { analyzeProject,catalogSummary,ledgerSummary,schemaSummary } from "../../adapters/src/metadata-analysis.js";
+import { evidenceSummary, baselineSummary } from "../../adapters/src/evidence-analysis.js";
 import type { State } from "../../ui/src/panel.js";
 import type { OperationAction } from "../../ui/src/actions.js";
 export type Request =
@@ -7,8 +8,10 @@ export type Request =
   | {action:"configured";config:string}
   | {action:"catalog";file:string}
   | {action:"compare";before:string;after:string}
-  | {action:"ledger";config:string;file:string};
-export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFile"|"afterFile"|"ledgerFile";
+  | {action:"ledger";config:string;file:string}
+  | {action:"evidence";file:string}
+  | {action:"baseline";before:string;after:string};
+export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFile"|"afterFile"|"ledgerFile"|"evidenceFile"|"baselineFile"|"currentFile";
 // VS Code returns Thenable, not necessarily a native Promise.
 export type Ask=(key:PromptKey,initial:string)=>PromiseLike<string|undefined>;
 export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>boolean):Promise<Request|undefined>{
@@ -32,6 +35,15 @@ export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>bo
     const file=await read("catalogFile","catalog.json");if(!file)return;
     return {action,file};
   }
+  if(action==="evidence"){
+    const file=await read("evidenceFile","evidence.json");if(!file)return;
+    return {action,file};
+  }
+  if(action==="baseline"){
+    const before=await read("baselineFile","baseline.json");if(!before)return;
+    const after=await read("currentFile","current.json");if(!after)return;
+    return {action,before,after};
+  }
   const before=await read("beforeFile","before.json");if(!before)return;
   const after=await read("afterFile","after.json");if(!after)return;
   return {action,before,after};
@@ -45,6 +57,8 @@ export async function runWorkflow(root:string,request:Request):Promise<State>{
     }
     case "catalog":return {kind:"metadata",metadata:{kind:"catalog",data:await catalogSummary(root,request.file)}};
     case "compare":return {kind:"metadata",metadata:{kind:"compare",data:await schemaSummary(root,request.before,request.after)}};
+    case "evidence":return {kind:"metadata",metadata:{kind:"evidence",data:await evidenceSummary(root,request.file)}};
+    case "baseline":return {kind:"metadata",metadata:{kind:"baseline",data:await baselineSummary(root,request.before,request.after)}};
     case "ledger":return {kind:"metadata",metadata:{kind:"ledger",data:await ledgerSummary(root,request.config,request.file)}};
   }
 }
