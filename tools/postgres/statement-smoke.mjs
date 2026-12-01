@@ -13,5 +13,13 @@ export async function runStatementSmoke({bin,env,socket,root}){
  assert.equal(review.claimedResult,"PASS");assert.equal(review.completed,program.steps.length);assert.equal(review.entries,program.steps.length*2);assert.equal(review.expectedErrors,1);assert.equal(review.snapshots,7);
  assert.equal(review.resumeAuthorized,false);assert.equal(r.userMigrationsExecuted,false);
  assert.equal(await snapshot("SET ROLE persistivo_typed_role; SELECT count(*),sum(amount) FROM persistivo_typed.orders;"),"4|100");
+ const interrupted=openStatementSession({bin,env,socket});
+ try{
+  assert.deepEqual(await interrupted.execute("BEGIN"),{kind:"success"});
+  assert.deepEqual(await interrupted.execute("SET LOCAL ROLE persistivo_typed_role"),{kind:"success"});
+  assert.deepEqual(await interrupted.execute("ALTER TABLE persistivo_typed.orders ADD COLUMN reference text"),{kind:"success"});
+ }finally{assert.equal(await interrupted.close(),true);}
+ assert.equal(await snapshot("SELECT count(*) FROM information_schema.columns WHERE table_schema='persistivo_typed' AND table_name='orders' AND column_name='reference';"),"0");
+ console.log("PASS real disconnect rollback of uncommitted DDL");
  console.log("PASS real per-statement PostgreSQL journal: steps="+review.completed+", records="+review.entries+", expected SQLSTATE 23502, snapshots=7, committed/rolled back groups and final fixture equivalent; private cluster only.");
 }

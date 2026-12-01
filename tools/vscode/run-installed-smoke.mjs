@@ -1,0 +1,48 @@
+// Operator supplies trusted existing VS Code executable and expected exact VSIX hash.
+// Isolated profile only, no marketplace downloads or publication.
+import {spawn} from "node:child_process";
+import {realpath,lstat,mkdtemp,mkdir,writeFile,readdir,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join,resolve} from "node:path";
+import {fileURLToPath} from "node:url";
+import {inspectVsix} from "../release/inspect-vsix.mjs";
+import {readExactLocal,verifyInstalledPackage} from "../release/installed-integrity.mjs";
+const [binary,artifact,expected,...rest]=process.argv.slice(2);
+if(!binary||!artifact||!expected||rest.length||!/^[a-f0-9]{64}$/.test(expected))throw Error("Usage: node tools/vscode/run-installed-smoke.mjs TRUSTED_CODE_EXECUTABLE VSIX EXPECTED_SHA256");
+const exe=await realpath(resolve(binary));
+if(!(await lstat(exe)).isFile()||/\.(cmd|bat)$/i.test(exe))throw Error("VS_CODE_EXECUTABLE_REQUIRED");
+const bytes=await readExactLocal(artifact,20*1024*1024),report=inspectVsix(bytes);
+if(report.artifactSha256!==expected)throw Error("VSIX_DIGEST_MISMATCH");
+const root=await mkdtemp(join(await realpath(tmpdir()),"persistivo-installed-")),user=join(root,"user"),extensions=join(root,"extensions"),workspace=join(root,"workspace"),copy=join(root,"candidate.vsix");
+await Promise.all([mkdir(user),mkdir(extensions),mkdir(workspace)]);await writeFile(copy,bytes,{flag:"wx",mode:0o600});
+const common=["--user-data-dir",user,"--extensions-dir",extensions,"--disable-telemetry","--skip-welcome","--skip-release-notes"];
+let safe=true;
+function command(args,extraEnv={}){
+ return new Promise((resolve,reject)=>{
+  const child=spawn(exe,[...common,...args],{shell:false,env:{...process.env,...extraEnv},stdio:["ignore","pipe","pipe"]});
+  let stdout="",stderr="",expired=false;
+  const stop=()=>{expired=true;safe=false;child.kill();};
+  const timer=setTimeout(stop,120000);
+  child.stdout.setEncoding("utf8");child.stderr.setEncoding("utf8");
+  child.stdout.on("data",s=>{stdout+=s;if(stdout.length>262144)stop();});
+  child.stderr.on("data",s=>{stderr+=s;if(stderr.length>262144)stop();});
+  child.once("error",()=>{clearTimeout(timer);safe=false;reject(Error("VS_CODE_START_FAILED"));});
+  child.once("close",(code,signal)=>{clearTimeout(timer);if(expired||signal||code!==0)reject(Error("VS_CODE_SMOKE_FAILED"));else resolve(stdout);});
+ });
+}
+try{
+ await command(["--install-extension",copy,"--force"]);
+ const listed=(await command(["--list-extensions","--show-versions"])).split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ if(listed.filter(x=>x.toLowerCase()==="armotusitio.persistivo@"+report.version.toLowerCase()).length!==1)throw Error("VSIX_INSTALL_NOT_LISTED");
+ const candidates=(await readdir(extensions,{withFileTypes:true})).filter(e=>e.isDirectory()&&!e.isSymbolicLink()&&(e.name==="armotusitio.persistivo-"+report.version||e.name.startsWith("armotusitio.persistivo-"+report.version+"-")));
+ if(candidates.length!==1)throw Error("INSTALLED_EXTENSION_AMBIGUOUS");
+ const installed=join(extensions,candidates[0].name),before=await verifyInstalledPackage(installed,report);
+ const tests=fileURLToPath(new URL("./host-smoke.cjs",import.meta.url));
+ const output=await command(["--disable-extensions","--extensionDevelopmentPath="+installed,"--extensionTestsPath="+tests,workspace],{PERSISTIVO_EXPECTED_EXTENSION_PATH:installed,PERSISTIVO_EXPECTED_EXTENSION_VERSION:report.version});
+ if(!output.includes("PASS real Extension Host"))throw Error("HOST_SMOKE_RESULT_MISSING");
+ const after=await verifyInstalledPackage(installed,report);
+ if(JSON.stringify(before)!==JSON.stringify(after))throw Error("INSTALLED_PACKAGE_CHANGED");
+ console.log(JSON.stringify({...after,hostSmoke:"PASS",scope:"installed bytes loaded through Extension Development Host; physical click, visual UX and runtime NOT qualified"},null,2));
+}finally{
+ if(safe)await rm(root,{recursive:true,force:true});else console.error("INSTALLED_SMOKE_TEMP_RESIDUAL");
+}

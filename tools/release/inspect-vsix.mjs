@@ -1,6 +1,6 @@
+import {packageManifestSha256,readExactLocal} from "./installed-integrity.mjs";
 import {createHash} from "node:crypto";
 import {inflateRawSync} from "node:zlib";
-import {lstat,readFile,realpath} from "node:fs/promises";
 import {resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 const hash=b=>createHash("sha256").update(b).digest("hex");
@@ -40,18 +40,14 @@ export function inspectVsix(bytes){
  const manifest=JSON.parse(entries.get("extension/package.json").payload.toString("utf8"));
  check(manifest.name==="persistivo"&&manifest.publisher==="armotusitio"&&typeof manifest.version==="string"&&/^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/.test(manifest.version)&&manifest.main==="./extension.cjs"&&manifest.license==="MIT"&&Object.keys(manifest.dependencies??{}).length===0);
  const inventory=[...entries].map(([,v])=>({path:v.path,sha256:v.sha256,bytes:v.bytes})).sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
- return {kind:"persistivo-vsix-inspection",artifactSha256:hash(bytes),version:manifest.version,files:inventory,bytes:bytes.length,unpackedBytes:total,publicationAuthorized:false,release:"INCONCLUSIVE"};
+ return {kind:"persistivo-vsix-inspection",artifactSha256:hash(bytes),version:manifest.version,packageManifestSha256:packageManifestSha256(manifest),files:inventory,bytes:bytes.length,unpackedBytes:total,publicationAuthorized:false,release:"INCONCLUSIVE"};
 }
 export function createSbom(report){
  const ref="pkg:generic/armotusitio/persistivo@"+report.version;
  return {bomFormat:"CycloneDX",specVersion:"1.5",version:1,metadata:{component:{type:"application","bom-ref":ref,name:"persistivo",group:"armotusitio",version:report.version,hashes:[{alg:"SHA-256",content:report.artifactSha256}],licenses:[{license:{id:"MIT"}}]}},components:report.files.map((f,i)=>({type:"file","bom-ref":"file-"+i,name:f.path,hashes:[{alg:"SHA-256",content:f.sha256}]})),dependencies:[{ref,dependsOn:[]}],properties:[{name:"persistivo:scope",value:"packaged file inventory only; build toolchain SBOM and signed provenance not verified"}]};
 }
 export async function inspectFile(path){
- const absolute=resolve(path);check(await realpath(absolute)===absolute);
- const before=await lstat(absolute);check(before.isFile()&&!before.isSymbolicLink()&&before.size<=limit);
- const bytes=await readFile(absolute);const after=await lstat(absolute);
- check(before.size===after.size&&before.mtimeMs===after.mtimeMs&&bytes.length===before.size);
- return inspectVsix(bytes);
+ return inspectVsix(await readExactLocal(path,limit));
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const [path,...extra]=process.argv.slice(2);

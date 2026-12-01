@@ -17,7 +17,9 @@
     "format:check": "prettier --check packages tests package.json tsconfig.json",
     "persistivo": "node dist/packages/cli/src/main.js",
     "package:candidate": "pnpm build && node tools/release/package-candidate.mjs",
-    "inspect:vsix": "node tools/release/inspect-vsix.mjs"
+    "inspect:vsix": "node tools/release/inspect-vsix.mjs",
+    "test:installed": "node tools/vscode/run-installed-smoke.mjs",
+    "test:host": "pnpm build && node tools/vscode/run-host-smoke.mjs"
   },
   "devDependencies": {
     "@types/node": "22.15.30",
