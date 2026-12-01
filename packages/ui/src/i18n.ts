@@ -107,7 +107,15 @@ const catalogs = {
     "unsupportedIndexes": "Unsupported indexes omitted",
     "cycleGroups": "Actual cycle groups",
     "cycleDependents": "Dependents blocked by cycles",
-    "unresolvedDependents": "Objects affected by unresolved references"
+    "unresolvedDependents": "Objects affected by unresolved references",
+    "plan": "Prepare offline rehearsal draft",
+    "planFile": "Rehearsal draft JSON filename",
+    "planBlocked": "Rehearsal blocked — runtime isolation and approval not verified.",
+    "planDigest": "Plan digest",
+    "fixtureDigest": "Synthetic fixture digest",
+    "planBlockers": "Execution blockers",
+    "fixtureRows": "Synthetic order rows",
+    "runSeconds": "Run budget (seconds)"
   },
   "es-AR": {
     "title": "Centro de control",
@@ -217,7 +225,15 @@ const catalogs = {
     "unsupportedIndexes": "Índices no soportados omitidos",
     "cycleGroups": "Grupos cíclicos",
     "cycleDependents": "Dependientes bloqueados por ciclos",
-    "unresolvedDependents": "Objetos afectados por referencias no resueltas"
+    "unresolvedDependents": "Objetos afectados por referencias no resueltas",
+    "plan": "Preparar borrador de ensayo offline",
+    "planFile": "Nombre del JSON del borrador de ensayo",
+    "planBlocked": "Ensayo bloqueado: aislamiento y aprobación sin verificar.",
+    "planDigest": "Digest del plan",
+    "fixtureDigest": "Digest de fixture sintética",
+    "planBlockers": "Bloqueos de ejecución",
+    "fixtureRows": "Filas de pedidos sintéticos",
+    "runSeconds": "Presupuesto de ejecución (segundos)"
   },
   "pt-BR": {
     "title": "Central de controle",
@@ -327,7 +343,15 @@ const catalogs = {
     "unsupportedIndexes": "Índices não suportados omitidos",
     "cycleGroups": "Grupos cíclicos",
     "cycleDependents": "Dependentes bloqueados por ciclos",
-    "unresolvedDependents": "Objetos afetados por referências não resolvidas"
+    "unresolvedDependents": "Objetos afetados por referências não resolvidas",
+    "plan": "Preparar rascunho de ensaio offline",
+    "planFile": "Nome do JSON do rascunho de ensaio",
+    "planBlocked": "Ensaio bloqueado: isolamento e aprovação não verificados.",
+    "planDigest": "Digest do plano",
+    "fixtureDigest": "Digest da fixture sintética",
+    "planBlockers": "Bloqueios de execução",
+    "fixtureRows": "Linhas de pedidos sintéticos",
+    "runSeconds": "Orçamento de execução (segundos)"
   }
 } as const;
 

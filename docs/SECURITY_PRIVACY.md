@@ -39,3 +39,5 @@ Webview messages accept only exact action and nonce. No user path or SQL crosses
 ## External PostgreSQL catalog captures
 
 The manual capture script reads fixed pg_catalog metadata in a bounded read-only transaction; it is not a proof of role permissions. Import rejects unknown fields, system scope, truncation, inconsistent metadata and limits; no credentials or identifiers in summary. The CLI/extension never runs the script, accepts SQL, opens sockets or saves captures automatically. Only use the manual script on explicitly authorized synthetic isolated fixtures while real source connector qualification remains pending.
+
+Offline rehearsal drafts reject extra fields, unsafe isolation flags, unpinned image names, resource excess and non-synthetic fixture selection. The draft hash is not an approval. Declared target comparisons cannot produce a runtime capability or authorize cleanup. No Docker commands, external network or SQL execution in this increment.

@@ -30,3 +30,7 @@ No generar down automáticamente ni ejecutar restore sobre fuente. Comparar estr
 ## Fallos y cleanup
 
 Journal persistente mínimo: runId, target IDs, ownership nonce digest, createdAt, phase, statement digest, exit/cancel status, cleanup result. No guardar secretos. Cancelación interrumpe procesos propios y espera con límite; si no se conoce resultado del servidor, estado UNKNOWN y no reintentar. Al reiniciar, detectar journal stale y ofrecer inspección/cleanup explícitos solo tras validar propiedad. No ejecutar docker prune, no borrar por nombre/prefijo, no matar procesos ajenos. Cualquier recurso no verificable queda intacto con instrucciones manuales. Pruebas de crash, resource exhaustion, partial commit y cleanup failure obligatorias.
+
+## Offline preparation subset
+
+See [OFFLINE_REHEARSAL_PLAN](OFFLINE_REHEARSAL_PLAN.md). Drafts and synthetic fixtures are deterministic and hash-bound, always BLOCKED and non-executable. No approvals, provisioning, SQL apply or cleanup operations exposed. Imported target claims are diagnostic only. No M3 runtime gate bypass.
