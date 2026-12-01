@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "kind": "synthetic-integrity-case",
+  "fixture": {
+    "kind": "synthetic",
+    "fixtureVersion": 1,
+    "seed": 42,
+    "rows": 32,
+    "profile": "orders-edge-cases"
+  },
+  "mutations": [
+    {
+      "kind": "backfill-references",
+      "id": null
+    },
+    {
+      "kind": "drop-order",
+      "id": 2
+    },
+    {
+      "kind": "duplicate-order",
+      "id": 3
+    },
+    {
+      "kind": "orphan-order",
+      "id": 4
+    },
+    {
+      "kind": "alter-amount",
+      "id": 5
+    },
+    {
+      "kind": "clear-reference",
+      "id": 6
+    },
+    {
+      "kind": "drop-customer",
+      "id": 1
+    }
+  ],
+  "assertions": [
+    {
+      "id": "A001",
+      "kind": "row-count-unchanged",
+      "table": "orders"
+    },
+    {
+      "id": "A002",
+      "kind": "row-count-unchanged",
+      "table": "customers"
+    },
+    {
+      "id": "A003",
+      "kind": "identity-preserved",
+      "table": "orders"
+    },
+    {
+      "id": "A004",
+      "kind": "identity-preserved",
+      "table": "customers"
+    },
+    {
+      "id": "A005",
+      "kind": "null-count",
+      "equals": 0
+    },
+    {
+      "id": "A006",
+      "kind": "empty-count",
+      "equals": 0
+    },
+    {
+      "id": "A007",
+      "kind": "duplicate-count",
+      "equals": 0
+    },
+    {
+      "id": "A008",
+      "kind": "foreign-key-violations",
+      "equals": 0
+    },
+    {
+      "id": "A009",
+      "kind": "range-violations",
+      "min": 0,
+      "max": 1000000,
+      "equals": 0
+    },
+    {
+      "id": "A010",
+      "kind": "aggregate-unchanged",
+      "aggregate": "sum"
+    },
+    {
+      "id": "A011",
+      "kind": "aggregate-unchanged",
+      "aggregate": "min"
+    },
+    {
+      "id": "A012",
+      "kind": "aggregate-unchanged",
+      "aggregate": "max"
+    },
+    {
+      "id": "A013",
+      "kind": "selected-values-unchanged",
+      "column": "amountCents"
+    },
+    {
+      "id": "A014",
+      "kind": "selected-values-unchanged",
+      "column": "customerId"
+    },
+    {
+      "id": "A015",
+      "kind": "backfill-complete",
+      "equals": 0
+    },
+    {
+      "id": "A016",
+      "kind": "status-transition",
+      "from": "pending",
+      "to": "paid",
+      "equals": 1
+    }
+  ]
+}
