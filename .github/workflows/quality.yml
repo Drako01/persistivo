@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   offline-core:
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && 'ubuntu-24.04' || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -26,6 +26,12 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
+      - name: Install PostgreSQL 16 integration dependency
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends postgresql-16 postgresql-client-16
+          test -x /usr/lib/postgresql/16/bin/initdb
       - name: Fixed PostgreSQL 16 SQL semantics
         if: runner.os == 'Linux'
         run: node tools/postgres/test-fixed-sql.mjs
