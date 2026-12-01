@@ -44,3 +44,5 @@ Offline evidence import and baseline comparison: `persistivo evidence ROOT FILE 
 
 
 `persistivo runtime-preflight ROOT DRAFT` explicitly probes only the local Linux Docker socket and pinned local image; exit 4 until qualification. The separate interactive qualification harness is described in [POSTGRES_RUNTIME_QUALIFICATION](POSTGRES_RUNTIME_QUALIFICATION.md). No migration apply command.
+
+`persistivo execution-manifest ROOT CONFIG DRAFT` binds offline statement spans to SHA-256 and returns 4. `persistivo runtime-journal ROOT RUNID` validates local checkpoint chains and returns 4 even for structurally valid terminal claims. See [DURABLE_RUNTIME_EVIDENCE](DURABLE_RUNTIME_EVIDENCE.md).

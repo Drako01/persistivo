@@ -56,6 +56,7 @@ export async function discover(root: string, directory: string, version: string)
       bytes: buffer.length,
       inspection,
       grammar,
+      statementBindings:grammar.statements.map((s,index)=>({ordinal:index+1,kind:s.kind,start:s.span.start,end:s.span.end,line:s.line,column:s.column,sha256:createHash("sha256").update(sql.slice(s.span.start,s.span.end),"utf8").digest("hex")})),
       findings,
     });
   }

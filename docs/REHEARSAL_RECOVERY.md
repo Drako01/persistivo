@@ -47,3 +47,7 @@ See [SYNTHETIC_RECOVERY](SYNTHETIC_RECOVERY.md). Fixed synthetic scenarios now e
 ## Local qualification candidate
 
 See [POSTGRES_RUNTIME_QUALIFICATION](POSTGRES_RUNTIME_QUALIFICATION.md). Only the separate interactive harness can create an owned temporary container for a fixed synthetic SQL program. No imported migration execution; product rehearsal remains blocked.
+
+## Durable runtime evidence candidate
+
+The qualification harness emits an immutable checkpoint before each phase and records terminal cleanup claims. Review is read-only and cannot resume or delete a target; crash or missing tail remains uncertain. Exact statement manifests remain offline and nonexecutable. See [DURABLE_RUNTIME_EVIDENCE](DURABLE_RUNTIME_EVIDENCE.md).

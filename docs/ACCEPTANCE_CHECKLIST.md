@@ -26,7 +26,7 @@ Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, S
 | RF-20 Migration runner | Parcial / NOT RUN | Execute reviewed SQL in engine-specific sequence; journal per statement, stop on failure; handle nontransactional DDL. | M3 |
 | RF-21 Pre/post snapshots | Parcial / NOT RUN | Capture supported catalog and invariant observations before and after apply. | M3 |
 | RF-22 Cancellation and cleanup | Parcial / NOT RUN | Abort own operations, preserve partial outcome, only remove owned resources; show residual resources. | M3 |
-| RF-23 Rehearsal recovery | Pendiente | Persist minimal run journal, identify interrupted or stale runs, offer explicit safe cleanup. | M3 |
+| RF-23 Rehearsal recovery | Parcial / NOT RUN | Persist minimal run journal, identify interrupted or stale runs, offer explicit safe cleanup. | M3 |
 | RF-24 Invariant DSL | Parcial / NOT RUN | Typed declarative checks of counts, nulls, uniqueness, FK integrity, ranges and aggregate reconciliation. | M4 |
 | RF-25 Data preservation | Parcial / NOT RUN | Compare synthetic fixture IDs, row counts and selected checksums/values according to explicit invariants. | M4 |
 | RF-26 Backfill verification | Parcial / NOT RUN | Measure completion, remaining nulls, duplicate and out-of-range counts on fixture. | M4 |
@@ -38,7 +38,7 @@ Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, S
 | RF-32 Lock observations | Pendiente | Collect bounded actual timings/lock metadata from fixture; not extrapolate production downtime. | M4 |
 | RF-33 Evidence report | Parcial / NOT RUN | Versioned JSON, Markdown and JUnit, source hashes, target class, engine version, observations, verdicts and scope. | M5 |
 | RF-34 Baseline comparison | Parcial / NOT RUN | Compare semantically equivalent checks, fixture versions and engine; label new/existing/resolved/unknown. | M5 |
-| RF-35 Run history | Pendiente | Per-project bounded atomic persistence, retention, corruption recovery and import validation. | M5 |
+| RF-35 Run history | Parcial / NOT RUN | Per-project bounded atomic persistence, retention, corruption recovery and import validation. | M5 |
 | RF-36 Release readiness gate | Parcial / NOT RUN | Policy distinguishes proven failure, unknown, unsupported, blocked and skip; no green when evidence required but absent. | M5 |
 | RF-37 Redaction and export | Parcial / NOT RUN | No raw rows or credentials by default; preview redacted reports, fail closed when unsafe. | M5 |
 | RF-38 Change review | Parcial / NOT RUN | Generate migration review summary linked to exact file/line and evidence; no automatic code edits. | M5 |
@@ -174,3 +174,9 @@ Local CLI and core tests added; no verified test results yet. Commands: `pnpm in
 
 - PR #16 head `d18ce8bf2a144ba85563ed654f07e161a05ed66f`, merged main `d7d5b328be99c46fe9fa0c9cf294ad59181df628`, [PR Quality 46739017504](https://github.com/Drako01/persistivo/actions/runs/46739017504) and [main Quality 46739157878](https://github.com/Drako01/persistivo/actions/runs/46739157878) PASS on Ubuntu/Windows/macOS; Ubuntu 328/328 tests.
 - RF-16–18/20–22/24–27/37/39/43 partial candidate: read-only local Linux Docker preflight, strict pinned PostgreSQL 16 image, daemon and container inspection, bounded fixed-argv transport, exact two-stage interactive approval, temporary owned container and fixed synthetic SQL qualification, live mount/network/process/cgroup checks, transaction rollback and backfill observations, exact-ID cleanup, redacted CLI and central preflight. Runtime candidate NOT RUN against Docker; mocked tests are not runtime qualification. Imported migrations, external sources, other engine versions, real host UX, physical restore, persistent journal and production/release gates remain blocked.
+
+
+### Verified PR #17 and durable runtime evidence candidate
+
+- PR #17 head `f1c050e50043826e004554ab9004eb63e182caaf`, merged main `c38f7d86fb361ba390829c9b1106b93332c0afe3`, [PR Quality 46740756347](https://github.com/Drako01/persistivo/actions/runs/46740756347) and [main Quality 46740922010](https://github.com/Drako01/persistivo/actions/runs/46740922010) PASS on Ubuntu/Windows/macOS; Ubuntu 378/378 tests.
+- RF-18/20–23/25/29/31/33/35/37/39/43 partial: per-statement exact byte hashes and UTF-16 locations, multi-read manifest consistency and revalidation, immutable sequential local checkpoints with linked SHA-256 and strict replay, pre-mutation persistence, explicit interrupted-run review, fixed PostgreSQL catalog counts, constraint failure/subtransaction rollback and explicit compensation, CLI and localized central read-only workflows. Candidate NOT RUN at authoring. Real Docker/PostgreSQL qualification, imported migration execution, independent physical restore, automatic crash cleanup/resume, retention and production/release gates remain pending.

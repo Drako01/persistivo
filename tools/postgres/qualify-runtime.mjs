@@ -2,6 +2,7 @@
 import {createInterface} from "node:readline/promises";
 import {loadRuntimeConfig} from "../../dist/packages/adapters/src/runtime-preflight.js";
 import {withLocalDocker} from "../../dist/packages/adapters/src/docker-local.js";
+import {createRuntimeJournal} from "../../dist/packages/adapters/src/runtime-journal-store.js";
 import {qualifyRuntime} from "../../dist/packages/adapters/src/runtime-qualification.js";
 const [root,file,...rest]=process.argv.slice(2);
 if(!root||!file||rest.length||!process.stdin.isTTY||!process.stdout.isTTY){
@@ -13,6 +14,8 @@ if(!root||!file||rest.length||!process.stdin.isTTY||!process.stdout.isTTY){
  rl.on("SIGINT",cancel);process.on("SIGINT",cancel);
  try{
   const {config,configSha256}=await loadRuntimeConfig(root,file);
+  const journal=await createRuntimeJournal(root);
+  console.log(JSON.stringify({runId:journal.runId,journal:"explicit local immutable checkpoints"}));
   const report=await withLocalDocker(run=>qualifyRuntime(run,config,configSha256,async review=>{
    console.log(JSON.stringify(review,null,2));
    const ms=review.expiresAt-Date.now();if(ms<=0||stop.signal.aborted)return false;
@@ -21,7 +24,7 @@ if(!root||!file||rest.length||!process.stdin.isTTY||!process.stdout.isTTY){
   },{
    current:async()=>{try{return (await loadRuntimeConfig(root,file)).configSha256===configSha256;}catch{return false;}},
    cancelled:()=>stop.signal.aborted
-  }));
+  },undefined,journal.append));
   console.log(JSON.stringify(report,null,2));process.exitCode=report.cancelled?130:report.result==="PASS"?0:4;
  }catch{console.error("LOCAL_QUALIFICATION_BLOCKED");process.exitCode=4;}finally{process.off("SIGINT",cancel);rl.close();}
 }

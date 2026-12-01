@@ -4,6 +4,8 @@ import { captureSummary } from "../../adapters/src/catalog-capture-analysis.js";
 import { createOfflinePlan } from "../../adapters/src/rehearsal-analysis.js";
 import { journalSummary } from "../../adapters/src/journal-analysis.js";
 import { archiveJournal } from "../../adapters/src/journal-archive.js";
+import { executionManifest } from "../../adapters/src/execution-manifest.js";
+import { readRuntimeJournal } from "../../adapters/src/runtime-journal-store.js";
 import { runtimePreflight } from "../../adapters/src/runtime-preflight.js";
 import { recoverySummary } from "../../adapters/src/recovery-analysis.js";
 import { integritySummary } from "../../adapters/src/integrity-analysis.js";
@@ -12,15 +14,15 @@ import { evidenceJUnit, evidenceMarkdown } from "../../core/src/evidence-formats
 export type CliResult={code:number;stdout:string;stderr:string};
 const json=(value:unknown)=>JSON.stringify(value,null,2)+"\n";
 const success=(stdout:string,code=3):CliResult=>({code,stdout,stderr:""});
-const invalid=():CliResult=>({code:2,stdout:"",stderr:"Usage: persistivo validate ROOT CONFIG | analyze ROOT CONFIG | report ROOT CONFIG json|markdown|junit | gate ROOT CONFIG | catalog ROOT FILE | compare ROOT BEFORE AFTER | ledger ROOT CONFIG FILE | evidence ROOT FILE [SHA256] | baseline ROOT BEFORE AFTER | capture ROOT FILE [SHA256] | plan ROOT CONFIG DRAFT | journal ROOT FILE [SHA256] | journal-archive ROOT FILE | integrity ROOT FILE [SHA256] | recovery ROOT FILE [SHA256] | runtime-preflight ROOT DRAFT\n"});
+const invalid=():CliResult=>({code:2,stdout:"",stderr:"Usage: persistivo validate ROOT CONFIG | analyze ROOT CONFIG | report ROOT CONFIG json|markdown|junit | gate ROOT CONFIG | catalog ROOT FILE | compare ROOT BEFORE AFTER | ledger ROOT CONFIG FILE | evidence ROOT FILE [SHA256] | baseline ROOT BEFORE AFTER | capture ROOT FILE [SHA256] | plan ROOT CONFIG DRAFT | journal ROOT FILE [SHA256] | journal-archive ROOT FILE | integrity ROOT FILE [SHA256] | recovery ROOT FILE [SHA256] | runtime-preflight ROOT DRAFT | execution-manifest ROOT CONFIG DRAFT | runtime-journal ROOT RUNID\n"});
 export async function dispatch(args:readonly string[]):Promise<CliResult>{
   const [command,root,file,extra]=args;
   if(!command||!root||!file||args.length>4)return invalid();
-  if(!["validate","analyze","report","gate","catalog","compare","ledger","evidence","baseline","capture","plan","journal","journal-archive","integrity","recovery","runtime-preflight"].includes(command))return invalid();
+  if(!["validate","analyze","report","gate","catalog","compare","ledger","evidence","baseline","capture","plan","journal","journal-archive","integrity","recovery","runtime-preflight","execution-manifest","runtime-journal"].includes(command))return invalid();
   if(command==="evidence"||command==="capture"||command==="journal"||command==="integrity"||command==="recovery"){
     if(args.length!==3&&args.length!==4)return invalid();
     if(extra!==undefined&&!/^[a-f0-9]{64}$/.test(extra))return invalid();
-  }else if(["compare","ledger","report","baseline","plan"].includes(command)?!extra:args.length!==3)return invalid();
+  }else if(["compare","ledger","report","baseline","plan","execution-manifest"].includes(command)?!extra:args.length!==3)return invalid();
   if(command==="report"&&!["json","markdown","junit"].includes(extra!))return invalid();
   try{
     if(command==="validate"){
@@ -29,6 +31,8 @@ export async function dispatch(args:readonly string[]):Promise<CliResult>{
     }
     if(command==="evidence")return success(json(await evidenceSummary(root,file,extra)));
     if(command==="baseline")return success(json(await baselineSummary(root,file,extra!)));
+    if(command==="execution-manifest")return success(json(await executionManifest(root,file,extra!)),4);
+    if(command==="runtime-journal")return success(json(await readRuntimeJournal(root,file)),4);
     if(command==="runtime-preflight")return success(json(await runtimePreflight(root,file)),4);
     if(command==="recovery")return success(json(await recoverySummary(root,file,extra)));
     if(command==="integrity")return success(json(await integritySummary(root,file,extra)));
