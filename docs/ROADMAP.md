@@ -253,3 +253,7 @@ No inflar PRs ni dividir funcionalidades artificialmente. Implementación acumul
 
 
 - Initial PR #26 run [46755695708](https://github.com/Drako01/persistivo/actions/runs/46755695708), Ubuntu: 664 PASS / 1 FAIL (legacy test expected four central operation groups; new release group makes five). The test is corrected to assert exact five group identities, rendered group count and every operation once. No runtime or trust gate changed. This initial run is not acceptance evidence for the candidate. Reported core coverage: lines 98.52%, branches 91.85%, functions 99.20%; one synthetic 5 MiB / 100-file / 2000-statement discovery sample 555.99 ms, target 5000 ms, Linux x64 Node 22.16.0, 4 logical CPUs. New CI pending.
+
+## PostgreSQL productive runtime — active increment (2026-12-01)
+
+Branch: `feat/postgresql-productive-runtime`, base: `0bffddbb0b665d6cf4c0fcd95445e38917d14a1a`. The existing compiler, source-bound runner and immutable journal are extended with offline recovery review via CLI. Tests added for pending intent, unknown outcome, failure, incomplete and complete runs, changed source and invalid arguments. Verification pending; no RF/RNF promotion. Docker qualification, target-bound approval, verified recovery, snapshots/invariants, and cleanup remain open. See [CONTINUITY_STATE](CONTINUITY_STATE.md) for the operational checkpoint.

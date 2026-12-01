@@ -32,3 +32,29 @@ test("failed intent prevents execution, tampered compiled SQL blocks before open
  p.steps[0].sql="DROP TABLE public.external";
  const bad=await runWorkspaceStatements(p,m,async()=>{});assert.equal(bad.result,"INCONCLUSIVE");assert.equal(m.calls,0);
 }));
+
+test("workspace recovery review binds the current source and never authorizes replay",async()=>fixture(async(root,p)=>{
+ const {dispatch}=await import("../dist/packages/cli/src/commands.js");
+ const j=await createWorkspaceJournal(root,p.planSha256,p.steps);
+ await j.append({ordinal:1,compiledSha256:p.steps[0].compiledSha256,phase:"intent",result:null,sqlState:null});
+ const result=await dispatch(["workspace-review",root,"persistivo.json",j.runId]);
+ assert.equal(result.code,4);
+ const review=JSON.parse(result.stdout);
+ assert.equal(review.recovery,"INSPECT_OWNED_TARGET");
+ assert.equal(review.resumeAuthorized,false);
+ assert.equal(review.targetVerified,false);
+ assert.equal(review.release,"INCONCLUSIVE");
+ await writeFile(join(root,"migrations","1_a.sql"),"CREATE TABLE private_canary (id integer PRIMARY KEY);");
+ const stale=await dispatch(["workspace-review",root,"persistivo.json",j.runId]);
+ assert.equal(stale.stdout,"");assert.equal(stale.stderr,"OFFLINE_OPERATION_BLOCKED\n");
+ assert.equal((await dispatch(["workspace-review",root,"persistivo.json"])).code,2);
+}));
+test("workspace recovery distinguishes failure, incomplete and complete journals",async()=>fixture(async(root,p)=>{
+ const {reviewWorkspaceRun}=await import("../dist/packages/adapters/src/workspace-recovery-review.js");
+ for(const [options,expected] of [[{failAt:1},"REVIEW_FAILURE"],[{unknownAt:1},"INSPECT_OWNED_TARGET"],[{cancelAt:1},"INSPECT_INCOMPLETE_RUN"],[{},"VERIFY_FINAL_STATE"]]){
+  const j=await createWorkspaceJournal(root,p.planSha256,p.steps);
+  await runWorkspaceStatements(p,mock(options),j.append);
+  const report=await reviewWorkspaceRun(root,"persistivo.json",j.runId);
+  assert.equal(report.recovery,expected);assert.equal(report.resumeAuthorized,false);
+ }
+}));

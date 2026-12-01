@@ -233,3 +233,7 @@ Local CLI and core tests added; no verified test results yet. Commands: `pnpm in
 
 
 - Initial PR #26 run [46755695708](https://github.com/Drako01/persistivo/actions/runs/46755695708), Ubuntu: 664 PASS / 1 FAIL (legacy test expected four central operation groups; new release group makes five). The test is corrected to assert exact five group identities, rendered group count and every operation once. No runtime or trust gate changed. This initial run is not acceptance evidence for the candidate. Reported core coverage: lines 98.52%, branches 91.85%, functions 99.20%; one synthetic 5 MiB / 100-file / 2000-statement discovery sample 555.99 ms, target 5000 ms, Linux x64 Node 22.16.0, 4 logical CPUs. New CI pending.
+
+## Active PostgreSQL workspace increment — 2026-12-01
+
+Partial / NOT RUN: source-bound offline recovery review via `workspace-review ROOT CONFIG RUNID`; verifies journal against a rebuilt plan and rechecks source identity, classifies recovery next steps without granting replay authority. New positive/negative tests added, not executed in this session. No change to acceptance statuses. See [CONTINUITY_STATE](CONTINUITY_STATE.md).
