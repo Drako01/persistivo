@@ -122,3 +122,8 @@ No inflar PRs ni dividir funcionalidades artificialmente. Implementación acumul
 - RF-04: bounded grammar for a deliberately restricted set of CREATE TABLE, DROP TABLE and TRUNCATE statements, with source spans and no execution. Unknown/malformed constructs never acquire executable status. Discovery exposes only statement categories and locations, not identifiers or literals from SQL.
 - RF-05: strict catalog snapshot normalization for explicit metadata input, including namespace scope, columns, constraints and indexes; no live source access and no assertion of completeness. Fixture contract and negative tests. See [M1_SCHEMA_INTELLIGENCE](M1_SCHEMA_INTELLIGENCE.md).
 - New candidate NOT RUN at authoring. Full dialect parser, real catalog probe, source privacy and extension-host gates remain pending; no RF closed.
+
+### Verified PR #6 and M2 static intelligence candidate
+
+- PR #6 head `908634073fb57b5953bbe19d87f755ecc3946c88`, merged main `109a05fd17c87c957ba2156e921eb3eb337f26d0`, [Quality 46723232965](https://github.com/Drako01/persistivo/actions/runs/46723232965): frozen install, typecheck and tests PASS on Linux, Windows, macOS (Node 22.16.0/pnpm 10.11.0). Real catalog and extension-host gates still pending.
+- RF-04, RF-07–15 partial: expanded restricted grammar, versioned static findings, conservative declared schema comparison, ledger discrepancy detection, FK graph, exact-scope waiver policy and localized risk summary. See [M2_STATIC_INTELLIGENCE](M2_STATIC_INTELLIGENCE.md). No M1 exit gate claimed; these are offline foundations shared with M2. Candidate NOT RUN. No execution or live database access.

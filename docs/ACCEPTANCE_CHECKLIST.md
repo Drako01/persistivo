@@ -10,15 +10,15 @@ Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, S
 | RF-04 SQL inspection | Parcial / NOT RUN | Parse statements with dialect-aware locations; flag unsupported constructs, never split on semicolons naively. | M1 |
 | RF-05 Schema snapshot | Parcial / NOT RUN | Normalize catalog objects with provenance, namespace, columns, constraints, indexes and supported metadata. | M1 |
 | RF-06 Control Center | Parcial / NOT RUN | One Activity Bar click opens/reveals central WebviewPanel, never sidebar; Vivativo benchmark. | M1 |
-| RF-07 Destructive DDL | Pendiente | Identify DROP, TRUNCATE, column removal and destructive transformations; distinguish static inference from observed effect. | M2 |
-| RF-08 Type and nullability changes | Pendiente | Identify narrowing, conversion, NOT NULL, defaults and validation requirements. | M2 |
-| RF-09 Constraint changes | Pendiente | Identify PK/FK/unique/check changes, referential actions and validation gaps. | M2 |
-| RF-10 Index and lock risks | Pendiente | Explain likely blocking/rewrite risk per engine/version; unknown when insufficient evidence. | M2 |
-| RF-11 Data migrations | Pendiente | Detect broad UPDATE/DELETE, backfills, unsafe assumptions and irreversible steps, without executing. | M2 |
-| RF-12 Schema drift | Pendiente | Compare expected and observed snapshots by object identity, dialect and scope; no silent normalization of semantic differences. | M2 |
-| RF-13 Migration ledger | Pendiente | Read approved ledger metadata; detect missing, duplicate, reordered, checksum-changed or unapplied migrations; never edit ledger. | M2 |
-| RF-14 Dependencies and ordering | Pendiente | Build evidence-backed object dependency and migration graph; detect cycles and unresolved links. | M2 |
-| RF-15 Risk policy | Pendiente | Versioned rules, severity, rationale, source span and explicit waivers with reason/expiry; no numeric certainty score. | M2 |
+| RF-07 Destructive DDL | Parcial / NOT RUN | Identify DROP, TRUNCATE, column removal and destructive transformations; distinguish static inference from observed effect. | M2 |
+| RF-08 Type and nullability changes | Parcial / NOT RUN | Identify narrowing, conversion, NOT NULL, defaults and validation requirements. | M2 |
+| RF-09 Constraint changes | Parcial / NOT RUN | Identify PK/FK/unique/check changes, referential actions and validation gaps. | M2 |
+| RF-10 Index and lock risks | Parcial / NOT RUN | Explain likely blocking/rewrite risk per engine/version; unknown when insufficient evidence. | M2 |
+| RF-11 Data migrations | Parcial / NOT RUN | Detect broad UPDATE/DELETE, backfills, unsafe assumptions and irreversible steps, without executing. | M2 |
+| RF-12 Schema drift | Parcial / NOT RUN | Compare expected and observed snapshots by object identity, dialect and scope; no silent normalization of semantic differences. | M2 |
+| RF-13 Migration ledger | Parcial / NOT RUN | Read approved ledger metadata; detect missing, duplicate, reordered, checksum-changed or unapplied migrations; never edit ledger. | M2 |
+| RF-14 Dependencies and ordering | Parcial / NOT RUN | Build evidence-backed object dependency and migration graph; detect cycles and unresolved links. | M2 |
+| RF-15 Risk policy | Parcial / NOT RUN | Versioned rules, severity, rationale, source span and explicit waivers with reason/expiry; no numeric certainty score. | M2 |
 | RF-16 Environment classification | Pendiente | Default offline; read-only source optional; execution restricted to tool-owned disposable target. | M3 |
 | RF-17 Disposable provisioning | Pendiente | Provision uniquely labeled local container or owned SQLite copy, isolated network, limits and cleanup manifest. | M3 |
 | RF-18 Plan and approval | Pendiente | Show exact statements, ordered files, tool versions, target identity, limits and cleanup; bind approval to immutable plan digest. | M3 |
@@ -102,3 +102,8 @@ Local CLI and core tests added; no verified test results yet. Commands: `pnpm in
 - RF-04: bounded grammar for a deliberately restricted set of CREATE TABLE, DROP TABLE and TRUNCATE statements, with source spans and no execution. Unknown/malformed constructs never acquire executable status. Discovery exposes only statement categories and locations, not identifiers or literals from SQL.
 - RF-05: strict catalog snapshot normalization for explicit metadata input, including namespace scope, columns, constraints and indexes; no live source access and no assertion of completeness. Fixture contract and negative tests. See [M1_SCHEMA_INTELLIGENCE](M1_SCHEMA_INTELLIGENCE.md).
 - New candidate NOT RUN at authoring. Full dialect parser, real catalog probe, source privacy and extension-host gates remain pending; no RF closed.
+
+### Verified PR #6 and M2 static intelligence candidate
+
+- PR #6 head `908634073fb57b5953bbe19d87f755ecc3946c88`, merged main `109a05fd17c87c957ba2156e921eb3eb337f26d0`, [Quality 46723232965](https://github.com/Drako01/persistivo/actions/runs/46723232965): frozen install, typecheck and tests PASS on Linux, Windows, macOS (Node 22.16.0/pnpm 10.11.0). Real catalog and extension-host gates still pending.
+- RF-04, RF-07–15 partial: expanded restricted grammar, versioned static findings, conservative declared schema comparison, ledger discrepancy detection, FK graph, exact-scope waiver policy and localized risk summary. See [M2_STATIC_INTELLIGENCE](M2_STATIC_INTELLIGENCE.md). No M1 exit gate claimed; these are offline foundations shared with M2. Candidate NOT RUN. No execution or live database access.

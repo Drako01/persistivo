@@ -4,6 +4,8 @@ import { lstat, open, opendir, realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { inspectPostgres } from "../../core/src/lexical.js";
 import { summarizeGrammar } from "../../core/src/postgres-grammar.js";
+import { staticRisks } from "../../core/src/risk-rules.js";
+import { summarizeAnalysis } from "../../core/src/analysis-summary.js";
 import { declaredPostgres, limits, orderMigrations } from "../../core/src/migrations.js";
 
 async function readBounded(path: string, maxBytes: number): Promise<Buffer> {
@@ -102,13 +104,16 @@ export async function discover(root: string, directory: string, version: string)
     totalBytes += buffer.length;
     if ((await realpath(folder)) !== folder) throw new Error("SOURCE_CHANGED");
     const sql = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(buffer);
+    const sha256 = createHash("sha256").update(buffer).digest("hex");
+    const grammar = summarizeGrammar(sql);
     migrations.push({
       ...item,
       relativePath: directory + "/" + item.name,
-      sha256: createHash("sha256").update(buffer).digest("hex"),
+      sha256,
       bytes: buffer.length,
       inspection: inspectPostgres(sql),
-      grammar: summarizeGrammar(sql),
+      grammar,
+      findings: staticRisks(grammar, sha256),
     });
   }
   return {
@@ -119,6 +124,7 @@ export async function discover(root: string, directory: string, version: string)
     duplicates: order.duplicates,
     gaps: order.gaps,
     migrations,
+    analysis: summarizeAnalysis(migrations),
     limitations: ["PARTIAL_GRAMMAR", "DECLARED_VERSION", "NO_DATABASE_ACCESS", "NO_EXECUTION"],
   };
 }

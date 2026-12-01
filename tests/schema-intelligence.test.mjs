@@ -23,7 +23,7 @@ test("grammar accepts only its declared subset", () => {
     "CREATE TABLE t (id numeric(1,2));",
     "CREATE TABLE t (id int) INHERITS (x);",
     "DROP TABLE t garbage;",
-    "UPDATE t SET a=1;",
+    "UPDATE t SET a=1 WHERE id=2;",
     "CREATE TABLE t (a int,);"
   ]) {
     const r = summarizeGrammar(sql);
