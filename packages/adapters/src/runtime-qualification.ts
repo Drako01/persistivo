@@ -4,7 +4,9 @@ import {parseStrictJson} from "../../core/src/strict-json.js";
 import {sha256} from "../../core/src/rehearsal-contract.js";
 import {exactContainerId,runtimePolicyVersion,versionNumber,runtimeMounts,socketMount,type RuntimeConfig} from "../../core/src/runtime-contract.js";
 import {inspectContainer,inspectLiveIsolation,inspectLiveBudgets,ownsContainer,one,record,type OwnedTarget} from "../../core/src/docker-inspection.js";
-import type {DockerCommand} from "./docker-local.js";
+import {DockerSqlError,type DockerCommand} from "./docker-local.js";
+import {qualifyTypedFixture,typedReviewProgram,typedProgramSha256} from "./typed-migration-qualification.js";
+import type {TypedCheckpoint,TypedJournalBinding} from "../../core/src/typed-execution-journal.js";
 import {daemonObservation,imageObservation,hash} from "./runtime-preflight.js";
 import {backupProgram} from "./postgres-backup-program.js";
 import {createArguments,fixtureProgram,psqlArguments,startupCommand} from "./postgres-runtime-program.js";
@@ -14,7 +16,7 @@ export type Approve=(review:Review)=>Promise<boolean>;
 type Outcome="NOT_RUN"|"PASS"|"FAIL"|"BLOCKED"|"INCONCLUSIVE";
 export type RuntimeGuard={current:()=>Promise<boolean>;cancelled:()=>boolean};
 
-export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,configSha256:string,approve:Approve,guard:RuntimeGuard,now=()=>Date.now(),sink?:(checkpoint:RuntimeCheckpoint)=>Promise<void>){
+export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,configSha256:string,approve:Approve,guard:RuntimeGuard,now=()=>Date.now(),sink?:(checkpoint:RuntimeCheckpoint)=>Promise<void>,typed?:{parentRunId:string;open:(binding:TypedJournalBinding)=>Promise<{runId:string;append:(c:TypedCheckpoint)=>Promise<void>}>}){
   sha256(configSha256);
   const start=now(),deadline=start+config.budgets.runSeconds*1000;
   const checks:{id:string;result:Outcome}[]=[];
@@ -22,6 +24,7 @@ export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,conf
   let target:OwnedTarget|undefined,daemonId="",attempted=false,cleanup:"NOT_REQUIRED"|"CLEANED"|"UNKNOWN"="NOT_REQUIRED";
   let result:Outcome="BLOCKED",planSha256="",executionSha256="",phase="preflight";
   let journalPersisted=!!sink;
+  let typedRunId:string|null=null,typedResult:Awaited<ReturnType<typeof qualifyTypedFixture>>|null=null;
   const persist=async(next:RuntimePhase,terminal=false)=>{
     if(!sink)return;
     try{await sink({phase:next,at:new Date(now()).toISOString(),configSha256,planSha256:planSha256||null,executionSha256:executionSha256||null,
@@ -50,7 +53,7 @@ export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,conf
     const image=await imageObservation(call,config);if(!image.ready)throw new Error("IMAGE_UNQUALIFIED");
     const nonce=hash(randomBytes(32)),args=createArguments(config,image.id,nonce);
     const plan={policyVersion:runtimePolicyVersion,daemonSha256:hash(daemonId),configSha256,expiresAt:deadline,imageId:image.id,create:args,
-      program:fixtureProgram,backupProgram,cleanup:"inspect ownership then remove exact ID; no volume removal"};
+      program:fixtureProgram,backupProgram,...(typed?{typedProgram:typedReviewProgram()}:{}),cleanup:"inspect ownership then remove exact ID; no volume removal"};
     await mark("provision-approval");
     if(!await review("provision",plan))throw new Error("APPROVAL_DENIED");
     await assertConfig();await assertDaemon(call);const again=await imageObservation(call,config);
@@ -59,7 +62,7 @@ export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,conf
     const id=exactContainerId((await call(args,30000)).trim());target={id,imageId:image.id,nonce};
     await mark("inspect-created");await verify(false);
     await mark("execution-approval");
-    if(!await review("execute",{planSha256,targetId:id,targetSha256:hash(id),expiresAt:deadline,command:startupCommand(config),program:fixtureProgram,backupProgram}))throw new Error("APPROVAL_DENIED");
+    if(!await review("execute",{planSha256,targetId:id,targetSha256:hash(id),expiresAt:deadline,command:startupCommand(config),program:fixtureProgram,backupProgram,...(typed?{typedProgram:typedReviewProgram()}: {})}))throw new Error("APPROVAL_DENIED");
     await verify(false);
     await mark("start");await call(["container","start",id],30000);
     await mark("readiness");
@@ -94,6 +97,20 @@ export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,conf
       if(actual.trim()!==step.expected){checks.push({id:step.id,result:"FAIL"});result="FAIL";throw new Error("BACKUP_FIXTURE_MISMATCH");}
       checks.push({id:step.id,result:"PASS"});
     }
+    if(typed){
+      if(!sink||!journalPersisted)throw new Error("PARENT_JOURNAL_REQUIRED");
+      const child=await typed.open({programSha256:typedProgramSha256(),parentRunId:typed.parentRunId,configSha256,targetSha256:hash(id),executionSha256});
+      typedRunId=child.runId;
+      const sql=async(statement:string)=>{
+        await verify(true);const argv=psqlArguments(id,statement);argv.splice(argv.length-2,0,"-v","VERBOSITY=verbose");
+        return (await call(argv,config.budgets.statementSeconds*1000)).trim();
+      };
+      typedResult=await qualifyTypedFixture({query:sql,execute:async statement=>{
+        try{await sql(statement);return {kind:"success"};}
+        catch(e){return e instanceof DockerSqlError?{kind:"sql-error",sqlState:e.sqlState}:{kind:"unknown"};}
+      }},child.append);
+      if(typedResult.result!=="PASS"||!typedResult.journalPersisted)throw new Error("TYPED_QUALIFICATION_INCONCLUSIVE");
+    }
     result="PASS";await mark("completed");
   }catch{
     if(result!=="FAIL")result=checks.length?"INCONCLUSIVE":"BLOCKED";
@@ -118,6 +135,6 @@ export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,conf
   if(result==="PASS"&&(guard.cancelled()||cleanup!=="CLEANED"||sink&&!journalPersisted))result="BLOCKED";
   try{await persist("terminal",true);}catch{if(result==="PASS")result="BLOCKED";}
   return {kind:"postgres-runtime-qualification" as const,policyVersion:runtimePolicyVersion,configSha256,planSha256,executionSha256,
-    phase,checks,journal,journalPersisted,result,cleanup,backupScope:"same-owned-container-distinct-database" as const,attempted,cancelled:guard.cancelled(),elapsedMs:Math.max(0,now()-start),
+    phase,checks,journal,journalPersisted,result,cleanup,typedRunId,typedResult,backupScope:"same-owned-container-distinct-database" as const,attempted,cancelled:guard.cancelled(),elapsedMs:Math.max(0,now()-start),
     verdict:"INCONCLUSIVE" as const,release:"INCONCLUSIVE" as const,userMigrationsExecuted:false as const};
 }
