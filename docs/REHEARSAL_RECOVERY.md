@@ -55,3 +55,6 @@ The qualification harness emits an immutable checkpoint before each phase and re
 ## Independent recovery candidate
 
 See [INDEPENDENT_RECOVERY](INDEPENDENT_RECOVERY.md). Explicit separate qualification only; two owned disposable targets and fixed fixture. No imported SQL or release authority.
+
+
+See [PRODUCT_QUALIFICATION](PRODUCT_QUALIFICATION.md) for the per-statement private-cluster candidate, native review, redacted evidence removal, combined interactive Docker qualification and exact installed VSIX/Extension Host checks. Candidate execution remains subject to the documented gates; no publication or production authority.

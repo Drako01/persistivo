@@ -41,3 +41,6 @@ The fixed SQL smoke also exercises six transaction groups with real expected not
 The Linux fixed SQL smoke writes and rereads typed checkpoint chains and exercises an actual restricted metadata-only role against its own fresh cluster. It verifies catalog import, denial of business rows and writes, rejected system scope and unchanged fixture. Never execute negative probes on a real source.
 
 Seven framework golden SQL-export fixtures, dependency cycles, ledger native-checksum uncertainty, unsafe paths, tampered sources, strict ecosystem envelope and grouped UI action coverage are included. The fixtures are not actual native framework executions.
+
+
+See [PRODUCT_QUALIFICATION](PRODUCT_QUALIFICATION.md) for the per-statement private-cluster candidate, native review, redacted evidence removal, combined interactive Docker qualification and exact installed VSIX/Extension Host checks. Candidate execution remains subject to the documented gates; no publication or production authority.

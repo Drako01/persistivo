@@ -19,7 +19,12 @@ const statements:Readonly<Record<OperationKind,string>>={
  "validate-amount-check":"ALTER TABLE "+table+" VALIDATE CONSTRAINT typed_amount_check",
  "drop-amount-check":"ALTER TABLE "+table+" DROP CONSTRAINT typed_amount_check RESTRICT"
 };
-export const typedSetup="CREATE ROLE persistivo_typed_role NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION; CREATE SCHEMA persistivo_typed AUTHORIZATION persistivo_typed_role; SET ROLE persistivo_typed_role; CREATE TABLE "+table+" (id integer PRIMARY KEY, amount integer NOT NULL); INSERT INTO "+table+" VALUES (1,10),(2,20),(3,30),(4,40);";
+export const typedSetupStatements=Object.freeze(["CREATE ROLE persistivo_typed_role NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION","CREATE SCHEMA persistivo_typed AUTHORIZATION persistivo_typed_role","SET ROLE persistivo_typed_role","CREATE TABLE "+table+" (id integer PRIMARY KEY, amount integer NOT NULL)","INSERT INTO "+table+" VALUES (1,10),(2,20),(3,30),(4,40)"]);
+export const typedSetup=typedSetupStatements.join("; ")+";";
+export function typedOperationSql(kind:OperationKind){
+ if(!Object.hasOwn(statements,kind))throw Error("TYPED_GROUP_BLOCKED");
+ return statements[kind];
+}
 export function compileTypedGroup(group:PlannedGroup){
  if(group.outcome==="BLOCKED"||group.operations.length<1||group.operations.length>16||group.operations.some(k=>!Object.hasOwn(statements,k)))throw new Error("TYPED_GROUP_BLOCKED");
  const body=group.operations.map(k=>statements[k]).join("; ")+";";

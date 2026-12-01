@@ -59,3 +59,6 @@ Framework commands: `framework-analyze ROOT MANIFEST`, `framework-ledger ROOT MA
 
 
 See [NATIVE_RELEASE_ENGINEERING](NATIVE_RELEASE_ENGINEERING.md) for native ingestion, indexed project review, retention preview and explicit VSIX candidate tooling. Real packaging/install and signed build provenance remain pending.
+
+
+See [PRODUCT_QUALIFICATION](PRODUCT_QUALIFICATION.md) for the per-statement private-cluster candidate, native review, redacted evidence removal, combined interactive Docker qualification and exact installed VSIX/Extension Host checks. Candidate execution remains subject to the documented gates; no publication or production authority.

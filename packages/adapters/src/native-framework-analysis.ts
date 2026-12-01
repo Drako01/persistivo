@@ -1,3 +1,4 @@
+import {reviewNativeState} from "../../core/src/native-ledger-state.js";
 import {parseLiquibaseChangelog} from "../../core/src/liquibase-native.js";
 import { parseNativeSelection, compareMigrationVersions, normalizeNativeLedger } from "../../core/src/native-framework.js";
 import { parseFrameworkManifest } from "../../core/src/framework-manifest.js";
@@ -48,4 +49,9 @@ export async function nativeLedgerReview(root:string,file:string,ledgerFile:stri
   const a=await verifiedManifest(root,file),raw=await readLocalJson(root,ledgerFile,262144);
   const ledger=normalizeNativeLedger(raw.value);
   return {...compareFrameworkLedger(a.manifest,ledger),manifestSha256:a.digest,ledgerSha256:hash(raw.bytes)};
+}
+
+export async function nativeStateReview(root:string,file:string,stateFile:string){
+ const a=await verifiedManifest(root,file),raw=await readLocalJson(root,stateFile,262144);
+ return {...reviewNativeState(a.manifest,raw.value),manifestSha256:a.digest,stateSha256:hash(raw.bytes)};
 }

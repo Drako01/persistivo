@@ -1,3 +1,9 @@
+import {reviewQualificationSuiteFile} from "../../adapters/src/qualification-suite.js";
+import {exportExchangeBundle,importExchangeBundle} from "../../adapters/src/ecosystem-bundle-analysis.js";
+import {previewArchiveRemoval} from "../../adapters/src/archive-retention.js";
+import {reviewGoose} from "../../adapters/src/goose-analysis.js";
+import {nativeStateReview} from "../../adapters/src/native-framework-analysis.js";
+import {readStatementJournal} from "../../adapters/src/statement-store.js";
 import { reviewIndexedProject, compareIndexedProjects, retentionReview } from "../../adapters/src/project-index-analysis.js";
 import { generateNativeManifest, nativeVersionReview, nativeLedgerReview } from "../../adapters/src/native-framework-analysis.js";
 import { analyzeFramework,frameworkLedgerReview } from "../../adapters/src/framework-analysis.js";
@@ -24,17 +30,17 @@ import { evidenceJUnit, evidenceMarkdown } from "../../core/src/evidence-formats
 export type CliResult={code:number;stdout:string;stderr:string};
 const json=(value:unknown)=>JSON.stringify(value,null,2)+"\n";
 const success=(stdout:string,code=3):CliResult=>({code,stdout,stderr:""});
-const invalid=():CliResult=>({code:2,stdout:"",stderr:"Usage: persistivo validate ROOT CONFIG | analyze ROOT CONFIG | report ROOT CONFIG json|markdown|junit | gate ROOT CONFIG | catalog ROOT FILE | compare ROOT BEFORE AFTER | ledger ROOT CONFIG FILE | evidence ROOT FILE [SHA256] | baseline ROOT BEFORE AFTER | capture ROOT FILE [SHA256] | plan ROOT CONFIG DRAFT | journal ROOT FILE [SHA256] | journal-archive ROOT FILE | integrity ROOT FILE [SHA256] | recovery ROOT FILE [SHA256] | runtime-preflight ROOT DRAFT | execution-manifest ROOT CONFIG DRAFT | runtime-journal ROOT RUNID | runtime-evidence ROOT RUNID [json|markdown|junit] | runtime-compare ROOT BEFORE AFTER | runtime-history ROOT all | independent-plan ROOT DRAFT | independent-review ROOT RUNID | typed-migration ROOT FILE | typed-review ROOT RUNID | framework-analyze ROOT MANIFEST | framework-ledger ROOT MANIFEST LEDGER | exchange-export ROOT MANIFEST CONSUMER | exchange-import ROOT FILE [SHA256] | exchange-compare ROOT BEFORE AFTER | liquibase-manifest ROOT CHANGELOG VERSION | native-manifest ROOT SELECTION | native-compare ROOT BEFORE AFTER | native-ledger ROOT MANIFEST PROJECTION | project-review ROOT INDEX ID | project-compare ROOT INDEX BEFORE:AFTER | retention ROOT POLICY\n"});
+const invalid=():CliResult=>({code:2,stdout:"",stderr:"Usage: persistivo validate ROOT CONFIG | analyze ROOT CONFIG | report ROOT CONFIG json|markdown|junit | gate ROOT CONFIG | catalog ROOT FILE | compare ROOT BEFORE AFTER | ledger ROOT CONFIG FILE | evidence ROOT FILE [SHA256] | baseline ROOT BEFORE AFTER | capture ROOT FILE [SHA256] | plan ROOT CONFIG DRAFT | journal ROOT FILE [SHA256] | journal-archive ROOT FILE | archive-removal-preview ROOT FILE | integrity ROOT FILE [SHA256] | recovery ROOT FILE [SHA256] | runtime-preflight ROOT DRAFT | execution-manifest ROOT CONFIG DRAFT | runtime-journal ROOT RUNID | runtime-evidence ROOT RUNID [json|markdown|junit] | runtime-compare ROOT BEFORE AFTER | runtime-history ROOT all | independent-plan ROOT DRAFT | independent-review ROOT RUNID | typed-migration ROOT FILE | typed-review ROOT RUNID | statement-review ROOT RUNID | qualification-suite-review ROOT FILE | framework-analyze ROOT MANIFEST | framework-ledger ROOT MANIFEST LEDGER | exchange-export ROOT MANIFEST CONSUMER | exchange-import ROOT FILE [SHA256] | exchange-compare ROOT BEFORE AFTER | exchange-bundle ROOT MANIFEST TARGETS | exchange-bundle-review ROOT FILE | liquibase-manifest ROOT CHANGELOG VERSION | native-manifest ROOT SELECTION | native-compare ROOT BEFORE AFTER | native-ledger ROOT MANIFEST PROJECTION | native-state ROOT MANIFEST PROJECTION | goose-review ROOT SELECTION | project-review ROOT INDEX ID | project-compare ROOT INDEX BEFORE:AFTER | retention ROOT POLICY\n"});
 export async function dispatch(args:readonly string[]):Promise<CliResult>{
   const [command,root,file,extra]=args;
   if(!command||!root||!file||args.length>4)return invalid();
-  if(!["validate","analyze","report","gate","catalog","compare","ledger","evidence","baseline","capture","plan","journal","journal-archive","integrity","recovery","runtime-preflight","execution-manifest","runtime-journal","runtime-evidence","runtime-compare","runtime-history","independent-plan","independent-review","typed-migration","typed-review","framework-analyze","framework-ledger","exchange-export","exchange-import","exchange-compare","liquibase-manifest","native-manifest","native-compare","native-ledger","project-review","project-compare","retention"].includes(command))return invalid();
+  if(!["validate","analyze","report","gate","catalog","compare","ledger","evidence","baseline","capture","plan","journal","journal-archive","archive-removal-preview","integrity","recovery","runtime-preflight","execution-manifest","runtime-journal","runtime-evidence","runtime-compare","runtime-history","independent-plan","independent-review","typed-migration","typed-review","statement-review","qualification-suite-review","framework-analyze","framework-ledger","exchange-export","exchange-import","exchange-compare","exchange-bundle","exchange-bundle-review","liquibase-manifest","native-manifest","native-compare","native-ledger","native-state","goose-review","project-review","project-compare","retention"].includes(command))return invalid();
   if(command==="evidence"||command==="capture"||command==="journal"||command==="integrity"||command==="recovery"||command==="exchange-import"){
     if(args.length!==3&&args.length!==4)return invalid();
     if(extra!==undefined&&!/^[a-f0-9]{64}$/.test(extra))return invalid();
   }else if(command==="runtime-evidence"){
     if(extra!==undefined&&!["json","markdown","junit"].includes(extra))return invalid();
-  }else if(["liquibase-manifest","project-review","project-compare","native-compare","native-ledger","framework-ledger","exchange-export","exchange-compare","runtime-compare","compare","ledger","report","baseline","plan","execution-manifest"].includes(command)?!extra:args.length!==3)return invalid();
+  }else if(["liquibase-manifest","project-review","project-compare","native-compare","native-ledger","native-state","framework-ledger","exchange-export","exchange-compare","exchange-bundle","runtime-compare","compare","ledger","report","baseline","plan","execution-manifest"].includes(command)?!extra:args.length!==3)return invalid();
   if(command==="runtime-history"&&file!=="all")return invalid();
   if(command==="report"&&!["json","markdown","junit"].includes(extra!))return invalid();
   try{
@@ -55,12 +61,18 @@ export async function dispatch(args:readonly string[]):Promise<CliResult>{
     if(command==="liquibase-manifest")return success(json(await generateNativeManifest(root,file,extra!)),4);
     if(command==="native-manifest")return success(json(await generateNativeManifest(root,file)),4);
     if(command==="native-compare")return success(json(await nativeVersionReview(root,file,extra!)),4);
+    if(command==="goose-review")return success(json(await reviewGoose(root,file)),4);
+    if(command==="native-state")return success(json(await nativeStateReview(root,file,extra!)),4);
     if(command==="native-ledger")return success(json(await nativeLedgerReview(root,file,extra!)),4);
     if(command==="framework-analyze")return success(json(await analyzeFramework(root,file)),4);
     if(command==="framework-ledger")return success(json(await frameworkLedgerReview(root,file,extra!)),4);
+    if(command==="exchange-bundle")return success(json((await exportExchangeBundle(root,file,extra!)).bundle),4);
+    if(command==="exchange-bundle-review")return success(json(await importExchangeBundle(root,file)),4);
     if(command==="exchange-export")return success(json((await buildExchange(root,file,extra!)).evidence),4);
     if(command==="exchange-import")return success(json(await importExchange(root,file,extra)),4);
     if(command==="exchange-compare")return success(json(await compareExchanges(root,file,extra!)),4);
+    if(command==="qualification-suite-review")return success(json(await reviewQualificationSuiteFile(root,file)),4);
+    if(command==="statement-review")return success(json(await readStatementJournal(root,file)),4);
     if(command==="typed-review")return success(json(await readTypedExecutionJournal(root,file)),4);
     if(command==="typed-migration")return success(json(await typedMigrationAnalysis(root,file)),4);
     if(command==="independent-plan")return success(json(await independentPlan(root,file)),4);
@@ -71,6 +83,7 @@ export async function dispatch(args:readonly string[]):Promise<CliResult>{
     if(command==="recovery")return success(json(await recoverySummary(root,file,extra)));
     if(command==="integrity")return success(json(await integritySummary(root,file,extra)));
     if(command==="journal")return success(json(await journalSummary(root,file,extra)),4);
+    if(command==="archive-removal-preview")return success(json(await previewArchiveRemoval(root,file)),4);
     if(command==="journal-archive")return success(json(await archiveJournal(root,file)),4);
     if(command==="plan")return success(json(await createOfflinePlan(root,file,extra!)),4);
     if(command==="capture")return success(json(await captureSummary(root,file,extra)));
