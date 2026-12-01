@@ -56,9 +56,9 @@ test("changed source bytes and missing files block whole review, no output or re
   await rm(path);await assert.rejects(analyzeFramework(d,"framework-flyway.json"));
  }finally{await rm(d,{recursive:true,force:true});}
 });
-test("symlink parent or file cannot escape root",{skip:process.platform==="win32"},async()=>{
+test("symlink or junction parent cannot escape root",async()=>{
  const d=await realpath(await mkdtemp(join(tmpdir(),"persistivo-framework-symlink-")));try{
-  const m=await manifest("flyway");await writeFile(join(d,"manifest.json"),JSON.stringify(m));await symlink(join(root,"frameworks"),join(d,"frameworks"),"dir");
+  const m=await manifest("flyway");await writeFile(join(d,"manifest.json"),JSON.stringify(m));await symlink(join(root,"frameworks"),join(d,"frameworks"),process.platform==="win32"?"junction":"dir");
   await assert.rejects(analyzeFramework(d,"manifest.json"),/UNSAFE_FRAMEWORK_PATH/);
  }finally{await rm(d,{recursive:true,force:true});}
 });
