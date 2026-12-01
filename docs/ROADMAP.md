@@ -91,3 +91,9 @@ Fuente de verdad: [PRODUCT_SCOPE](PRODUCT_SCOPE.md) y [ACCEPTANCE_CHECKLIST](ACC
 - [ ] Actualizar cada RF/RNF con SHA, comando y evidencia; no contabilizar docs como funcionalidades.
 
 No inflar PRs ni dividir funcionalidades artificialmente. Implementación acumulativa, funcional y no destructiva; gates no se eliminan para reducir minutos. Antes de pasar de PostgreSQL a otro motor completar las pruebas de su adapter; no generalizar resultados.
+
+### M1 implementation increment — offline discovery
+
+- In progress RF-01/02/03/04: bounded local CLI, numeric ordering, exact hashes, declared engine profile and conservative lexical inspection.
+- See [M1_OFFLINE_ANALYSIS](M1_OFFLINE_ANALYSIS.md). No requirement closed; semantic parser, catalog, workspace trust and Control Center remain pending.
+- CI: NOT RUN at authoring; exact SHA and results to be recorded after execution.
