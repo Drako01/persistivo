@@ -83,3 +83,14 @@ test("discovery blocks oversized files and symbolic links", async (t) => {
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("rejects invalid UTF-8 without returning a report", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "persistivo-")));
+  try {
+    await mkdir(join(root, "migrations"));
+    await writeFile(join(root, "migrations", "1_init.sql"), Buffer.from([0xff, 0xfe]));
+    await assert.rejects(discover(root, "migrations", "16"), TypeError);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

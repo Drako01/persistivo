@@ -12,9 +12,16 @@ async function readBounded(path: string, maxBytes: number): Promise<Buffer> {
   const file = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   try {
     const initial = await file.stat({ bigint: true });
-    if (!initial.isFile() || initial.dev !== before.dev || initial.ino !== before.ino) {
+    // Windows path stat and handle stat may expose different device/file identifiers.
+    // Compare handle identity with a second handle, not path stat on that platform.
+    if (
+      !initial.isFile() ||
+      initial.size !== before.size ||
+      (process.platform !== "win32" && (initial.dev !== before.dev || initial.ino !== before.ino))
+    ) {
       throw new Error("SOURCE_CHANGED");
     }
+    if (initial.size > BigInt(maxBytes)) throw new Error("BYTE_LIMIT");
     const buffer = Buffer.alloc(Number(initial.size) + 1);
     if (buffer.length > maxBytes + 1) throw new Error("BYTE_LIMIT");
     let bytes = 0;
@@ -25,14 +32,33 @@ async function readBounded(path: string, maxBytes: number): Promise<Buffer> {
     }
     const after = await file.stat({ bigint: true });
     const current = await lstat(path, { bigint: true });
+    if (!current.isFile() || current.isSymbolicLink() || (await realpath(path)) !== path) {
+      throw new Error("SOURCE_CHANGED");
+    }
+    const verification = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+    try {
+      const identity = await verification.stat({ bigint: true });
+      if (
+        !identity.isFile() ||
+        identity.ino === 0n ||
+        identity.dev !== after.dev ||
+        identity.ino !== after.ino ||
+        identity.size !== after.size ||
+        identity.mtimeNs !== after.mtimeNs ||
+        identity.ctimeNs !== after.ctimeNs
+      ) {
+        throw new Error("SOURCE_CHANGED");
+      }
+    } finally {
+      await verification.close();
+    }
     if (
       BigInt(bytes) !== initial.size ||
       initial.size !== after.size ||
       initial.mtimeNs !== after.mtimeNs ||
       initial.ctimeNs !== after.ctimeNs ||
-      current.dev !== after.dev ||
-      current.ino !== after.ino ||
-      current.isSymbolicLink()
+      current.size !== after.size ||
+      (process.platform !== "win32" && (current.dev !== after.dev || current.ino !== after.ino))
     ) {
       throw new Error("SOURCE_CHANGED");
     }

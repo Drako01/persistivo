@@ -97,3 +97,9 @@ No inflar PRs ni dividir funcionalidades artificialmente. Implementación acumul
 - In progress RF-01/02/03/04: bounded local CLI, numeric ordering, exact hashes, declared engine profile and conservative lexical inspection.
 - See [M1_OFFLINE_ANALYSIS](M1_OFFLINE_ANALYSIS.md). No requirement closed; semantic parser, catalog, workspace trust and Control Center remain pending.
 - CI: NOT RUN at authoring; exact SHA and results to be recorded after execution.
+
+### CI evidence — initial M1 candidate
+
+- 2026-12-01 UTC, PR head `17d573ca75e25abdf476ad8f61b51cc0e9a6dda6`, tested merge SHA `25bd2a3c06706dfefea0b1b83194af51cdac0c2f`, Node 22.16.0 / pnpm 10.11.0, [Quality run 46720753940](https://github.com/Drako01/persistivo/actions/runs/46720753940).
+- `pnpm install --frozen-lockfile`, `pnpm typecheck`: PASS on Linux, macOS and Windows. `pnpm test`: PASS Linux/macOS; Windows 8 PASS / 1 FAIL (`SOURCE_CHANGED` at path/handle identity comparison).
+- Correction uses handle-to-handle identity verification with bounded reads and unchanged symlink rejection. New candidate remains NOT RUN until CI completes. No RF closed; adversarial race protection and E2E pending.
