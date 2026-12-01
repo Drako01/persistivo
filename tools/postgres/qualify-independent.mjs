@@ -1,3 +1,4 @@
+import {reviewIndependentWorkspace} from "../../dist/packages/adapters/src/workspace-runtime-store.js";
 import {buildWorkspacePlan} from "../../dist/packages/adapters/src/workspace-plan.js";
 import {createWorkspaceJournal,readWorkspaceJournal} from "../../dist/packages/adapters/src/workspace-journal-store.js";
 import {publishRuntimeArtifact} from "../../dist/packages/adapters/src/runtime-journal-store.js";
@@ -22,8 +23,8 @@ else{
   console.log(JSON.stringify(report,null,2));
   const parentReview=report.journalPersisted?await readIndependentJournal(root,journal.runId):null;
   if(parentReview)console.log(JSON.stringify(parentReview,null,2));
-  const child=plan&&report.workspaceRunId?await readWorkspaceJournal(root,report.workspaceRunId,plan.planSha256,plan.steps):null;
+  const child=plan&&report.workspaceRunId?await reviewIndependentWorkspace(root,project,report.workspaceRunId):null;
   if(plan&&parentReview)await publishRuntimeArtifact(root,"workspace-independent-evidence-"+journal.runId+".json",JSON.stringify({schemaVersion:1,kind:"workspace-independent-evidence",report,parentReview,child})+"\n");
-  process.exitCode=stop.signal.aborted?130:report.result==="PASS"&&report.journalPersisted&&(!plan||child?.claimedResult==="PASS")?0:4;
+  process.exitCode=stop.signal.aborted?130:report.result==="PASS"&&report.journalPersisted&&(!plan||child?.claimedResult==="PASS"&&child.parentClean&&child.parentMatched&&child.snapshotsMatch)?0:4;
  }catch{console.error("INDEPENDENT_QUALIFICATION_BLOCKED");process.exitCode=4;}finally{process.off("SIGINT",cancel);rl.close();}
 }

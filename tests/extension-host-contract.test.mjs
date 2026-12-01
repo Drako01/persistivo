@@ -19,7 +19,7 @@ function harness(trusted=true){
   createWebviewPanel:()=>{created++;return panel;},
   showInputBox:options=>({then:(resolve,reject)=>Promise.resolve(answers.length?answers.shift():options.value).then(resolve,reject)}),
   showTextDocument:async doc=>{shown.push(doc);},
- },commands:{registerCommand:(id,f)=>{command=f;return {dispose(){}};}}};
+ },commands:{registerCommand:(id,f)=>{if(id==="persistivo.openControlCenter")command=f;return {dispose(){}};}}};
  activate(vscode,{subscriptions:[]});
  return {vscode,panel,documents,shown,answers,click:()=>visibility({visible:true}),command:()=>command(),change:()=>workspaceChange(),grant:()=>{vscode.workspace.isTrusted=true;trustChange();},counts:()=>({created,revealed}),send:(action,extra={})=>message({action,nonce:panel.webview.html.match(/nonce:"([a-f0-9]{32})"/)?.[1],...extra})};
 }

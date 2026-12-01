@@ -9,7 +9,7 @@ export type WorkspaceTransport={open:(allowed:readonly string[])=>Promise<Bounde
 // target, with a dedicated non-superuser LOGIN role; never a source connection.
 export async function runWorkspaceStatements(plan:Plan,transport:WorkspaceTransport,sink:(e:WorkspaceEvent)=>Promise<void>){
  const steps=plan.steps.map(s=>({...s}));let completed=0,attempted=0,persisted=true,sessionClosed=true,session:BoundedPsqlSession|undefined;
- const timings:{ordinal:number;elapsedMs:number}[]=[];
+ const timings:{ordinal:number;elapsedMs:number}[]=[];let cancellationObserved=false;
  let result:"PASS"|"FAIL"|"INCONCLUSIVE"|"BLOCKED"="BLOCKED";
  const emit=async(e:WorkspaceEvent)=>{try{await sink(e);}catch{persisted=false;throw Error("WORKSPACE_JOURNAL_WRITE_FAILED");}};
  const current=async()=>!transport.cancelled()&&transport.remaining()>0&&await transport.current();
@@ -19,7 +19,7 @@ export async function runWorkspaceStatements(plan:Plan,transport:WorkspaceTransp
    const {sql,...binding}=s;
    if(JSON.stringify(binding)!==JSON.stringify(plan.manifest.steps[i]))throw Error("WORKSPACE_PLAN_MISMATCH");
   }
-  if(!await current())return {kind:"workspace-run-result" as const,result,planned:steps.length,attempted,completed,persisted,sessionClosed,timings,commitAcknowledged:completed===steps.length,release:"INCONCLUSIVE" as const};
+  if(!await current())return {kind:"workspace-run-result" as const,result,planned:steps.length,attempted,completed,persisted,sessionClosed,timings,cancellationObserved,commitAcknowledged:completed===steps.length,release:"INCONCLUSIVE" as const};
   session=await transport.open(steps.map(s=>s.sql));
   for(const s of steps){
    if(!await current()){result=attempted?"INCONCLUSIVE":"BLOCKED";break;}
@@ -28,7 +28,10 @@ export async function runWorkspaceStatements(plan:Plan,transport:WorkspaceTransp
    let outcome:WorkspaceEvent["result"]="UNKNOWN",sqlState:string|null=null;
    try{
     const timeout=Math.min(transport.remaining(),transport.statementTimeoutMs);
-    if(await current()&&timeout>=1){attempted++;const start=performance.now();const r=await session.execute(s.sql,timeout);timings.push({ordinal:s.ordinal,elapsedMs:Math.max(0,Math.round(performance.now()-start))});if(r.kind==="success")outcome="OK";else if(r.kind==="sql-error"){outcome="FAIL";sqlState=/^[0-9A-Z]{5}$/.test(r.sqlState)?r.sqlState:null;}}
+    if(await current()&&timeout>=1){attempted++;const start=performance.now();const active=session;
+     const watcher=setInterval(()=>{if(transport.cancelled()||transport.remaining()<1){cancellationObserved=true;try{active.abort?.();}catch{}}},50);
+     try{const r=await active.execute(s.sql,timeout);if(r.kind==="success")outcome="OK";else if(r.kind==="sql-error"){outcome="FAIL";sqlState=/^[0-9A-Z]{5}$/.test(r.sqlState)?r.sqlState:null;}}
+     finally{clearInterval(watcher);timings.push({ordinal:s.ordinal,elapsedMs:Math.max(0,Math.round(performance.now()-start))});}}
    }catch{}
    await emit({...base,phase:"observed",result:outcome,sqlState});
    if(outcome!=="OK"){result=outcome==="FAIL"?"FAIL":"INCONCLUSIVE";break;}
@@ -37,6 +40,6 @@ export async function runWorkspaceStatements(plan:Plan,transport:WorkspaceTransp
   if(completed===steps.length&&await current())result="PASS";
  }catch{result="INCONCLUSIVE";}
  finally{if(session){try{sessionClosed=await session.close();}catch{sessionClosed=false;}}}
- if(!sessionClosed||!persisted)result="INCONCLUSIVE";
- return {kind:"workspace-run-result" as const,result,planned:steps.length,attempted,completed,persisted,sessionClosed,timings,commitAcknowledged:completed===steps.length,release:"INCONCLUSIVE" as const};
+ if(!sessionClosed||!persisted||cancellationObserved)result="INCONCLUSIVE";
+ return {kind:"workspace-run-result" as const,result,planned:steps.length,attempted,completed,persisted,sessionClosed,timings,cancellationObserved,commitAcknowledged:completed===steps.length,release:"INCONCLUSIVE" as const};
 }

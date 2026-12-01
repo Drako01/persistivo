@@ -59,6 +59,7 @@ export function inspectIndependentJournal(records:readonly {entry:unknown;sha256
   const c=prior!.checkpoint,terminal=c.phase==="terminal";
   const originResidual=originAttempt&&(!terminal||c.originCleanup!=="CLEANED"),destinationResidual=destinationAttempt&&(!terminal||c.destinationCleanup!=="CLEANED");
   return {kind:"independent-recovery-review" as const,policy:independentPolicy,runId:prior!.runId,chainSha256:previous!,configSha256:c.configSha256,entries:visited.length,lastPhase:c.phase,
+    originSha256:c.originSha256,destinationSha256:c.destinationSha256,executionSha256:c.executionSha256,planSha256:c.planSha256,
     interrupted:!terminal,originResidual,destinationResidual,claimedResult:c.result??"INCONCLUSIVE",archiveSha256:c.archiveSha256,
     snapshotsMatch:c.originSnapshotSha256!==null&&c.originSnapshotSha256===c.destinationSnapshotSha256,originSnapshotSha256:c.originSnapshotSha256,destinationSnapshotSha256:c.destinationSnapshotSha256,
     verdict:"BLOCKED" as const,provenance:"local-unverified" as const,release:"INCONCLUSIVE" as const,executable:false as const,cleanupAuthorized:false as const,resumeAuthorized:false as const};

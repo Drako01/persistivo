@@ -64,3 +64,11 @@ test("commit intent without acknowledgement cannot produce PASS",async()=>fixtur
  assert.equal(r.result,"INCONCLUSIVE");assert.equal(r.commitAcknowledged,false);assert.equal(r.completed,p.steps.length-1);
  const review=await readWorkspaceJournal(root,j.runId,p.planSha256,p.steps);assert.equal(review.claimedResult,"INCONCLUSIVE");assert.equal(review.unknown,true);
 }));
+
+test("cancel in flight aborts session, records uncertainty and never sends COMMIT",async()=>fixture(async(root,p)=>{
+ let cancelled=false,abort,seen=[];
+ const j=await createWorkspaceJournal(root,p.planSha256,p.steps);
+ const r=await runWorkspaceStatements(p,{current:async()=>true,cancelled:()=>cancelled,remaining:()=>10000,statementTimeoutMs:1000,open:async()=>({execute:async(sql)=>{seen.push(sql);if(sql==="BEGIN")return {kind:"success"};return new Promise(resolve=>{abort=()=>resolve({kind:"unknown"});setTimeout(()=>{cancelled=true;},10);});},abort:()=>abort?.(),close:async()=>false})},j.append);
+ assert.equal(r.result,"INCONCLUSIVE");assert.equal(r.cancellationObserved,true);assert.equal(r.commitAcknowledged,false);assert.ok(!seen.includes("COMMIT"));
+ const review=await readWorkspaceJournal(root,j.runId,p.planSha256,p.steps);assert.equal(review.unknown,true);
+}));

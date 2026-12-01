@@ -261,3 +261,7 @@ Extended existing two-container approved recovery runtime with source-bound work
 ## Live metadata source candidate — 2026-12-01
 
 Added an explicit PostgreSQL 16 metadata-only psql connector: exact profile, separately approved DNS and connection, pinned address and CA/client hashes, verify-full TLS, bounded program, effective role/catalog privilege checks in the same read-only transaction, ephemeral private passfile, no business rows or arbitrary SQL, redacted summary and opt-in local raw preview. VS Code command uses workspace trust, native prompts, cancellation and SecretStorage with opt-in store/replace/forget. Tests added; external TLS/permissions and host execution not run. Linux/macOS client must be root-owned and not group/world writable; Windows requires explicit hash and canonical executable path. No RF/RNF promotion. No publication.
+
+## Cancellation and durable recovery review increment — 2026-12-01
+
+Added in-flight cancellation to owned psql sessions, bounded abort watcher and explicit uncertain outcomes; never continue to COMMIT after cancellation. Offline recovery review includes commit acknowledgement/uncertainty, stage-bound journal review and independent origin/approval/config binding with archive and cleanup checks. CLI exposes workspace-recovery-review and workspace-independent-review. Tests added and old host mock adjusted for new command. No tests executed yet; no RF/RNF promotion.

@@ -1,7 +1,7 @@
 import {randomBytes} from "node:crypto";
 import type {ChildProcessWithoutNullStreams} from "node:child_process";
 import type {CommandOutcome} from "../../core/src/typed-migration-outcome.js";
-export type BoundedPsqlSession={execute:(sql:string,timeoutMs:number)=>Promise<CommandOutcome>;close:()=>Promise<boolean>};
+export type BoundedPsqlSession={execute:(sql:string,timeoutMs:number)=>Promise<CommandOutcome>;close:()=>Promise<boolean>;abort?:()=>void};
 type Pending={marker:string;resolve:(outcome:CommandOutcome)=>void;timer:ReturnType<typeof setTimeout>};
 const unknown=():CommandOutcome=>({kind:"unknown"});
 // One owned psql subprocess; each fixed statement is acknowledged with an unpredictable
@@ -36,6 +36,7 @@ export function fixedPsqlSession(child:ChildProcessWithoutNullStreams,allowed:re
   resolveExit();
  });
  return {
+  abort(){if(!ended&&!closing)invalidate();},
   execute(sql,timeoutMs){
    if(ended||pending||closing||killed||!commands.has(sql)||!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>60000)return Promise.resolve(unknown());
    stdout="";stderr="";

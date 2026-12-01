@@ -8,7 +8,7 @@ Updated: 2026-12-01. Package 1/5: PostgreSQL Productive Runtime.
 - Last merged PR: [#27](https://github.com/Drako01/persistivo/pull/27).
 - Observed main: `b2168dd8ae2fbac48bef732192cee982ffb6509e`.
 - Active branch: `feat/postgresql-runtime-completion`.
-- Last observed code checkpoint before this increment: `5d85144a12a01df5952850f936a199ebe555dbc6`.
+- Last observed code checkpoint before this increment: `335aa231c33495629065d62ca6c73b14ca4addaa`.
 - Branch created from merged PR #27; zero divergence before this increment.
 - Open PR: none; #27 merged; do not open #28 until functional scope complete.
 - AutoMerge: authorized only after full package implementation and opening PR. Required checks must pass. Scheduled automation disabled by owner.
@@ -65,3 +65,7 @@ Extended existing two-container approved recovery runtime with source-bound work
 ## Live metadata source candidate — 2026-12-01
 
 Added an explicit PostgreSQL 16 metadata-only psql connector: exact profile, separately approved DNS and connection, pinned address and CA/client hashes, verify-full TLS, bounded program, effective role/catalog privilege checks in the same read-only transaction, ephemeral private passfile, no business rows or arbitrary SQL, redacted summary and opt-in local raw preview. VS Code command uses workspace trust, native prompts, cancellation and SecretStorage with opt-in store/replace/forget. Tests added; external TLS/permissions and host execution not run. Linux/macOS client must be root-owned and not group/world writable; Windows requires explicit hash and canonical executable path. No RF/RNF promotion. No publication.
+
+## Cancellation and durable recovery review increment — 2026-12-01
+
+Added in-flight cancellation to owned psql sessions, bounded abort watcher and explicit uncertain outcomes; never continue to COMMIT after cancellation. Offline recovery review includes commit acknowledgement/uncertainty, stage-bound journal review and independent origin/approval/config binding with archive and cleanup checks. CLI exposes workspace-recovery-review and workspace-independent-review. Tests added and old host mock adjusted for new command. No tests executed yet; no RF/RNF promotion.

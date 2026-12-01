@@ -19,6 +19,8 @@ export async function reviewWorkspaceRun(root: string, config: string, run: stri
   return {
     ...journal,
     recovery,
+    commitAcknowledged:journal.completed===plan.steps.length,
+    commitUncertain:journal.completed===plan.steps.length-1&&(journal.pending||journal.unknown),
     targetVerified: false,
     resumeAuthorized: false as const,
     executable: false as const,
