@@ -39,3 +39,5 @@ Offline evidence import and baseline comparison: `persistivo evidence ROOT FILE 
 `persistivo journal ROOT FILE [SHA256]` inspects a declared run journal. `persistivo journal-archive ROOT FILE` explicitly creates a redacted review in ROOT (no overwrite, exact-content idempotence). Both return 4 because execution/cleanup remain blocked, including successful archival; inspect JSON created flag. Invalid usage returns 2. No automatic archive from UI.
 
 `persistivo integrity ROOT FILE [SHA256]` evaluates a local synthetic-only case and returns exit 3 (database/release INCONCLUSIVE) for valid input, 4 blocked imports, 2 invalid usage. The JSON distinguishes synthetic assertion PASS/FAIL from release verdict. No database connection or automatic writes.
+
+`persistivo recovery ROOT FILE [SHA256]` evaluates an explicit synthetic recovery case; exit 3 for valid reports regardless of simulation result, 4 blocked imports, 2 invalid usage. No PostgreSQL connection, SQL, provisioning or cleanup. See [SYNTHETIC_RECOVERY](SYNTHETIC_RECOVERY.md).

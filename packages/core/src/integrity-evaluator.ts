@@ -52,17 +52,21 @@ function evaluate(a:Assertion,b:Dataset,c:Dataset):Comparison{
   }
 }
 // PASS/FAIL applies only to the in-memory synthetic assertion, never to a database or release.
-export function evaluateSyntheticIntegrity(input:unknown){
-  const simulation=simulateIntegrityCase(input);
-  const checks:Check[]=simulation.scenario.assertions.map(a=>{
+export function evaluateDatasetAssertions(assertions:readonly Assertion[],before:Dataset,after:Dataset,complete:boolean){
+  const checks:Check[]=assertions.map(a=>{
     const common={id:a.id,kind:a.kind};
-    if(!simulation.complete)return {...common,result:"INCONCLUSIVE",expected:null,observed:null,reason:"SIMULATION_INCOMPLETE"};
-    const outcome=evaluate(a,simulation.before,simulation.after);
+    if(!complete)return {...common,result:"INCONCLUSIVE",expected:null,observed:null,reason:"SIMULATION_INCOMPLETE"};
+    const outcome=evaluate(a,before,after);
     if("reason" in outcome)return {...common,result:"INCONCLUSIVE",expected:null,observed:null,reason:outcome.reason};
     return {...common,...outcome,result:outcome.expected===outcome.observed?"PASS":"FAIL",reason:"SYNTHETIC_COMPARISON"};
   });
   const counts={pass:0,fail:0,inconclusive:0};
   for(const c of checks){if(c.result==="PASS")counts.pass++;else if(c.result==="FAIL")counts.fail++;else counts.inconclusive++;}
+  return {checks,counts};
+}
+export function evaluateSyntheticIntegrity(input:unknown){
+  const simulation=simulateIntegrityCase(input);
+  const {checks,counts}=evaluateDatasetAssertions(simulation.scenario.assertions,simulation.before,simulation.after,simulation.complete);
   return {schemaVersion:1 as const,kind:"synthetic-integrity-report" as const,provenance:"synthetic-in-memory" as const,
     assertionCount:checks.length,counts,checks,mutations:simulation.scenario.mutations.length,appliedMutations:simulation.applied,
     simulationComplete:simulation.complete,simulationResult:counts.fail?"FAIL" as const:counts.inconclusive?"INCONCLUSIVE" as const:"PASS" as const,

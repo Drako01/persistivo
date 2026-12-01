@@ -2,7 +2,7 @@ import { generateSyntheticFixture } from "./synthetic-fixture.js";
 import { parseIntegrityCase,type Mutation } from "./integrity-contract.js";
 
 export type Dataset=Pick<ReturnType<typeof generateSyntheticFixture>,"customers"|"orders">;
-function mutate(data:Dataset,m:Mutation):void{
+export function applySyntheticMutation(data:Dataset,m:Mutation):void{
   if(m.kind==="backfill-references"){
     for(const row of data.orders)if(row.reference===null||row.reference==="")row.reference="synthetic-backfill-"+row.id;
     return;
@@ -22,14 +22,19 @@ function mutate(data:Dataset,m:Mutation):void{
     case "alter-amount":row.amountCents=-1;break;
     case "clear-reference":row.reference=null;break;
     case "mark-paid":row.status="paid";break;
+    case "mark-pending":row.status="pending";break;
+    case "mark-cancelled":row.status="cancelled";break;
   }
+}
+export function cloneDataset(data:Dataset):Dataset{
+  return {customers:data.customers.map(c=>({...c})),orders:data.orders.map(o=>({...o}))};
 }
 export function simulateIntegrityCase(input:unknown){
   const scenario=parseIntegrityCase(input),generated=generateSyntheticFixture(scenario.fixture);
   const before:Dataset={customers:generated.customers,orders:generated.orders};
-  const after:Dataset={customers:before.customers.map(c=>({...c})),orders:before.orders.map(o=>({...o}))};
+  const after=cloneDataset(before);
   let applied=0;
-  try{for(const mutation of scenario.mutations){mutate(after,mutation);applied++;}}
+  try{for(const mutation of scenario.mutations){applySyntheticMutation(after,mutation);applied++;}}
   catch{return {scenario,before,after,applied,complete:false as const};}
   return {scenario,before,after,applied,complete:true as const};
 }

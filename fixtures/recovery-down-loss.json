@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "kind": "synthetic-recovery-case",
+  "fixture": {
+    "kind": "synthetic",
+    "fixtureVersion": 1,
+    "seed": 42,
+    "rows": 32,
+    "profile": "orders-edge-cases"
+  },
+  "migration": [
+    {
+      "kind": "drop-order",
+      "id": 1
+    }
+  ],
+  "failure": {
+    "kind": "none",
+    "after": null
+  },
+  "recovery": {
+    "mode": "authored-down",
+    "mutations": [
+      {
+        "kind": "mark-paid",
+        "id": 2
+      }
+    ],
+    "retireLegacy": false
+  },
+  "assertions": [
+    {
+      "id": "A001",
+      "kind": "identity-preserved",
+      "table": "orders"
+    },
+    {
+      "id": "A002",
+      "kind": "identity-preserved",
+      "table": "customers"
+    },
+    {
+      "id": "A003",
+      "kind": "aggregate-unchanged",
+      "aggregate": "sum"
+    },
+    {
+      "id": "A004",
+      "kind": "foreign-key-violations",
+      "equals": 0
+    }
+  ]
+}

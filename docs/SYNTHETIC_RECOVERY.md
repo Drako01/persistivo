@@ -1,0 +1,7 @@
+# Synthetic recovery candidate
+
+Run `pnpm build` then `pnpm persistivo recovery fixtures recovery-down.json`. The other fixture names are recovery-down-loss, recovery-transaction, recovery-restore, recovery-forward, recovery-expand and recovery-interrupted (JSON). Exit 3 is intentional; inspect simulationResult. A digest can optionally pin exact input bytes.
+
+The contract accepts only deterministic generated data, a bounded explicit primary mutation sequence, an explicit recovery method, bounded authored mutations and shared integrity assertions. Failure injection occurs before a selected operation, after a known count of completed synthetic operations. Interruption and unexpected failures block recovery. No invented inverse mutations; modeled transaction abort and backup restore use distinct copies of generated state. Exact comparison detects changed values, missing and added identities, and refuses ambiguous duplicates. Expand/contract models fixed old/new consumer projections and requires explicitly declared legacy retirement; it is not a database schema or real consumer compatibility test.
+
+Only aggregated observations and contract/fixture/input digests are emitted. No raw rows, SQL or paths. No database execution, physical restore, image/container ownership, DDL, real isolation, actual consumer tests or deployment approval. The central panel and CLI share the same adapter; M3/M4 gates remain pending.

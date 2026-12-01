@@ -180,3 +180,9 @@ No inflar PRs ni dividir funcionalidades artificialmente. Implementación acumul
 
 - PR #14 head `19cb36f826145d3a5a25b0a7a94bb309d6612fee`, merged main `e536004706c07f2958d643bb41a650ea3500e079`, [PR Quality 46737000333](https://github.com/Drako01/persistivo/actions/runs/46737000333) and [main Quality 46737167521](https://github.com/Drako01/persistivo/actions/runs/46737167521) PASS.
 - RF-19/24/25/26/30/31/37/39/43 partial: strict synthetic-only assertion DSL, deterministic in-memory mutation scenarios, row count/identity/value preservation, null/empty/duplicate/FK/range/backfill checks, integer aggregate reconciliation, status transition, fail-closed partial simulation, redacted digest-bound summary, CLI and central three-locale workflow; good/regressed fixtures and tests. Assertion verdict is limited to in-memory simulation; database and release remain INCONCLUSIVE. No live runner, rollback, recovery or real M4 gate closure. Candidate NOT RUN.
+
+
+### Verified PR #15 and synthetic recovery candidate
+
+- PR #15 head `f49c5f97849382b4e15171569a037957b7707ece`, merged main `6e048ed83aea0201e71e707a3b1751951ab25d75`, [PR Quality 46737763076](https://github.com/Drako01/persistivo/actions/runs/46737763076) success; [main Quality 46737920799](https://github.com/Drako01/persistivo/actions/runs/46737920799) frozen install, typecheck and tests PASS on Ubuntu/Windows/macOS.
+- RF-24–31/37/39/43 partial: strict synthetic recovery contract, explicit down/forward paths, modeled transaction rollback, independent in-memory restore copy, exact identity/value comparison, fixed legacy/new projections, failure injection and unknown outcome blocking, shared assertions, digest-bound redacted CLI and three-locale central panel. Seven scenarios and negative tests. Candidate NOT RUN at authoring; real PostgreSQL, actual schema/DDL, runtime isolation, backup tooling, real consumers and host E2E remain pending. No RF or M3/M4 gate closed.

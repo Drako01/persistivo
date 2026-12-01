@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "kind": "synthetic-recovery-case",
+  "fixture": {
+    "kind": "synthetic",
+    "fixtureVersion": 1,
+    "seed": 42,
+    "rows": 32,
+    "profile": "orders-edge-cases"
+  },
+  "migration": [
+    {
+      "kind": "backfill-references",
+      "id": null
+    }
+  ],
+  "failure": {
+    "kind": "none",
+    "after": null
+  },
+  "recovery": {
+    "mode": "expand-contract",
+    "mutations": [
+      {
+        "kind": "backfill-references",
+        "id": null
+      }
+    ],
+    "retireLegacy": true
+  },
+  "assertions": [
+    {
+      "id": "A001",
+      "kind": "identity-preserved",
+      "table": "orders"
+    },
+    {
+      "id": "A002",
+      "kind": "identity-preserved",
+      "table": "customers"
+    },
+    {
+      "id": "A003",
+      "kind": "aggregate-unchanged",
+      "aggregate": "sum"
+    },
+    {
+      "id": "A004",
+      "kind": "foreign-key-violations",
+      "equals": 0
+    },
+    {
+      "id": "A005",
+      "kind": "backfill-complete",
+      "equals": 0
+    }
+  ]
+}
