@@ -6,6 +6,7 @@ import {exactContainerId,runtimePolicyVersion,versionNumber,runtimeMounts,socket
 import {inspectContainer,inspectLiveIsolation,inspectLiveBudgets,ownsContainer,one,record,type OwnedTarget} from "../../core/src/docker-inspection.js";
 import type {DockerCommand} from "./docker-local.js";
 import {daemonObservation,imageObservation,hash} from "./runtime-preflight.js";
+import {backupProgram} from "./postgres-backup-program.js";
 import {createArguments,fixtureProgram,psqlArguments,startupCommand} from "./postgres-runtime-program.js";
 
 export type Review={phase:"provision"|"execute";digest:string;details:unknown;expiresAt:number};
@@ -49,7 +50,7 @@ export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,conf
     const image=await imageObservation(call,config);if(!image.ready)throw new Error("IMAGE_UNQUALIFIED");
     const nonce=hash(randomBytes(32)),args=createArguments(config,image.id,nonce);
     const plan={policyVersion:runtimePolicyVersion,daemonSha256:hash(daemonId),configSha256,expiresAt:deadline,imageId:image.id,create:args,
-      program:fixtureProgram,cleanup:"inspect ownership then remove exact ID; no volume removal"};
+      program:fixtureProgram,backupProgram,cleanup:"inspect ownership then remove exact ID; no volume removal"};
     await mark("provision-approval");
     if(!await review("provision",plan))throw new Error("APPROVAL_DENIED");
     await assertConfig();await assertDaemon(call);const again=await imageObservation(call,config);
@@ -58,7 +59,7 @@ export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,conf
     const id=exactContainerId((await call(args,30000)).trim());target={id,imageId:image.id,nonce};
     await mark("inspect-created");await verify(false);
     await mark("execution-approval");
-    if(!await review("execute",{planSha256,targetId:id,targetSha256:hash(id),expiresAt:deadline,command:startupCommand(config),program:fixtureProgram}))throw new Error("APPROVAL_DENIED");
+    if(!await review("execute",{planSha256,targetId:id,targetSha256:hash(id),expiresAt:deadline,command:startupCommand(config),program:fixtureProgram,backupProgram}))throw new Error("APPROVAL_DENIED");
     await verify(false);
     await mark("start");await call(["container","start",id],30000);
     await mark("readiness");
@@ -87,6 +88,12 @@ export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,conf
       if(actual.trim()!==step.expected){checks.push({id:step.id,result:"FAIL"});result="FAIL";throw new Error("FIXTURE_MISMATCH");}
       checks.push({id:step.id,result:"PASS"});
     }
+    for(const step of backupProgram){
+      await mark(step.id);await verify(true);
+      const actual=await call(["container","exec",id,...step.argv],config.budgets.statementSeconds*1000);
+      if(actual.trim()!==step.expected){checks.push({id:step.id,result:"FAIL"});result="FAIL";throw new Error("BACKUP_FIXTURE_MISMATCH");}
+      checks.push({id:step.id,result:"PASS"});
+    }
     result="PASS";await mark("completed");
   }catch{
     if(result!=="FAIL")result=checks.length?"INCONCLUSIVE":"BLOCKED";
@@ -108,9 +115,9 @@ export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,conf
       }catch{cleanup="UNKNOWN";}
     }
   }
-  if(result==="PASS"&&(cleanup!=="CLEANED"||sink&&!journalPersisted))result="BLOCKED";
+  if(result==="PASS"&&(guard.cancelled()||cleanup!=="CLEANED"||sink&&!journalPersisted))result="BLOCKED";
   try{await persist("terminal",true);}catch{if(result==="PASS")result="BLOCKED";}
   return {kind:"postgres-runtime-qualification" as const,policyVersion:runtimePolicyVersion,configSha256,planSha256,executionSha256,
-    phase,checks,journal,journalPersisted,result,cleanup,attempted,cancelled:guard.cancelled(),elapsedMs:Math.max(0,now()-start),
+    phase,checks,journal,journalPersisted,result,cleanup,backupScope:"same-owned-container-distinct-database" as const,attempted,cancelled:guard.cancelled(),elapsedMs:Math.max(0,now()-start),
     verdict:"INCONCLUSIVE" as const,release:"INCONCLUSIVE" as const,userMigrationsExecuted:false as const};
 }

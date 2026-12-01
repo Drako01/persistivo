@@ -1,7 +1,8 @@
 import {exactRecord,sha256,boundedInteger} from "./rehearsal-contract.js";
-export const runtimePhases=["preflight","provision-approval","create","inspect-created","execution-approval","start","readiness","live-isolation","live-budgets","server-profile","setup","baseline","rollback","backfill","preservation","catalog-before","constraint-failure","catalog-after","forward-recovery","completed","cleanup-start","terminal"] as const;
+export const runtimePhases=["preflight","provision-approval","create","inspect-created","execution-approval","start","readiness","live-isolation","live-budgets","server-profile","setup","baseline","rollback","backfill","preservation","catalog-before","constraint-failure","catalog-after","forward-recovery","backup-create-db","backup-dump","backup-restore","backup-verify","completed","cleanup-start","terminal"] as const;
 export type RuntimePhase=typeof runtimePhases[number];
 const normalPhases=runtimePhases.filter(p=>p!=="cleanup-start"&&p!=="terminal");
+const legacyPhases=normalPhases.filter(p=>!p.startsWith("backup-"));
 const results=["PASS","FAIL","BLOCKED","INCONCLUSIVE"] as const;
 const cleanups=["NOT_REQUIRED","CLEANED","UNKNOWN"] as const;
 export type RuntimeResult=typeof results[number];
@@ -29,8 +30,8 @@ export function parseRuntimeCheckpoint(value:unknown):RuntimeCheckpoint{
 }
 export function parseRuntimeJournalEntry(value:unknown){
   const r=exactRecord(value,["schemaVersion","kind","runId","seq","previousSha256","checkpoint"]);
-  if(r.schemaVersion!==1||r.kind!=="runtime-checkpoint")return invalid();
-  return {schemaVersion:1 as const,kind:"runtime-checkpoint" as const,runId:runtimeRunId(r.runId),seq:boundedInteger(r.seq,1,runtimeJournalLimit),previousSha256:nullableHash(r.previousSha256),checkpoint:parseRuntimeCheckpoint(r.checkpoint)};
+  if((r.schemaVersion!==1&&r.schemaVersion!==2)||r.kind!=="runtime-checkpoint")return invalid();
+  return {schemaVersion:r.schemaVersion,kind:"runtime-checkpoint" as const,runId:runtimeRunId(r.runId),seq:boundedInteger(r.seq,1,runtimeJournalLimit),previousSha256:nullableHash(r.previousSha256),checkpoint:parseRuntimeCheckpoint(r.checkpoint)};
 }
 export type RuntimeJournalEntry=ReturnType<typeof parseRuntimeJournalEntry>;
 export function inspectRuntimeJournal(records:readonly {entry:unknown;sha256:string}[]){
@@ -43,7 +44,7 @@ export function inspectRuntimeJournal(records:readonly {entry:unknown;sha256:str
     if(!prior){if(c.phase!=="preflight")return invalid();}
     else{
       const p=prior.checkpoint;
-      if(p.phase==="terminal"||e.runId!==prior.runId||p.configSha256!==c.configSha256)return invalid();
+      if(p.phase==="terminal"||e.schemaVersion!==prior.schemaVersion||e.runId!==prior.runId||p.configSha256!==c.configSha256||c.at<p.at)return invalid();
       for(const k of ["planSha256","executionSha256","targetSha256"] as const)if(p[k]!==null&&p[k]!==c[k])return invalid();
     }
     if(c.phase==="cleanup-start"){
@@ -53,7 +54,7 @@ export function inspectRuntimeJournal(records:readonly {entry:unknown;sha256:str
       if(c.cleanup==="NOT_REQUIRED"&&creationAttempted)return invalid();
       if(c.result==="PASS"&&(!completed||c.cleanup!=="CLEANED"))return invalid();
     }else{
-      if(cleanupStarted||normalPhases[normalIndex+1]!==c.phase)return invalid();
+      if(cleanupStarted||(e.schemaVersion===1?legacyPhases:normalPhases)[normalIndex+1]!==c.phase)return invalid();
       normalIndex++;
       if(c.phase==="create"){if(c.planSha256===null)return invalid();creationAttempted=true;}
       if(c.phase==="inspect-created"&&c.targetSha256===null)return invalid();
@@ -65,7 +66,7 @@ export function inspectRuntimeJournal(records:readonly {entry:unknown;sha256:str
   }
   const last=prior!.checkpoint,terminal=last.phase==="terminal";
   const residual=creationAttempted&&(!terminal||last.cleanup!=="CLEANED");
-  return {kind:"runtime-journal-review" as const,runId:prior!.runId,configSha256:last.configSha256,chainSha256:previous!,entries:checkpoints.length,lastPhase:last.phase,
+  return {kind:"runtime-journal-review" as const,runId:prior!.runId,schemaVersion:prior!.schemaVersion,configSha256:last.configSha256,planSha256:last.planSha256,executionSha256:last.executionSha256,chainSha256:previous!,entries:checkpoints.length,lastPhase:last.phase,startedAt:checkpoints[0]!.at,lastAt:last.at,phases:checkpoints.map(c=>c.phase),
     interrupted:!terminal,creationAttempted,cleanupStarted,residual,claimedResult:last.result??"INCONCLUSIVE",claimedCleanup:last.cleanup??"UNKNOWN",
     recovery:residual?"MANUAL_OWNERSHIP_REVIEW":terminal?"REVIEW_TERMINAL_RECORD":"REVIEW_INTERRUPTED_RUN",
     provenance:"local-unverified" as const,verdict:"BLOCKED" as const,executable:false as const,cleanupAuthorized:false as const,resumeAuthorized:false as const};

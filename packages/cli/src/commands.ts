@@ -5,6 +5,8 @@ import { createOfflinePlan } from "../../adapters/src/rehearsal-analysis.js";
 import { journalSummary } from "../../adapters/src/journal-analysis.js";
 import { archiveJournal } from "../../adapters/src/journal-archive.js";
 import { executionManifest } from "../../adapters/src/execution-manifest.js";
+import { readRuntimeEvidence, compareRuntimeRuns, runtimeHistory } from "../../adapters/src/runtime-evidence-store.js";
+import { runtimeMarkdown, runtimeJUnit } from "../../core/src/runtime-evidence.js";
 import { readRuntimeJournal } from "../../adapters/src/runtime-journal-store.js";
 import { runtimePreflight } from "../../adapters/src/runtime-preflight.js";
 import { recoverySummary } from "../../adapters/src/recovery-analysis.js";
@@ -14,15 +16,18 @@ import { evidenceJUnit, evidenceMarkdown } from "../../core/src/evidence-formats
 export type CliResult={code:number;stdout:string;stderr:string};
 const json=(value:unknown)=>JSON.stringify(value,null,2)+"\n";
 const success=(stdout:string,code=3):CliResult=>({code,stdout,stderr:""});
-const invalid=():CliResult=>({code:2,stdout:"",stderr:"Usage: persistivo validate ROOT CONFIG | analyze ROOT CONFIG | report ROOT CONFIG json|markdown|junit | gate ROOT CONFIG | catalog ROOT FILE | compare ROOT BEFORE AFTER | ledger ROOT CONFIG FILE | evidence ROOT FILE [SHA256] | baseline ROOT BEFORE AFTER | capture ROOT FILE [SHA256] | plan ROOT CONFIG DRAFT | journal ROOT FILE [SHA256] | journal-archive ROOT FILE | integrity ROOT FILE [SHA256] | recovery ROOT FILE [SHA256] | runtime-preflight ROOT DRAFT | execution-manifest ROOT CONFIG DRAFT | runtime-journal ROOT RUNID\n"});
+const invalid=():CliResult=>({code:2,stdout:"",stderr:"Usage: persistivo validate ROOT CONFIG | analyze ROOT CONFIG | report ROOT CONFIG json|markdown|junit | gate ROOT CONFIG | catalog ROOT FILE | compare ROOT BEFORE AFTER | ledger ROOT CONFIG FILE | evidence ROOT FILE [SHA256] | baseline ROOT BEFORE AFTER | capture ROOT FILE [SHA256] | plan ROOT CONFIG DRAFT | journal ROOT FILE [SHA256] | journal-archive ROOT FILE | integrity ROOT FILE [SHA256] | recovery ROOT FILE [SHA256] | runtime-preflight ROOT DRAFT | execution-manifest ROOT CONFIG DRAFT | runtime-journal ROOT RUNID | runtime-evidence ROOT RUNID [json|markdown|junit] | runtime-compare ROOT BEFORE AFTER | runtime-history ROOT all\n"});
 export async function dispatch(args:readonly string[]):Promise<CliResult>{
   const [command,root,file,extra]=args;
   if(!command||!root||!file||args.length>4)return invalid();
-  if(!["validate","analyze","report","gate","catalog","compare","ledger","evidence","baseline","capture","plan","journal","journal-archive","integrity","recovery","runtime-preflight","execution-manifest","runtime-journal"].includes(command))return invalid();
+  if(!["validate","analyze","report","gate","catalog","compare","ledger","evidence","baseline","capture","plan","journal","journal-archive","integrity","recovery","runtime-preflight","execution-manifest","runtime-journal","runtime-evidence","runtime-compare","runtime-history"].includes(command))return invalid();
   if(command==="evidence"||command==="capture"||command==="journal"||command==="integrity"||command==="recovery"){
     if(args.length!==3&&args.length!==4)return invalid();
     if(extra!==undefined&&!/^[a-f0-9]{64}$/.test(extra))return invalid();
-  }else if(["compare","ledger","report","baseline","plan","execution-manifest"].includes(command)?!extra:args.length!==3)return invalid();
+  }else if(command==="runtime-evidence"){
+    if(extra!==undefined&&!["json","markdown","junit"].includes(extra))return invalid();
+  }else if(["runtime-compare","compare","ledger","report","baseline","plan","execution-manifest"].includes(command)?!extra:args.length!==3)return invalid();
+  if(command==="runtime-history"&&file!=="all")return invalid();
   if(command==="report"&&!["json","markdown","junit"].includes(extra!))return invalid();
   try{
     if(command==="validate"){
@@ -32,6 +37,11 @@ export async function dispatch(args:readonly string[]):Promise<CliResult>{
     if(command==="evidence")return success(json(await evidenceSummary(root,file,extra)));
     if(command==="baseline")return success(json(await baselineSummary(root,file,extra!)));
     if(command==="execution-manifest")return success(json(await executionManifest(root,file,extra!)),4);
+    if(command==="runtime-evidence"){
+      const e=await readRuntimeEvidence(root,file);return success(extra==="markdown"?runtimeMarkdown(e):extra==="junit"?runtimeJUnit(e):json(e),4);
+    }
+    if(command==="runtime-compare")return success(json(await compareRuntimeRuns(root,file,extra!)),4);
+    if(command==="runtime-history")return success(json(await runtimeHistory(root)),4);
     if(command==="runtime-journal")return success(json(await readRuntimeJournal(root,file)),4);
     if(command==="runtime-preflight")return success(json(await runtimePreflight(root,file)),4);
     if(command==="recovery")return success(json(await recoverySummary(root,file,extra)));

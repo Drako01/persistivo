@@ -1,6 +1,6 @@
 import {parseRehearsalConfig,sha256} from "./rehearsal-contract.js";
 
-export const runtimePolicyVersion="postgres16-linux-probe-v1";
+export const runtimePolicyVersion="postgres16-linux-probe-v2";
 export const dataMount="/var/lib/postgresql/data";
 export const socketMount="/run/postgresql";
 export const tmpMount="/tmp";

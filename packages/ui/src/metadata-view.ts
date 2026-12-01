@@ -4,6 +4,7 @@ import type { captureSummary } from "../../adapters/src/catalog-capture-analysis
 import type { planSummary } from "../../adapters/src/rehearsal-analysis.js";
 import type { journalSummary } from "../../adapters/src/journal-analysis.js";
 import type { executionManifestSummary } from "../../adapters/src/execution-manifest.js";
+import type { readRuntimeEvidence, runtimeHistory, compareRuntimeRuns } from "../../adapters/src/runtime-evidence-store.js";
 import type { readRuntimeJournal } from "../../adapters/src/runtime-journal-store.js";
 import type { runtimePreflight } from "../../adapters/src/runtime-preflight.js";
 import type { recoverySummary } from "../../adapters/src/recovery-analysis.js";
@@ -22,7 +23,10 @@ export type Metadata =
   | {kind:"recovery";data:Awaited<ReturnType<typeof recoverySummary>>}
   | {kind:"runtimePreflight";data:Awaited<ReturnType<typeof runtimePreflight>>}
   | {kind:"executionManifest";data:Awaited<ReturnType<typeof executionManifestSummary>>}
-  | {kind:"runtimeJournal";data:Awaited<ReturnType<typeof readRuntimeJournal>>};
+  | {kind:"runtimeJournal";data:Awaited<ReturnType<typeof readRuntimeJournal>>}
+  | {kind:"runtimeEvidence";data:Awaited<ReturnType<typeof readRuntimeEvidence>>}
+  | {kind:"runtimeHistory";data:Awaited<ReturnType<typeof runtimeHistory>>}
+  | {kind:"runtimeCompare";data:Awaited<ReturnType<typeof compareRuntimeRuns>>};
 export type Metric={label:MessageKey;value:number|string|boolean};
 const metric=(label:MessageKey,value:Metric["value"]):Metric=>({label,value});
 const digest=(value:string)=>/^[a-f0-9]{64}$/.test(value)?value:"—";
@@ -35,6 +39,15 @@ const ledgerCodes=[
 export function presentMetadata(metadata:Metadata):Metric[]{
   if(metadata.kind==="executionManifest"){
     const d=metadata.data;return [metric("manifestDigest",digest(d.manifestSha256)),metric("planDigest",digest(d.planSha256)),metric("files",count(d.files)),metric("spans",count(d.statements)),metric("unknownFiles",count(d.unknownFiles)),metric("planBlockers",count(d.blockers))];
+  }
+  if(metadata.kind==="runtimeEvidence"){
+    const d=metadata.data;return [metric("inputDigest",digest(d.evidenceSha256)),metric("chainDigest",digest(d.chainSha256)),metric("runtimePassed",count(d.counts.pass)),metric("runtimeFailed",count(d.counts.fail)),metric("runtimeNotRun",count(d.counts.notRun)),metric("residualResource",d.residual===true)];
+  }
+  if(metadata.kind==="runtimeHistory"){
+    const d=metadata.data;return [metric("historyRuns",count(d.counts.total)),metric("historyInterrupted",count(d.counts.interrupted)),metric("historyCorrupt",count(d.counts.corrupt)),metric("historyResidual",count(d.counts.residual)),metric("historyEvidence",count(d.counts.evidence))];
+  }
+  if(metadata.kind==="runtimeCompare"){
+    const d=metadata.data;return [metric("comparable",d.comparable===true),metric("runtimeRegressions",count(d.counts.regression)),metric("runtimeResolved",count(d.counts.resolved)),metric("runtimeUnknown",count(d.counts.unknown))];
   }
   if(metadata.kind==="runtimeJournal"){
     const d=metadata.data;return [metric("inputDigest",digest(d.configSha256)),metric("chainDigest",digest(d.chainSha256)),metric("journalEvents",count(d.entries)),metric("interruptedRun",d.interrupted===true),metric("residualResource",d.residual===true),metric("cleanupClaimed",d.claimedCleanup==="CLEANED")];

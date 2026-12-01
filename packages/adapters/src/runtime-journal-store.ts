@@ -6,7 +6,7 @@ import {readLocalJson} from "./local-file.js";
 
 const hash=(value:string|Buffer)=>createHash("sha256").update(value).digest("hex");
 const name=(id:string,seq:number)=>"runtime-"+id+"-"+String(seq).padStart(3,"0")+".json";
-async function rootGuard(root:string){
+export async function rootGuard(root:string){
   const selected=resolve(root),before=await lstat(selected,{bigint:true});
   if(!before.isDirectory()||before.isSymbolicLink()||await realpath(selected)!==selected)throw new Error("UNSAFE_JOURNAL_ROOT");
   const verify=async()=>{
@@ -27,32 +27,12 @@ export async function createRuntimeJournal(root:string){
     if(writing||failed)throw new Error("JOURNAL_WRITE_BLOCKED");writing=true;
     try{
       const seq=records.length+1;
-      const entry=parseRuntimeJournalEntry({schemaVersion:1,kind:"runtime-checkpoint",runId,seq,previousSha256:records.at(-1)?.sha256??null,checkpoint});
+      const entry=parseRuntimeJournalEntry({schemaVersion:2,kind:"runtime-checkpoint",runId,seq,previousSha256:records.at(-1)?.sha256??null,checkpoint});
       const bytes=JSON.stringify(entry)+"\n",digest=hash(bytes);
       inspectRuntimeJournal([...records,{entry,sha256:digest}]);
       await verify();
-      const temp=join(selected,".persistivo-runtime-"+randomBytes(16).toString("hex")+".tmp"),out=join(selected,name(runId,seq));
-      const h=await open(temp,"wx",0o600),identity=await h.stat({bigint:true});
-      try{await h.writeFile(bytes,"utf8");await h.sync();}finally{await h.close();}
+      await publishRuntimeArtifact(selected,name(runId,seq),bytes);
       await verify();
-      const check=await open(temp,"r");
-      try{
-        const s=await check.stat({bigint:true});
-        if(!s.isFile()||s.ino===0n||s.dev!==identity.dev||s.ino!==identity.ino||s.size!==BigInt(Buffer.byteLength(bytes)))throw new Error("JOURNAL_TEMP_CHANGED");
-      }finally{await check.close();}
-      const tempStat=await lstat(temp);
-      if(!tempStat.isFile()||tempStat.isSymbolicLink())throw new Error("JOURNAL_TEMP_CHANGED");
-      await link(temp,out); // immutable publish: never overwrite
-      const actual=await readLocalJson(selected,name(runId,seq),8192);
-      if(hash(actual.bytes)!==digest)throw new Error("JOURNAL_PUBLISH_CHANGED");
-      await syncDirectory(selected);await verify();
-      const cleanup=await open(temp,"r");
-      try{
-        const s=await cleanup.stat({bigint:true});
-        if(s.dev!==identity.dev||s.ino!==identity.ino||s.ino===0n)throw new Error("JOURNAL_TEMP_RESIDUAL");
-      }finally{await cleanup.close();}
-      if((await lstat(temp)).isSymbolicLink())throw new Error("JOURNAL_TEMP_RESIDUAL");
-      await unlink(temp);await syncDirectory(selected);
       records.push({entry,sha256:digest});
     }catch(e){failed=true;throw e;}finally{writing=false;}
   }};
@@ -75,4 +55,34 @@ export async function readRuntimeJournal(root:string,input:string){
     records.push({entry,sha256:hash(raw.bytes)});
   }
   await verify();return inspectRuntimeJournal(records);
+}
+
+// Shared append-only artifact publication; filenames are reserved and input is bounded.
+export async function publishRuntimeArtifact(root:string,file:string,bytes:string){
+  if(!/^(?:runtime-[a-f0-9]{32}-\d{3}|runtime-evidence-[a-f0-9]{32})\.json$/.test(file)||Buffer.byteLength(bytes)>65536)throw new Error("INVALID_RUNTIME_ARTIFACT");
+  const {selected,verify}=await rootGuard(root),digest=hash(bytes);
+  await verify();
+  const temp=join(selected,".persistivo-runtime-"+randomBytes(16).toString("hex")+".tmp"),out=join(selected,file);
+  const h=await open(temp,"wx",0o600),identity=await h.stat({bigint:true});
+  try{await h.writeFile(bytes,"utf8");await h.sync();}finally{await h.close();}
+  await verify();
+  const check=await open(temp,"r");
+  try{
+    const s=await check.stat({bigint:true});
+    if(!s.isFile()||s.ino===0n||s.dev!==identity.dev||s.ino!==identity.ino||s.size!==BigInt(Buffer.byteLength(bytes)))throw new Error("JOURNAL_TEMP_CHANGED");
+  }finally{await check.close();}
+  const tempStat=await lstat(temp);
+  if(!tempStat.isFile()||tempStat.isSymbolicLink())throw new Error("JOURNAL_TEMP_CHANGED");
+  await link(temp,out); // immutable publish: never overwrite
+  const actual=await readLocalJson(selected,file,65536);
+  if(hash(actual.bytes)!==digest)throw new Error("JOURNAL_PUBLISH_CHANGED");
+  await syncDirectory(selected);await verify();
+  const cleanup=await open(temp,"r");
+  try{
+    const s=await cleanup.stat({bigint:true});
+    if(s.dev!==identity.dev||s.ino!==identity.ino||s.ino===0n)throw new Error("JOURNAL_TEMP_RESIDUAL");
+  }finally{await cleanup.close();}
+  if((await lstat(temp)).isSymbolicLink())throw new Error("JOURNAL_TEMP_RESIDUAL");
+  await unlink(temp);await syncDirectory(selected);
+  return digest;
 }

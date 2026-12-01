@@ -5,6 +5,7 @@ import { captureSummary } from "../../adapters/src/catalog-capture-analysis.js";
 import { planSummary } from "../../adapters/src/rehearsal-analysis.js";
 import { journalSummary } from "../../adapters/src/journal-analysis.js";
 import { executionManifestSummary } from "../../adapters/src/execution-manifest.js";
+import { readRuntimeEvidence, runtimeHistory, compareRuntimeRuns } from "../../adapters/src/runtime-evidence-store.js";
 import { readRuntimeJournal } from "../../adapters/src/runtime-journal-store.js";
 import { runtimePreflight } from "../../adapters/src/runtime-preflight.js";
 import { recoverySummary } from "../../adapters/src/recovery-analysis.js";
@@ -26,8 +27,11 @@ export type Request =
   | {action:"recovery";file:string}
   | {action:"runtimePreflight";file:string}
   | {action:"executionManifest";config:string;draft:string}
-  | {action:"runtimeJournal";runId:string};
-export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFile"|"afterFile"|"ledgerFile"|"evidenceFile"|"baselineFile"|"currentFile"|"captureFile"|"planFile"|"journalFile"|"integrityFile"|"recoveryFile"|"runtimeRunId";
+  | {action:"runtimeJournal";runId:string}
+  | {action:"runtimeEvidence";runId:string}
+  | {action:"runtimeHistory"}
+  | {action:"runtimeCompare";before:string;after:string};
+export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFile"|"afterFile"|"ledgerFile"|"evidenceFile"|"baselineFile"|"currentFile"|"captureFile"|"planFile"|"journalFile"|"integrityFile"|"recoveryFile"|"runtimeRunId"|"runtimeBeforeId"|"runtimeAfterId";
 // VS Code returns Thenable, not necessarily a native Promise.
 export type Ask=(key:PromptKey,initial:string)=>PromiseLike<string|undefined>;
 export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>boolean):Promise<Request|undefined>{
@@ -41,7 +45,13 @@ export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>bo
     const version=await read("version","16");if(!version)return;
     return {action,directory,version};
   }
-  if(action==="runtimeJournal"){
+  if(action==="runtimeHistory")return valid()?{action}:undefined;
+  if(action==="runtimeCompare"){
+    const before=await read("runtimeBeforeId","");if(!before)return;
+    const after=await read("runtimeAfterId","");if(!after)return;
+    return {action,before,after};
+  }
+  if(action==="runtimeJournal"||action==="runtimeEvidence"){
     const runId=await read("runtimeRunId","");if(!runId)return;
     return {action,runId};
   }
@@ -106,6 +116,9 @@ export async function runWorkflow(root:string,request:Request):Promise<State>{
       return {kind:"result",report,configSha256:project.configSha256};
     }
     case "executionManifest":return {kind:"metadata",metadata:{kind:"executionManifest",data:await executionManifestSummary(root,request.config,request.draft)}};
+    case "runtimeEvidence":return {kind:"metadata",metadata:{kind:"runtimeEvidence",data:await readRuntimeEvidence(root,request.runId)}};
+    case "runtimeHistory":return {kind:"metadata",metadata:{kind:"runtimeHistory",data:await runtimeHistory(root)}};
+    case "runtimeCompare":return {kind:"metadata",metadata:{kind:"runtimeCompare",data:await compareRuntimeRuns(root,request.before,request.after)}};
     case "runtimeJournal":return {kind:"metadata",metadata:{kind:"runtimeJournal",data:await readRuntimeJournal(root,request.runId)}};
     case "runtimePreflight":return {kind:"metadata",metadata:{kind:"runtimePreflight",data:await runtimePreflight(root,request.file)}};
     case "recovery":return {kind:"metadata",metadata:{kind:"recovery",data:await recoverySummary(root,request.file)}};
