@@ -1,4 +1,4 @@
-export const operationActions = ["analyze","configured","catalog","compare","ledger","evidence","baseline","capture","plan","journal","integrity","recovery","runtimePreflight","executionManifest","runtimeJournal","runtimeEvidence","runtimeHistory","runtimeCompare","independentPlan","independentReview","typedMigration","typedReview","frameworkAnalyze","frameworkLedger","exchangeReview","nativeManifest","nativeLedger","projectReview","retentionReview","statementReview","gooseReview","nativeState","archiveRemoval","bundleReview","policyReview","boundStatementReview","statementCompare","qualificationHistory","suiteReview","releasePrepare","releaseReview","projectPortfolio","workspacePlan","workspaceRecoveryPlan","workspaceRehearse","workspaceIndependent","workspaceBoundReview","workspaceRecoveryReview","workspaceIndependentReview","sourceCapture"] as const;
+export const operationActions = ["analyze","configured","catalog","compare","ledger","evidence","baseline","capture","plan","journal","integrity","recovery","runtimePreflight","executionManifest","runtimeJournal","runtimeEvidence","runtimeHistory","runtimeCompare","independentPlan","independentReview","typedMigration","typedReview","frameworkAnalyze","frameworkLedger","exchangeReview","nativeManifest","nativeLedger","projectReview","retentionReview","statementReview","gooseReview","nativeState","archiveRemoval","bundleReview","policyReview","boundStatementReview","statementCompare","qualificationHistory","suiteReview","releasePrepare","releaseReview","projectPortfolio","workspacePlan","workspaceRecoveryPlan","workspaceRehearse","workspaceIndependent","workspaceBoundReview","workspaceRecoveryReview","workspaceIndependentReview","workspaceCleanup","sourceCapture"] as const;
 export const previewActions = ["previewJson","previewMarkdown","previewJUnit"] as const;
 export type OperationAction = typeof operationActions[number];
 export type PreviewAction = typeof previewActions[number];
@@ -13,6 +13,6 @@ export function isPreview(action:Action):action is PreviewAction {
   return previewActions.some(a=>a===action);
 }
 
-export const postgresActions = ["workspacePlan","workspaceRecoveryPlan","workspaceRehearse","workspaceIndependent","workspaceBoundReview","workspaceRecoveryReview","workspaceIndependentReview","sourceCapture"] as const;
+export const postgresActions = ["workspacePlan","workspaceRecoveryPlan","workspaceRehearse","workspaceIndependent","workspaceBoundReview","workspaceRecoveryReview","workspaceIndependentReview","workspaceCleanup","sourceCapture"] as const;
 export type PostgresAction=typeof postgresActions[number];
 export function isPostgresAction(action:Action):action is PostgresAction{return postgresActions.some(x=>x===action);}

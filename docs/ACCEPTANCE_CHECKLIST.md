@@ -265,3 +265,7 @@ Added an explicit PostgreSQL 16 metadata-only psql connector: exact profile, sep
 ## Cancellation and durable recovery review increment — 2026-12-01
 
 Added in-flight cancellation to owned psql sessions, bounded abort watcher and explicit uncertain outcomes; never continue to COMMIT after cancellation. Offline recovery review includes commit acknowledgement/uncertainty, stage-bound journal review and independent origin/approval/config binding with archive and cleanup checks. CLI exposes workspace-recovery-review and workspace-independent-review. Tests added and old host mock adjusted for new command. No tests executed yet; no RF/RNF promotion.
+
+### PostgreSQL Productive Runtime completion candidate — 2026-12-01
+
+Implemented bounded DML, atomic/segmented concurrent index execution, partial durability evidence, authored down/forward plans, independent workspace backup/restore, bounded in-flight cancellation and lock observations, live TLS metadata-only source with SecretStorage, private-receipt ownership recovery, Control Center integration and private PostgreSQL 16 smoke fixtures. Exact candidate qualification remains NOT RUN: direct Git/Docker/PostgreSQL unavailable in authoring environment. No RF/RNF marked complete; unsupported SQL and platforms remain blocked. See CONTINUITY_STATE.md and PRODUCT_QUALIFICATION.md. No next engine or publication.
