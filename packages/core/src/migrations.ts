@@ -36,6 +36,7 @@ export function declaredPostgres(version: string) {
     version,
     provenance: "declared" as const,
     lexicalInspection: "partial" as const,
+    grammarInspection: "partial" as const,
     catalog: "unknown" as const,
     execution: "unsupported" as const,
   };
