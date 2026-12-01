@@ -1,3 +1,4 @@
+import {createBuildInventory,compareCandidateBuild} from "./build-inventory.mjs";
 // Explicit operator-supplied, trusted VSCE installation only. No download or publish.
 import {spawnSync} from "node:child_process";
 import {realpath,lstat,mkdtemp,writeFile} from "node:fs/promises";
@@ -12,9 +13,13 @@ if(!(await lstat(exe)).isFile()||!/\.(?:js|cjs)$/.test(exe))throw Error("VSCE_JS
 const root=await realpath(fileURLToPath(new URL("../..",import.meta.url)));
 const run=args=>spawnSync(process.execPath,[exe,...args],{cwd:root,shell:false,encoding:"utf8",timeout:120000,maxBuffer:1024*1024});
 const version=run(["--version"]);if(version.status!==0||version.stdout.trim()!==expectedVersion)throw Error("VSCE_VERSION_MISMATCH");
+const buildBefore=await createBuildInventory(root);
 const out=await mkdtemp(join(await realpath(tmpdir()),"persistivo-release-")),artifact=join(out,"persistivo.vsix");
 const result=run(["package","--no-dependencies","--out",artifact]);if(result.status!==0)throw Error("VSIX_PACKAGE_FAILED");
-const report=await inspectFile(artifact);
+const report=await inspectFile(artifact),buildAfter=await createBuildInventory(root);
+if(JSON.stringify(buildBefore)!==JSON.stringify(buildAfter))throw Error("BUILD_CHANGED_DURING_PACKAGING");
+const comparison=compareCandidateBuild(report,buildAfter);
+await writeFile(join(out,"build-inventory.json"),JSON.stringify({inventory:buildAfter,comparison},null,2)+"\n",{flag:"wx"});
 await writeFile(join(out,"SHA256SUMS"),report.artifactSha256+"  persistivo.vsix\n",{flag:"wx"});
 await writeFile(join(out,"sbom.cdx.json"),JSON.stringify(createSbom(report),null,2)+"\n",{flag:"wx"});
 await writeFile(join(out,"inspection.json"),JSON.stringify({...report,vsceVersion:expectedVersion},null,2)+"\n",{flag:"wx"});
