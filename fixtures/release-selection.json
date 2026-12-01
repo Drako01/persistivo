@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "kind": "release-selection",
+  "project": "persistivo.json",
+  "policy": null,
+  "draft": null,
+  "suite": null,
+  "statementRunId": null
+}

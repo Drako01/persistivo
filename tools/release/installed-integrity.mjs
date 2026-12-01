@@ -1,3 +1,4 @@
+import {parseStrictJson} from "../../dist/packages/core/src/strict-json.js";
 import {createHash} from "node:crypto";
 import {lstat,open,opendir,realpath} from "node:fs/promises";
 import {join,resolve} from "node:path";
@@ -70,7 +71,7 @@ export async function verifyInstalledPackage(root,report){
    const bytes=await readExactLocal(path,rel==="package.json"?262144:f.bytes);
    total+=bytes.length;if(total>21*1024*1024)fail();
    if(rel==="package.json"){
-    const manifest=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+    const manifest=parseStrictJson(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
     if(packageManifestSha256(manifest,{installed:true})!==report.packageManifestSha256)fail();
    }else if(bytes.length!==f.bytes||hash(bytes)!==f.sha256)fail();
   }

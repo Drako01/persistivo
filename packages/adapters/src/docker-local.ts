@@ -1,4 +1,7 @@
-import {execFile} from "node:child_process";
+import {execFile,spawn} from "node:child_process";
+import {fixedPsqlSession,type BoundedPsqlSession} from "./fixed-psql-session.js";
+import {statementProgram} from "./statement-program.js";
+import {exactContainerId,socketMount} from "../../core/src/runtime-contract.js";
 import {lstat,mkdtemp,realpath,rmdir} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
@@ -6,17 +9,21 @@ import {join} from "node:path";
 export class DockerSqlError extends Error {constructor(readonly sqlState:string){super("DOCKER_SQL_ERROR");}}
 export type DockerCommand=(args:readonly string[],timeoutMs:number,input?:string)=>Promise<string>;
 const socket="/run/docker.sock",binary="/usr/bin/docker";
-export async function withLocalDocker<T>(fn:(run:DockerCommand)=>Promise<T>):Promise<T>{
+export type DockerStatementOpen=(id:string)=>Promise<BoundedPsqlSession>;
+export async function withLocalDocker<T>(fn:(run:DockerCommand,openStatements:DockerStatementOpen)=>Promise<T>):Promise<T>{
   if(process.platform!=="linux")throw new Error("LOCAL_LINUX_REQUIRED");
   const sock=await lstat(socket),exe=await lstat(binary);
   if(!sock.isSocket()||sock.uid!==0||!exe.isFile()||exe.uid!==0||(exe.mode&0o022)!==0||await realpath(binary)!==binary||await realpath(socket)!==socket)throw new Error("LOCAL_DOCKER_UNVERIFIED");
   const dir=await mkdtemp(join(tmpdir(),"persistivo-docker-"));
-  const run:DockerCommand=async(args,timeoutMs,input)=>{
-    if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>60000)throw new Error("DOCKER_TIMEOUT_LIMIT");
-    if(input!==undefined&&(Buffer.byteLength(input)>524288||args[0]!=="container"||args[1]!=="exec"||args[2]!=="-i"))throw new Error("DOCKER_INPUT_LIMIT");
+  const assertLocal=async()=>{
     const current=await lstat(socket),currentExe=await lstat(binary);
     if(!currentExe.isFile()||currentExe.dev!==exe.dev||currentExe.ino!==exe.ino||currentExe.uid!==0||(currentExe.mode&0o022)!==0)throw new Error("DOCKER_BINARY_CHANGED");
     if(!current.isSocket()||current.dev!==sock.dev||current.ino!==sock.ino)throw new Error("DOCKER_SOCKET_CHANGED");
+  };
+  const run:DockerCommand=async(args,timeoutMs,input)=>{
+    if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>60000)throw new Error("DOCKER_TIMEOUT_LIMIT");
+    if(input!==undefined&&(Buffer.byteLength(input)>524288||args[0]!=="container"||args[1]!=="exec"||args[2]!=="-i"))throw new Error("DOCKER_INPUT_LIMIT");
+    await assertLocal();
     return new Promise((resolve,reject)=>{
       const child=execFile(binary,["--config",dir,"--host","unix://"+socket,...args],{
         cwd:dir,env:{PATH:"/usr/bin:/bin",HOME:dir,LANG:"C",LC_ALL:"C"},shell:false,timeout:timeoutMs,killSignal:"SIGKILL",maxBuffer:1024*1024,encoding:"utf8"
@@ -28,5 +35,23 @@ export async function withLocalDocker<T>(fn:(run:DockerCommand)=>Promise<T>):Pro
       child.stdin?.on("error",()=>{});child.stdin?.end(input);
     });
   };
-  try{return await fn(run);}finally{await rmdir(dir).catch(()=>{});}
+  const openSessions=new Set<BoundedPsqlSession>();let sessionOpen=false;
+  const openStatements:DockerStatementOpen=async input=>{
+    const id=exactContainerId(input);if(sessionOpen)throw Error("DOCKER_SESSION_BUSY");sessionOpen=true;
+    try{
+      await assertLocal();
+      const allowed=statementProgram().steps.filter(s=>s.sql&&!s.snapshot).map(s=>s.sql!);
+      const child=spawn(binary,["--config",dir,"--host","unix://"+socket,"container","exec","-i",id,"psql","-X","-w","-q","-A","-t","-v","ON_ERROR_STOP=1","-v","VERBOSITY=verbose","-h",socketMount,"-U","postgres","-d","postgres"],{cwd:dir,env:{PATH:"/usr/bin:/bin",HOME:dir,LANG:"C",LC_ALL:"C"},shell:false,stdio:["pipe","pipe","pipe"]});
+      const session=fixedPsqlSession(child,allowed);
+      const wrapped:BoundedPsqlSession={
+        execute:async(sql,timeoutMs)=>{await assertLocal();return session.execute(sql,timeoutMs);},
+        close:async()=>{try{return await session.close();}finally{openSessions.delete(wrapped);sessionOpen=false;}}
+      };
+      openSessions.add(wrapped);return wrapped;
+    }catch(e){sessionOpen=false;throw e;}
+  };
+  try{return await fn(run,openStatements);}finally{
+    for(const session of openSessions)await session.close().catch(()=>false);
+    await rmdir(dir).catch(()=>{});
+  }
 }

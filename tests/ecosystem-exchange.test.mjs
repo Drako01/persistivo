@@ -32,11 +32,11 @@ test("explicit file import validates exact byte digest; comparisons require matc
  }finally{await rm(d,{recursive:true,force:true});}
 });
 test("framework CLI and grouped Control Center preserve all actions and trusted prompts",async()=>{
- assertOperationCoverage();assert.equal(operationGroups.flatMap(g=>g.actions).length,operationActions.length-1);
+ assertOperationCoverage();assert.deepEqual(operationGroups.map(g=>g.label),["groupMigrations","groupSchema","groupRehearsal","groupEvidence","groupRelease"]);assert.equal(operationGroups.flatMap(g=>g.actions).length,operationActions.length-1);
  for(const action of ["frameworkAnalyze","frameworkLedger"]){
   const req=await collectRequest(action,async(k,v)=>v,()=>true),state=await runWorkflow(root,req);
   for(const locale of ["en","es-AR","pt-BR"]){
-   const html=render(locale,state,nonce);assert.equal((html.match(/class="operation-group"/g)||[]).length,4);
+   const html=render(locale,state,nonce);assert.equal((html.match(/class="operation-group"/g)||[]).length,operationGroups.length);
    for(const a of operationActions)assert.equal((html.match(new RegExp('data-action="'+a+'"','g'))||[]).length,1);
    assert.doesNotMatch(html,/frameworks\/|data-action="execute"|data-action="apply"/);
   }

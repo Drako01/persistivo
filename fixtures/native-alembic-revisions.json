@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "kind": "native-revision-selection",
+  "framework": "alembic",
+  "version": "16.16",
+  "revisions": [
+    {
+      "revision": "merge",
+      "down_revision": [
+        "left",
+        "right"
+      ],
+      "depends_on": [],
+      "path": "native/alembic_merge.sql"
+    },
+    {
+      "revision": "right",
+      "down_revision": "base",
+      "depends_on": [],
+      "path": "native/alembic_right.sql"
+    },
+    {
+      "revision": "base",
+      "down_revision": null,
+      "depends_on": [],
+      "path": "native/alembic_base.sql"
+    },
+    {
+      "revision": "left",
+      "down_revision": "base",
+      "depends_on": [],
+      "path": "native/alembic_left.sql"
+    }
+  ]
+}

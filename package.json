@@ -11,7 +11,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "test": "pnpm build && node --test tests/*.test.mjs",
+    "test": "pnpm build && node --test --experimental-test-coverage --test-coverage-include=dist/packages/core/src/*.js tests/*.test.mjs",
     "analyze": "node dist/packages/cli/src/analyze.js",
     "format": "prettier --write packages tests package.json tsconfig.json",
     "format:check": "prettier --check packages tests package.json tsconfig.json",
@@ -19,7 +19,9 @@
     "package:candidate": "pnpm build && node tools/release/package-candidate.mjs",
     "inspect:vsix": "node tools/release/inspect-vsix.mjs",
     "test:installed": "node tools/vscode/run-installed-smoke.mjs",
-    "test:host": "pnpm build && node tools/vscode/run-host-smoke.mjs"
+    "test:host": "pnpm build && node tools/vscode/run-host-smoke.mjs",
+    "test:coverage:gate": "pnpm build && node --test --experimental-test-coverage --test-coverage-include=dist/packages/core/src/*.js --test-coverage-branches=80 tests/*.test.mjs",
+    "test:benchmark": "pnpm build && node tools/quality/benchmark-offline.mjs"
   },
   "devDependencies": {
     "@types/node": "22.15.30",
