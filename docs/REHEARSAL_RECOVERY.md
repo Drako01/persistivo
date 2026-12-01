@@ -42,3 +42,8 @@ See [OFFLINE_JOURNAL_REVIEW](OFFLINE_JOURNAL_REVIEW.md). Strict replay detects m
 ## Synthetic recovery candidate
 
 See [SYNTHETIC_RECOVERY](SYNTHETIC_RECOVERY.md). Fixed synthetic scenarios now exercise rollback, authored down/forward mutations, separate in-memory restore, comparisons and compatibility projections. These do not attest real SQL, schema, backup, isolation or deployment. The plan-bound target diagnostic checks declared identity and approved resource ceilings; it cannot grant runtime authority.
+
+
+## Local qualification candidate
+
+See [POSTGRES_RUNTIME_QUALIFICATION](POSTGRES_RUNTIME_QUALIFICATION.md). Only the separate interactive harness can create an owned temporary container for a fixed synthetic SQL program. No imported migration execution; product rehearsal remains blocked.

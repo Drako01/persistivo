@@ -19,13 +19,13 @@ Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, S
 | RF-13 Migration ledger | Parcial / NOT RUN | Read approved ledger metadata; detect missing, duplicate, reordered, checksum-changed or unapplied migrations; never edit ledger. | M2 |
 | RF-14 Dependencies and ordering | Parcial / NOT RUN | Build evidence-backed object dependency and migration graph; detect cycles and unresolved links. | M2 |
 | RF-15 Risk policy | Parcial / NOT RUN | Versioned rules, severity, rationale, source span and explicit waivers with reason/expiry; no numeric certainty score. | M2 |
-| RF-16 Environment classification | Pendiente | Default offline; read-only source optional; execution restricted to tool-owned disposable target. | M3 |
-| RF-17 Disposable provisioning | Pendiente | Provision uniquely labeled local container or owned SQLite copy, isolated network, limits and cleanup manifest. | M3 |
-| RF-18 Plan and approval | Pendiente | Show exact statements, ordered files, tool versions, target identity, limits and cleanup; bind approval to immutable plan digest. | M3 |
+| RF-16 Environment classification | Parcial / NOT RUN | Default offline; read-only source optional; execution restricted to tool-owned disposable target. | M3 |
+| RF-17 Disposable provisioning | Parcial / NOT RUN | Provision uniquely labeled local container or owned SQLite copy, isolated network, limits and cleanup manifest. | M3 |
+| RF-18 Plan and approval | Parcial / NOT RUN | Show exact statements, ordered files, tool versions, target identity, limits and cleanup; bind approval to immutable plan digest. | M3 |
 | RF-19 Synthetic fixtures | Pendiente | Seed deterministic test data with edge cases and expected invariants; never copy live rows implicitly. | M3 |
-| RF-20 Migration runner | Pendiente | Execute reviewed SQL in engine-specific sequence; journal per statement, stop on failure; handle nontransactional DDL. | M3 |
-| RF-21 Pre/post snapshots | Pendiente | Capture supported catalog and invariant observations before and after apply. | M3 |
-| RF-22 Cancellation and cleanup | Pendiente | Abort own operations, preserve partial outcome, only remove owned resources; show residual resources. | M3 |
+| RF-20 Migration runner | Parcial / NOT RUN | Execute reviewed SQL in engine-specific sequence; journal per statement, stop on failure; handle nontransactional DDL. | M3 |
+| RF-21 Pre/post snapshots | Parcial / NOT RUN | Capture supported catalog and invariant observations before and after apply. | M3 |
+| RF-22 Cancellation and cleanup | Parcial / NOT RUN | Abort own operations, preserve partial outcome, only remove owned resources; show residual resources. | M3 |
 | RF-23 Rehearsal recovery | Pendiente | Persist minimal run journal, identify interrupted or stale runs, offer explicit safe cleanup. | M3 |
 | RF-24 Invariant DSL | Parcial / NOT RUN | Typed declarative checks of counts, nulls, uniqueness, FK integrity, ranges and aggregate reconciliation. | M4 |
 | RF-25 Data preservation | Parcial / NOT RUN | Compare synthetic fixture IDs, row counts and selected checksums/values according to explicit invariants. | M4 |
@@ -168,3 +168,9 @@ Local CLI and core tests added; no verified test results yet. Commands: `pnpm in
 - RF-24–31/37/39/43 partial: strict synthetic recovery contract, explicit down/forward paths, modeled transaction rollback, independent in-memory restore copy, exact identity/value comparison, fixed legacy/new projections, failure injection and unknown outcome blocking, shared assertions, digest-bound redacted CLI and three-locale central panel. Seven scenarios and negative tests. Candidate NOT RUN at authoring; real PostgreSQL, actual schema/DDL, runtime isolation, backup tooling, real consumers and host E2E remain pending. No RF or M3/M4 gate closed.
 
 - PR #16 initial head `e64180cf9751ce5ef034d70159bbc7d934b83667`, [Quality 46738860486](https://github.com/Drako01/persistivo/actions/runs/46738860486): Ubuntu frozen install/typecheck PASS, 327/328 tests PASS; the disabled-action test expected 11 instead of 12. Correction derives count from the operation allowlist and checks every action explicitly; no gate skipped. Corrected candidate NOT RUN at authoring.
+
+
+### Verified PR #16 and local PostgreSQL qualification candidate
+
+- PR #16 head `d18ce8bf2a144ba85563ed654f07e161a05ed66f`, merged main `d7d5b328be99c46fe9fa0c9cf294ad59181df628`, [PR Quality 46739017504](https://github.com/Drako01/persistivo/actions/runs/46739017504) and [main Quality 46739157878](https://github.com/Drako01/persistivo/actions/runs/46739157878) PASS on Ubuntu/Windows/macOS; Ubuntu 328/328 tests.
+- RF-16–18/20–22/24–27/37/39/43 partial candidate: read-only local Linux Docker preflight, strict pinned PostgreSQL 16 image, daemon and container inspection, bounded fixed-argv transport, exact two-stage interactive approval, temporary owned container and fixed synthetic SQL qualification, live mount/network/process/cgroup checks, transaction rollback and backfill observations, exact-ID cleanup, redacted CLI and central preflight. Runtime candidate NOT RUN against Docker; mocked tests are not runtime qualification. Imported migrations, external sources, other engine versions, real host UX, physical restore, persistent journal and production/release gates remain blocked.

@@ -41,3 +41,6 @@ Offline evidence import and baseline comparison: `persistivo evidence ROOT FILE 
 `persistivo integrity ROOT FILE [SHA256]` evaluates a local synthetic-only case and returns exit 3 (database/release INCONCLUSIVE) for valid input, 4 blocked imports, 2 invalid usage. The JSON distinguishes synthetic assertion PASS/FAIL from release verdict. No database connection or automatic writes.
 
 `persistivo recovery ROOT FILE [SHA256]` evaluates an explicit synthetic recovery case; exit 3 for valid reports regardless of simulation result, 4 blocked imports, 2 invalid usage. No PostgreSQL connection, SQL, provisioning or cleanup. See [SYNTHETIC_RECOVERY](SYNTHETIC_RECOVERY.md).
+
+
+`persistivo runtime-preflight ROOT DRAFT` explicitly probes only the local Linux Docker socket and pinned local image; exit 4 until qualification. The separate interactive qualification harness is described in [POSTGRES_RUNTIME_QUALIFICATION](POSTGRES_RUNTIME_QUALIFICATION.md). No migration apply command.
