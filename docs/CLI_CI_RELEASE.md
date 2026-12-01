@@ -50,3 +50,5 @@ Offline evidence import and baseline comparison: `persistivo evidence ROOT FILE 
 `persistivo runtime-evidence ROOT RUNID [json|markdown|junit]`, `persistivo runtime-compare ROOT BEFORE AFTER`, `persistivo runtime-history ROOT all`: local unverified evidence, exit 4; see [RUNTIME_BACKUP_EVIDENCE](RUNTIME_BACKUP_EVIDENCE.md).
 
 `persistivo independent-plan ROOT DRAFT` and `persistivo independent-review ROOT RUNID` are blocked read-only operations (exit 4). See [INDEPENDENT_RECOVERY](INDEPENDENT_RECOVERY.md).
+
+`persistivo typed-migration ROOT FILE` emits a deterministic, nonexecutable typed fixture plan (exit 4). See [TYPED_MIGRATION_SAFETY](TYPED_MIGRATION_SAFETY.md).

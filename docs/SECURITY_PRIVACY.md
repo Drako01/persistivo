@@ -52,3 +52,5 @@ The local qualification candidate uses a trusted Linux root-owned Docker binary 
 The explicit runtime checkpoint writer uses exclusive temporary files, file sync, no-overwrite hard links, directory sync on Linux and exact-byte verification. Hash links detect inconsistency, not authorship. No raw container IDs, nonce, SQL, rows or credentials are stored. Use trusted local filesystems; missing terminal records cannot authorize cleanup or resume. No claim of adversarial directory replacement protection or automatic retention.
 
 The v2 backup archive remains in bounded container tmpfs, never transferred to host or accepted as input. Terminal evidence is fixed-schema and reconciled with local journal claims, not authenticated. No automatic deletion or retention.
+
+Typed migration planning accepts only exact JSON shape and 15 fixed enum operations. No arbitrary identifiers, values or SQL. Offline plan is not a capability; real smoke executes only its hardcoded program against an explicitly fresh private CI cluster. No production/source connection.
