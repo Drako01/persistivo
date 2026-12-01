@@ -8,10 +8,10 @@ Updated: 2026-12-01. Package 1/5: PostgreSQL Productive Runtime.
 - Last merged PR: [#26](https://github.com/Drako01/persistivo/pull/26).
 - Observed main: `0bffddbb0b665d6cf4c0fcd95445e38917d14a1a`.
 - Active branch: `feat/postgresql-productive-runtime`.
-- Last observed code checkpoint before this increment: `3f9e54119f0b4e917af8656c63c4310d94836f46`.
+- Last observed code checkpoint before this increment: `86f402d15efd72ece02b4ab027c99aee55c27c52`.
 - Branch was ahead by 3 commits, behind by 0 before this increment.
-- No open PR identified for this branch in the recent PR lookup; verify live before opening.
-- AutoMerge: owner authorizes it subject to required checks; PR to be opened after this commit. Scheduled automation disabled by owner.
+- Open PR: [#27](https://github.com/Drako01/persistivo/pull/27), non-draft, base main.
+- AutoMerge: authorized; activation requested after continuity checkpoint. Required checks must pass. Scheduled automation disabled by owner.
 - CI for branch: not run/verified by this session. Baseline PR #26 supplied by owner: [run 46755901993](https://github.com/Drako01/persistivo/actions/runs/46755901993), 665 tests, 3 platforms, core lines 98.52%, branches 91.85%, functions 99.20%. Do not extrapolate to current branch.
 - Resolve current branch HEAD via Git; a document cannot contain the SHA of its own commit.
 
@@ -38,7 +38,7 @@ This increment: interactive Docker workspace execution candidate; exact approval
 
 ## Next concrete action
 
-Open the cumulative PR, enable AutoMerge subject to required checks, validate this branch, then complete outstanding workspace data/recovery and external connector requirements. Docker local command: pnpm build && node tools/postgres/rehearse-workspace-docker.mjs ROOT CONFIG DRAFT. Keep source metadata-only/read-only. Do not open a documentation-only PR or begin Package 2 until Package 1 is integrated and required gates are satisfied.
+Validate PR #27 with its required checks and enable AutoMerge under repository protections, then complete outstanding workspace data/recovery and external connector requirements. Docker local command: pnpm build && node tools/postgres/rehearse-workspace-docker.mjs ROOT CONFIG DRAFT. Keep source metadata-only/read-only. Do not open a documentation-only PR or begin Package 2 until Package 1 is integrated and required gates are satisfied.
 
 Next packages in order: Multi-Engine Architecture (MySQL, MariaDB, SQLite); Complete Product Experience (nine views, actual host, EN/ES-AR/PT-BR); Ecosystem & Enterprise Integration; Production Release Candidate. SQL Server/MongoDB excluded from v1.0; publication requires express owner approval.
 
