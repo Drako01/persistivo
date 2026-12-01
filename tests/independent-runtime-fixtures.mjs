@@ -20,7 +20,7 @@ export function independentMock(options={}){
    const id=options.sameTarget&&side==="destination"?ids.origin:ids[side],nonce=args[args.indexOf("--label")+1].split("=")[1];
    if(!targets.has(id))targets.set(id,{side,nonce,running:false,removed:false,written:false});return id;
   }
-  const id=args[2]==="-i"?args[3]:args[2],t=targets.get(id);
+  const id=args[1]==="rm"?args[3]:args[2]==="-i"?args[3]:args[2],t=targets.get(id);
   if(args[1]==="ls"){const target=targets.get(args.at(-1).slice(3));return target&&!target.removed?args.at(-1).slice(3):"";}
   if(!t||t.removed)throw Error("MISSING_TARGET");
   if(args[1]==="inspect"){
