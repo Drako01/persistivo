@@ -1,7 +1,7 @@
 import {inspectPostgres} from "./lexical.js";
 export const workspaceSchema="persistivo_workspace";
 export const workspaceRole="persistivo_workspace";
-export const workspacePolicy="postgres-workspace-subset-v3-atomic";
+export const workspacePolicy="postgres-workspace-subset-v4-recovery";
 export const workspaceLimits=Object.freeze({statements:100,columns:32,tables:32,statementBytes:1024,files:100,rows:100});
 function fail():never{throw Error("WORKSPACE_SQL_UNSUPPORTED");}
 export type WorkspaceValue=number|boolean|null;
@@ -15,7 +15,10 @@ export type WorkspaceOperation=
  |{kind:"create-index";table:string;name:string;columns:string[];unique:boolean}
  |{kind:"drop-index";name:string}
  |{kind:"insert-row";table:string;columns:string[];values:WorkspaceValue[]}
- |{kind:"backfill-null";table:string;column:string;value:WorkspaceValue};
+ |{kind:"backfill-null";table:string;column:string;value:WorkspaceValue}
+ |{kind:"drop-table";table:string}
+ |{kind:"delete-key";table:string;key:string;id:number}
+ |{kind:"update-key";table:string;key:string;id:number;column:string;value:WorkspaceValue};
 const reserved=new Set(["public","information_schema","postgres","pg_catalog"]);
 function identifier(v:string){
  if(!/^[a-z][a-z0-9_]{0,39}$/.test(v)||v.startsWith("pg_")||v.startsWith("persistivo_")||reserved.has(v))return fail();return v;
@@ -85,8 +88,15 @@ class Parser{
    this.need(")");if(columns.length!==values.length)fail();op={kind:"insert-row",table,columns,values};
   }else if(this.take("update")){
    const table=this.id();this.need("set");const column=this.id();this.need("=");const value=this.value();
-   if(value===null)fail();this.need("where");if(this.id()!==column)fail();this.need("is");this.need("null");op={kind:"backfill-null",table,column,value};
-  }else if(this.take("drop")){this.need("index");op={kind:"drop-index",name:this.id()};}
+   this.need("where");const key=this.id();
+   if(this.take("=")){const id=this.value();if(typeof id!=="number"||key===column)return fail();op={kind:"update-key",table,column,value,key,id};}
+   else{if(value===null||key!==column)return fail();this.need("is");this.need("null");op={kind:"backfill-null",table,column,value};}
+  }else if(this.take("delete")){
+   this.need("from");const table=this.id();this.need("where");const key=this.id();this.need("=");const id=this.value();if(typeof id!=="number")return fail();op={kind:"delete-key",table,key,id};
+  }else if(this.take("drop")){
+   if(this.take("table"))op={kind:"drop-table",table:this.id()};
+   else{this.need("index");op={kind:"drop-index",name:this.id()};}
+  }
   else return fail();
   this.need(";");if(this.i!==this.t.length)fail();return op;
  }
@@ -121,6 +131,9 @@ export function compileWorkspaceOperation(op:WorkspaceOperation):string{
   case "set-not-null":case "drop-not-null":return "ALTER TABLE "+scoped(op.table)+" ALTER COLUMN "+quote(op.column)+(op.kind==="set-not-null"?" SET NOT NULL":" DROP NOT NULL");
   case "create-index":return "CREATE "+(op.unique?"UNIQUE ":"")+"INDEX "+quote(op.name)+" ON "+scoped(op.table)+" ("+op.columns.map(quote).join(", ")+")";
   case "drop-index":return "DROP INDEX "+scoped(op.name)+" RESTRICT";
+  case "drop-table":return "DROP TABLE "+scoped(op.table)+" RESTRICT";
+  case "delete-key":return "DELETE FROM "+scoped(op.table)+" WHERE "+quote(op.key)+" = "+valueSql(op.id);
+  case "update-key":return "UPDATE "+scoped(op.table)+" SET "+quote(op.column)+" = "+valueSql(op.value)+" WHERE "+quote(op.key)+" = "+valueSql(op.id);
   case "insert-row":return "INSERT INTO "+scoped(op.table)+" ("+op.columns.map(quote).join(", ")+") VALUES ("+op.values.map(valueSql).join(", ")+")";
   case "backfill-null":if(op.value===null)return fail();return "UPDATE "+scoped(op.table)+" SET "+quote(op.column)+" = "+valueSql(op.value)+" WHERE "+quote(op.column)+" IS NULL";
   default:return fail();
@@ -158,6 +171,16 @@ export function validateWorkspaceState(operations:readonly WorkspaceOperation[])
   }
   if(op.kind==="drop-index"){if(!indexes.delete(op.name))blocked();continue;}
   const table=tables.get(op.table),rows=data.get(op.table);if(!table||!rows)return blocked();
+  if(op.kind==="drop-table"){
+   if(rows.length||[...indexes.values()].some(i=>i.table===op.table))blocked();tables.delete(op.table);data.delete(op.table);continue;
+  }
+  if(op.kind==="delete-key"||op.kind==="update-key"){
+   const key=table.get(op.key);if(!key?.primary||!valid(key,op.id)||typeof op.id!=="number")return blocked();
+   const at=rows.findIndex(row=>row.get(op.key)===op.id);if(at<0)return blocked();
+   if(op.kind==="delete-key"){rows.splice(at,1);rowCount--;}
+   else{const col=table.get(op.column);if(!col||col.primary||!valid(col,op.value))return blocked();rows[at]!.set(op.column,op.value);}
+   verifyRows(op.table,table,rows);continue;
+  }
   if(op.kind==="insert-row"){
    if(rowCount>=workspaceLimits.rows||op.columns.length!==op.values.length||new Set(op.columns).size!==op.columns.length||op.columns.some(c=>!table.has(c)))blocked();
    const row=new Map<string,WorkspaceValue>([...table.keys()].map(c=>[c,null]));

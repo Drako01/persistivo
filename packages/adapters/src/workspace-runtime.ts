@@ -3,7 +3,7 @@ import {workspaceDataQuery} from "../../core/src/workspace-sql.js";
 import {observeWorkspaceData} from "./workspace-data-evidence.js";
 import type {RuntimeConfig} from "../../core/src/runtime-contract.js";
 import type {DockerCommand,DockerWorkspaceOpen} from "./docker-local.js";
-import type {buildWorkspacePlan} from "./workspace-plan.js";
+import type {buildWorkspacePlan,buildWorkspaceRecovery} from "./workspace-plan.js";
 import type {WorkspaceEvent} from "../../core/src/workspace-journal.js";
 import {hash} from "./runtime-preflight.js";
 import {runWorkspaceStatements} from "./workspace-runner.js";
@@ -13,21 +13,31 @@ import {workspaceSetup,workspaceRoleProbe,workspaceRoleExpected,restrictedWorksp
 export type WorkspacePlan=Awaited<ReturnType<typeof buildWorkspacePlan>>;
 export type WorkspaceRuntimeOptions={
  plan:WorkspacePlan;
+ recovery?:Awaited<ReturnType<typeof buildWorkspaceRecovery>>;
  session:DockerWorkspaceOpen;
  current:()=>Promise<boolean>;
- open:(binding:{planSha256:string;targetSha256:string;executionSha256:string;configSha256:string})=>Promise<{runId:string;append:(e:WorkspaceEvent)=>Promise<void>}>;
+ open:(binding:{planSha256:string;targetSha256:string;executionSha256:string;configSha256:string},plan:WorkspacePlan)=>Promise<{runId:string;append:(e:WorkspaceEvent)=>Promise<void>}>;
 };
+const digest=(v:unknown)=>hash(JSON.stringify(v));
 export function workspaceReviewProgram(plan:WorkspacePlan,config:RuntimeConfig){
- if(plan.manifest.version!==config.engine.version||hash(JSON.stringify(plan.manifest))!==plan.planSha256||hash(JSON.stringify(plan.model))!==plan.manifest.modelSha256||hash(JSON.stringify(plan.data))!==plan.manifest.dataSha256||!plan.steps.length||plan.steps.length!==plan.manifest.steps.length)throw Error("WORKSPACE_RUNTIME_PLAN_MISMATCH");
+ if(plan.manifest.version!==config.engine.version||digest(plan.manifest)!==plan.planSha256||digest(plan.model)!==plan.manifest.modelSha256||digest(plan.data)!==plan.manifest.dataSha256||digest(plan.baseline)!==plan.manifest.baselineSha256||!plan.steps.length||plan.steps.length!==plan.manifest.steps.length)throw Error("WORKSPACE_RUNTIME_PLAN_MISMATCH");
  for(const [i,s] of plan.steps.entries()){
   const {sql,...binding}=s;
   if(hash(sql)!==s.compiledSha256||JSON.stringify(binding)!==JSON.stringify(plan.manifest.steps[i]))throw Error("WORKSPACE_RUNTIME_PLAN_MISMATCH");
  }
- return {policy:workspaceRuntimePolicy,planSha256:plan.planSha256,manifest:plan.manifest,statements:plan.steps.map(s=>s.sql),setup:workspaceSetup,roleProbe:workspaceRoleProbe,snapshot:workspaceSnapshotQuery,dataQueries:plan.data.map(workspaceDataQuery),baseline:"empty-owned-schema",lockProbe:workspaceLockQuery,recovery:"atomic transaction; verify empty baseline on failure; no automatic retry",cleanup:"owned-container-only"};
+ return {policy:workspaceRuntimePolicy,planSha256:plan.planSha256,manifest:plan.manifest,statements:plan.steps.map(s=>s.sql),setup:plan.manifest.stage==="up"?workspaceSetup:[],roleProbe:workspaceRoleProbe,snapshot:workspaceSnapshotQuery,baselineDataQueries:plan.baseline.data.map(workspaceDataQuery),dataQueries:plan.data.map(workspaceDataQuery),lockProbe:workspaceLockQuery,recovery:"atomic transaction; verify baseline on failure; no automatic retry",cleanup:"owned-container-only"};
+}
+export function workspaceRuntimeReview(options:WorkspaceRuntimeOptions,config:RuntimeConfig){
+ const up=options.plan,r=options.recovery;
+ if(up.manifest.stage!=="up"||up.manifest.parentPlanSha256!==null||digest(up.baseline)!==digest({schema:emptyWorkspaceModel,data:[]}))throw Error("WORKSPACE_UP_BASELINE_INVALID");
+ const main=workspaceReviewProgram(up,config);
+ if(!r)return main;
+ if(r.up.planSha256!==up.planSha256||r.down.manifest.stage!=="down"||r.forward.manifest.stage!=="forward"||r.down.manifest.parentPlanSha256!==up.planSha256||r.forward.manifest.parentPlanSha256!==r.down.planSha256||digest(r.down.baseline)!==digest({schema:up.model,data:up.data})||digest(r.forward.baseline)!==digest({schema:r.down.model,data:r.down.data})||digest({schema:r.forward.model,data:r.forward.data})!==digest({schema:up.model,data:up.data}))throw Error("WORKSPACE_RECOVERY_BINDING_MISMATCH");
+ return {...main,selectionSha256:r.selectionSha256,recoveryStages:[workspaceReviewProgram(r.down,config),workspaceReviewProgram(r.forward,config)]};
 }
 type Context={id:string;executionSha256:string;configSha256:string;config:RuntimeConfig;run:DockerCommand;verify:()=>Promise<void>;remaining:()=>number;cancelled:()=>boolean};
 export async function executeWorkspaceRuntime(options:WorkspaceRuntimeOptions,ctx:Context){
- workspaceReviewProgram(options.plan,ctx.config);
+ workspaceRuntimeReview(options,ctx.config);
  const current=async()=>{
   if(ctx.cancelled()||ctx.remaining()<1||!await options.current())return false;
   await ctx.verify();return true;
@@ -38,24 +48,38 @@ export async function executeWorkspaceRuntime(options:WorkspaceRuntimeOptions,ct
   if(timeout<1||ctx.cancelled())throw Error("WORKSPACE_RUNTIME_EXPIRED");
   return (await ctx.run(args,timeout)).trim();
  };
+ const query=(sql:string)=>call(restrictedWorkspaceArgs(ctx.id,sql));
+ const role=async()=>await query(workspaceRoleProbe)===workspaceRoleExpected;
  if(!await current())throw Error("WORKSPACE_RUNTIME_STALE");
- const child=await options.open({planSha256:options.plan.planSha256,targetSha256:hash(ctx.id),executionSha256:ctx.executionSha256,configSha256:ctx.configSha256});
  for(const sql of workspaceSetup)if(await call(psqlArguments(ctx.id,sql))!=="")throw Error("WORKSPACE_SETUP_MISMATCH");
- const role=async()=>await call(restrictedWorkspaceArgs(ctx.id,workspaceRoleProbe))===workspaceRoleExpected;
  if(!await role())throw Error("WORKSPACE_ROLE_BLOCKED");
- const before=observeWorkspaceSnapshot(await call(restrictedWorkspaceArgs(ctx.id,workspaceSnapshotQuery)),emptyWorkspaceModel);
- if(!before.matched)throw Error("WORKSPACE_BASELINE_MISMATCH");
- const locks:{total:number;waiting:number}[]=[];
- const observeLocks=async()=>{const v=parseWorkspaceLocks(await call(restrictedWorkspaceArgs(ctx.id,workspaceLockQuery)));if(locks.length>=102)throw Error("WORKSPACE_LOCK_LIMIT");locks.push(v);};
- const result=await runWorkspaceStatements(options.plan,{
-  open:async allowed=>{if(!await current()||!await role())throw Error("WORKSPACE_ROLE_BLOCKED");const session=await options.session(ctx.id,allowed);return {execute:async(sql,ms)=>{await observeLocks();const outcome=await session.execute(sql,ms);return outcome;},close:()=>session.close()};},
-  current:async()=>await current()&&await role(),
-  cancelled:ctx.cancelled,remaining:ctx.remaining,statementTimeoutMs:ctx.config.budgets.statementSeconds*1000
- },child.append);
- let rollbackVerified=false;
- let after:ReturnType<typeof observeWorkspaceSnapshot>|null=null,data:Awaited<ReturnType<typeof observeWorkspaceData>>|null=null;
- try{if(!await role())throw Error("WORKSPACE_ROLE_BLOCKED");after=observeWorkspaceSnapshot(await call(restrictedWorkspaceArgs(ctx.id,workspaceSnapshotQuery)),options.plan.model);if(result.result!=="PASS"&&result.sessionClosed&&!result.commitAcknowledged){rollbackVerified=observeWorkspaceSnapshot(await call(restrictedWorkspaceArgs(ctx.id,workspaceSnapshotQuery)),emptyWorkspaceModel).matched;}if(after.matched&&result.result==="PASS")data=await observeWorkspaceData(options.plan.data,sql=>call(restrictedWorkspaceArgs(ctx.id,sql)));}catch{}
- return {runId:child.runId,planSha256:options.plan.planSha256,before,after,data,locks,rollbackVerified,execution:result,
-  result:result.result==="PASS"&&after?.matched&&data?.matched?"PASS" as const:result.result==="FAIL"||result.result==="PASS"&&(after&&!after.matched||data&&!data.matched)?"FAIL" as const:"INCONCLUSIVE" as const,
-  release:"INCONCLUSIVE" as const};
+ const stage=async(plan:WorkspacePlan)=>{
+  if(!await role())throw Error("WORKSPACE_ROLE_BLOCKED");
+  const before=observeWorkspaceSnapshot(await query(workspaceSnapshotQuery),plan.baseline.schema);
+  const baselineData=await observeWorkspaceData(plan.baseline.data,query);
+  if(!before.matched||!baselineData.matched)throw Error("WORKSPACE_BASELINE_MISMATCH");
+  const child=await options.open({planSha256:plan.planSha256,targetSha256:hash(ctx.id),executionSha256:ctx.executionSha256,configSha256:ctx.configSha256},plan);
+  const locks:{total:number;waiting:number}[]=[];
+  const execution=await runWorkspaceStatements(plan,{
+   open:async allowed=>{if(!await current()||!await role())throw Error("WORKSPACE_ROLE_BLOCKED");const session=await options.session(ctx.id,allowed);return {execute:async(sql,ms)=>{locks.push(parseWorkspaceLocks(await query(workspaceLockQuery)));return session.execute(sql,Math.min(ms,ctx.remaining()));},close:()=>session.close()};},
+   current:async()=>await current()&&await role(),cancelled:ctx.cancelled,remaining:ctx.remaining,statementTimeoutMs:ctx.config.budgets.statementSeconds*1000
+  },child.append);
+  let rollbackVerified=false,after:ReturnType<typeof observeWorkspaceSnapshot>|null=null,data:Awaited<ReturnType<typeof observeWorkspaceData>>|null=null;
+  try{
+   if(!await role())throw Error("WORKSPACE_ROLE_BLOCKED");
+   const raw=await query(workspaceSnapshotQuery);after=observeWorkspaceSnapshot(raw,plan.model);
+   if(execution.result!=="PASS"&&execution.sessionClosed&&!execution.commitAcknowledged&&observeWorkspaceSnapshot(raw,plan.baseline.schema).matched)rollbackVerified=(await observeWorkspaceData(plan.baseline.data,query)).matched;
+   if(after.matched&&execution.result==="PASS")data=await observeWorkspaceData(plan.data,query);
+  }catch{}
+  const result=execution.result==="PASS"&&after?.matched&&data?.matched?"PASS" as const:execution.result==="FAIL"||execution.result==="PASS"&&(after&&!after.matched||data&&!data.matched)?"FAIL" as const:"INCONCLUSIVE" as const;
+  return {stage:plan.manifest.stage,runId:child.runId,planSha256:plan.planSha256,before,baselineData,after,data,locks,rollbackVerified,execution,result,release:"INCONCLUSIVE" as const};
+ };
+ const first=await stage(options.plan),recovery:Awaited<ReturnType<typeof stage>>[]=[];
+ let result=first.result;
+ if(result==="PASS"&&options.recovery){
+  for(const p of [options.recovery.down,options.recovery.forward]){
+   try{const r=await stage(p);recovery.push(r);result=r.result;if(result!=="PASS")break;}catch{result="INCONCLUSIVE";break;}
+  }
+ }
+ return {...first,recovery,result};
 }

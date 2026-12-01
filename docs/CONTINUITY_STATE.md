@@ -8,7 +8,7 @@ Updated: 2026-12-01. Package 1/5: PostgreSQL Productive Runtime.
 - Last merged PR: [#27](https://github.com/Drako01/persistivo/pull/27).
 - Observed main: `b2168dd8ae2fbac48bef732192cee982ffb6509e`.
 - Active branch: `feat/postgresql-runtime-completion`.
-- Last observed code checkpoint before this increment: `0b3eca363e98564c287d1c6eb7c35f67d9e8c8f6`.
+- Last observed code checkpoint before this increment: `1f8756e5dcddbb323e0c8081e244984cf5d29e7f`.
 - Branch created from merged PR #27; zero divergence before this increment.
 - Open PR: none; #27 merged; do not open #28 until functional scope complete.
 - AutoMerge: authorized only after full package implementation and opening PR. Required checks must pass. Scheduled automation disabled by owner.
@@ -53,3 +53,7 @@ Next concrete action: implement source-bound transactional and explicit recovery
 ## Atomic workspace increment (2026-12-01)
 
 Source-bound plan v3 includes fixed BEGIN/COMMIT steps and journals both boundaries. A missing commit acknowledgement cannot pass. Bounded per-statement timings, aggregate owned-role lock observations and post-close empty-baseline rollback verification are included; cancelled or unreachable targets remain unverified. Real private-cluster smoke extended with disconnect rollback and schema/data checks. Tests added but not executed here (GitHub DNS, no Docker/psql). No new RF/RNF closed. Pending explicit down/forward rehearsal, independent backup/restore and external metadata-only credential/TLS/DNS integration. No PR until package complete.
+
+## Explicit recovery stage increment — 2026-12-01
+
+Added bounded primary-key update/delete and empty-table drop, explicit down/forward files with hash-bound stage plans, exact prior migration schema/data comparison and final restoration comparison. Docker runtime approvals include all stage plans; separate atomic child journals, verified baseline and post-stage evidence; stop on any failure without replay. CLI workspace-recovery-plan and optional recovery selection in Docker harness. Tests added; not executed. No RF/RNF closed. Independent workspace backup/restore and external metadata-only credentials/TLS/DNS still pending. Do not open PR yet.

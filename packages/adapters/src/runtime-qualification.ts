@@ -1,4 +1,4 @@
-import {executeWorkspaceRuntime,workspaceReviewProgram,type WorkspaceRuntimeOptions} from "./workspace-runtime.js";
+import {executeWorkspaceRuntime,workspaceRuntimeReview,type WorkspaceRuntimeOptions} from "./workspace-runtime.js";
 import {qualifyStatements} from "./statement-qualification.js";
 import {statementProgram} from "./statement-program.js";
 import type {StatementEvent} from "../../core/src/statement-journal.js";
@@ -25,7 +25,7 @@ export type RuntimeGuard={current:()=>Promise<boolean>;cancelled:()=>boolean};
 export type StatementRuntimeOptions={parentRunId:string;open:(binding:StatementBinding)=>Promise<{runId:string;append:(e:StatementEvent)=>Promise<void>}>;session:DockerStatementOpen};
 export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,configSha256:string,approve:Approve,guard:RuntimeGuard,now=()=>Date.now(),sink?:(checkpoint:RuntimeCheckpoint)=>Promise<void>,typed?:{parentRunId:string;open:(binding:TypedJournalBinding)=>Promise<{runId:string;append:(c:TypedCheckpoint)=>Promise<void>}>},statement?:StatementRuntimeOptions,workspace?:WorkspaceRuntimeOptions){
   sha256(configSha256);if(Number(!!typed)+Number(!!statement)+Number(!!workspace)>1)throw Error("FIXTURE_MODE_CONFLICT");
-  const workspaceReview=workspace?workspaceReviewProgram(workspace.plan,config):null;
+  const workspaceReview=workspace?workspaceRuntimeReview(workspace,config):null;
   const statementPlan=statement?statementProgram():null;
   const statementReview=statementPlan?{planSha256:statementPlan.planSha256,steps:statementPlan.steps.map(s=>({spec:s.spec,sql:s.sql}))}:null;
   const start=now(),deadline=start+config.budgets.runSeconds*1000;
