@@ -1,3 +1,8 @@
+import {readStatementJournal} from "../../adapters/src/statement-store.js";
+import {reviewGoose} from "../../adapters/src/goose-analysis.js";
+import {nativeStateReview} from "../../adapters/src/native-framework-analysis.js";
+import {previewArchiveRemoval} from "../../adapters/src/archive-retention.js";
+import {importExchangeBundle} from "../../adapters/src/ecosystem-bundle-analysis.js";
 import {generateNativeManifest,nativeLedgerReview} from "../../adapters/src/native-framework-analysis.js";
 import {reviewIndexedProject,retentionReview} from "../../adapters/src/project-index-analysis.js";
 import { frameworkSummary,frameworkLedgerReview } from "../../adapters/src/framework-analysis.js";
@@ -49,8 +54,13 @@ export type Request =
   | {action:"nativeManifest";file:string}
   | {action:"nativeLedger";file:string;ledger:string}
   | {action:"projectReview";file:string;id:string}
-  | {action:"retentionReview";file:string};
-export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFile"|"afterFile"|"ledgerFile"|"evidenceFile"|"baselineFile"|"currentFile"|"captureFile"|"planFile"|"journalFile"|"integrityFile"|"recoveryFile"|"runtimeRunId"|"runtimeBeforeId"|"runtimeAfterId"|"typedMigrationFile"|"frameworkFile"|"frameworkLedgerFile"|"exchangeFile"|"nativeSelectionFile"|"projectIndexFile"|"projectId"|"retentionFile";
+  | {action:"retentionReview";file:string}
+  | {action:"statementReview";runId:string}
+  | {action:"gooseReview";file:string}
+  | {action:"nativeState";file:string;ledger:string}
+  | {action:"archiveRemoval";file:string}
+  | {action:"bundleReview";file:string};
+export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFile"|"afterFile"|"ledgerFile"|"evidenceFile"|"baselineFile"|"currentFile"|"captureFile"|"planFile"|"journalFile"|"integrityFile"|"recoveryFile"|"runtimeRunId"|"runtimeBeforeId"|"runtimeAfterId"|"typedMigrationFile"|"frameworkFile"|"frameworkLedgerFile"|"exchangeFile"|"nativeSelectionFile"|"projectIndexFile"|"projectId"|"retentionFile"|"gooseFile"|"nativeStateFile"|"bundleFile";
 // VS Code returns Thenable, not necessarily a native Promise.
 export type Ask=(key:PromptKey,initial:string)=>PromiseLike<string|undefined>;
 export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>boolean):Promise<Request|undefined>{
@@ -73,6 +83,15 @@ export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>bo
     const id=await read("projectId","");if(!id)return;
     return {action,file,id};
   }
+  if(action==="gooseReview"||action==="archiveRemoval"||action==="bundleReview"){
+    const file=await read(action==="gooseReview"?"gooseFile":action==="archiveRemoval"?"journalFile":"bundleFile",action==="gooseReview"?"goose-native-selection.json":action==="archiveRemoval"?"run-journal.json":"bundle.json");if(!file)return;
+    return {action,file};
+  }
+  if(action==="nativeState"){
+    const file=await read("frameworkFile","framework-go-migrate.json");if(!file)return;
+    const ledger=await read("nativeStateFile","native-state.json");if(!ledger)return;
+    return {action,file,ledger};
+  }
   if(action==="nativeLedger"){
     const file=await read("frameworkFile","framework-flyway.json");if(!file)return;
     const ledger=await read("frameworkLedgerFile","native-ledger.json");if(!ledger)return;
@@ -88,7 +107,7 @@ export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>bo
     const file=await read("exchangeFile","exchange.json");if(!file)return;
     return {action,file};
   }
-  if(action==="typedReview"){
+  if(action==="typedReview"||action==="statementReview"){
     const runId=await read("runtimeRunId","");if(!runId)return;
     return {action,runId};
   }
@@ -186,6 +205,11 @@ export async function runWorkflow(root:string,request:Request):Promise<State>{
     case "frameworkAnalyze":return {kind:"metadata",metadata:{kind:"frameworkAnalyze",data:await frameworkSummary(root,request.file)}};
     case "frameworkLedger":return {kind:"metadata",metadata:{kind:"frameworkLedger",data:await frameworkLedgerReview(root,request.file,request.ledger)}};
     case "exchangeReview":return {kind:"metadata",metadata:{kind:"exchangeReview",data:await exchangeSummary(root,request.file)}};
+    case "statementReview":return {kind:"metadata",metadata:{kind:"statementReview",data:await readStatementJournal(root,request.runId)}};
+    case "gooseReview":return {kind:"metadata",metadata:{kind:"gooseReview",data:await reviewGoose(root,request.file)}};
+    case "nativeState":return {kind:"metadata",metadata:{kind:"nativeState",data:await nativeStateReview(root,request.file,request.ledger)}};
+    case "archiveRemoval":return {kind:"metadata",metadata:{kind:"archiveRemoval",data:await previewArchiveRemoval(root,request.file)}};
+    case "bundleReview":return {kind:"metadata",metadata:{kind:"bundleReview",data:await importExchangeBundle(root,request.file)}};
     case "typedReview":return {kind:"metadata",metadata:{kind:"typedReview",data:await readTypedExecutionJournal(root,request.runId)}};
     case "typedMigration":return {kind:"metadata",metadata:{kind:"typedMigration",data:await typedMigrationSummary(root,request.file)}};
     case "independentPlan":return {kind:"metadata",metadata:{kind:"independentPlan",data:await independentPlan(root,request.file)}};

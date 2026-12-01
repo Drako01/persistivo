@@ -1,3 +1,8 @@
+import type {readStatementJournal} from "../../adapters/src/statement-store.js";
+import type {reviewGoose} from "../../adapters/src/goose-analysis.js";
+import type {nativeStateReview} from "../../adapters/src/native-framework-analysis.js";
+import type {previewArchiveRemoval} from "../../adapters/src/archive-retention.js";
+import type {importExchangeBundle} from "../../adapters/src/ecosystem-bundle-analysis.js";
 import type {reviewIndexedProject,retentionReview} from "../../adapters/src/project-index-analysis.js";
 import type {nativeLedgerReview} from "../../adapters/src/native-framework-analysis.js";
 import type { frameworkSummary,frameworkLedgerReview } from "../../adapters/src/framework-analysis.js";
@@ -44,7 +49,12 @@ export type Metadata =
   | {kind:"nativeManifest";data:{files:number}}
   | {kind:"projectReview";data:Awaited<ReturnType<typeof reviewIndexedProject>>}
   | {kind:"retentionReview";data:Awaited<ReturnType<typeof retentionReview>>}
-  | {kind:"exchangeReview";data:Awaited<ReturnType<typeof exchangeSummary>>};
+  | {kind:"exchangeReview";data:Awaited<ReturnType<typeof exchangeSummary>>}
+  | {kind:"statementReview";data:Awaited<ReturnType<typeof readStatementJournal>>}
+  | {kind:"gooseReview";data:Awaited<ReturnType<typeof reviewGoose>>}
+  | {kind:"nativeState";data:Awaited<ReturnType<typeof nativeStateReview>>}
+  | {kind:"archiveRemoval";data:Awaited<ReturnType<typeof previewArchiveRemoval>>}
+  | {kind:"bundleReview";data:Awaited<ReturnType<typeof importExchangeBundle>>};
 export type Metric={label:MessageKey;value:number|string|boolean};
 const metric=(label:MessageKey,value:Metric["value"]):Metric=>({label,value});
 const digest=(value:string)=>/^[a-f0-9]{64}$/.test(value)?value:"—";
@@ -55,6 +65,19 @@ const ledgerCodes=[
 ] as const;
 // No arbitrary keys, free text, schema names, ledger filenames or SQL appear here.
 export function presentMetadata(metadata:Metadata):Metric[]{
+  if(metadata.kind==="statementReview"){
+    const d=metadata.data;return [metric("planDigest",digest(d.planSha256)),metric("chainDigest",digest(d.chainSha256)),metric("plannedSteps",count(d.planned)),metric("observedSteps",count(d.completed)),metric("expectedErrors",count(d.expectedErrors)),metric("observedSnapshots",count(d.snapshots)),metric("runtimeFailed",count(d.failed)),metric("runtimeUnknown",count(d.unknown)),metric("pendingStatement",d.pending),metric("interruptedRun",d.interrupted)];
+  }
+  if(metadata.kind==="gooseReview"){const d=metadata.data;return [metric("inputDigest",digest(d.inputSha256)),metric("files",count(d.files.length)),metric("bytes",count(d.bytes)),metric("upStatements",count(d.upStatements)),metric("downStatements",count(d.downStatements)),metric("criticalRisks",d.files.reduce((n,f)=>n+f.up.critical+f.down.critical,0)),metric("highRisks",d.files.reduce((n,f)=>n+f.up.high+f.down.high,0))];}
+  if(metadata.kind==="nativeState"){
+    const d=metadata.data,base=[metric("manifestDigest",digest(d.manifestSha256)),metric("inputDigest",digest(d.stateSha256))];
+    if("counts" in d&&d.counts)return [...base,metric("frameworkUncomparable",count(d.counts.CHECKSUM_UNCOMPARABLE)),metric("notApplied",count(d.counts.NOT_APPLIED)),metric("missingLocal",count(d.counts.MISSING_LOCAL)),metric("reordered",count(d.counts.REORDERED))];
+    if("dirty" in d&&typeof d.dirty==="boolean")return [...base,metric("currentOrdinal",d.currentOrdinal??"—"),metric("dirtyState",d.dirty)];
+    if("matchedHeads" in d&&d.matchedHeads)return [...base,metric("matchedHeads",count(d.matchedHeads.length)),metric("unknownHeads",count(d.unknownHeads))];
+    return base;
+  }
+  if(metadata.kind==="archiveRemoval"){const d=metadata.data;return [metric("inputDigest",digest(d.inputSha256)),metric("normalizedDigest",digest(d.archiveSha256)),metric("bytes",count(d.bytes))];}
+  if(metadata.kind==="bundleReview"){const d=metadata.data;return [metric("inputDigest",digest(d.inputSha256)),metric("normalizedDigest",digest(d.normalizedSha256)),metric("consumerCount",count(d.consumers)),metric("files",count(d.metrics.files)),metric("spans",count(d.metrics.statements)),metric("criticalRisks",count(d.metrics.critical)),metric("highRisks",count(d.metrics.high))];}
   if(metadata.kind==="executionManifest"){
     const d=metadata.data;return [metric("manifestDigest",digest(d.manifestSha256)),metric("planDigest",digest(d.planSha256)),metric("files",count(d.files)),metric("spans",count(d.statements)),metric("unknownFiles",count(d.unknownFiles)),metric("planBlockers",count(d.blockers))];
   }
