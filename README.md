@@ -7,7 +7,7 @@
   <p><a href="docs/README_ES.md">Español</a> · <a href="docs/PRODUCT_SCOPE.md">Product scope</a> · <a href="docs/ROADMAP.md">Roadmap</a> · <a href="branding/README.md">Brand system</a></p>
 </div>
 
-> **Status: foundation / pre-development.** This repository contains the proposed product specification, engineering roadmap and original brand assets. No installable extension, CLI or verified runtime capabilities exist yet.
+> **Status: development candidate, not released.** Offline PostgreSQL analysis, evidence review and the central Control Center are implemented. Real runtime and release qualification remain limited to the documented evidence; arbitrary workspace SQL execution is disabled.
 
 ## Why Persistivo?
 
@@ -15,7 +15,7 @@ A migration can execute successfully and still lose data, violate an invariant, 
 
 It distinguishes **static risk**, **observed rehearsal behavior**, **verified integrity assertions** and **unknowns**. Successful rehearsal is not a guarantee of production safety.
 
-## Planned capabilities
+## Capabilities and product scope
 
 | Area | Intended capability |
 | --- | --- |
@@ -58,7 +58,7 @@ See the [documentation index](docs/README.md), [architecture](docs/ARCHITECTURE.
 
 ## Development and distribution
 
-Implementation has not started; build and install commands will be documented after the first functional milestone. Planned distribution: Visual Studio Marketplace and Open VSX, subject to qualification and publisher authorization. Contributions and use cases are welcome through [GitHub Issues](https://github.com/Drako01/persistivo/issues).
+Build with `pnpm install --frozen-lockfile && pnpm build`; run `pnpm test` for the offline suite. Use `pnpm persistivo` for CLI usage. Release candidate packaging requires an explicitly supplied trusted VSCE installation; see [release engineering](docs/NATIVE_RELEASE_ENGINEERING.md). Planned distribution: Visual Studio Marketplace and Open VSX, subject to qualification and publisher authorization. Contributions and use cases are welcome through [GitHub Issues](https://github.com/Drako01/persistivo/issues).
 
 ## License and credits
 
