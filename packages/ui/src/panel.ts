@@ -43,6 +43,13 @@ export function render(locale: Locale, state: State, nonce: string): string {
     (rows ? '<div class="table" tabindex="0" role="region" aria-label="' + e(t.files) + '"><table><thead><tr>' +
       [t.path,t.hash,t.inspection,t.spans].map((label) => '<th scope="col">' + e(label) + '</th>').join("") +
       '</tr></thead><tbody>' + rows + '</tbody></table></div>' : '<p>' + e(t.empty) + '</p>') + '</section>' : "";
+  const findings = report?.migrations.flatMap(file => (file.findings ?? []).map(f => ({ file: file.relativePath, f }))) ?? [];
+  const findingRows = findings.slice(0, 200).map(({file,f}) => '<tr><td>' + e(file) + '</td><td>' + e(f.id) + '</td><td>' + e(t[f.severity]) + '</td><td>' + f.line + ':' + f.column + '</td></tr>').join("");
+  const detail = report ? '<section><h2>' + e(t.findings) + '</h2>' + (findingRows ?
+    '<div class="table" tabindex="0" role="region" aria-label="' + e(t.findings) + '"><table><thead><tr>' +
+    [t.path,t.rule,t.severity,t.location].map(label => '<th scope="col">' + e(label) + '</th>').join("") +
+    '</tr></thead><tbody>' + findingRows + '</tbody></table></div>' : '<p>' + e(t.noFindings) + '</p>') +
+    (findings.length > 200 ? '<p>' + e(t.detailsLimit) + '</p>' : '') + '</section>' : "";
   return '<!doctype html><html lang="' + locale + '"><head><meta charset="UTF-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'nonce-' + nonce +
@@ -52,6 +59,6 @@ export function render(locale: Locale, state: State, nonce: string): string {
     '</style></head><body><main><header><strong>Persistivo</strong><h1>' + e(t.title) + '</h1><p>' + e(t.tagline) +
     '</p><p class="mode">' + e(t.offline) + '</p></header><section aria-live="polite"><h2>' + e(status) +
     '</h2><p>' + e(t.unknown) + '</p><button id="analyze" type="button"' + (disabled ? ' disabled' : '') + '>' +
-    e(report ? t.retry : t.analyze) + '</button></section>' + stats + table +
+    e(report ? t.retry : t.analyze) + '</button></section>' + stats + table + detail +
     '</main><script nonce="' + nonce + '">const api=acquireVsCodeApi();document.getElementById("analyze").addEventListener("click",()=>{api.postMessage({action:"analyze",nonce:"' + nonce + '"});});</script></body></html>';
 }

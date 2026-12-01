@@ -14,7 +14,8 @@
     "test": "pnpm build && node --test tests/*.test.mjs",
     "analyze": "node dist/packages/cli/src/analyze.js",
     "format": "prettier --write packages tests package.json tsconfig.json",
-    "format:check": "prettier --check packages tests package.json tsconfig.json"
+    "format:check": "prettier --check packages tests package.json tsconfig.json",
+    "persistivo": "node dist/packages/cli/src/main.js"
   },
   "devDependencies": {
     "@types/node": "22.15.30",
