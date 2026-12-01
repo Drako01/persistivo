@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "kind": "typed-fixture-migration",
+  "groups": [
+    {
+      "mode": "commit",
+      "expected": "success",
+      "operations": [
+        {
+          "kind": "require-reference"
+        }
+      ]
+    },
+    {
+      "mode": "commit",
+      "expected": "success",
+      "operations": [
+        {
+          "kind": "add-reference"
+        }
+      ]
+    }
+  ]
+}

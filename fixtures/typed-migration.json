@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "kind": "typed-fixture-migration",
+  "groups": [
+    {
+      "mode": "rollback",
+      "expected": "constraint-failure",
+      "operations": [
+        {
+          "kind": "add-reference"
+        },
+        {
+          "kind": "require-reference"
+        }
+      ]
+    },
+    {
+      "mode": "commit",
+      "expected": "success",
+      "operations": [
+        {
+          "kind": "add-reference"
+        },
+        {
+          "kind": "backfill-reference"
+        },
+        {
+          "kind": "require-reference"
+        },
+        {
+          "kind": "add-index"
+        }
+      ]
+    },
+    {
+      "mode": "rollback",
+      "expected": "success",
+      "operations": [
+        {
+          "kind": "add-status"
+        },
+        {
+          "kind": "backfill-status"
+        },
+        {
+          "kind": "require-status"
+        }
+      ]
+    },
+    {
+      "mode": "commit",
+      "expected": "success",
+      "operations": [
+        {
+          "kind": "add-status"
+        },
+        {
+          "kind": "backfill-status"
+        },
+        {
+          "kind": "require-status"
+        },
+        {
+          "kind": "add-amount-check"
+        },
+        {
+          "kind": "validate-amount-check"
+        }
+      ]
+    },
+    {
+      "mode": "rollback",
+      "expected": "success",
+      "operations": [
+        {
+          "kind": "drop-index"
+        },
+        {
+          "kind": "relax-reference"
+        },
+        {
+          "kind": "drop-reference"
+        }
+      ]
+    },
+    {
+      "mode": "commit",
+      "expected": "success",
+      "operations": [
+        {
+          "kind": "drop-index"
+        },
+        {
+          "kind": "relax-reference"
+        },
+        {
+          "kind": "drop-reference"
+        },
+        {
+          "kind": "relax-status"
+        },
+        {
+          "kind": "drop-status"
+        },
+        {
+          "kind": "drop-amount-check"
+        }
+      ]
+    }
+  ]
+}
