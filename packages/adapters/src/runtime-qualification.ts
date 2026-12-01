@@ -1,3 +1,4 @@
+import type {RuntimeCheckpoint,RuntimePhase,RuntimeResult} from "../../core/src/runtime-journal.js";
 import {randomBytes} from "node:crypto";
 import {parseStrictJson} from "../../core/src/strict-json.js";
 import {sha256} from "../../core/src/rehearsal-contract.js";
@@ -12,14 +13,21 @@ export type Approve=(review:Review)=>Promise<boolean>;
 type Outcome="NOT_RUN"|"PASS"|"FAIL"|"BLOCKED"|"INCONCLUSIVE";
 export type RuntimeGuard={current:()=>Promise<boolean>;cancelled:()=>boolean};
 
-export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,configSha256:string,approve:Approve,guard:RuntimeGuard,now=()=>Date.now()){
+export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,configSha256:string,approve:Approve,guard:RuntimeGuard,now=()=>Date.now(),sink?:(checkpoint:RuntimeCheckpoint)=>Promise<void>){
   sha256(configSha256);
   const start=now(),deadline=start+config.budgets.runSeconds*1000;
   const checks:{id:string;result:Outcome}[]=[];
   const journal:{phase:string;elapsedMs:number}[]=[];
   let target:OwnedTarget|undefined,daemonId="",attempted=false,cleanup:"NOT_REQUIRED"|"CLEANED"|"UNKNOWN"="NOT_REQUIRED";
   let result:Outcome="BLOCKED",planSha256="",executionSha256="",phase="preflight";
-  const mark=(next:string)=>{phase=next;journal.push({phase,elapsedMs:Math.max(0,now()-start)});};
+  let journalPersisted=!!sink;
+  const persist=async(next:RuntimePhase,terminal=false)=>{
+    if(!sink)return;
+    try{await sink({phase:next,at:new Date(now()).toISOString(),configSha256,planSha256:planSha256||null,executionSha256:executionSha256||null,
+      targetSha256:target?hash(target.id):null,result:terminal?result as RuntimeResult:null,cleanup:terminal?cleanup:null});}
+    catch{journalPersisted=false;throw new Error("RUNTIME_JOURNAL_WRITE_FAILED");}
+  };
+  const mark=async(next:RuntimePhase)=>{phase=next;journal.push({phase,elapsedMs:Math.max(0,now()-start)});await persist(next);};
   const remaining=()=>Math.max(0,deadline-now());
   const call:DockerCommand=(args,timeout)=>{const ms=Math.min(timeout,remaining());if(ms<1||guard.cancelled())throw new Error("RUN_CANCELLED_OR_EXPIRED");return run(args,ms);};
   const assertDaemon=async(command:DockerCommand)=>{const d=await daemonObservation(command);if(!d.ready||d.id!==daemonId)throw new Error("DAEMON_CHANGED");};
@@ -36,24 +44,24 @@ export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,conf
     return remaining()>0&&!guard.cancelled()&&await approve({phase,digest,details,expiresAt:deadline})&&remaining()>0&&!guard.cancelled();
   };
   try{
-    mark("preflight");await assertConfig();
+    await mark("preflight");await assertConfig();
     const daemon=await daemonObservation(call);if(!daemon.ready)throw new Error("DAEMON_UNQUALIFIED");daemonId=daemon.id;
     const image=await imageObservation(call,config);if(!image.ready)throw new Error("IMAGE_UNQUALIFIED");
     const nonce=hash(randomBytes(32)),args=createArguments(config,image.id,nonce);
     const plan={policyVersion:runtimePolicyVersion,daemonSha256:hash(daemonId),configSha256,expiresAt:deadline,imageId:image.id,create:args,
       program:fixtureProgram,cleanup:"inspect ownership then remove exact ID; no volume removal"};
-    mark("provision-approval");
+    await mark("provision-approval");
     if(!await review("provision",plan))throw new Error("APPROVAL_DENIED");
     await assertConfig();await assertDaemon(call);const again=await imageObservation(call,config);
     if(!again.ready||again.id!==image.id)throw new Error("IMAGE_CHANGED");
-    mark("create");attempted=true;cleanup="UNKNOWN";
+    await mark("create");attempted=true;cleanup="UNKNOWN";
     const id=exactContainerId((await call(args,30000)).trim());target={id,imageId:image.id,nonce};
-    mark("inspect-created");await verify(false);
-    mark("execution-approval");
+    await mark("inspect-created");await verify(false);
+    await mark("execution-approval");
     if(!await review("execute",{planSha256,targetId:id,targetSha256:hash(id),expiresAt:deadline,command:startupCommand(config),program:fixtureProgram}))throw new Error("APPROVAL_DENIED");
     await verify(false);
-    mark("start");await call(["container","start",id],30000);
-    mark("readiness");
+    await mark("start");await call(["container","start",id],30000);
+    await mark("readiness");
     let ready=false;
     for(let i=0;i<20&&remaining()>0;i++){
       await verify(true);
@@ -61,30 +69,31 @@ export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,conf
       await new Promise(resolve=>setTimeout(resolve,Math.min(250,remaining())));
     }
     if(!ready)throw new Error("POSTGRES_NOT_READY");
-    mark("live-isolation");await verify(true);
+    await mark("live-isolation");await verify(true);
     const live=inspectLiveIsolation(await call(["container","exec",id,"cat","/proc/self/mountinfo"],3000),await call(["container","exec",id,"ls","-1","/sys/class/net"],3000),await call(["container","exec",id,"cat","/proc/self/status"],3000));
     if(!live.ready)throw new Error("LIVE_ISOLATION_BLOCKED");
     checks.push({id:"live-isolation",result:"PASS"});
-    mark("live-budgets");await verify(true);
+    await mark("live-budgets");await verify(true);
     const budget=inspectLiveBudgets(await call(["container","exec",id,"cat","/sys/fs/cgroup/cpu.max","/sys/fs/cgroup/memory.max","/sys/fs/cgroup/memory.swap.max","/sys/fs/cgroup/pids.max"],3000),config);
     if(!budget.ready)throw new Error("LIVE_BUDGETS_BLOCKED");
     checks.push({id:"live-budgets",result:"PASS"});
-    mark("server-profile");await verify(true);
+    await mark("server-profile");await verify(true);
     const profile=await call(psqlArguments(id,"SELECT current_setting('server_version_num'),current_setting('listen_addresses'),(SELECT setting FROM pg_settings WHERE name='statement_timeout'),(SELECT setting FROM pg_settings WHERE name='lock_timeout');"),config.budgets.statementSeconds*1000);
     if(profile.trim()!==[versionNumber(config),"",config.budgets.statementSeconds*1000,config.budgets.lockSeconds*1000].join("|"))throw new Error("SERVER_PROFILE_MISMATCH");
     checks.push({id:"server-profile",result:"PASS"});
     for(const step of fixtureProgram){
-      mark(step.id);await verify(true);
+      await mark(step.id);await verify(true);
       const actual=await call(psqlArguments(id,step.sql),config.budgets.statementSeconds*1000);
       if(actual.trim()!==step.expected){checks.push({id:step.id,result:"FAIL"});result="FAIL";throw new Error("FIXTURE_MISMATCH");}
       checks.push({id:step.id,result:"PASS"});
     }
-    result="PASS";mark("completed");
+    result="PASS";await mark("completed");
   }catch{
     if(result!=="FAIL")result=checks.length?"INCONCLUSIVE":"BLOCKED";
   }finally{
     // Cleanup is independently bounded and may only target the exact freshly created ID.
     if(target){
+      try{await persist("cleanup-start");}catch{/* verified cleanup still attempted */}
       const cleanupDeadline=now()+20000;
       const clean:DockerCommand=(args,timeout)=>{const ms=Math.min(timeout,cleanupDeadline-now());if(ms<1)throw new Error("CLEANUP_EXPIRED");return run(args,ms);};
       try{
@@ -99,7 +108,9 @@ export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,conf
       }catch{cleanup="UNKNOWN";}
     }
   }
+  if(result==="PASS"&&(cleanup!=="CLEANED"||sink&&!journalPersisted))result="BLOCKED";
+  try{await persist("terminal",true);}catch{if(result==="PASS")result="BLOCKED";}
   return {kind:"postgres-runtime-qualification" as const,policyVersion:runtimePolicyVersion,configSha256,planSha256,executionSha256,
-    phase,checks,journal,result:result==="PASS"&&cleanup!=="CLEANED"?"BLOCKED":result,cleanup,attempted,cancelled:guard.cancelled(),elapsedMs:Math.max(0,now()-start),
+    phase,checks,journal,journalPersisted,result,cleanup,attempted,cancelled:guard.cancelled(),elapsedMs:Math.max(0,now()-start),
     verdict:"INCONCLUSIVE" as const,release:"INCONCLUSIVE" as const,userMigrationsExecuted:false as const};
 }

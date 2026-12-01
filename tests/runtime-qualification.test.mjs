@@ -10,9 +10,9 @@ test("read-only preflight never mutates Docker",async()=>{
  const m=mockDocker();assert.equal((await probeRuntime(m.run,config)).ready,true);assert.deepEqual(m.calls.map(a=>a[0]),["info","image"]);
 });
 test("two-stage approval gates fixed fixture, rechecks ownership and cleans exact ID",async()=>{
- const m=await execute();assert.equal(m.report.result,"PASS");assert.equal(m.report.cleanup,"CLEANED");assert.equal(m.report.checks.length,8);
+ const m=await execute();assert.equal(m.report.result,"PASS");assert.equal(m.report.cleanup,"CLEANED");assert.equal(m.report.checks.length,12);
  assert.deepEqual(m.reviews.map(r=>r.phase),["provision","execute"]);assert.notEqual(m.reviews[0].digest,m.reviews[1].digest);assert.equal(m.reviews[1].details.targetId,id);
- assert.equal(m.report.userMigrationsExecuted,false);assert.equal(m.report.release,"INCONCLUSIVE");assert.equal(sql(m).length,6);
+ assert.equal(m.report.userMigrationsExecuted,false);assert.equal(m.report.release,"INCONCLUSIVE");assert.equal(sql(m).length,10);
  assert.deepEqual(m.calls.find(a=>a[1]==="rm"),["container","rm","-f",id]);assert.ok(m.calls.filter(a=>a[1]==="inspect").length>=9);
  assert.doesNotMatch(JSON.stringify(m.report),new RegExp(id+"|CANARY|CREATE TABLE|local-daemon"));
 });
