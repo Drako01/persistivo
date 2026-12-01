@@ -48,7 +48,8 @@
   ],
   "activationEvents": [
     "onView:persistivo.launcher",
-    "onCommand:persistivo.openControlCenter"
+    "onCommand:persistivo.openControlCenter",
+    "onCommand:persistivo.capturePostgresSource"
   ],
   "extensionKind": [
     "workspace"
@@ -65,6 +66,11 @@
       {
         "command": "persistivo.openControlCenter",
         "title": "%command.open%",
+        "category": "Persistivo"
+      },
+      {
+        "command": "persistivo.capturePostgresSource",
+        "title": "%command.source%",
         "category": "Persistivo"
       }
     ],

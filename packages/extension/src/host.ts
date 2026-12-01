@@ -1,3 +1,4 @@
+import {postgresSourceCommand} from "./postgres-source-command.js";
 import {prepareReleaseDossier} from "../../adapters/src/release-dossier.js";
 import {generateNativeManifest} from "../../adapters/src/native-framework-analysis.js";
 import { randomBytes } from "node:crypto";
@@ -105,6 +106,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
   };
   const launcher=vscode.window.createTreeView("persistivo.launcher",{treeDataProvider:{getTreeItem:(item:VSCode.TreeItem)=>item,getChildren:()=>[]},showCollapseAll:false});
   context.subscriptions.push(launcher,vscode.commands.registerCommand("persistivo.openControlCenter",show),
+    vscode.commands.registerCommand("persistivo.capturePostgresSource",()=>postgresSourceCommand(vscode,context,locale())),
     launcher.onDidChangeVisibility(({visible})=>{if(visible)show();}),
     vscode.workspace.onDidChangeWorkspaceFolders(invalidate),vscode.workspace.onDidGrantWorkspaceTrust(invalidate),
     vscode.workspace.onDidChangeConfiguration(event=>{if(event.affectsConfiguration("persistivo.language"))draw();}),

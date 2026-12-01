@@ -277,3 +277,7 @@ Added bounded primary-key update/delete and empty-table drop, explicit down/forw
 ## Independent workspace recovery increment — 2026-12-01
 
 Extended existing two-container approved recovery runtime with source-bound workspace transaction, restricted origin role, schema-only scope for pg_dump (schema and data), bounded archive transfer/digest, destination-only pg_restore under restricted role with temporary CREATE privilege revoked, exact schema and row verification, parent and child artifacts and optional WORKSPACE_CONFIG in qualify-independent harness. Tests added, not executed; independent Docker accreditation remains pending. External metadata-only connector and credential/TLS/DNS controls still pending. No PR yet.
+
+## Live metadata source candidate — 2026-12-01
+
+Added an explicit PostgreSQL 16 metadata-only psql connector: exact profile, separately approved DNS and connection, pinned address and CA/client hashes, verify-full TLS, bounded program, effective role/catalog privilege checks in the same read-only transaction, ephemeral private passfile, no business rows or arbitrary SQL, redacted summary and opt-in local raw preview. VS Code command uses workspace trust, native prompts, cancellation and SecretStorage with opt-in store/replace/forget. Tests added; external TLS/permissions and host execution not run. Linux/macOS client must be root-owned and not group/world writable; Windows requires explicit hash and canonical executable path. No RF/RNF promotion. No publication.

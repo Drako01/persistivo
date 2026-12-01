@@ -8,7 +8,7 @@ Updated: 2026-12-01. Package 1/5: PostgreSQL Productive Runtime.
 - Last merged PR: [#27](https://github.com/Drako01/persistivo/pull/27).
 - Observed main: `b2168dd8ae2fbac48bef732192cee982ffb6509e`.
 - Active branch: `feat/postgresql-runtime-completion`.
-- Last observed code checkpoint before this increment: `aa958170db0e61ef7e8840e0841bd21f23e686b4`.
+- Last observed code checkpoint before this increment: `5d85144a12a01df5952850f936a199ebe555dbc6`.
 - Branch created from merged PR #27; zero divergence before this increment.
 - Open PR: none; #27 merged; do not open #28 until functional scope complete.
 - AutoMerge: authorized only after full package implementation and opening PR. Required checks must pass. Scheduled automation disabled by owner.
@@ -61,3 +61,7 @@ Added bounded primary-key update/delete and empty-table drop, explicit down/forw
 ## Independent workspace recovery increment — 2026-12-01
 
 Extended existing two-container approved recovery runtime with source-bound workspace transaction, restricted origin role, schema-only scope for pg_dump (schema and data), bounded archive transfer/digest, destination-only pg_restore under restricted role with temporary CREATE privilege revoked, exact schema and row verification, parent and child artifacts and optional WORKSPACE_CONFIG in qualify-independent harness. Tests added, not executed; independent Docker accreditation remains pending. External metadata-only connector and credential/TLS/DNS controls still pending. No PR yet.
+
+## Live metadata source candidate — 2026-12-01
+
+Added an explicit PostgreSQL 16 metadata-only psql connector: exact profile, separately approved DNS and connection, pinned address and CA/client hashes, verify-full TLS, bounded program, effective role/catalog privilege checks in the same read-only transaction, ephemeral private passfile, no business rows or arbitrary SQL, redacted summary and opt-in local raw preview. VS Code command uses workspace trust, native prompts, cancellation and SecretStorage with opt-in store/replace/forget. Tests added; external TLS/permissions and host execution not run. Linux/macOS client must be root-owned and not group/world writable; Windows requires explicit hash and canonical executable path. No RF/RNF promotion. No publication.
