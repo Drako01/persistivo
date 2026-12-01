@@ -58,3 +58,7 @@ Comparación antes/después exige dataset y scope equivalentes. Un conteo igual 
 ## Expand/contract
 
 Modelar fase expand (nueva columna/tabla compatible), dual-write/backfill (explícitamente modelado), verificación de consumidores antiguos/nuevos y contract (remover recurso solo tras gate). Contractivo puede aportar evidencia externa de API, no reemplaza invariantes de BD. No prometer compatibilidad de despliegue real sin pruebas de consumidores; registrar unknown.
+
+## Implemented synthetic-only subset
+
+See [SYNTHETIC_INTEGRITY](SYNTHETIC_INTEGRITY.md). JSON assertion DSL runs against deterministic generated rows in memory, with allowlisted synthetic mutations and explicit comparison semantics. Not a SQL evaluator or database assertion adapter. No production input, custom SQL or live observations; release remains INCONCLUSIVE.

@@ -3,6 +3,7 @@ import type { evidenceSummary,baselineSummary } from "../../adapters/src/evidenc
 import type { captureSummary } from "../../adapters/src/catalog-capture-analysis.js";
 import type { planSummary } from "../../adapters/src/rehearsal-analysis.js";
 import type { journalSummary } from "../../adapters/src/journal-analysis.js";
+import type { integritySummary } from "../../adapters/src/integrity-analysis.js";
 import type { MessageKey } from "./i18n.js";
 export type Metadata =
   | {kind:"catalog";data:Awaited<ReturnType<typeof catalogSummary>>}
@@ -12,7 +13,8 @@ export type Metadata =
   | {kind:"baseline";data:Awaited<ReturnType<typeof baselineSummary>>}
   | {kind:"capture";data:Awaited<ReturnType<typeof captureSummary>>}
   | {kind:"plan";data:Awaited<ReturnType<typeof planSummary>>}
-  | {kind:"journal";data:Awaited<ReturnType<typeof journalSummary>>};
+  | {kind:"journal";data:Awaited<ReturnType<typeof journalSummary>>}
+  | {kind:"integrity";data:Awaited<ReturnType<typeof integritySummary>>};
 export type Metric={label:MessageKey;value:number|string|boolean};
 const metric=(label:MessageKey,value:Metric["value"]):Metric=>({label,value});
 const digest=(value:string)=>/^[a-f0-9]{64}$/.test(value)?value:"—";
@@ -23,6 +25,12 @@ const ledgerCodes=[
 ] as const;
 // No arbitrary keys, free text, schema names, ledger filenames or SQL appear here.
 export function presentMetadata(metadata:Metadata):Metric[]{
+  if(metadata.kind==="integrity"){
+    const d=metadata.data;
+    return [metric("inputDigest",digest(d.inputSha256)),metric("fixtureDigest",digest(d.fixtureSha256)),metric("contractDigest",digest(d.contractSha256)),
+      metric("integrityChecks",count(d.assertionCount)),metric("syntheticPassed",count(d.counts.pass)),metric("syntheticFailed",count(d.counts.fail)),
+      metric("syntheticUnknown",count(d.counts.inconclusive)),metric("simulatedMutations",count(d.appliedMutations)),metric("simulationComplete",d.simulationComplete===true)];
+  }
   if(metadata.kind==="journal"){
     const d=metadata.data;
     return [metric("inputDigest",digest(d.inputSha256)),metric("planDigest",digest(d.planSha256)),

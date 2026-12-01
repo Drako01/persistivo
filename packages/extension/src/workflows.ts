@@ -4,6 +4,7 @@ import { evidenceSummary, baselineSummary } from "../../adapters/src/evidence-an
 import { captureSummary } from "../../adapters/src/catalog-capture-analysis.js";
 import { planSummary } from "../../adapters/src/rehearsal-analysis.js";
 import { journalSummary } from "../../adapters/src/journal-analysis.js";
+import { integritySummary } from "../../adapters/src/integrity-analysis.js";
 import type { State } from "../../ui/src/panel.js";
 import type { OperationAction } from "../../ui/src/actions.js";
 export type Request =
@@ -16,8 +17,9 @@ export type Request =
   | {action:"baseline";before:string;after:string}
   | {action:"capture";file:string}
   | {action:"plan";config:string;draft:string}
-  | {action:"journal";file:string};
-export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFile"|"afterFile"|"ledgerFile"|"evidenceFile"|"baselineFile"|"currentFile"|"captureFile"|"planFile"|"journalFile";
+  | {action:"journal";file:string}
+  | {action:"integrity";file:string};
+export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFile"|"afterFile"|"ledgerFile"|"evidenceFile"|"baselineFile"|"currentFile"|"captureFile"|"planFile"|"journalFile"|"integrityFile";
 // VS Code returns Thenable, not necessarily a native Promise.
 export type Ask=(key:PromptKey,initial:string)=>PromiseLike<string|undefined>;
 export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>boolean):Promise<Request|undefined>{
@@ -30,6 +32,10 @@ export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>bo
     const directory=await read("directory","migrations");if(!directory)return;
     const version=await read("version","16");if(!version)return;
     return {action,directory,version};
+  }
+  if(action==="integrity"){
+    const file=await read("integrityFile","integrity-good.json");if(!file)return;
+    return {action,file};
   }
   if(action==="journal"){
     const file=await read("journalFile","run-journal.json");if(!file)return;
@@ -74,6 +80,7 @@ export async function runWorkflow(root:string,request:Request):Promise<State>{
       const {project,report}=await analyzeProject(root,request.config);
       return {kind:"result",report,configSha256:project.configSha256};
     }
+    case "integrity":return {kind:"metadata",metadata:{kind:"integrity",data:await integritySummary(root,request.file)}};
     case "journal":return {kind:"metadata",metadata:{kind:"journal",data:await journalSummary(root,request.file)}};
     case "plan":return {kind:"metadata",metadata:{kind:"plan",data:await planSummary(root,request.config,request.draft)}};
     case "capture":return {kind:"metadata",metadata:{kind:"capture",data:await captureSummary(root,request.file)}};

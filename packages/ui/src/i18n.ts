@@ -126,7 +126,17 @@ const catalogs = {
     "residualResource": "Declared residual resource",
     "resourceUncertain": "Resource identity unknown",
     "cleanupClaimed": "Cleanup claimed, unverified",
-    "cancelRequested": "Cancellation requested"
+    "cancelRequested": "Cancellation requested",
+    "integrity": "Evaluate synthetic integrity",
+    "integrityFile": "Synthetic integrity case JSON filename",
+    "integrityNotice": "In-memory synthetic checks only — database and release unverified.",
+    "contractDigest": "Integrity contract digest",
+    "integrityChecks": "Synthetic assertions",
+    "syntheticPassed": "Synthetic assertions passed",
+    "syntheticFailed": "Synthetic assertions failed",
+    "syntheticUnknown": "Synthetic assertions inconclusive",
+    "simulatedMutations": "Simulated mutations applied",
+    "simulationComplete": "Simulation complete"
   },
   "es-AR": {
     "title": "Centro de control",
@@ -255,7 +265,17 @@ const catalogs = {
     "residualResource": "Recurso residual declarado",
     "resourceUncertain": "Identidad del recurso desconocida",
     "cleanupClaimed": "Limpieza declarada sin verificar",
-    "cancelRequested": "Cancelación solicitada"
+    "cancelRequested": "Cancelación solicitada",
+    "integrity": "Evaluar integridad sintética",
+    "integrityFile": "Nombre del JSON de integridad sintética",
+    "integrityNotice": "Pruebas sintéticas en memoria: base y release sin verificar.",
+    "contractDigest": "Digest del contrato de integridad",
+    "integrityChecks": "Aserciones sintéticas",
+    "syntheticPassed": "Aserciones sintéticas satisfechas",
+    "syntheticFailed": "Aserciones sintéticas fallidas",
+    "syntheticUnknown": "Aserciones sintéticas inconclusas",
+    "simulatedMutations": "Mutaciones simuladas aplicadas",
+    "simulationComplete": "Simulación completa"
   },
   "pt-BR": {
     "title": "Central de controle",
@@ -384,7 +404,17 @@ const catalogs = {
     "residualResource": "Recurso residual declarado",
     "resourceUncertain": "Identidade do recurso desconhecida",
     "cleanupClaimed": "Limpeza declarada não verificada",
-    "cancelRequested": "Cancelamento solicitado"
+    "cancelRequested": "Cancelamento solicitado",
+    "integrity": "Avaliar integridade sintética",
+    "integrityFile": "Nome do JSON de integridade sintética",
+    "integrityNotice": "Testes sintéticos em memória: banco e release não verificados.",
+    "contractDigest": "Digest do contrato de integridade",
+    "integrityChecks": "Asserções sintéticas",
+    "syntheticPassed": "Asserções sintéticas satisfeitas",
+    "syntheticFailed": "Asserções sintéticas com falha",
+    "syntheticUnknown": "Asserções sintéticas inconclusivas",
+    "simulatedMutations": "Mutações simuladas aplicadas",
+    "simulationComplete": "Simulação completa"
   }
 } as const;
 

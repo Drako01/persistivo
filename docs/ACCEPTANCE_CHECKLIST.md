@@ -154,3 +154,9 @@ Local CLI and core tests added; no verified test results yet. Commands: `pnpm in
 
 - PR #13 head `026f304afb8adaf56c2fcdc76700eaaf18bdddf0`, merged main `bfbe48f0d4ad89f16ff693e029a5f0672ccfeaca`, [PR Quality 46736128898](https://github.com/Drako01/persistivo/actions/runs/46736128898) PASS; [main Quality 46736317287](https://github.com/Drako01/persistivo/actions/runs/46736317287) all three platform jobs PASS.
 - RF-20/22/23/35/37/39/43 partial: strict imported run journal event/state validation, interrupted/provisioning/statement/cancel/cleanup diagnostics, redacted review, explicit immutable archive, CLI and central three-locale inspection, transition and archive tests. No real runner, cancellation, cleanup, persistent runtime journal, retention or ownership attestation; external claims remain BLOCKED. Candidate NOT RUN; no RF closed.
+
+
+### Verified PR #14 and synthetic integrity candidate
+
+- PR #14 head `19cb36f826145d3a5a25b0a7a94bb309d6612fee`, merged main `e536004706c07f2958d643bb41a650ea3500e079`, [PR Quality 46737000333](https://github.com/Drako01/persistivo/actions/runs/46737000333) and [main Quality 46737167521](https://github.com/Drako01/persistivo/actions/runs/46737167521) PASS.
+- RF-19/24/25/26/30/31/37/39/43 partial: strict synthetic-only assertion DSL, deterministic in-memory mutation scenarios, row count/identity/value preservation, null/empty/duplicate/FK/range/backfill checks, integer aggregate reconciliation, status transition, fail-closed partial simulation, redacted digest-bound summary, CLI and central three-locale workflow; good/regressed fixtures and tests. Assertion verdict is limited to in-memory simulation; database and release remain INCONCLUSIVE. No live runner, rollback, recovery or real M4 gate closure. Candidate NOT RUN.
