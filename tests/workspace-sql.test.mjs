@@ -1,0 +1,12 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {parseWorkspaceStatement as parse,compileWorkspaceOperation as compile,validateWorkspaceSequence as validate} from "../dist/packages/core/src/workspace-sql.js";
+const create="CREATE TABLE orders (id integer PRIMARY KEY, reference varchar(40));";
+test("strict compiler produces scoped canonical DDL and deterministic model",()=>{
+ const ops=[create,"ALTER TABLE orders ADD COLUMN active boolean;","CREATE UNIQUE INDEX ref_index ON orders (reference);","ALTER TABLE orders RENAME COLUMN reference TO ref;","ALTER TABLE orders ALTER COLUMN ref SET NOT NULL;","DROP INDEX ref_index;","ALTER TABLE orders DROP COLUMN active;"].map(parse);
+ assert.equal(compile(ops[0]),'CREATE TABLE "persistivo_workspace"."orders" ("id" integer NOT NULL PRIMARY KEY, "reference" varchar(40))');
+ assert.equal(compile(ops[2]),'CREATE UNIQUE INDEX "ref_index" ON "persistivo_workspace"."orders" ("reference")');
+ const m=validate(ops);assert.equal(m.tables.length,1);assert.equal(m.indexes.length,0);assert.equal(m.tables[0].columns.find(c=>c.name==="ref").notNull,true);
+});
+for(const sql of ["SELECT 1;","COPY a TO PROGRAM 'id';","CREATE TABLE public.x (a integer);","CREATE TABLE pg_catalog (a text);","CREATE TABLE x (a custom_type);","CREATE TABLE x (a integer DEFAULT 1);","CREATE TABLE x (a integer, a text);","CREATE TABLE x (a integer PRIMARY KEY,b integer PRIMARY KEY);","CREATE TABLE x (a varchar(99999));","CREATE TABLE x (a text); DROP TABLE x;","CREATE TABLE x (a text)","CREATE TABLE x (a text); -- hidden","CREATE INDEX CONCURRENTLY i ON x (a);","ALTER TABLE x DROP COLUMN a CASCADE;","ALTER TABLE x ALTER COLUMN a TYPE text;","CREATE TABLE x (a integer /* comment */);","CREATE TABLE x (a integer);\\! ls","SET ROLE postgres;","CREATE EXTENSION dblink;","CREATE TABLE x (a integer) INHERITS (y);","CREATE TABLE x (a integer) TABLESPACE external;","CREATE TABLE x (a integer);;","CREATE TABLE x (a integer NOT NULL UNIQUE, b varchar(0));"])test("blocks unsupported workspace SQL: "+sql,()=>assert.throws(()=>parse(sql)));
+for(const tail of ["ALTER TABLE missing ADD COLUMN active boolean;","ALTER TABLE orders DROP COLUMN id;","CREATE TABLE orders (a text);","CREATE INDEX i ON orders (missing);","DROP INDEX missing;","ALTER TABLE orders ALTER COLUMN id DROP NOT NULL;","ALTER TABLE orders RENAME COLUMN reference TO id;","ALTER TABLE orders ADD COLUMN id text;"])test("blocks invalid sequence: "+tail,()=>assert.throws(()=>validate([parse(create),parse(tail)])));

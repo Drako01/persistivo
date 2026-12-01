@@ -65,3 +65,7 @@ See [PRODUCT_QUALIFICATION](PRODUCT_QUALIFICATION.md) for the per-statement priv
 
 
 See [RELEASE_DOSSIER](RELEASE_DOSSIER.md) for exact source revalidation, strict risk waivers, parent-bound statement Docker candidate, native revision projections, qualification history, fail-closed release dossier, measured offline performance/core coverage and unsigned build-to-VSIX inventory. Actual Docker and release acceptance remain independently gated.
+
+## Workspace journal recovery review
+
+`persistivo workspace-review ROOT CONFIG RUNID` reconstructs the current workspace plan, reads its immutable checkpoints and classifies the next recovery review step. A changed source, mismatched plan or invalid journal blocks the operation. Exit 4 is conservative; even a complete journal is local-unverified and requires final target verification. No connection, mutation, resume or release authorization is performed.

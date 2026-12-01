@@ -13,3 +13,7 @@ Actuá como Software Engineer responsable de entregar Persistivo completo y prod
 - No iniciar publicaciones sin aprobación, no exponer secretos, no tocar otros repositorios. Preservar MIT.
 
 Siguiente bloque M1: scaffold, core, descubrimiento, parser PostgreSQL, fixtures, workspace trust y Control Center central. No saltar a motores adicionales, ejecución o integraciones antes de gates. Fundación documental no es funcionalidad implementada.
+
+## Continuidad operativa
+
+Leer [CONTINUITY_STATE.md](CONTINUITY_STATE.md) al iniciar cada sesión (main y rama activa); contrastar su checkpoint con refs, PRs y CI reales antes de escribir. Actualizarlo con cada incremento significativo, antes de abrir PR y al finalizar sesión. No sustituye el roadmap, checklist ni evidencia. El SHA de checkpoint identifica el commit de código observado; resolver el HEAD vigente mediante Git, no intentar autorreferenciar el SHA del propio commit documental.

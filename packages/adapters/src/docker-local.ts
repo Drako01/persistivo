@@ -10,7 +10,8 @@ export class DockerSqlError extends Error {constructor(readonly sqlState:string)
 export type DockerCommand=(args:readonly string[],timeoutMs:number,input?:string)=>Promise<string>;
 const socket="/run/docker.sock",binary="/usr/bin/docker";
 export type DockerStatementOpen=(id:string)=>Promise<BoundedPsqlSession>;
-export async function withLocalDocker<T>(fn:(run:DockerCommand,openStatements:DockerStatementOpen)=>Promise<T>):Promise<T>{
+export type DockerWorkspaceOpen=(id:string,allowed:readonly string[])=>Promise<BoundedPsqlSession>;
+export async function withLocalDocker<T>(fn:(run:DockerCommand,openStatements:DockerStatementOpen,openWorkspace:DockerWorkspaceOpen)=>Promise<T>):Promise<T>{
   if(process.platform!=="linux")throw new Error("LOCAL_LINUX_REQUIRED");
   const sock=await lstat(socket),exe=await lstat(binary);
   if(!sock.isSocket()||sock.uid!==0||!exe.isFile()||exe.uid!==0||(exe.mode&0o022)!==0||await realpath(binary)!==binary||await realpath(socket)!==socket)throw new Error("LOCAL_DOCKER_UNVERIFIED");
@@ -36,12 +37,11 @@ export async function withLocalDocker<T>(fn:(run:DockerCommand,openStatements:Do
     });
   };
   const openSessions=new Set<BoundedPsqlSession>();let sessionOpen=false;
-  const openStatements:DockerStatementOpen=async input=>{
+  const openSession=async (input:string,allowed:readonly string[],role:"postgres"|"persistivo_workspace")=>{
     const id=exactContainerId(input);if(sessionOpen)throw Error("DOCKER_SESSION_BUSY");sessionOpen=true;
     try{
       await assertLocal();
-      const allowed=statementProgram().steps.filter(s=>s.sql&&!s.snapshot).map(s=>s.sql!);
-      const child=spawn(binary,["--config",dir,"--host","unix://"+socket,"container","exec","-i",id,"psql","-X","-w","-q","-A","-t","-v","ON_ERROR_STOP=1","-v","VERBOSITY=verbose","-h",socketMount,"-U","postgres","-d","postgres"],{cwd:dir,env:{PATH:"/usr/bin:/bin",HOME:dir,LANG:"C",LC_ALL:"C"},shell:false,stdio:["pipe","pipe","pipe"]});
+      const child=spawn(binary,["--config",dir,"--host","unix://"+socket,"container","exec","-i",id,"psql","-X","-w","-q","-A","-t","-v","ON_ERROR_STOP=1","-v","VERBOSITY=verbose","-h",socketMount,"-U",role,"-d","postgres"],{cwd:dir,env:{PATH:"/usr/bin:/bin",HOME:dir,LANG:"C",LC_ALL:"C"},shell:false,stdio:["pipe","pipe","pipe"]});
       const session=fixedPsqlSession(child,allowed);
       const wrapped:BoundedPsqlSession={
         execute:async(sql,timeoutMs)=>{await assertLocal();return session.execute(sql,timeoutMs);},
@@ -50,7 +50,9 @@ export async function withLocalDocker<T>(fn:(run:DockerCommand,openStatements:Do
       openSessions.add(wrapped);return wrapped;
     }catch(e){sessionOpen=false;throw e;}
   };
-  try{return await fn(run,openStatements);}finally{
+  const openStatements:DockerStatementOpen=id=>openSession(id,statementProgram().steps.filter(s=>s.sql&&!s.snapshot).map(s=>s.sql!), "postgres");
+  const openWorkspace:DockerWorkspaceOpen=(id,allowed)=>openSession(id,allowed,"persistivo_workspace");
+  try{return await fn(run,openStatements,openWorkspace);}finally{
     for(const session of openSessions)await session.close().catch(()=>false);
     await rmdir(dir).catch(()=>{});
   }
