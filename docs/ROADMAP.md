@@ -103,3 +103,12 @@ No inflar PRs ni dividir funcionalidades artificialmente. Implementación acumul
 - 2026-12-01 UTC, PR head `17d573ca75e25abdf476ad8f61b51cc0e9a6dda6`, tested merge SHA `25bd2a3c06706dfefea0b1b83194af51cdac0c2f`, Node 22.16.0 / pnpm 10.11.0, [Quality run 46720753940](https://github.com/Drako01/persistivo/actions/runs/46720753940).
 - `pnpm install --frozen-lockfile`, `pnpm typecheck`: PASS on Linux, macOS and Windows. `pnpm test`: PASS Linux/macOS; Windows 8 PASS / 1 FAIL (`SOURCE_CHANGED` at path/handle identity comparison).
 - Correction uses handle-to-handle identity verification with bounded reads and unchanged symlink rejection. New candidate remains NOT RUN until CI completes. No RF closed; adversarial race protection and E2E pending.
+
+### Verified M1 offline candidate
+
+- 2026-12-01 UTC — PR #4 head `d4cc7de541cda252894ed21ff4f350c4ee5d7203`, merged main `f8ad002bbea69ded60a5e5b9388432c489381c48`. [Quality run 46721690722](https://github.com/Drako01/persistivo/actions/runs/46721690722): frozen install, typecheck and tests PASS on Linux, Windows and macOS; Node 22.16.0 / pnpm 10.11.0. Scope: bounded offline discovery, no DB or extension-host E2E.
+
+### M1 Control Center increment
+
+- RF-01/06 and RF-43 partial: root selection, trusted local offline analysis, single central panel, Activity Bar visibility launcher, command alternative, three localized catalogs, stale request rejection and escaped metadata. No execution or catalog access.
+- New unit/contract tests and existing CI matrix; candidate NOT RUN at authoring. Real Extension Host single-click, accessibility and visual comparison remain NOT RUN; no RF closed.

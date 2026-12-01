@@ -39,3 +39,7 @@ Nielsen: visibilidad mediante progreso real, lenguaje del dominio, control y can
 EN, es-AR, pt-BR desde M1; catálogo único, no strings sueltos; plurales/formatos locales, IDs/SQL no traducidos, tests de keys y textos largos. Floating/popup solo si API oficial y pruebas lo permiten; no prometerlo.
 
 Gate premium: capturas reales en Extension Host con fixture sintética, comparar con Vivativo jerarquía, spacing, densidad, foco, estados, acciones y ausencia de clipping; aprobar diseño humano. El concepto SVG no cuenta como captura real. No alterar identidad sin aprobación.
+
+## M1 implementation candidate
+
+Build with `pnpm install --frozen-lockfile && pnpm build`; open the repository as an extension development workspace (F5 with the supplied launch configuration). Central WebviewPanel uses the same public TreeView visibility launcher mechanism as Vivativo, without sidebar dashboard. Trust checks precede filesystem analysis; explicit local project and migration directory selection; no database connection. Unit/contract tests are not real Extension Host evidence. Single click from another view, close/reopen, focus, all locales and comparative visual review remain manual/E2E gates.

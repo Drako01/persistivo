@@ -1,0 +1,7 @@
+{
+  "extension.description": "Inspección offline de migraciones e inteligencia de integridad.",
+  "trust.description": "El análisis requiere un espacio de trabajo local confiable.",
+  "command.open": "Abrir centro de control",
+  "view.launcher": "Lanzador del centro de control",
+  "setting.language": "Idioma del centro de control."
+}

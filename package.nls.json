@@ -1,0 +1,7 @@
+{
+  "extension.description": "Offline database migration inspection and integrity intelligence.",
+  "trust.description": "Analysis requires a trusted local workspace.",
+  "command.open": "Open Control Center",
+  "view.launcher": "Control Center launcher",
+  "setting.language": "Control Center language."
+}
