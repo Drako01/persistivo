@@ -30,6 +30,7 @@ export async function createRuntimeJournal(root:string){
       const entry=parseRuntimeJournalEntry({schemaVersion:2,kind:"runtime-checkpoint",runId,seq,previousSha256:records.at(-1)?.sha256??null,checkpoint});
       const bytes=JSON.stringify(entry)+"\n",digest=hash(bytes);
       inspectRuntimeJournal([...records,{entry,sha256:digest}]);
+      await verify();
       await publishRuntimeArtifact(selected,name(runId,seq),bytes);
       await verify();
       records.push({entry,sha256:digest});

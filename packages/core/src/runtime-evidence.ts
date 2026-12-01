@@ -21,11 +21,12 @@ export function parseRuntimeEvidence(value:unknown){
   const cleanup:RuntimeCleanup=choose(r.cleanup,["NOT_REQUIRED","CLEANED","UNKNOWN"] as const);
   const cancelled=boolean(r.cancelled);
   if(!Array.isArray(r.checks)||r.checks.length>checkIds.length)return invalid();
-  const checks=r.checks.map((raw,i)=>{
+  const rows=r.checks;
+  const checks=rows.map((raw,i)=>{
     const c=exactRecord(raw,["id","result"]);
     if(c.id!==checkIds[i])return invalid();
     const result=choose(c.result,["PASS","FAIL"] as const);
-    if(result==="FAIL"&&i!==r.checks!.length-1)return invalid();
+    if(result==="FAIL"&&i!==rows.length-1)return invalid();
     return {id:checkIds[i]!,result};
   });
   const failed=checks.some(c=>c.result==="FAIL");

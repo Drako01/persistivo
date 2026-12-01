@@ -115,7 +115,7 @@ export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,conf
       }catch{cleanup="UNKNOWN";}
     }
   }
-  if(result==="PASS"&&(cleanup!=="CLEANED"||sink&&!journalPersisted))result="BLOCKED";
+  if(result==="PASS"&&(guard.cancelled()||cleanup!=="CLEANED"||sink&&!journalPersisted))result="BLOCKED";
   try{await persist("terminal",true);}catch{if(result==="PASS")result="BLOCKED";}
   return {kind:"postgres-runtime-qualification" as const,policyVersion:runtimePolicyVersion,configSha256,planSha256,executionSha256,
     phase,checks,journal,journalPersisted,result,cleanup,backupScope:"same-owned-container-distinct-database" as const,attempted,cancelled:guard.cancelled(),elapsedMs:Math.max(0,now()-start),
