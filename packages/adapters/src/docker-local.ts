@@ -1,0 +1,25 @@
+import {execFile} from "node:child_process";
+import {lstat,mkdtemp,realpath,rmdir} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+
+export type DockerCommand=(args:readonly string[],timeoutMs:number)=>Promise<string>;
+const socket="/run/docker.sock",binary="/usr/bin/docker";
+export async function withLocalDocker<T>(fn:(run:DockerCommand)=>Promise<T>):Promise<T>{
+  if(process.platform!=="linux")throw new Error("LOCAL_LINUX_REQUIRED");
+  const sock=await lstat(socket),exe=await lstat(binary);
+  if(!sock.isSocket()||sock.uid!==0||!exe.isFile()||exe.uid!==0||(exe.mode&0o022)!==0||await realpath(binary)!==binary||await realpath(socket)!==socket)throw new Error("LOCAL_DOCKER_UNVERIFIED");
+  const dir=await mkdtemp(join(tmpdir(),"persistivo-docker-"));
+  const run:DockerCommand=async(args,timeoutMs)=>{
+    if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>60000)throw new Error("DOCKER_TIMEOUT_LIMIT");
+    const current=await lstat(socket),currentExe=await lstat(binary);
+    if(!currentExe.isFile()||currentExe.dev!==exe.dev||currentExe.ino!==exe.ino||currentExe.uid!==0||(currentExe.mode&0o022)!==0)throw new Error("DOCKER_BINARY_CHANGED");
+    if(!current.isSocket()||current.dev!==sock.dev||current.ino!==sock.ino)throw new Error("DOCKER_SOCKET_CHANGED");
+    return new Promise((resolve,reject)=>{
+      execFile(binary,["--config",dir,"--host","unix://"+socket,...args],{
+        cwd:dir,env:{PATH:"/usr/bin:/bin",HOME:dir,LANG:"C",LC_ALL:"C"},shell:false,timeout:timeoutMs,killSignal:"SIGKILL",maxBuffer:1024*1024,encoding:"utf8"
+      },(err,stdout)=>err?reject(new Error("DOCKER_COMMAND_FAILED")):resolve(stdout));
+    });
+  };
+  try{return await fn(run);}finally{await rmdir(dir).catch(()=>{});}
+}

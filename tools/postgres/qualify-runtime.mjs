@@ -1,0 +1,27 @@
+// Explicit interactive qualification only. Never used by the extension or offline CI.
+import {createInterface} from "node:readline/promises";
+import {loadRuntimeConfig} from "../../dist/packages/adapters/src/runtime-preflight.js";
+import {withLocalDocker} from "../../dist/packages/adapters/src/docker-local.js";
+import {qualifyRuntime} from "../../dist/packages/adapters/src/runtime-qualification.js";
+const [root,file,...rest]=process.argv.slice(2);
+if(!root||!file||rest.length||!process.stdin.isTTY||!process.stdout.isTTY){
+ console.error("Usage (interactive Linux only): node tools/postgres/qualify-runtime.mjs ROOT DRAFT");process.exitCode=2;
+}else{
+ const rl=createInterface({input:process.stdin,output:process.stdout});
+ const stop=new AbortController();
+ const cancel=()=>stop.abort();
+ rl.on("SIGINT",cancel);process.on("SIGINT",cancel);
+ try{
+  const {config,configSha256}=await loadRuntimeConfig(root,file);
+  const report=await withLocalDocker(run=>qualifyRuntime(run,config,configSha256,async review=>{
+   console.log(JSON.stringify(review,null,2));
+   const ms=review.expiresAt-Date.now();if(ms<=0||stop.signal.aborted)return false;
+   const signal=AbortSignal.any([stop.signal,AbortSignal.timeout(ms)]);
+   try{return (await rl.question("Type the exact review SHA-256 to approve (or Enter to decline): ",{signal})).trim()===review.digest;}catch{return false;}
+  },{
+   current:async()=>{try{return (await loadRuntimeConfig(root,file)).configSha256===configSha256;}catch{return false;}},
+   cancelled:()=>stop.signal.aborted
+  }));
+  console.log(JSON.stringify(report,null,2));process.exitCode=report.cancelled?130:report.result==="PASS"?0:4;
+ }catch{console.error("LOCAL_QUALIFICATION_BLOCKED");process.exitCode=4;}finally{process.off("SIGINT",cancel);rl.close();}
+}

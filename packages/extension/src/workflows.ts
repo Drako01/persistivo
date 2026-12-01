@@ -4,6 +4,7 @@ import { evidenceSummary, baselineSummary } from "../../adapters/src/evidence-an
 import { captureSummary } from "../../adapters/src/catalog-capture-analysis.js";
 import { planSummary } from "../../adapters/src/rehearsal-analysis.js";
 import { journalSummary } from "../../adapters/src/journal-analysis.js";
+import { runtimePreflight } from "../../adapters/src/runtime-preflight.js";
 import { recoverySummary } from "../../adapters/src/recovery-analysis.js";
 import { integritySummary } from "../../adapters/src/integrity-analysis.js";
 import type { State } from "../../ui/src/panel.js";
@@ -20,7 +21,8 @@ export type Request =
   | {action:"plan";config:string;draft:string}
   | {action:"journal";file:string}
   | {action:"integrity";file:string}
-  | {action:"recovery";file:string};
+  | {action:"recovery";file:string}
+  | {action:"runtimePreflight";file:string};
 export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFile"|"afterFile"|"ledgerFile"|"evidenceFile"|"baselineFile"|"currentFile"|"captureFile"|"planFile"|"journalFile"|"integrityFile"|"recoveryFile";
 // VS Code returns Thenable, not necessarily a native Promise.
 export type Ask=(key:PromptKey,initial:string)=>PromiseLike<string|undefined>;
@@ -34,6 +36,10 @@ export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>bo
     const directory=await read("directory","migrations");if(!directory)return;
     const version=await read("version","16");if(!version)return;
     return {action,directory,version};
+  }
+  if(action==="runtimePreflight"){
+    const file=await read("planFile","rehearsal-draft.json");if(!file)return;
+    return {action,file};
   }
   if(action==="recovery"){
     const file=await read("recoveryFile","recovery-down.json");if(!file)return;
@@ -86,6 +92,7 @@ export async function runWorkflow(root:string,request:Request):Promise<State>{
       const {project,report}=await analyzeProject(root,request.config);
       return {kind:"result",report,configSha256:project.configSha256};
     }
+    case "runtimePreflight":return {kind:"metadata",metadata:{kind:"runtimePreflight",data:await runtimePreflight(root,request.file)}};
     case "recovery":return {kind:"metadata",metadata:{kind:"recovery",data:await recoverySummary(root,request.file)}};
     case "integrity":return {kind:"metadata",metadata:{kind:"integrity",data:await integritySummary(root,request.file)}};
     case "journal":return {kind:"metadata",metadata:{kind:"journal",data:await journalSummary(root,request.file)}};

@@ -3,6 +3,7 @@ import type { evidenceSummary,baselineSummary } from "../../adapters/src/evidenc
 import type { captureSummary } from "../../adapters/src/catalog-capture-analysis.js";
 import type { planSummary } from "../../adapters/src/rehearsal-analysis.js";
 import type { journalSummary } from "../../adapters/src/journal-analysis.js";
+import type { runtimePreflight } from "../../adapters/src/runtime-preflight.js";
 import type { recoverySummary } from "../../adapters/src/recovery-analysis.js";
 import type { integritySummary } from "../../adapters/src/integrity-analysis.js";
 import type { MessageKey } from "./i18n.js";
@@ -16,7 +17,8 @@ export type Metadata =
   | {kind:"plan";data:Awaited<ReturnType<typeof planSummary>>}
   | {kind:"journal";data:Awaited<ReturnType<typeof journalSummary>>}
   | {kind:"integrity";data:Awaited<ReturnType<typeof integritySummary>>}
-  | {kind:"recovery";data:Awaited<ReturnType<typeof recoverySummary>>};
+  | {kind:"recovery";data:Awaited<ReturnType<typeof recoverySummary>>}
+  | {kind:"runtimePreflight";data:Awaited<ReturnType<typeof runtimePreflight>>};
 export type Metric={label:MessageKey;value:number|string|boolean};
 const metric=(label:MessageKey,value:Metric["value"]):Metric=>({label,value});
 const digest=(value:string)=>/^[a-f0-9]{64}$/.test(value)?value:"—";
@@ -27,6 +29,9 @@ const ledgerCodes=[
 ] as const;
 // No arbitrary keys, free text, schema names, ledger filenames or SQL appear here.
 export function presentMetadata(metadata:Metadata):Metric[]{
+  if(metadata.kind==="runtimePreflight"){
+    const d=metadata.data;return [metric("inputDigest",digest(d.configSha256)),metric("runtimeChecks",count(d.checks)),metric("runtimePassed",count(d.passed)),metric("runtimeReviewReady",d.readyForReview===true)];
+  }
   if(metadata.kind==="recovery"){
     const d=metadata.data;
     return [metric("inputDigest",digest(d.inputSha256)),metric("fixtureDigest",digest(d.fixtureSha256)),metric("contractDigest",digest(d.contractSha256)),

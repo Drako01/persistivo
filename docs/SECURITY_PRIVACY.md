@@ -45,3 +45,6 @@ Offline rehearsal drafts reject extra fields, unsafe isolation flags, unpinned i
 Journal inspection accepts only known event kinds, bounded sequence and UTC timestamps, exact target digest continuity, and legal transitions. Imported journals never authorize writes to database or Docker. Explicit journal-archive creates a local redacted review with no overwrite; no automatic retention or deletion of prior reviews. Use a trusted, non-hostile local root and filesystem with hard links. No guarantee of crash-durable directory fsync or adversarial directory replacement protection across platforms.
 
 Synthetic integrity accepts only fixed fixture spec, numeric IDs and allowlisted mutations/assertions; no imported rows, raw identifiers or SQL. Reports emit aggregate metrics and fixed assertion IDs, never generated row contents. A partial mutation sequence yields only INCONCLUSIVE assertions.
+
+
+The local qualification candidate uses a trusted Linux root-owned Docker binary and socket, no inherited Docker context, pinned image, two explicit reviews, fixed fixture SQL and exact ownership rechecks. No product runtime authority is granted. See [POSTGRES_RUNTIME_QUALIFICATION](POSTGRES_RUNTIME_QUALIFICATION.md).
