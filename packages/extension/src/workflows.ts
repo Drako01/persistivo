@@ -1,6 +1,7 @@
 import { discover } from "../../adapters/src/discovery.js";
 import { analyzeProject,catalogSummary,ledgerSummary,schemaSummary } from "../../adapters/src/metadata-analysis.js";
 import { evidenceSummary, baselineSummary } from "../../adapters/src/evidence-analysis.js";
+import { captureSummary } from "../../adapters/src/catalog-capture-analysis.js";
 import type { State } from "../../ui/src/panel.js";
 import type { OperationAction } from "../../ui/src/actions.js";
 export type Request =
@@ -10,8 +11,9 @@ export type Request =
   | {action:"compare";before:string;after:string}
   | {action:"ledger";config:string;file:string}
   | {action:"evidence";file:string}
-  | {action:"baseline";before:string;after:string};
-export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFile"|"afterFile"|"ledgerFile"|"evidenceFile"|"baselineFile"|"currentFile";
+  | {action:"baseline";before:string;after:string}
+  | {action:"capture";file:string};
+export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFile"|"afterFile"|"ledgerFile"|"evidenceFile"|"baselineFile"|"currentFile"|"captureFile";
 // VS Code returns Thenable, not necessarily a native Promise.
 export type Ask=(key:PromptKey,initial:string)=>PromiseLike<string|undefined>;
 export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>boolean):Promise<Request|undefined>{
@@ -35,6 +37,10 @@ export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>bo
     const file=await read("catalogFile","catalog.json");if(!file)return;
     return {action,file};
   }
+  if(action==="capture"){
+    const file=await read("captureFile","catalog-capture.json");if(!file)return;
+    return {action,file};
+  }
   if(action==="evidence"){
     const file=await read("evidenceFile","evidence.json");if(!file)return;
     return {action,file};
@@ -55,6 +61,7 @@ export async function runWorkflow(root:string,request:Request):Promise<State>{
       const {project,report}=await analyzeProject(root,request.config);
       return {kind:"result",report,configSha256:project.configSha256};
     }
+    case "capture":return {kind:"metadata",metadata:{kind:"capture",data:await captureSummary(root,request.file)}};
     case "catalog":return {kind:"metadata",metadata:{kind:"catalog",data:await catalogSummary(root,request.file)}};
     case "compare":return {kind:"metadata",metadata:{kind:"compare",data:await schemaSummary(root,request.before,request.after)}};
     case "evidence":return {kind:"metadata",metadata:{kind:"evidence",data:await evidenceSummary(root,request.file)}};

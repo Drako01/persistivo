@@ -35,3 +35,7 @@ Guardar solo hashes, metadata mínima, observaciones agregadas y fragmentos reda
 ## Central workflow boundary
 
 Webview messages accept only exact action and nonce. No user path or SQL crosses the bridge; all file selection is host-mediated. Session tickets invalidate stale results on workspace/panel changes. Evidence preview is an untitled document with allowlisted content; no automatic disk writes. Manual save is user-controlled. Aggregate statement/finding limits are enforced across files. No live source access.
+
+## External PostgreSQL catalog captures
+
+The manual capture script reads fixed pg_catalog metadata in a bounded read-only transaction; it is not a proof of role permissions. Import rejects unknown fields, system scope, truncation, inconsistent metadata and limits; no credentials or identifiers in summary. The CLI/extension never runs the script, accepts SQL, opens sockets or saves captures automatically. Only use the manual script on explicitly authorized synthetic isolated fixtures while real source connector qualification remains pending.

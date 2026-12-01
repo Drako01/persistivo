@@ -136,3 +136,9 @@ Local CLI and core tests added; no verified test results yet. Commands: `pnpm in
 
 - PR #10 head `c3ce48688309af6daea500498ef9e09a1a3a9944`, merged main `f03e80b454bfea0599a04fab35cbd08701b11cae`, [PR Quality 46730882619](https://github.com/Drako01/persistivo/actions/runs/46730882619) and [main Quality 46731028620](https://github.com/Drako01/persistivo/actions/runs/46731028620): frozen install, typecheck and tests PASS Ubuntu/Windows/macOS.
 - RF-33/34/36/37/38/39/43 partial: strict offline evidence import with exact field projection, count/order reconciliation, optional input digest pin, explicit external-unverified provenance, conservative source/finding baseline comparison, redacted CLI and central three-locale workflows. Shared offline foundation, not runtime regression qualification. Candidate NOT RUN; no RF closed, no live DB or execution.
+
+
+### Verified PR #11 and PostgreSQL catalog capture candidate
+
+- PR #11 head `7d26cf0d3f5bfd4268cc71555e73951161ca7942`, merged main `634e577c19bc2749b15e128c4403144ef24083ed`, [PR Quality 46731982237](https://github.com/Drako01/persistivo/actions/runs/46731982237) and [main Quality 46733059151](https://github.com/Drako01/persistivo/actions/runs/46733059151): frozen install, typecheck and tests PASS on Ubuntu/Windows/macOS.
+- RF-03/05/12/14/16/37/39/43 partial: reviewed manual PostgreSQL metadata extraction script (fixed pg_catalog queries, read-only transaction, limits, omissions), strict external capture import, redacted SHA-256 summary, CLI and central workflow in three locales, explicit strongly connected dependency components and unresolved-dependent propagation. SQL script has NOT RUN against a real server; no source connector or permissions attestation, no engine qualification, no runtime/host E2E, no RF closed. Candidate CI NOT RUN.

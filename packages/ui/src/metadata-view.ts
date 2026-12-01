@@ -1,12 +1,14 @@
 import type { catalogSummary, ledgerSummary, schemaSummary } from "../../adapters/src/metadata-analysis.js";
 import type { evidenceSummary,baselineSummary } from "../../adapters/src/evidence-analysis.js";
+import type { captureSummary } from "../../adapters/src/catalog-capture-analysis.js";
 import type { MessageKey } from "./i18n.js";
 export type Metadata =
   | {kind:"catalog";data:Awaited<ReturnType<typeof catalogSummary>>}
   | {kind:"compare";data:Awaited<ReturnType<typeof schemaSummary>>}
   | {kind:"ledger";data:Awaited<ReturnType<typeof ledgerSummary>>}
   | {kind:"evidence";data:Awaited<ReturnType<typeof evidenceSummary>>}
-  | {kind:"baseline";data:Awaited<ReturnType<typeof baselineSummary>>};
+  | {kind:"baseline";data:Awaited<ReturnType<typeof baselineSummary>>}
+  | {kind:"capture";data:Awaited<ReturnType<typeof captureSummary>>};
 export type Metric={label:MessageKey;value:number|string|boolean};
 const metric=(label:MessageKey,value:Metric["value"]):Metric=>({label,value});
 const digest=(value:string)=>/^[a-f0-9]{64}$/.test(value)?value:"—";
@@ -22,7 +24,14 @@ export function presentMetadata(metadata:Metadata):Metric[]{
     return [metric("versionLabel",/^\d{1,2}(?:\.\d{1,3}){0,2}$/.test(d.version)?d.version:"—"),
       metric("inputDigest",digest(d.inputSha256)),metric("normalizedDigest",digest(d.normalizedSha256)),
       ...(["tables","columns","constraints","indexes","dependencies","unresolved"] as const).map(key=>metric(key,count(d[key]))),
-      metric("cycles",count(d.cycleOrBlocked))];
+      metric("cycles",count(d.cycleOrBlocked)),metric("cycleGroups",count(d.cycleGroups)),metric("cycleDependents",count(d.cycleDependents)),metric("unresolvedDependents",count(d.unresolvedDependents))];
+  }
+  if(metadata.kind==="capture"){
+    const d=metadata.data;
+    return [metric("versionLabel",/^\d{1,2}(?:\.\d{1,3}){0,2}$/.test(d.version)?d.version:"—"),
+      metric("inputDigest",digest(d.inputSha256)),metric("normalizedDigest",digest(d.normalizedSha256)),metric("catalogObjects",count(d.objects)),
+      ...(["tables","columns","constraints","indexes","dependencies","unresolved"] as const).map(key=>metric(key,count(d[key]))),
+      metric("cycles",count(d.cycleOrBlocked)),...(["otherRelations","unsupportedConstraints","unsupportedIndexes"] as const).map(key=>metric(key,count(d.omitted[key])))];
   }
   if(metadata.kind==="compare"){
     const d=metadata.data;return [metric("beforeDigest",digest(d.beforeSha256)),metric("afterDigest",digest(d.afterSha256)),metric("comparable",d.comparable===true),

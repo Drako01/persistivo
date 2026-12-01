@@ -31,7 +31,7 @@ export async function catalogSummary(root:string,file:string){
   const graph=catalogDependencies(c.snapshot);
   return {kind:"declared-catalog",inputSha256:c.inputSha256,normalizedSha256:c.normalizedSha256,version:c.snapshot.engine.version,tables:c.snapshot.tables.length,
     columns:c.snapshot.tables.reduce((n,t)=>n+t.columns.length,0),constraints:c.snapshot.tables.reduce((n,t)=>n+t.constraints.length,0),indexes:c.snapshot.tables.reduce((n,t)=>n+t.indexes.length,0),
-    dependencies:graph.edges.length,unresolved:graph.unresolved,cycleOrBlocked:graph.cycleOrBlocked.length,verdict:"INCONCLUSIVE",limitations:c.snapshot.omissions};
+    dependencies:graph.edges.length,unresolved:graph.unresolved,cycleOrBlocked:graph.cycleOrBlocked.length,cycleGroups:graph.cycles.length,cycleDependents:graph.cycleDependents.length,unresolvedDependents:graph.unresolvedDependents.length,verdict:"INCONCLUSIVE",limitations:c.snapshot.omissions};
 }
 export async function schemaSummary(root:string,before:string,after:string){
   const a=await loadCatalog(root,before),b=await loadCatalog(root,after),diff=compareSchemas(a.snapshot,b.snapshot);
