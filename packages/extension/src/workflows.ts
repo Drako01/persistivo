@@ -31,7 +31,7 @@ import { runtimePreflight } from "../../adapters/src/runtime-preflight.js";
 import { recoverySummary } from "../../adapters/src/recovery-analysis.js";
 import { integritySummary } from "../../adapters/src/integrity-analysis.js";
 import type { State } from "../../ui/src/panel.js";
-import type { OperationAction } from "../../ui/src/actions.js";
+import {isPostgresAction,type OperationAction} from "../../ui/src/actions.js";
 export type Request =
   | {action:"analyze";directory:string;version:string}
   | {action:"configured";config:string}
@@ -79,6 +79,7 @@ export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFi
 // VS Code returns Thenable, not necessarily a native Promise.
 export type Ask=(key:PromptKey,initial:string)=>PromiseLike<string|undefined>;
 export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>boolean):Promise<Request|undefined>{
+  if(isPostgresAction(action))return;
   const read=async(key:PromptKey,initial:string)=>{
     if(!valid())return;
     const value=await ask(key,initial);
