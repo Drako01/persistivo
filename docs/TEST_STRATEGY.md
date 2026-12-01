@@ -37,3 +37,5 @@ Core branch coverage >=80% target, critical safety tests all executed; no unreso
 The Linux CI fixed SQL semantics smoke creates two private PostgreSQL 16 clusters using PostgreSQL 16 packages explicitly installed on the pinned Ubuntu 24.04 runner and tests backup/restore. No existing cluster, Docker isolation or product runtime qualification implied. Missing binaries fail the smoke, not silently skip.
 
 The fixed SQL smoke also exercises six transaction groups with real expected not-null violation, explicit rollback, schema/data snapshots, compensating cleanup and competing connection lock timeout. No user JSON is executed.
+
+The Linux fixed SQL smoke writes and rereads typed checkpoint chains and exercises an actual restricted metadata-only role against its own fresh cluster. It verifies catalog import, denial of business rows and writes, rejected system scope and unchanged fixture. Never execute negative probes on a real source.

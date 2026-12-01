@@ -52,3 +52,5 @@ Offline evidence import and baseline comparison: `persistivo evidence ROOT FILE 
 `persistivo independent-plan ROOT DRAFT` and `persistivo independent-review ROOT RUNID` are blocked read-only operations (exit 4). See [INDEPENDENT_RECOVERY](INDEPENDENT_RECOVERY.md).
 
 `persistivo typed-migration ROOT FILE` emits a deterministic, nonexecutable typed fixture plan (exit 4). See [TYPED_MIGRATION_SAFETY](TYPED_MIGRATION_SAFETY.md).
+
+`persistivo typed-review ROOT RUNID` reviews immutable local group checkpoints and parent binding (exit 4). The explicit interactive `node tools/postgres/qualify-runtime.mjs ROOT DRAFT --typed-fixture` candidate is documented in [TYPED_RUNTIME_JOURNAL](TYPED_RUNTIME_JOURNAL.md).

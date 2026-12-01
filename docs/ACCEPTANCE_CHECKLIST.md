@@ -22,7 +22,7 @@ Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, S
 | RF-16 Environment classification | Parcial / NOT RUN | Default offline; read-only source optional; execution restricted to tool-owned disposable target. | M3 |
 | RF-17 Disposable provisioning | Parcial / NOT RUN | Provision uniquely labeled local container or owned SQLite copy, isolated network, limits and cleanup manifest. | M3 |
 | RF-18 Plan and approval | Parcial / NOT RUN | Show exact statements, ordered files, tool versions, target identity, limits and cleanup; bind approval to immutable plan digest. | M3 |
-| RF-19 Synthetic fixtures | Pendiente | Seed deterministic test data with edge cases and expected invariants; never copy live rows implicitly. | M3 |
+| RF-19 Synthetic fixtures | Parcial / NOT RUN | Seed deterministic test data with edge cases and expected invariants; never copy live rows implicitly. | M3 |
 | RF-20 Migration runner | Parcial / NOT RUN | Execute reviewed SQL in engine-specific sequence; journal per statement, stop on failure; handle nontransactional DDL. | M3 |
 | RF-21 Pre/post snapshots | Parcial / NOT RUN | Capture supported catalog and invariant observations before and after apply. | M3 |
 | RF-22 Cancellation and cleanup | Parcial / NOT RUN | Abort own operations, preserve partial outcome, only remove owned resources; show residual resources. | M3 |
@@ -35,7 +35,7 @@ Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, S
 | RF-29 Forward recovery | Parcial / NOT RUN | Rehearse explicitly authored compensating migration on disposable target; never invent a rollback. | M4 |
 | RF-30 Expand/contract | Parcial / NOT RUN | Model compatibility windows, old/new consumers and staged backfill with explicit tests. | M4 |
 | RF-31 Failure injection | Parcial / NOT RUN | Test interruption, bad SQL and partial DDL in owned fixture; record recovery path and uncertainty. | M4 |
-| RF-32 Lock observations | Pendiente | Collect bounded actual timings/lock metadata from fixture; not extrapolate production downtime. | M4 |
+| RF-32 Lock observations | Parcial / NOT RUN | Collect bounded actual timings/lock metadata from fixture; not extrapolate production downtime. | M4 |
 | RF-33 Evidence report | Parcial / NOT RUN | Versioned JSON, Markdown and JUnit, source hashes, target class, engine version, observations, verdicts and scope. | M5 |
 | RF-34 Baseline comparison | Parcial / NOT RUN | Compare semantically equivalent checks, fixture versions and engine; label new/existing/resolved/unknown. | M5 |
 | RF-35 Run history | Parcial / NOT RUN | Per-project bounded atomic persistence, retention, corruption recovery and import validation. | M5 |
@@ -43,7 +43,7 @@ Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, S
 | RF-37 Redaction and export | Parcial / NOT RUN | No raw rows or credentials by default; preview redacted reports, fail closed when unsafe. | M5 |
 | RF-38 Change review | Parcial / NOT RUN | Generate migration review summary linked to exact file/line and evidence; no automatic code edits. | M5 |
 | RF-39 CLI parity | Parcial / NOT RUN | validate, analyze, plan, rehearse, compare, report and gate share engine; documented exit codes. | M6 |
-| RF-40 CI integration | Pendiente | Offline analysis and opt-in disposable rehearsal with explicit limits; artifacts redacted, no production secrets. | M6 |
+| RF-40 CI integration | Parcial / NOT RUN | Offline analysis and opt-in disposable rehearsal with explicit limits; artifacts redacted, no production secrets. | M6 |
 | RF-41 Framework adapters | Pendiente | Support explicit SQL outputs/manifests from Flyway, Liquibase, Prisma, TypeORM, Alembic and Go migration tools incrementally; unsupported formats clear. | M6 |
 | RF-42 Ecosystem adapters | Pendiente | Optional evidence exchanges with Noditrivo, Probato PR, Orquestivo, Vinculivo, Contractivo and Vivativo. | M6 |
 | RF-43 Localization and onboarding | Parcial / NOT RUN | Complete EN/es-AR/pt-BR, synthetic demo, actionable setup and real screenshots. | M6 |
@@ -202,3 +202,8 @@ Local CLI and core tests added; no verified test results yet. Commands: `pnpm in
 
 - PR #20 head `55d243ae35b5f9807e0307e99a4a4c9014243938`, merged main `b06957bcd40dcca06e168846f1cf62b74c73009b`, [PR Quality 46744702722](https://github.com/Drako01/persistivo/actions/runs/46744702722) and [main Quality 46744909166](https://github.com/Drako01/persistivo/actions/runs/46744909166) PASS on Ubuntu/Windows/macOS. Ubuntu PR 435/435 tests, PostgreSQL 16.16 fixed SQL and independent local cluster restore PASS. Docker NOT RUN.
 - RF-20–21/24–27/29–32/33/37/39/43 partial: strict typed synthetic migration contract, 15 fixed operations, state transition and precondition planner, deterministic group SQL hashes, exact snapshots, transaction outcome classification, expected constraint error, rollback and commit comparisons, fixed real lock contention smoke, CLI and central three-locale planning. New candidate NOT RUN at authoring. Typed workspace plans remain offline; the actual smoke uses only hardcoded fixture program. Docker, arbitrary SQL, host E2E and release gates remain open.
+
+### Verified PR #21 and durable typed runtime candidate
+
+- PR #21 head `c20fca80cf9c57fc70006198851d21bd11110ccd`, merged main `eb7199cb0624b27180d373c905df4bce50b07b02`, [PR Quality 46745933770](https://github.com/Drako01/persistivo/actions/runs/46745933770) and [main Quality 46746127635](https://github.com/Drako01/persistivo/actions/runs/46746127635) PASS on Ubuntu/Windows/macOS. PR Ubuntu 478/478 tests and PostgreSQL 16.16 six fixed groups, rollback, lock timeout and independent cluster restore PASS.
+- RF-20–23/25/32/33/35/37/39/40/43 partial candidate: append-only typed group intent/observation journal, exact program/parent binding, no retry after unknown, optional explicit owned Docker fixed typed fixture integration with dual approval, CLI and central three-locale review; fixed SQL capture repair and real metadata-only role negative privilege tests on private CI cluster. Candidate NOT RUN at authoring. Docker real isolation, imported SQL, external source connector and actual Extension Host UX still unqualified.

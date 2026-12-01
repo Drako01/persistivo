@@ -5,6 +5,7 @@ import {join} from "node:path";
 import {fixtureProgram} from "../../dist/packages/adapters/src/postgres-runtime-program.js";
 import {independentProgram,parseFixtureSnapshot,validateArchive} from "../../dist/packages/adapters/src/independent-backup-program.js";
 import assert from "node:assert/strict";
+import {runReadOnlySmoke} from "./read-only-capture-smoke.mjs";
 import {runTypedSmoke} from "./typed-fixture-smoke.mjs";
 if(process.platform!=="linux"||process.getuid?.()===0)throw Error("NONROOT_LINUX_REQUIRED");
 const bin="/usr/lib/postgresql/16/bin",root=await mkdtemp("/tmp/persistivo-pg-"),clusters=[];
@@ -29,7 +30,8 @@ try{
  assert.deepEqual(validateArchive((await readFile(copy)).toString("base64")),observed);
  assert.equal(sql(b,independentProgram.role),"");assert.equal(program(b,independentProgram.restore,copy),"");
  assert.deepEqual(parseFixtureSnapshot(sql(b,independentProgram.snapshot)),before);
- await runTypedSmoke({bin,env,socket:b.socket});
+ await runTypedSmoke({bin,env,socket:b.socket,root});
+ await runReadOnlySmoke({bin,env,socket:b.socket});
  console.log("PASS PostgreSQL "+version+" fixed SQL, logical archive, independent cluster restore, exact synthetic snapshot; Docker NOT RUN");
 }finally{
  let safe=true;
