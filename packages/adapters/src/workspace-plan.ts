@@ -4,7 +4,7 @@ import {analyzeProject} from "./metadata-analysis.js";
 import {readBounded} from "./local-file.js";
 import {hash} from "./runtime-preflight.js";
 import {rootGuard} from "./runtime-journal-store.js";
-import {parseWorkspaceStatement,compileWorkspaceOperation,validateWorkspaceSequence,workspacePolicy,workspaceSchema,workspaceLimits,type WorkspaceOperation} from "../../core/src/workspace-sql.js";
+import {parseWorkspaceStatement,compileWorkspaceOperation,validateWorkspaceState,workspacePolicy,workspaceSchema,workspaceLimits,type WorkspaceOperation} from "../../core/src/workspace-sql.js";
 import {inspectPostgres} from "../../core/src/lexical.js";
 export async function buildWorkspacePlan(root:string,projectFile:string){
  const {selected,verify}=await rootGuard(root),{project,report}=await analyzeProject(selected,projectFile);
@@ -23,12 +23,12 @@ export async function buildWorkspacePlan(root:string,projectFile:string){
    operations.push(op);steps.push({ordinal:steps.length+1,sourceOrdinal:m.ordinal,sourceSha256:m.sha256,statementSha256:hash(raw),compiledSha256:hash(compiled),sql:compiled});
   }
  }
- const model=validateWorkspaceSequence(operations);
+ const {schema:model,data}=validateWorkspaceState(operations);
  const current=await analyzeProject(selected,projectFile);
  if(current.project.configSha256!==project.configSha256||JSON.stringify(current.report.migrations.map(m=>({ordinal:m.ordinal,sha256:m.sha256,bytes:m.bytes})))!==JSON.stringify(sources))throw Error("WORKSPACE_PLAN_CHANGED");
  await verify();
- const manifest={schemaVersion:1,kind:"workspace-rehearsal-plan",policy:workspacePolicy,engine:"postgresql",version:project.config.version,schema:workspaceSchema,projectSha256:project.configSha256,sources,steps:steps.map(({sql,...s})=>s),modelSha256:hash(JSON.stringify(model))};
- return {manifest,planSha256:hash(JSON.stringify(manifest)),steps,model};
+ const manifest={schemaVersion:1,kind:"workspace-rehearsal-plan",policy:workspacePolicy,engine:"postgresql",version:project.config.version,schema:workspaceSchema,projectSha256:project.configSha256,sources,steps:steps.map(({sql,...s})=>s),modelSha256:hash(JSON.stringify(model)),dataSha256:hash(JSON.stringify(data))};
+ return {manifest,planSha256:hash(JSON.stringify(manifest)),steps,model,data};
 }
 export async function workspacePlanSummary(root:string,projectFile:string){
  const p=await buildWorkspacePlan(root,projectFile);

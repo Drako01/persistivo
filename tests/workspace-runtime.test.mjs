@@ -23,6 +23,7 @@ function setup(plan,flags={}){
   calls++;const sql=args.at(-1);
   if(sql===workspaceRoleProbe)return flags.roleBlocked?"blocked":workspaceRoleExpected;
   if(sql===workspaceSnapshotQuery){observations++;return JSON.stringify(expectedWorkspaceSnapshot(observations===1||flags.drift?emptyWorkspaceModel:plan.model));}
+  if(typeof sql==="string"&&sql.startsWith("SELECT COALESCE(json_agg(r)"))return flags.dataDrift?"[[1]]":"[]";
   return "";
  }};
  return {options,context,events,get calls(){return calls;},get statements(){return statements;}};
@@ -40,6 +41,6 @@ test("workspace execution verifies baseline, role, statements and final schema",
 for(const flags of [{stale:true},{roleBlocked:true}])test("workspace blocks before executing reviewed SQL "+JSON.stringify(flags),()=>fixture(async plan=>{
  const m=setup(plan,flags);await assert.rejects(executeWorkspaceRuntime(m.options,m.context));assert.equal(m.statements,0);
 }));
-for(const flags of [{drift:true},{fail:true}])test("workspace does not pass on drift or statement error "+JSON.stringify(flags),()=>fixture(async plan=>{
+for(const flags of [{drift:true},{fail:true},{dataDrift:true}])test("workspace does not pass on drift or statement error "+JSON.stringify(flags),()=>fixture(async plan=>{
  const m=setup(plan,flags),r=await executeWorkspaceRuntime(m.options,m.context);assert.equal(r.result,"FAIL");
 }));

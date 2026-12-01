@@ -6,14 +6,15 @@ import {buildWorkspacePlan} from "../../dist/packages/adapters/src/workspace-pla
 import {createWorkspaceJournal,readWorkspaceJournal} from "../../dist/packages/adapters/src/workspace-journal-store.js";
 import {runWorkspaceStatements} from "../../dist/packages/adapters/src/workspace-runner.js";
 import {workspaceSetup,workspaceRoleProbe,workspaceRoleExpected,workspaceSnapshotQuery,observeWorkspaceSnapshot,emptyWorkspaceModel} from "../../dist/packages/adapters/src/workspace-runtime-program.js";
+import {observeWorkspaceData} from "../../dist/packages/adapters/src/workspace-data-evidence.js";
 import {fixedPsqlSession} from "../../dist/packages/adapters/src/fixed-psql-session.js";
 export async function runWorkspaceSmoke({bin,env,socket,root}){
  const base=["-h",socket,"-p","55432","-d","postgres","-w","-X","-q","-A","-t","-v","ON_ERROR_STOP=1","-v","VERBOSITY=verbose"];
  const admin=sql=>execFileSync(bin+"/psql",[...base,"-U","postgres","-c",sql],{env,encoding:"utf8",timeout:20000,maxBuffer:16384,stdio:["ignore","pipe","pipe"]}).trim();
  const project=join(root,"workspace-project");await mkdir(project);await mkdir(join(project,"migrations"));
  await writeFile(join(project,"persistivo.json"),JSON.stringify({schemaVersion:1,engine:"postgresql",version:"16.16",directory:"migrations",mode:"offline"}));
- await writeFile(join(project,"migrations","001_initial.sql"),"CREATE TABLE orders (id integer PRIMARY KEY, reference text);\nCREATE INDEX ref_idx ON orders (reference);\n");
- await writeFile(join(project,"migrations","002_change.sql"),"ALTER TABLE orders ADD COLUMN active boolean;\nALTER TABLE orders RENAME COLUMN reference TO ref;\nALTER TABLE orders ALTER COLUMN ref SET NOT NULL;\nDROP INDEX ref_idx;\nALTER TABLE orders DROP COLUMN active;\n");
+ await writeFile(join(project,"migrations","001_initial.sql"),"CREATE TABLE orders (id integer PRIMARY KEY, reference text);\nCREATE INDEX ref_idx ON orders (reference);\nINSERT INTO orders (id) VALUES (1);\n");
+ await writeFile(join(project,"migrations","002_change.sql"),"ALTER TABLE orders ADD COLUMN active boolean;\nALTER TABLE orders RENAME COLUMN reference TO ref;\nUPDATE orders SET active=true WHERE active IS NULL;\nDROP INDEX ref_idx;\nALTER TABLE orders DROP COLUMN active;\n");
  const p=await buildWorkspacePlan(project,"persistivo.json"),j=await createWorkspaceJournal(project,p.planSha256,p.steps);
  // Only the harness owns this private cluster. The runner logs in directly as
  // a restricted role, never via SET ROLE on a superuser session.
@@ -22,13 +23,14 @@ export async function runWorkspaceSmoke({bin,env,socket,root}){
  assert.equal(restricted(workspaceRoleProbe),workspaceRoleExpected);
  assert.equal(observeWorkspaceSnapshot(restricted(workspaceSnapshotQuery),emptyWorkspaceModel).matched,true);
  const r=await runWorkspaceStatements(p,{open:async allowed=>fixedPsqlSession(spawn(bin+"/psql",[...base,"-U","persistivo_workspace"],{env,shell:false,stdio:["pipe","pipe","pipe"]}),allowed),current:async()=>p.planSha256===(await buildWorkspacePlan(project,"persistivo.json")).planSha256,cancelled:()=>false,remaining:()=>20000,statementTimeoutMs:10000},j.append);
- assert.equal(r.result,"PASS",JSON.stringify(r));assert.equal(r.completed,7);assert.equal(r.sessionClosed,true);
- const review=await readWorkspaceJournal(project,j.runId,p.planSha256,p.steps);assert.equal(review.claimedResult,"PASS");assert.equal(review.entries,14);
+ assert.equal(r.result,"PASS",JSON.stringify(r));assert.equal(r.completed,8);assert.equal(r.sessionClosed,true);
+ const review=await readWorkspaceJournal(project,j.runId,p.planSha256,p.steps);assert.equal(review.claimedResult,"PASS");assert.equal(review.entries,16);
  assert.equal(observeWorkspaceSnapshot(restricted(workspaceSnapshotQuery),p.model).matched,true);
- assert.equal(admin("SELECT string_agg(column_name||':'||is_nullable,',' ORDER BY column_name) FROM information_schema.columns WHERE table_schema='persistivo_workspace' AND table_name='orders';"),"id:NO,ref:NO");
+ assert.equal((await observeWorkspaceData(p.data,async sql=>restricted(sql))).matched,true);
+ assert.equal(admin("SELECT string_agg(column_name||':'||is_nullable,',' ORDER BY column_name) FROM information_schema.columns WHERE table_schema='persistivo_workspace' AND table_name='orders';"),"id:NO,ref:YES");
  assert.equal(admin("SELECT count(*) FROM pg_indexes WHERE schemaname='persistivo_workspace' AND indexname='ref_idx';"),"0");
  for(const sql of ["CREATE ROLE persistivo_forbidden","CREATE TABLE public.persistivo_forbidden (id integer)","CREATE TEMP TABLE persistivo_forbidden (id integer)","SET ROLE postgres"]){
   assert.throws(()=>execFileSync(bin+"/psql",[...base,"-U","persistivo_workspace","-c",sql],{env,encoding:"utf8",timeout:20000,maxBuffer:16384,stdio:["ignore","pipe","pipe"]}));
  }
- console.log("PASS workspace migration subset: 7 real file-derived DDL statements, 14 immutable checkpoints, exact final catalog, restricted login role, denied privileged operations; private cluster only.");
+ console.log("PASS workspace migration subset: 8 real file-derived statements, 16 immutable checkpoints, exact final catalog, restricted login role, denied privileged operations; private cluster only.");
 }

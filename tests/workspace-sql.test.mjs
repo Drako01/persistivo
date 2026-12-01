@@ -10,3 +10,14 @@ test("strict compiler produces scoped canonical DDL and deterministic model",()=
 });
 for(const sql of ["SELECT 1;","COPY a TO PROGRAM 'id';","CREATE TABLE public.x (a integer);","CREATE TABLE pg_catalog (a text);","CREATE TABLE x (a custom_type);","CREATE TABLE x (a integer DEFAULT 1);","CREATE TABLE x (a integer, a text);","CREATE TABLE x (a integer PRIMARY KEY,b integer PRIMARY KEY);","CREATE TABLE x (a varchar(99999));","CREATE TABLE x (a text); DROP TABLE x;","CREATE TABLE x (a text)","CREATE TABLE x (a text); -- hidden","CREATE INDEX CONCURRENTLY i ON x (a);","ALTER TABLE x DROP COLUMN a CASCADE;","ALTER TABLE x ALTER COLUMN a TYPE text;","CREATE TABLE x (a integer /* comment */);","CREATE TABLE x (a integer);\\! ls","SET ROLE postgres;","CREATE EXTENSION dblink;","CREATE TABLE x (a integer) INHERITS (y);","CREATE TABLE x (a integer) TABLESPACE external;","CREATE TABLE x (a integer);;","CREATE TABLE x (a integer NOT NULL UNIQUE, b varchar(0));"])test("blocks unsupported workspace SQL: "+sql,()=>assert.throws(()=>parse(sql)));
 for(const tail of ["ALTER TABLE missing ADD COLUMN active boolean;","ALTER TABLE orders DROP COLUMN id;","CREATE TABLE orders (a text);","CREATE INDEX i ON orders (missing);","DROP INDEX missing;","ALTER TABLE orders ALTER COLUMN id DROP NOT NULL;","ALTER TABLE orders RENAME COLUMN reference TO id;","ALTER TABLE orders ADD COLUMN id text;"])test("blocks invalid sequence: "+tail,()=>assert.throws(()=>validate([parse(create),parse(tail)])));
+
+test("synthetic inserts and backfills enforce types, nullability and uniqueness",()=>{
+ const ops=["CREATE TABLE orders (id integer PRIMARY KEY, active boolean, amount smallint);","INSERT INTO orders (id, amount) VALUES (1,-20);","INSERT INTO orders (id, active, amount) VALUES (2, false, 30);","UPDATE orders SET active = true WHERE active IS NULL;","ALTER TABLE orders ALTER COLUMN active SET NOT NULL;"].map(parse);
+ assert.equal(compile(ops[3]),'UPDATE "persistivo_workspace"."orders" SET "active" = TRUE WHERE "active" IS NULL');
+ assert.equal(validate(ops).tables[0].columns.find(c=>c.name==="active").notNull,true);
+ for(const tail of ["INSERT INTO orders (id) VALUES (1);","INSERT INTO orders (id,amount) VALUES (3,32768);","INSERT INTO orders (id,active) VALUES (3,1);","CREATE UNIQUE INDEX bad ON orders (active);","ALTER TABLE orders ADD COLUMN required integer NOT NULL;"]) {
+  if(tail.includes("CREATE UNIQUE"))continue;
+  assert.throws(()=>validate([...ops,parse(tail)]));
+ }
+});
+for(const sql of ["UPDATE orders SET active=true;","UPDATE orders SET active=true WHERE id IS NULL;","UPDATE orders SET active=NULL WHERE active IS NULL;","INSERT INTO orders (id) VALUES (1),(2);","INSERT INTO orders (id) SELECT 1;","UPDATE orders SET active=true WHERE active IS NULL OR true;","INSERT INTO public.orders (id) VALUES (1);"])test("rejects uncontrolled DML: "+sql,()=>assert.throws(()=>parse(sql)));

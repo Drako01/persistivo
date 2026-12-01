@@ -5,13 +5,13 @@ Updated: 2026-12-01. Package 1/5: PostgreSQL Productive Runtime.
 ## Git state
 
 - Repository: Drako01/persistivo.
-- Last merged PR: [#26](https://github.com/Drako01/persistivo/pull/26).
-- Observed main: `0bffddbb0b665d6cf4c0fcd95445e38917d14a1a`.
-- Active branch: `feat/postgresql-productive-runtime`.
-- Last observed code checkpoint before this increment: `86f402d15efd72ece02b4ab027c99aee55c27c52`.
-- Branch was ahead by 3 commits, behind by 0 before this increment.
-- Open PR: [#27](https://github.com/Drako01/persistivo/pull/27), non-draft, base main.
-- AutoMerge: authorized; activation requested after continuity checkpoint. Required checks must pass. Scheduled automation disabled by owner.
+- Last merged PR: [#27](https://github.com/Drako01/persistivo/pull/27).
+- Observed main: `b2168dd8ae2fbac48bef732192cee982ffb6509e`.
+- Active branch: `feat/postgresql-runtime-completion`.
+- Last observed code checkpoint before this increment: `b2168dd8ae2fbac48bef732192cee982ffb6509e`.
+- Branch created from merged PR #27; zero divergence before this increment.
+- Open PR: none; #27 merged; do not open #28 until functional scope complete.
+- AutoMerge: authorized only after full package implementation and opening PR. Required checks must pass. Scheduled automation disabled by owner.
 - CI for branch: not run/verified by this session. Baseline PR #26 supplied by owner: [run 46755901993](https://github.com/Drako01/persistivo/actions/runs/46755901993), 665 tests, 3 platforms, core lines 98.52%, branches 91.85%, functions 99.20%. Do not extrapolate to current branch.
 - Resolve current branch HEAD via Git; a document cannot contain the SHA of its own commit.
 
@@ -43,3 +43,9 @@ Validate PR #27 with its required checks and enable AutoMerge under repository p
 Next packages in order: Multi-Engine Architecture (MySQL, MariaDB, SQLite); Complete Product Experience (nine views, actual host, EN/ES-AR/PT-BR); Ecosystem & Enterprise Integration; Production Release Candidate. SQL Server/MongoDB excluded from v1.0; publication requires express owner approval.
 
 Additional increment: artifact allowlist for parent/child binding and redacted evidence, explicit separate USAGE/CREATE privilege probes, pre-binding source/ownership checks, final role revalidation, and bound-journal regression. Tests remain not run until CI/local evidence.
+
+## PostgreSQL completion branch — 2026-12-01
+
+PR #27 merged at `b2168dd8ae2fbac48bef732192cee982ffb6509e`. New branch `feat/postgresql-runtime-completion` remains unsubmitted until the entire package scope is implemented. This increment adds bounded synthetic integer/boolean/null INSERT and NULL-only backfill, deterministic state simulation, nullability/unique constraints and exact redacted row multiset verification, source-bound data hashes, runtime integration and tests. No tests executed in this session; no RF/RNF promotion. Pending transactional/down/forward recovery, independent workspace backup/restore, lock observations and live metadata-only connector with credential/TLS/DNS security. No Multi-Engine work.
+
+Next concrete action: implement source-bound transactional and explicit recovery execution. Owner requested full package before opening or enabling AutoMerge. Automation remains disabled.

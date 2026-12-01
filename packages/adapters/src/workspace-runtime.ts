@@ -1,3 +1,5 @@
+import {workspaceDataQuery} from "../../core/src/workspace-sql.js";
+import {observeWorkspaceData} from "./workspace-data-evidence.js";
 import type {RuntimeConfig} from "../../core/src/runtime-contract.js";
 import type {DockerCommand,DockerWorkspaceOpen} from "./docker-local.js";
 import type {buildWorkspacePlan} from "./workspace-plan.js";
@@ -15,12 +17,12 @@ export type WorkspaceRuntimeOptions={
  open:(binding:{planSha256:string;targetSha256:string;executionSha256:string;configSha256:string})=>Promise<{runId:string;append:(e:WorkspaceEvent)=>Promise<void>}>;
 };
 export function workspaceReviewProgram(plan:WorkspacePlan,config:RuntimeConfig){
- if(plan.manifest.version!==config.engine.version||hash(JSON.stringify(plan.manifest))!==plan.planSha256||hash(JSON.stringify(plan.model))!==plan.manifest.modelSha256||!plan.steps.length||plan.steps.length!==plan.manifest.steps.length)throw Error("WORKSPACE_RUNTIME_PLAN_MISMATCH");
+ if(plan.manifest.version!==config.engine.version||hash(JSON.stringify(plan.manifest))!==plan.planSha256||hash(JSON.stringify(plan.model))!==plan.manifest.modelSha256||hash(JSON.stringify(plan.data))!==plan.manifest.dataSha256||!plan.steps.length||plan.steps.length!==plan.manifest.steps.length)throw Error("WORKSPACE_RUNTIME_PLAN_MISMATCH");
  for(const [i,s] of plan.steps.entries()){
   const {sql,...binding}=s;
   if(hash(sql)!==s.compiledSha256||JSON.stringify(binding)!==JSON.stringify(plan.manifest.steps[i]))throw Error("WORKSPACE_RUNTIME_PLAN_MISMATCH");
  }
- return {policy:workspaceRuntimePolicy,planSha256:plan.planSha256,manifest:plan.manifest,statements:plan.steps.map(s=>s.sql),setup:workspaceSetup,roleProbe:workspaceRoleProbe,snapshot:workspaceSnapshotQuery,baseline:"empty-owned-schema",recovery:"stop-and-inspect; no automatic retry",cleanup:"owned-container-only"};
+ return {policy:workspaceRuntimePolicy,planSha256:plan.planSha256,manifest:plan.manifest,statements:plan.steps.map(s=>s.sql),setup:workspaceSetup,roleProbe:workspaceRoleProbe,snapshot:workspaceSnapshotQuery,dataQueries:plan.data.map(workspaceDataQuery),baseline:"empty-owned-schema",recovery:"stop-and-inspect; no automatic retry",cleanup:"owned-container-only"};
 }
 type Context={id:string;executionSha256:string;configSha256:string;config:RuntimeConfig;run:DockerCommand;verify:()=>Promise<void>;remaining:()=>number;cancelled:()=>boolean};
 export async function executeWorkspaceRuntime(options:WorkspaceRuntimeOptions,ctx:Context){
@@ -47,9 +49,9 @@ export async function executeWorkspaceRuntime(options:WorkspaceRuntimeOptions,ct
   current:async()=>await current()&&await role(),
   cancelled:ctx.cancelled,remaining:ctx.remaining,statementTimeoutMs:ctx.config.budgets.statementSeconds*1000
  },child.append);
- let after:ReturnType<typeof observeWorkspaceSnapshot>|null=null;
- try{if(!await role())throw Error("WORKSPACE_ROLE_BLOCKED");after=observeWorkspaceSnapshot(await call(restrictedWorkspaceArgs(ctx.id,workspaceSnapshotQuery)),options.plan.model);}catch{}
- return {runId:child.runId,planSha256:options.plan.planSha256,before,after,execution:result,
-  result:result.result==="PASS"&&after?.matched?"PASS" as const:result.result==="FAIL"||result.result==="PASS"&&after&&!after.matched?"FAIL" as const:"INCONCLUSIVE" as const,
+ let after:ReturnType<typeof observeWorkspaceSnapshot>|null=null,data:Awaited<ReturnType<typeof observeWorkspaceData>>|null=null;
+ try{if(!await role())throw Error("WORKSPACE_ROLE_BLOCKED");after=observeWorkspaceSnapshot(await call(restrictedWorkspaceArgs(ctx.id,workspaceSnapshotQuery)),options.plan.model);if(after.matched&&result.result==="PASS")data=await observeWorkspaceData(options.plan.data,sql=>call(restrictedWorkspaceArgs(ctx.id,sql)));}catch{}
+ return {runId:child.runId,planSha256:options.plan.planSha256,before,after,data,execution:result,
+  result:result.result==="PASS"&&after?.matched&&data?.matched?"PASS" as const:result.result==="FAIL"||result.result==="PASS"&&(after&&!after.matched||data&&!data.matched)?"FAIL" as const:"INCONCLUSIVE" as const,
   release:"INCONCLUSIVE" as const};
 }
