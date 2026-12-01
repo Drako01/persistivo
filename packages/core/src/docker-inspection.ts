@@ -5,6 +5,7 @@ export function record(value:unknown):Record<string,unknown>{
 }
 export function one(value:unknown){if(!Array.isArray(value)||value.length!==1)throw new Error("INVALID_RUNTIME_RESPONSE");return record(value[0]);}
 const empty=(v:unknown)=>v===null||Array.isArray(v)&&v.length===0||!!v&&typeof v==="object"&&Object.keys(v).length===0;
+const optionalEmpty=(v:unknown)=>v===undefined||empty(v);
 const unpublished=(v:unknown)=>v===null||!!v&&typeof v==="object"&&!Array.isArray(v)&&Object.values(v).every(p=>p===null);
 const same=(a:unknown,b:readonly string[])=>Array.isArray(a)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
 export function inspectDaemon(value:unknown){
@@ -50,9 +51,9 @@ export function inspectContainer(value:unknown,target:OwnedTarget,config:Runtime
     network:h.NetworkMode==="none"&&Object.keys(networks).every(v=>v==="none")&&empty(h.PortBindings)&&unpublished(n.Ports)&&h.PublishAllPorts===false&&empty(h.ExtraHosts),
     namespaces:h.PidMode===""&&h.IpcMode==="private"&&h.UTSMode===""&&h.CgroupnsMode==="private"&&h.UsernsMode==="",
     root:h.ReadonlyRootfs===true&&h.Privileged===false,
-    capabilities:same(h.CapDrop,["ALL"])&&empty(h.CapAdd)&&same(h.SecurityOpt,["no-new-privileges=true"]),
-    mounts:mounts&&empty(h.Binds)&&empty(h.Mounts)&&empty(h.VolumesFrom)&&Object.keys(tmp).length===runtimeMounts.length&&runtimeMounts.every(p=>tmp[p]===expected[p]),
-    devices:empty(h.Devices)&&empty(h.DeviceRequests)&&empty(h.DeviceCgroupRules),
+    capabilities:same(h.CapDrop,["ALL"])&&empty(h.CapAdd)&&(same(h.SecurityOpt,["no-new-privileges=true"])||same(h.SecurityOpt,["no-new-privileges"])),
+    mounts:mounts&&empty(h.Binds)&&optionalEmpty(h.Mounts)&&empty(h.VolumesFrom)&&Object.keys(tmp).length===runtimeMounts.length&&runtimeMounts.every(p=>tmp[p]===expected[p]),
+    devices:empty(h.Devices)&&optionalEmpty(h.DeviceRequests)&&optionalEmpty(h.DeviceCgroupRules),
     cpu:h.NanoCpus===config.budgets.cpuMillis*1000000,
     memory:h.Memory===config.budgets.memoryMiB*1048576&&h.MemorySwap===h.Memory,
     pids:h.PidsLimit===64&&h.ShmSize===16*1048576,

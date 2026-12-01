@@ -1,7 +1,7 @@
 import {randomBytes} from "node:crypto";
 import {parseStrictJson} from "../../core/src/strict-json.js";
 import {sha256} from "../../core/src/rehearsal-contract.js";
-import {exactContainerId,runtimePolicyVersion,versionNumber,runtimeMounts,type RuntimeConfig} from "../../core/src/runtime-contract.js";
+import {exactContainerId,runtimePolicyVersion,versionNumber,runtimeMounts,socketMount,type RuntimeConfig} from "../../core/src/runtime-contract.js";
 import {inspectContainer,inspectLiveIsolation,inspectLiveBudgets,ownsContainer,one,record,type OwnedTarget} from "../../core/src/docker-inspection.js";
 import type {DockerCommand} from "./docker-local.js";
 import {daemonObservation,imageObservation,hash} from "./runtime-preflight.js";
@@ -57,7 +57,7 @@ export async function qualifyRuntime(run:DockerCommand,config:RuntimeConfig,conf
     let ready=false;
     for(let i=0;i<20&&remaining()>0;i++){
       await verify(true);
-      try{await call(["container","exec",id,"pg_isready","-q","-h","/var/run/postgresql","-U","postgres","-d","postgres"],3000);ready=true;break;}catch{}
+      try{await call(["container","exec",id,"pg_isready","-q","-h",socketMount,"-U","postgres","-d","postgres"],3000);ready=true;break;}catch{}
       await new Promise(resolve=>setTimeout(resolve,Math.min(250,remaining())));
     }
     if(!ready)throw new Error("POSTGRES_NOT_READY");

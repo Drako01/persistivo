@@ -43,3 +43,9 @@ test("fixed argv pins image and has no pull, external mount or imported SQL",()=
  assert.deepEqual(args.slice(0,4),["container","create","--pull","never"]);assert.ok(args.includes(image));assert.ok(args.includes("none"));assert.ok(!args.includes("--volume"));assert.ok(!args.includes("--privileged"));
  assert.ok(fixtureProgram.every(step=>step.sql.includes("persistivo_fixture")));assert.throws(()=>createArguments(config,"postgres:latest",owner));
 });
+
+test("optional absent Docker fields and canonical run socket are handled safely",()=>{
+ const d=container();delete d[0].HostConfig.Mounts;delete d[0].HostConfig.DeviceRequests;delete d[0].HostConfig.DeviceCgroupRules;
+ assert.equal(inspect(d).ready,true);assert.ok(Object.hasOwn(runtimeTmpfs(config),"/run/postgresql"));
+ d[0].HostConfig.Mounts=[{}];assert.equal(inspect(d).ready,false);
+});
