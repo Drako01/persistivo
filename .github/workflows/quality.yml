@@ -25,3 +25,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+
+      - name: Fixed PostgreSQL 16 SQL semantics
+        if: runner.os == 'Linux'
+        run: node tools/postgres/test-fixed-sql.mjs

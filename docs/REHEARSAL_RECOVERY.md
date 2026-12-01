@@ -51,3 +51,7 @@ See [POSTGRES_RUNTIME_QUALIFICATION](POSTGRES_RUNTIME_QUALIFICATION.md). Only th
 ## Durable runtime evidence candidate
 
 The qualification harness emits an immutable checkpoint before each phase and records terminal cleanup claims. Review is read-only and cannot resume or delete a target; crash or missing tail remains uncertain. Exact statement manifests remain offline and nonexecutable. See [DURABLE_RUNTIME_EVIDENCE](DURABLE_RUNTIME_EVIDENCE.md).
+
+## Independent recovery candidate
+
+See [INDEPENDENT_RECOVERY](INDEPENDENT_RECOVERY.md). Explicit separate qualification only; two owned disposable targets and fixed fixture. No imported SQL or release authority.

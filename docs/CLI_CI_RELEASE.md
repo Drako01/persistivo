@@ -48,3 +48,5 @@ Offline evidence import and baseline comparison: `persistivo evidence ROOT FILE 
 `persistivo execution-manifest ROOT CONFIG DRAFT` binds offline statement spans to SHA-256 and returns 4. `persistivo runtime-journal ROOT RUNID` validates local checkpoint chains and returns 4 even for structurally valid terminal claims. See [DURABLE_RUNTIME_EVIDENCE](DURABLE_RUNTIME_EVIDENCE.md).
 
 `persistivo runtime-evidence ROOT RUNID [json|markdown|junit]`, `persistivo runtime-compare ROOT BEFORE AFTER`, `persistivo runtime-history ROOT all`: local unverified evidence, exit 4; see [RUNTIME_BACKUP_EVIDENCE](RUNTIME_BACKUP_EVIDENCE.md).
+
+`persistivo independent-plan ROOT DRAFT` and `persistivo independent-review ROOT RUNID` are blocked read-only operations (exit 4). See [INDEPENDENT_RECOVERY](INDEPENDENT_RECOVERY.md).

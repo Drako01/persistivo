@@ -33,3 +33,5 @@ Windows/Linux/macOS build/lint/types/unit. PostgreSQL real sandbox integration a
 ## Quality gates
 
 Core branch coverage >=80% target, critical safety tests all executed; no unresolved required FAIL. Benchmarks: defined fixture, hardware, version, duration and memory, repeatable results; RNF targets are not measurements. Local verify script must run format/lint/types/tests/build; CI verifies exact commit and required artifacts. E2E costs optimized via cache and bounded jobs, not bypass. Record SHA, command, environment and results in checklist.
+
+The Linux CI fixed SQL semantics smoke creates two private PostgreSQL 16 clusters using installed server binaries and tests backup/restore. No existing cluster, Docker isolation or product runtime qualification implied. Missing binaries fail the smoke, not silently skip.

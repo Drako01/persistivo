@@ -1,0 +1,9 @@
+# Independent recovery qualification candidate
+
+Linux trusted local Docker and an already-present official PostgreSQL 16 image pinned by digest are required. Both targets are newly created; never an external source. The draft's aggregate CPU, memory and disk budget is divided in half; at least 200 millicores, 512 MiB memory and 256 MiB disk are required. One deadline covers both. The program is a fixed synthetic fixture, not the user draft's row count or imported migrations.
+
+After build: `pnpm persistivo independent-plan ROOT DRAFT` (exit 4). For explicit local qualification: `node tools/postgres/qualify-independent.mjs ROOT DRAFT`. Two exact hash reviews authorize provisioning and execution; revalidate config, daemon, target ownership and isolation before each command. Verify distinct net/PID/IPC/mount namespaces. Copy only a bounded fixed pg_dump archive (384 KiB decoded maximum) via in-memory base64/stdin, never via host files, argv or logs. Compare source/destination archive SHA-256; restore under limited role and compare fixed rows, columns and constraints. Neither physical backups nor real data are handled.
+
+An immutable independent journal records phase intent, target/archive/snapshot digests and per-target cleanup outcomes. `pnpm persistivo independent-review ROOT RUNID` reviews the chain. Missing tail or unknown create is residual risk; no automatic resume, lookup by name or resource cleanup based on the journal. No deletion of foreign targets. Real Docker qualification still NOT RUN.
+
+The Linux CI SQL smoke `node tools/postgres/test-fixed-sql.mjs` creates two new private local clusters using preinstalled PostgreSQL 16 binaries, no TCP, and stops only those clusters. It tests actual SQL/pg_dump/pg_restore behavior; it does not attest Docker isolation or release. Both the extension and CLI review paths remain read-only. No publication.
