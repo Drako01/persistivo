@@ -1,10 +1,13 @@
 import type { discover } from "../../adapters/src/discovery.js";
 import { messages, type Locale } from "./i18n.js";
+import { operationActions, previewActions, type Action } from "./actions.js";
+import { presentMetadata, type Metadata } from "./metadata-view.js";
 
 export type Report = Awaited<ReturnType<typeof discover>>;
 export type State =
   | { kind: "idle" | "blocked" | "noFolder" | "busy" | "failed" | "changed" }
-  | { kind: "result"; report: Report };
+  | { kind: "result"; report: Report; configSha256?: string }
+  | { kind: "metadata"; metadata: Metadata };
 
 export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => ({
@@ -22,7 +25,7 @@ export function render(locale: Locale, state: State, nonce: string): string {
   if (!/^[a-f0-9]{32}$/.test(nonce)) throw new Error("INVALID_NONCE");
   const t = messages(locale);
   const e = escapeHtml;
-  const status = state.kind === "result" ? t.partial : t[state.kind];
+  const status = state.kind === "result" ? t.partial : state.kind === "metadata" ? t.metadata : t[state.kind];
   const disabled = ["blocked", "noFolder", "busy"].includes(state.kind);
   const report = state.kind === "result" ? state.report : undefined;
   const stats = report ? '<dl class="stats">' + [
@@ -50,15 +53,21 @@ export function render(locale: Locale, state: State, nonce: string): string {
     [t.path,t.rule,t.severity,t.location].map(label => '<th scope="col">' + e(label) + '</th>').join("") +
     '</tr></thead><tbody>' + findingRows + '</tbody></table></div>' : '<p>' + e(t.noFindings) + '</p>') +
     (findings.length > 200 ? '<p>' + e(t.detailsLimit) + '</p>' : '') + '</section>' : "";
+  const button = (action: Action, label: string, id?: string) => '<button ' + (id ? 'id="' + id + '" ' : '') + 'type="button"' + (disabled ? ' disabled' : '') + ' data-action="' + action + '">' + e(label) + '</button>';
+  const actionLabels = {analyze:t.analyze,configured:t.configured,catalog:t.catalog,compare:t.compare,ledger:t.ledger,previewJson:t.previewJson,previewMarkdown:t.previewMarkdown,previewJUnit:t.previewJUnit};
+  const operations = operationActions.filter(a=>a!=="analyze").map(a=>button(a,actionLabels[a])).join(" ");
+  const previews = report ? '<section><p>' + e(t.previewNotice) + '</p><div class="actions">' + previewActions.map(a=>button(a,actionLabels[a])).join(" ") + '</div></section>' : "";
+  const metadataRows = state.kind === "metadata" ? presentMetadata(state.metadata) : [];
+  const metadataSection = metadataRows.length ? '<section><h2>' + e(t.metadata) + '</h2><dl class="stats">' + metadataRows.map(({label,value})=>'<div><dt>'+e(t[label])+'</dt><dd class="metric">'+e(typeof value==="boolean"?(value?t.yes:t.no):typeof value==="number"?value.toLocaleString(locale):value)+'</dd></div>').join("")+'</dl></section>' : "";
+  const config = state.kind === "result" && state.configSha256 ? '<p>'+e(t.configSummary)+': <code>'+e(state.configSha256)+'</code></p>' : "";
   return '<!doctype html><html lang="' + locale + '"><head><meta charset="UTF-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'nonce-' + nonce +
     '\'; script-src \'nonce-' + nonce + '\'; base-uri \'none\'; form-action \'none\'">' +
     '<title>Persistivo — ' + e(t.title) + '</title><style nonce="' + nonce + '">' +
-    ' *{box-sizing:border-box} body{margin:0;padding:clamp(12px,4vw,40px);font:var(--vscode-font-size) var(--vscode-font-family);color:var(--vscode-foreground);background:var(--vscode-editor-background)} main{max-width:1100px;margin:auto;min-width:0} header{border-bottom:1px solid var(--vscode-panel-border);padding-bottom:20px} h1{font-size:clamp(24px,4vw,32px);margin:10px 0} h2{font-size:18px} p{line-height:1.6} .mode{border-left:3px solid #14765C;padding-left:10px} section{margin-top:24px;padding:16px;border:1px solid var(--vscode-panel-border);border-radius:8px} button{min-height:36px;padding:8px 16px;max-width:100%;white-space:normal;background:var(--vscode-button-background);color:var(--vscode-button-foreground);border:1px solid transparent;border-radius:4px;cursor:pointer} button:hover{background:var(--vscode-button-hoverBackground)} button:disabled{opacity:.65;cursor:default} :focus-visible{outline:2px solid var(--vscode-focusBorder);outline-offset:3px} .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:12px} .stats div{border:1px solid var(--vscode-panel-border);padding:12px;border-radius:8px} dd{margin:6px 0;font-size:24px} .table{overflow:auto} table{width:100%;border-collapse:collapse;text-align:left} th,td{padding:8px;border-bottom:1px solid var(--vscode-panel-border);overflow-wrap:anywhere} code{font-family:var(--vscode-editor-font-family);overflow-wrap:anywhere}' +
+    ' *{box-sizing:border-box} body{margin:0;padding:clamp(12px,4vw,40px);font:var(--vscode-font-size) var(--vscode-font-family);color:var(--vscode-foreground);background:var(--vscode-editor-background)} main{max-width:1100px;margin:auto;min-width:0} header{border-bottom:1px solid var(--vscode-panel-border);padding-bottom:20px} h1{font-size:clamp(24px,4vw,32px);margin:10px 0} h2{font-size:18px} p{line-height:1.6} .mode{border-left:3px solid #14765C;padding-left:10px} section{margin-top:24px;padding:16px;border:1px solid var(--vscode-panel-border);border-radius:8px} button{min-height:36px;padding:8px 16px;max-width:100%;white-space:normal;background:var(--vscode-button-background);color:var(--vscode-button-foreground);border:1px solid transparent;border-radius:4px;cursor:pointer} button:hover{background:var(--vscode-button-hoverBackground)} button:disabled{opacity:.65;cursor:default} :focus-visible{outline:2px solid var(--vscode-focusBorder);outline-offset:3px} .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:12px} .stats div{border:1px solid var(--vscode-panel-border);padding:12px;border-radius:8px} dd{margin:6px 0;font-size:24px} .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px} .metric{font-size:16px;overflow-wrap:anywhere} .table{overflow:auto} table{width:100%;border-collapse:collapse;text-align:left} th,td{padding:8px;border-bottom:1px solid var(--vscode-panel-border);overflow-wrap:anywhere} code{font-family:var(--vscode-editor-font-family);overflow-wrap:anywhere}' +
     '</style></head><body><main><header><strong>Persistivo</strong><h1>' + e(t.title) + '</h1><p>' + e(t.tagline) +
     '</p><p class="mode">' + e(t.offline) + '</p></header><section aria-live="polite"><h2>' + e(status) +
-    '</h2><p>' + e(t.unknown) + '</p><button id="analyze" type="button"' + (disabled ? ' disabled' : '') + '>' +
-    e(report ? t.retry : t.analyze) + '</button></section>' + stats + table + detail +
-    '</main><script nonce="' + nonce + '">const api=acquireVsCodeApi();document.getElementById("analyze").addEventListener("click",()=>{api.postMessage({action:"analyze",nonce:"' + nonce + '"});});</script></body></html>';
+    '</h2><p>' + e(t.unknown) + '</p><div class="actions">' + button("analyze", report ? t.retry : t.analyze, "analyze") + operations + '</div>' + config + '</section>' + stats + table + detail + metadataSection + previews +
+    '</main><script nonce="' + nonce + '">const api=acquireVsCodeApi();document.querySelectorAll("button[data-action]").forEach(button=>button.addEventListener("click",()=>{api.postMessage({action:button.dataset.action,nonce:"' + nonce + '"});}));</script></body></html>';
 }

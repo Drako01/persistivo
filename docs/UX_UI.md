@@ -43,3 +43,7 @@ Gate premium: capturas reales en Extension Host con fixture sintética, comparar
 ## M1 implementation candidate
 
 Build with `pnpm install --frozen-lockfile && pnpm build`; open the repository as an extension development workspace (F5 with the supplied launch configuration). Central WebviewPanel uses the same public TreeView visibility launcher mechanism as Vivativo, without sidebar dashboard. Trust checks precede filesystem analysis; explicit local project and migration directory selection; no database connection. Unit/contract tests are not real Extension Host evidence. Single click from another view, close/reopen, focus, all locales and comparative visual review remain manual/E2E gates.
+
+## Central offline operations
+
+See [CENTRAL_OFFLINE_WORKFLOWS](CENTRAL_OFFLINE_WORKFLOWS.md). Actions remain in the central editor, with host-mediated prompts, bounded localized results, and explicit untitled evidence preview. No sidebar dashboard or automatic save. Real host UX remains NOT RUN.

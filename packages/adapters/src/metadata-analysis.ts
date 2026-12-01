@@ -15,7 +15,10 @@ export async function loadProject(root:string,config:string){
 }
 export async function analyzeProject(root:string,config:string){
   const project=await loadProject(root,config);
-  return {project,report:await discover(root,project.config.directory,project.config.version)};
+  const report=await discover(root,project.config.directory,project.config.version);
+  const current=await loadProject(root,config);
+  if(current.configSha256!==project.configSha256)throw new Error("CONFIG_CHANGED");
+  return {project,report};
 }
 export async function loadCatalog(root:string,file:string){
   const raw=await readLocalJson(root,file);

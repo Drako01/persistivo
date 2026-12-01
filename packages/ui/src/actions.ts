@@ -1,0 +1,14 @@
+export const operationActions = ["analyze","configured","catalog","compare","ledger"] as const;
+export const previewActions = ["previewJson","previewMarkdown","previewJUnit"] as const;
+export type OperationAction = typeof operationActions[number];
+export type PreviewAction = typeof previewActions[number];
+export type Action = OperationAction | PreviewAction;
+export function parseAction(value:unknown, nonce:string): Action | undefined {
+  if(!/^[a-f0-9]{32}$/.test(nonce)||!value||typeof value!=="object"||Array.isArray(value))return;
+  const row=value as Record<string,unknown>;
+  if(Object.keys(row).length!==2||!Object.hasOwn(row,"action")||!Object.hasOwn(row,"nonce")||row.nonce!==nonce||typeof row.action!=="string")return;
+  return [...operationActions,...previewActions].find(action=>action===row.action);
+}
+export function isPreview(action:Action):action is PreviewAction {
+  return previewActions.some(a=>a===action);
+}

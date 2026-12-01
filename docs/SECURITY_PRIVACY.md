@@ -31,3 +31,7 @@ No confiar en SQL analysis como sandbox. SQL puede ejecutar funciones, acceder a
 ## Privacidad y retención
 
 Guardar solo hashes, metadata mínima, observaciones agregadas y fragmentos redacted; nombres de schema pueden ser sensibles, permitir alias/omisión. No reportar raw rows, DSN, query values ni dumps. Redactar SQL literals donde no sea necesaria evidencia; si no es seguro, guardar hash y source pointer relativo. Historial 30 días/100 runs por proyecto como propuesta, límites de bytes, eliminación explícita. Nunca enviar archivos a IA ni telemetría por defecto. No afirmar compliance ni seguridad certificada.
+
+## Central workflow boundary
+
+Webview messages accept only exact action and nonce. No user path or SQL crosses the bridge; all file selection is host-mediated. Session tickets invalidate stale results on workspace/panel changes. Evidence preview is an untitled document with allowlisted content; no automatic disk writes. Manual save is user-controlled. Aggregate statement/finding limits are enforced across files. No live source access.
