@@ -1,3 +1,5 @@
+import {generateNativeManifest,nativeLedgerReview} from "../../adapters/src/native-framework-analysis.js";
+import {reviewIndexedProject,retentionReview} from "../../adapters/src/project-index-analysis.js";
 import { frameworkSummary,frameworkLedgerReview } from "../../adapters/src/framework-analysis.js";
 import { exchangeSummary } from "../../adapters/src/ecosystem-exchange.js";
 import { discover } from "../../adapters/src/discovery.js";
@@ -43,8 +45,12 @@ export type Request =
   | {action:"typedReview";runId:string}
   | {action:"frameworkAnalyze";file:string}
   | {action:"frameworkLedger";file:string;ledger:string}
-  | {action:"exchangeReview";file:string};
-export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFile"|"afterFile"|"ledgerFile"|"evidenceFile"|"baselineFile"|"currentFile"|"captureFile"|"planFile"|"journalFile"|"integrityFile"|"recoveryFile"|"runtimeRunId"|"runtimeBeforeId"|"runtimeAfterId"|"typedMigrationFile"|"frameworkFile"|"frameworkLedgerFile"|"exchangeFile";
+  | {action:"exchangeReview";file:string}
+  | {action:"nativeManifest";file:string}
+  | {action:"nativeLedger";file:string;ledger:string}
+  | {action:"projectReview";file:string;id:string}
+  | {action:"retentionReview";file:string};
+export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFile"|"afterFile"|"ledgerFile"|"evidenceFile"|"baselineFile"|"currentFile"|"captureFile"|"planFile"|"journalFile"|"integrityFile"|"recoveryFile"|"runtimeRunId"|"runtimeBeforeId"|"runtimeAfterId"|"typedMigrationFile"|"frameworkFile"|"frameworkLedgerFile"|"exchangeFile"|"nativeSelectionFile"|"projectIndexFile"|"projectId"|"retentionFile";
 // VS Code returns Thenable, not necessarily a native Promise.
 export type Ask=(key:PromptKey,initial:string)=>PromiseLike<string|undefined>;
 export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>boolean):Promise<Request|undefined>{
@@ -57,6 +63,20 @@ export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>bo
     const directory=await read("directory","migrations");if(!directory)return;
     const version=await read("version","16");if(!version)return;
     return {action,directory,version};
+  }
+  if(action==="nativeManifest"||action==="retentionReview"){
+    const file=await read(action==="nativeManifest"?"nativeSelectionFile":"retentionFile",action==="nativeManifest"?"native-selection.json":"retention.json");if(!file)return;
+    return {action,file};
+  }
+  if(action==="projectReview"){
+    const file=await read("projectIndexFile","project-index.json");if(!file)return;
+    const id=await read("projectId","");if(!id)return;
+    return {action,file,id};
+  }
+  if(action==="nativeLedger"){
+    const file=await read("frameworkFile","framework-flyway.json");if(!file)return;
+    const ledger=await read("frameworkLedgerFile","native-ledger.json");if(!ledger)return;
+    return {action,file,ledger};
   }
   if(action==="frameworkAnalyze"||action==="frameworkLedger"){
     const file=await read("frameworkFile","framework-flyway.json");if(!file)return;
@@ -156,6 +176,13 @@ export async function runWorkflow(root:string,request:Request):Promise<State>{
     }
     case "executionManifest":return {kind:"metadata",metadata:{kind:"executionManifest",data:await executionManifestSummary(root,request.config,request.draft)}};
     case "runtimeEvidence":return {kind:"metadata",metadata:{kind:"runtimeEvidence",data:await readRuntimeEvidence(root,request.runId)}};
+    case "nativeManifest":{
+      const m=await generateNativeManifest(root,request.file);
+      return {kind:"metadata",metadata:{kind:"nativeManifest",data:{files:m.entries.length}}};
+    }
+    case "nativeLedger":return {kind:"metadata",metadata:{kind:"frameworkLedger",data:await nativeLedgerReview(root,request.file,request.ledger)}};
+    case "projectReview":return {kind:"metadata",metadata:{kind:"projectReview",data:await reviewIndexedProject(root,request.file,request.id)}};
+    case "retentionReview":return {kind:"metadata",metadata:{kind:"retentionReview",data:await retentionReview(root,request.file)}};
     case "frameworkAnalyze":return {kind:"metadata",metadata:{kind:"frameworkAnalyze",data:await frameworkSummary(root,request.file)}};
     case "frameworkLedger":return {kind:"metadata",metadata:{kind:"frameworkLedger",data:await frameworkLedgerReview(root,request.file,request.ledger)}};
     case "exchangeReview":return {kind:"metadata",metadata:{kind:"exchangeReview",data:await exchangeSummary(root,request.file)}};

@@ -1,3 +1,4 @@
+import {generateNativeManifest} from "../../adapters/src/native-framework-analysis.js";
 import { randomBytes } from "node:crypto";
 import type * as VSCode from "vscode";
 import { messages, resolveLocale } from "../../ui/src/i18n.js";
@@ -55,6 +56,15 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       if(!projectValid()||!session.bind(ticket,root))return;
       const request=await collectRequest(action,(key,initial)=>vscode.window.showInputBox({prompt:t[key],value:initial}),projectValid);
       if(!request||!projectValid())return;
+      if(request.action==="nativeManifest"){
+        const manifest=await generateNativeManifest(picked.uri.fsPath,request.file);
+        if(!projectValid())return;
+        const doc=await vscode.workspace.openTextDocument({language:"json",content:JSON.stringify(manifest,null,2)+"\n"});
+        if(!projectValid())return;
+        await vscode.window.showTextDocument(doc,{viewColumn:vscode.ViewColumn.Beside,preview:true});
+        if(projectValid())state={kind:"metadata",metadata:{kind:"nativeManifest",data:{files:manifest.entries.length}}};
+        return;
+      }
       const result=await runWorkflow(picked.uri.fsPath,request);
       if(projectValid())state=result;
     }catch{

@@ -1,3 +1,5 @@
+import type {reviewIndexedProject,retentionReview} from "../../adapters/src/project-index-analysis.js";
+import type {nativeLedgerReview} from "../../adapters/src/native-framework-analysis.js";
 import type { frameworkSummary,frameworkLedgerReview } from "../../adapters/src/framework-analysis.js";
 import type { exchangeSummary } from "../../adapters/src/ecosystem-exchange.js";
 import type { catalogSummary, ledgerSummary, schemaSummary } from "../../adapters/src/metadata-analysis.js";
@@ -38,7 +40,10 @@ export type Metadata =
   | {kind:"typedMigration";data:Awaited<ReturnType<typeof typedMigrationSummary>>}
   | {kind:"typedReview";data:Awaited<ReturnType<typeof readTypedExecutionJournal>>}
   | {kind:"frameworkAnalyze";data:Awaited<ReturnType<typeof frameworkSummary>>}
-  | {kind:"frameworkLedger";data:Awaited<ReturnType<typeof frameworkLedgerReview>>}
+  | {kind:"frameworkLedger";data:Awaited<ReturnType<typeof frameworkLedgerReview>>|Awaited<ReturnType<typeof nativeLedgerReview>>}
+  | {kind:"nativeManifest";data:{files:number}}
+  | {kind:"projectReview";data:Awaited<ReturnType<typeof reviewIndexedProject>>}
+  | {kind:"retentionReview";data:Awaited<ReturnType<typeof retentionReview>>}
   | {kind:"exchangeReview";data:Awaited<ReturnType<typeof exchangeSummary>>};
 export type Metric={label:MessageKey;value:number|string|boolean};
 const metric=(label:MessageKey,value:Metric["value"]):Metric=>({label,value});
@@ -56,6 +61,9 @@ export function presentMetadata(metadata:Metadata):Metric[]{
   if(metadata.kind==="runtimeEvidence"){
     const d=metadata.data;return [metric("inputDigest",digest(d.evidenceSha256)),metric("chainDigest",digest(d.chainSha256)),metric("runtimePassed",count(d.counts.pass)),metric("runtimeFailed",count(d.counts.fail)),metric("runtimeNotRun",count(d.counts.notRun)),metric("residualResource",d.residual===true)];
   }
+  if(metadata.kind==="nativeManifest")return [metric("files",count(metadata.data.files))];
+  if(metadata.kind==="projectReview"){const d=metadata.data;return [metric("inputDigest",digest(d.indexSha256)),metric("manifestDigest",digest(d.manifestSha256)),metric("projectCount",count(d.projectCount)),metric("files",count(d.files)),metric("spans",count(d.statements)),metric("frameworkBlocked",count(d.blocked))];}
+  if(metadata.kind==="retentionReview"){const d=metadata.data;return [metric("inputDigest",digest(d.policySha256)),metric("retentionExpiry",count(d.reviewExpiry)),metric("retentionProtected",count(d.protected))];}
   if(metadata.kind==="frameworkAnalyze"){
     const d=metadata.data;return [metric("inputDigest",digest(d.inputSha256)),metric("normalizedDigest",digest(d.reportSha256)),metric("files",count(d.files)),metric("bytes",count(d.totalBytes)),metric("spans",count(d.statements)),metric("unknownFiles",count(d.unknownFiles)),metric("criticalRisks",count(d.critical)),metric("highRisks",count(d.high)),metric("dependencies",count(d.dependencies)),metric("cycles",count(d.cycles)),metric("frameworkBlocked",count(d.blocked)),metric("unresolved",count(d.missing))];
   }
