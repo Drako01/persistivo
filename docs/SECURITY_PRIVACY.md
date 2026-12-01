@@ -58,3 +58,6 @@ Typed migration planning accepts only exact JSON shape and 15 fixed enum operati
 The optional typed runtime qualification is fixed code only, included in both operator approval digests. Before each SQL command recheck the existing owned container and configuration; before each group persist intent. SQL errors expose only a validated SQLSTATE, not raw stderr. Journal review cannot authorize execution or cleanup. Synthetic metadata-only privilege smoke tests are not an external source connector attestation.
 
 Framework manifests accept only bounded relative SQL paths and exact hashes. Each path component is checked, links rejected, files read bounded and rechecked; no automatic discovery or native tool invocation. Exchange emits fixed metrics and digests only, no names, paths, SQL, secrets or network. Local evidence unverified.
+
+
+Native manifest generation requires explicit bounded relative paths or strict local Liquibase JSON sqlFile entries, reuses checked reads, and returns a local draft without writing. Native ledgers are metadata projections, not live observations. Indexed project roots cannot overlap; retention flags review only and protects incomplete/residual evidence. Candidate packaging uses an explicit trusted operator tool and never publishes.

@@ -15,7 +15,9 @@
     "analyze": "node dist/packages/cli/src/analyze.js",
     "format": "prettier --write packages tests package.json tsconfig.json",
     "format:check": "prettier --check packages tests package.json tsconfig.json",
-    "persistivo": "node dist/packages/cli/src/main.js"
+    "persistivo": "node dist/packages/cli/src/main.js",
+    "package:candidate": "pnpm build && node tools/release/package-candidate.mjs",
+    "inspect:vsix": "node tools/release/inspect-vsix.mjs"
   },
   "devDependencies": {
     "@types/node": "22.15.30",
@@ -96,5 +98,18 @@
         }
       }
     }
-  }
+  },
+  "files": [
+    "extension.cjs",
+    "dist/packages/**/*.js",
+    "package.nls*.json",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "docs/*.md",
+    "branding/README.md",
+    "branding/BRAND_GUIDELINES.md",
+    "branding/assets/*.png",
+    "branding/assets/*.svg"
+  ]
 }
