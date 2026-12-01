@@ -112,3 +112,13 @@ No inflar PRs ni dividir funcionalidades artificialmente. Implementación acumul
 
 - RF-01/06 and RF-43 partial: root selection, trusted local offline analysis, single central panel, Activity Bar visibility launcher, command alternative, three localized catalogs, stale request rejection and escaped metadata. No execution or catalog access.
 - New unit/contract tests and existing CI matrix; candidate NOT RUN at authoring. Real Extension Host single-click, accessibility and visual comparison remain NOT RUN; no RF closed.
+
+### Verified M1 Control Center candidate
+
+- 2026-12-01 UTC: PR #5 head `10c4781ba2c89a90028d7fff7a52a0c13446f634`, tested PR merge `d2477391c7cbe13ddec478a26bff964839c93798`, squash main `d607c841d6ecad2dc889e1806539d70fbb7dafeb`. [Quality run 46722364932](https://github.com/Drako01/persistivo/actions/runs/46722364932): frozen install, typecheck and tests PASS on Linux/Windows/macOS (Node 22.16.0, pnpm 10.11.0). Real Extension Host and UX gates remain NOT RUN.
+
+### M1 PostgreSQL schema intelligence increment
+
+- RF-04: bounded grammar for a deliberately restricted set of CREATE TABLE, DROP TABLE and TRUNCATE statements, with source spans and no execution. Unknown/malformed constructs never acquire executable status. Discovery exposes only statement categories and locations, not identifiers or literals from SQL.
+- RF-05: strict catalog snapshot normalization for explicit metadata input, including namespace scope, columns, constraints and indexes; no live source access and no assertion of completeness. Fixture contract and negative tests. See [M1_SCHEMA_INTELLIGENCE](M1_SCHEMA_INTELLIGENCE.md).
+- New candidate NOT RUN at authoring. Full dialect parser, real catalog probe, source privacy and extension-host gates remain pending; no RF closed.

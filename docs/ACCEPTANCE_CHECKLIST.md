@@ -8,7 +8,7 @@ Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, S
 | RF-02 Migration discovery | Parcial / NOT RUN | Recognize explicit SQL directories and configured migration tools; list ordered files, exact hashes, gaps and duplicates. | M1 |
 | RF-03 Engine capabilities | Parcial / NOT RUN | Identify dialect/version from declared configuration or approved probe; unsupported features stay unknown. | M1 |
 | RF-04 SQL inspection | Parcial / NOT RUN | Parse statements with dialect-aware locations; flag unsupported constructs, never split on semicolons naively. | M1 |
-| RF-05 Schema snapshot | Pendiente | Normalize catalog objects with provenance, namespace, columns, constraints, indexes and supported metadata. | M1 |
+| RF-05 Schema snapshot | Parcial / NOT RUN | Normalize catalog objects with provenance, namespace, columns, constraints, indexes and supported metadata. | M1 |
 | RF-06 Control Center | Parcial / NOT RUN | One Activity Bar click opens/reveals central WebviewPanel, never sidebar; Vivativo benchmark. | M1 |
 | RF-07 Destructive DDL | Pendiente | Identify DROP, TRUNCATE, column removal and destructive transformations; distinguish static inference from observed effect. | M2 |
 | RF-08 Type and nullability changes | Pendiente | Identify narrowing, conversion, NOT NULL, defaults and validation requirements. | M2 |
@@ -92,3 +92,13 @@ Local CLI and core tests added; no verified test results yet. Commands: `pnpm in
 
 - RF-01/06 and RF-43 partial: root selection, trusted local offline analysis, single central panel, Activity Bar visibility launcher, command alternative, three localized catalogs, stale request rejection and escaped metadata. No execution or catalog access.
 - New unit/contract tests and existing CI matrix; candidate NOT RUN at authoring. Real Extension Host single-click, accessibility and visual comparison remain NOT RUN; no RF closed.
+
+### Verified M1 Control Center candidate
+
+- 2026-12-01 UTC: PR #5 head `10c4781ba2c89a90028d7fff7a52a0c13446f634`, tested PR merge `d2477391c7cbe13ddec478a26bff964839c93798`, squash main `d607c841d6ecad2dc889e1806539d70fbb7dafeb`. [Quality run 46722364932](https://github.com/Drako01/persistivo/actions/runs/46722364932): frozen install, typecheck and tests PASS on Linux/Windows/macOS (Node 22.16.0, pnpm 10.11.0). Real Extension Host and UX gates remain NOT RUN.
+
+### M1 PostgreSQL schema intelligence increment
+
+- RF-04: bounded grammar for a deliberately restricted set of CREATE TABLE, DROP TABLE and TRUNCATE statements, with source spans and no execution. Unknown/malformed constructs never acquire executable status. Discovery exposes only statement categories and locations, not identifiers or literals from SQL.
+- RF-05: strict catalog snapshot normalization for explicit metadata input, including namespace scope, columns, constraints and indexes; no live source access and no assertion of completeness. Fixture contract and negative tests. See [M1_SCHEMA_INTELLIGENCE](M1_SCHEMA_INTELLIGENCE.md).
+- New candidate NOT RUN at authoring. Full dialect parser, real catalog probe, source privacy and extension-host gates remain pending; no RF closed.

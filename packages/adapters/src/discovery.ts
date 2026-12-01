@@ -3,6 +3,7 @@ import { constants } from "node:fs";
 import { lstat, open, opendir, realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { inspectPostgres } from "../../core/src/lexical.js";
+import { summarizeGrammar } from "../../core/src/postgres-grammar.js";
 import { declaredPostgres, limits, orderMigrations } from "../../core/src/migrations.js";
 
 async function readBounded(path: string, maxBytes: number): Promise<Buffer> {
@@ -107,6 +108,7 @@ export async function discover(root: string, directory: string, version: string)
       sha256: createHash("sha256").update(buffer).digest("hex"),
       bytes: buffer.length,
       inspection: inspectPostgres(sql),
+      grammar: summarizeGrammar(sql),
     });
   }
   return {
@@ -117,6 +119,6 @@ export async function discover(root: string, directory: string, version: string)
     duplicates: order.duplicates,
     gaps: order.gaps,
     migrations,
-    limitations: ["LEXICAL_ONLY", "DECLARED_VERSION", "NO_DATABASE_ACCESS", "NO_EXECUTION"],
+    limitations: ["PARTIAL_GRAMMAR", "DECLARED_VERSION", "NO_DATABASE_ACCESS", "NO_EXECUTION"],
   };
 }
