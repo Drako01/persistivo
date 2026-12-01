@@ -29,3 +29,6 @@ The Linux PostgreSQL 16 quality job runs the candidate on a freshly created priv
 ## Scope
 
 Five additional localized host-mediated central actions; no identity or panel model changes. Existing three quality checks retained, no publication or scheduled continuity. SQL Server/MongoDB remain post-1.0; MySQL, MariaDB and SQLite require independent engine gates. No full product readiness declaration.
+
+
+See [RELEASE_DOSSIER](RELEASE_DOSSIER.md) for exact source revalidation, strict risk waivers, parent-bound statement Docker candidate, native revision projections, qualification history, fail-closed release dossier, measured offline performance/core coverage and unsigned build-to-VSIX inventory. Actual Docker and release acceptance remain independently gated.
