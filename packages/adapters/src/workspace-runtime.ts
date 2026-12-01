@@ -59,9 +59,12 @@ export async function executeWorkspaceRuntime(options:WorkspaceRuntimeOptions,ct
   const baselineData=await observeWorkspaceData(plan.baseline.data,query);
   if(!before.matched||!baselineData.matched)throw Error("WORKSPACE_BASELINE_MISMATCH");
   const child=await options.open({planSha256:plan.planSha256,targetSha256:hash(ctx.id),executionSha256:ctx.executionSha256,configSha256:ctx.configSha256},plan);
-  const locks:{total:number;waiting:number}[]=[];
+  const locks:{total:number;waiting:number}[]=[];let lockObservationIncomplete=false,extraSamples=0;
   const execution=await runWorkspaceStatements(plan,{
-   open:async allowed=>{if(!await current()||!await role())throw Error("WORKSPACE_ROLE_BLOCKED");const session=await options.session(ctx.id,allowed);return {execute:async(sql,ms)=>{locks.push(parseWorkspaceLocks(await query(workspaceLockQuery)));if(ctx.cancelled()||ctx.remaining()<1)return {kind:"unknown"};return session.execute(sql,Math.min(ms,ctx.remaining()));},abort:()=>session.abort?.(),close:()=>session.close()};},
+   open:async allowed=>{if(!await current()||!await role())throw Error("WORKSPACE_ROLE_BLOCKED");const session=await options.session(ctx.id,allowed);return {execute:async(sql,ms)=>{locks.push(parseWorkspaceLocks(await query(workspaceLockQuery)));if(ctx.cancelled()||ctx.remaining()<1)return {kind:"unknown"};
+    let sample:Promise<void>|undefined,done=false;
+    const timer=setInterval(()=>{if(done||sample||extraSamples>=32||ctx.cancelled()||ctx.remaining()<1)return;extraSamples++;sample=query(workspaceLockQuery).then(raw=>{locks.push(parseWorkspaceLocks(raw));}).catch(()=>{lockObservationIncomplete=true;}).finally(()=>{sample=undefined;});},250);
+    try{return await session.execute(sql,Math.min(ms,ctx.remaining()));}finally{done=true;clearInterval(timer);await sample;}},abort:()=>session.abort?.(),close:()=>session.close()};},
    current:async()=>await current()&&await role(),cancelled:ctx.cancelled,remaining:ctx.remaining,statementTimeoutMs:ctx.config.budgets.statementSeconds*1000
   },child.append);
   let rollbackVerified=false,after:ReturnType<typeof observeWorkspaceSnapshot>|null=null,data:Awaited<ReturnType<typeof observeWorkspaceData>>|null=null;
@@ -72,7 +75,7 @@ export async function executeWorkspaceRuntime(options:WorkspaceRuntimeOptions,ct
    if(after.matched&&execution.result==="PASS")data=await observeWorkspaceData(plan.data,query);
   }catch{}
   const result=execution.result==="PASS"&&after?.matched&&data?.matched?"PASS" as const:execution.result==="FAIL"||execution.result==="PASS"&&(after&&!after.matched||data&&!data.matched)?"FAIL" as const:"INCONCLUSIVE" as const;
-  return {stage:plan.manifest.stage,runId:child.runId,planSha256:plan.planSha256,before,baselineData,after,data,locks,rollbackVerified,execution,result,release:"INCONCLUSIVE" as const};
+  return {stage:plan.manifest.stage,runId:child.runId,planSha256:plan.planSha256,before,baselineData,after,data,locks,lockObservationIncomplete,rollbackVerified,execution,result,release:"INCONCLUSIVE" as const};
  };
  const first=await stage(options.plan),recovery:Awaited<ReturnType<typeof stage>>[]=[];
  let result=first.result;

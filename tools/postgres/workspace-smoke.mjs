@@ -54,6 +54,34 @@ export async function runWorkspaceSmoke({bin,env,socket,root}){
   assert.equal((await observeWorkspaceData(stage.data,async sql=>restricted(sql))).matched,true);
  }
  console.log("PASS explicit down and forward recovery: exact schema and data at both boundaries");
+ // Intentional lock contention on an exact owned synthetic table, not an external target.
+ const partial=join(root,"workspace-partial");await mkdir(partial);await mkdir(join(partial,"migrations"));
+ await writeFile(join(partial,"persistivo.json"),JSON.stringify({schemaVersion:1,engine:"postgresql",version:"16.16",directory:"migrations",mode:"offline"}));
+ await writeFile(join(partial,"migrations","001_partial.sql"),"CREATE TABLE partial_canary (id integer PRIMARY KEY); CREATE INDEX CONCURRENTLY partial_ix ON partial_canary (id); ALTER TABLE partial_canary ADD COLUMN later boolean;");
+ const partialPlan=await buildWorkspacePlan(partial,"persistivo.json"),partialJournal=await createWorkspaceJournal(partial,partialPlan.planSha256,partialPlan.steps);
+ let locker;
+ try{
+  const failed=await runWorkspaceStatements(partialPlan,{open:async allowed=>{
+   const session=fixedPsqlSession(spawn(bin+"/psql",[...base,"-U","persistivo_workspace"],{env,shell:false,stdio:["pipe","pipe","pipe"]}),allowed);
+   return {execute:async(sql,ms)=>{
+    const result=await session.execute(sql,ms);
+    if(sql==="COMMIT"&&result.kind==="success"&&!locker){
+     const lock='LOCK TABLE "persistivo_workspace"."partial_canary" IN SHARE MODE';
+     locker=fixedPsqlSession(spawn(bin+"/psql",[...base,"-U","persistivo_workspace"],{env,shell:false,stdio:["pipe","pipe","pipe"]}),["BEGIN",lock]);
+     assert.equal((await locker.execute("BEGIN",10000)).kind,"success");assert.equal((await locker.execute(lock,10000)).kind,"success");
+    }
+    return result;
+   },close:()=>session.close()};
+  },current:async()=>partialPlan.planSha256===(await buildWorkspacePlan(partial,"persistivo.json")).planSha256,cancelled:()=>false,remaining:()=>20000,statementTimeoutMs:10000},partialJournal.append);
+  assert.equal(failed.result,"FAIL",JSON.stringify(failed));assert.equal(failed.durableBoundaries,1);assert.equal(failed.potentialPartialEffect,true);assert.equal(failed.commitAcknowledged,false);
+  assert.equal((await readWorkspaceJournal(partial,partialJournal.runId,partialPlan.planSha256,partialPlan.steps)).claimedResult,"FAIL");
+ }finally{if(locker)assert.equal(await locker.close(),true);}
+ assert.equal(restricted("SELECT count(*) FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='persistivo_workspace' AND c.relname='partial_canary'"),"1");
+ assert.equal(restricted("SELECT count(*) FROM information_schema.columns WHERE table_schema='persistivo_workspace' AND table_name='partial_canary' AND column_name='later'"),"0");
+ restricted('DROP TABLE "persistivo_workspace"."partial_canary"');
+ assert.equal(observeWorkspaceSnapshot(restricted(workspaceSnapshotQuery),p.model).matched,true);
+ assert.equal((await observeWorkspaceData(p.data,async sql=>restricted(sql))).matched,true);
+ console.log("PASS actual concurrent index failure: prior transaction persists, subsequent group never starts, exact fixture cleaned");
  console.log("PASS workspace migration subset: 8 real file-derived statements plus transaction boundaries and standalone concurrent DDL, all immutable checkpoints, exact final catalog, restricted login role, denied privileged operations; private cluster only.");
  return p;
 }

@@ -43,3 +43,9 @@ test("workspace invalidation discards pending prompt and rejects forged paths",a
  assert.match(h.panel.webview.html,/Select a project/);assert.doesNotMatch(h.panel.webview.html,/Configuration digest/);
  await h.send("configured",{path:"outside"});assert.doesNotMatch(h.panel.webview.html,/Configuration digest/);
 });
+
+test("PostgreSQL controls refuse untrusted or cancelled host operations and forged payloads",async()=>{
+ const untrusted=harness(false);untrusted.click();await untrusted.send("workspacePlan");await untrusted.send("sourceCapture");assert.equal(untrusted.documents.length,0);
+ const h=harness();h.click();h.answers.push(undefined);await h.send("workspaceRehearse");assert.equal(h.documents.length,0);
+ await h.send("workspacePlan",{sql:"DROP DATABASE external"});assert.equal(h.documents.length,0);
+});
