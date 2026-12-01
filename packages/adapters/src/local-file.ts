@@ -1,6 +1,7 @@
 import { constants } from "node:fs";
 import { lstat, open, realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { parseStrictJson } from "../../core/src/strict-json.js";
 
 export async function readBounded(path: string, maxBytes: number): Promise<Buffer> {
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 0 || maxBytes > 5 * 1024 * 1024) throw new Error("INVALID_BYTE_LIMIT");
@@ -76,5 +77,5 @@ export async function readLocalJson(root: string, name: string, maxBytes = 1024 
   const bytes = await readBounded(path, maxBytes);
   if ((await realpath(selected)) !== selected) throw new Error("SOURCE_CHANGED");
   const text = new TextDecoder("utf-8", {fatal:true}).decode(bytes);
-  return {value: JSON.parse(text) as unknown, bytes};
+  return {value: parseStrictJson(text), bytes};
 }

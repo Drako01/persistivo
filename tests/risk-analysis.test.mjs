@@ -27,7 +27,7 @@ for(const [sql,kind,id] of cases)test(kind+" "+sql,()=>{
  assert.ok(staticRisks(g,hash).some(f=>f.id===id&&f.evidence==="STATIC_RISK"&&f.sourceHash===hash));
 });
 test("unknown statements never pass policy",()=>{
- for(const sql of ["UPDATE t SET a=1 WHERE b=2;","CREATE INDEX i ON t (a DESC);","ALTER TABLE t DROP COLUMN a, ADD b int;","DELETE FROM t WHERE a=1;"]){
+ for(const sql of ["UPDATE t SET a=1 WHERE b=2;","CREATE INDEX i ON t (lower(a));","ALTER TABLE t DROP COLUMN a, ADD b int;","DELETE FROM t WHERE a=1;"]){
  const g=summarizeGrammar(sql);assert.equal(g.status,"unsupported");assert.equal(assessAnalysis(g,staticRisks(g,hash)).verdict,"INCONCLUSIVE");
  }
 });

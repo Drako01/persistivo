@@ -8,7 +8,7 @@ function compareMembers<T extends {name:string}>(before: T[], after: T[], object
   for (const name of [...new Set([...old.keys(),...next.keys()])].sort()) {
     const a = old.get(name), b = next.get(name), identity = [table.namespace,table.name,name];
     if (!a || !b) result.push({object,identity,kind:a ? "only-before":"only-after",fields:[],certainty:"unknown"});
-    else { const changed = fields(a,b); if(changed.length) result.push({object,identity,kind:"metadata-changed",fields:changed,certainty:"declared-only"}); }
+    else { const changed = fields(a,b); if(changed.length) result.push({object,identity,kind:"metadata-changed",fields:changed,certainty:changed.some(k=>!Object.hasOwn(a,k)||!Object.hasOwn(b,k)) || (changed.includes("references") && !same(Object.keys((a as {references?:object}).references??{}).sort(),Object.keys((b as {references?:object}).references??{}).sort()))?"unknown":"declared-only"}); }
   }
   return result;
 }
@@ -20,9 +20,9 @@ export function compareSchemas(before: Snapshot, after: Snapshot) {
     for(const id of [...new Set([...old.keys(),...next.keys()])].sort()){
       const a=old.get(id),b=next.get(id);
       if (!a || !b) { const t=a??b!; differences.push({object:"table",identity:[t.namespace,t.name],kind:a?"only-before":"only-after",fields:[],certainty:"unknown"}); continue; }
-      differences.push(...compareMembers(a.columns,b.columns,"column",a,(x,y)=>["ordinal","type","nullable","defaultPresent"].filter(k=>!same(x[k as keyof typeof x],y[k as keyof typeof y]))));
+      differences.push(...compareMembers(a.columns,b.columns,"column",a,(x,y)=>["ordinal","type","nullable","defaultPresent","collation","identity","generated"].filter(k=>!same(x[k as keyof typeof x],y[k as keyof typeof y]))));
       differences.push(...compareMembers(a.constraints,b.constraints,"constraint",a,(x,y)=>["kind","columns","validated","references"].filter(k=>!same(x[k as keyof typeof x],y[k as keyof typeof y]))));
-      differences.push(...compareMembers(a.indexes,b.indexes,"index",a,(x,y)=>["columns","unique","valid"].filter(k=>!same(x[k as keyof typeof x],y[k as keyof typeof y]))));
+      differences.push(...compareMembers(a.indexes,b.indexes,"index",a,(x,y)=>["columns","unique","valid","method","order"].filter(k=>!same(x[k as keyof typeof x],y[k as keyof typeof y]))));
     }
   }
   return { comparable, differences, verdict:"INCONCLUSIVE" as const, limitations:[...new Set([...before.omissions,...after.omissions,"DECLARED_METADATA_ONLY",...(!comparable?["INCOMPATIBLE_SCOPE_OR_ENGINE"]:[])])].sort() };

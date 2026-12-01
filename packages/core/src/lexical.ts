@@ -109,5 +109,6 @@ export function inspectPostgres(sql: string): Inspection {
     i++;
   }
   if (start >= 0) spans.push({ start, end: sql.length });
+  if (spans.length > 10000) return result("unsupported", "STATEMENT_LIMIT");
   return result("partial", "LEXICAL_ONLY");
 }

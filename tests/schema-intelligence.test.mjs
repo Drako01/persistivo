@@ -17,7 +17,7 @@ test("recognizes bounded PostgreSQL DDL with CRLF locations", () => {
 });
 test("grammar accepts only its declared subset", () => {
   for (const sql of [
-    "CREATE TABLE t (id bigint DEFAULT 1);",
+    "CREATE TABLE t (id bigint DEFAULT now());",
     "CREATE TABLE t (id bogus);",
     "CREATE TABLE t (id int, ID int);",
     "CREATE TABLE t (id numeric(1,2));",
@@ -80,7 +80,7 @@ test("foreign reference arity and case-sensitive identities", () => {
 test("discovery integrates grammar and never exports SQL text",async()=>{
   const report=await discover(await realpath("fixtures"),"migrations","16");
   assert.equal(report.migrations[0].grammar.statements[0].kind,"create-table");
-  assert.equal(report.migrations[1].grammar.status,"unsupported");
+  assert.equal(report.migrations[1].grammar.status,"partial");
   assert.ok(!JSON.stringify(report).includes("ARS"));
   assert.equal(report.engine.grammarInspection,"partial");
 });

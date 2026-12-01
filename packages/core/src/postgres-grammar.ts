@@ -1,7 +1,7 @@
 import { inspectPostgres, type Span } from "./lexical.js";
 
-type Token = { kind: "word" | "quoted" | "number" | "symbol"; value: string };
-export type StatementKind = "create-table" | "drop-table" | "truncate" | "drop-column" | "add-column" | "alter-type" | "set-not-null" | "drop-not-null" | "drop-constraint" | "add-constraint" | "validate-constraint" | "create-index" | "create-index-concurrently" | "drop-index" | "drop-index-concurrently" | "update-unfiltered" | "delete-unfiltered" | "unsupported";
+type Token = { kind: "word" | "quoted" | "number" | "symbol" | "literal"; value: string };
+export type StatementKind = "create-table" | "drop-table" | "truncate" | "drop-column" | "add-column" | "alter-type" | "set-not-null" | "drop-not-null" | "drop-constraint" | "add-constraint" | "validate-constraint" | "create-index" | "create-index-concurrently" | "drop-index" | "drop-index-concurrently" | "update-unfiltered" | "delete-unfiltered" | "set-default" | "drop-default" | "rename-table" | "rename-column" | "rename-constraint" | "update-null-filtered" | "delete-null-filtered" | "unsupported";
 export type StatementSummary = { kind: StatementKind; span: Span; line: number; column: number };
 export type GrammarReport = {
   statements: StatementSummary[];
@@ -29,6 +29,21 @@ function tokens(input: string): Token[] {
         else i++;
       }
       if (depth) throw new Error("OPEN_COMMENT");
+      continue;
+    }
+    if (c === "'") {
+      i++;
+      let closed = false;
+      while (i < input.length) {
+        const next = input[i++]!;
+        if (next === "\\") throw new Error("AMBIGUOUS_STRING");
+        if (next === "'") {
+          if (input[i] === "'") i++;
+          else { closed = true; break; }
+        }
+      }
+      if (!closed) throw new Error("OPEN_STRING");
+      result.push({ kind: "literal", value: "" });
       continue;
     }
     if (c === '"') {
@@ -62,7 +77,7 @@ function tokens(input: string): Token[] {
       result.push({ kind: "number", value: input.slice(start, i) });
       continue;
     }
-    if ("(),.;=".includes(c)) {
+    if ("(),.;=+-[]".includes(c)) {
       result.push({ kind: "symbol", value: c });
       i++;
       continue;
@@ -109,9 +124,25 @@ class Parser {
     return n;
   }
   private dataType(): void {
+    this.baseType();
+    let dimensions = 0;
+    while (this.symbol("[")) {
+      this.require(++dimensions <= 6 && this.symbol("]"));
+    }
+  }
+  private baseType(): void {
     const t = this.input[this.cursor++];
     if (t?.kind !== "word") throw new Error("TYPE");
     if (scalarTypes.has(t.value)) return;
+    if (t.value === "double") { this.require(this.keyword("precision")); return; }
+    if (t.value === "timestamp" || t.value === "time") {
+      if (this.symbol("(")) { this.number(6, 0); this.require(this.symbol(")")); }
+      if (this.keyword("with") || this.keyword("without")) {
+        this.require(this.keyword("time")); this.require(this.keyword("zone"));
+      }
+      return;
+    }
+    if (["timestamptz", "timetz", "serial", "bigserial", "smallserial"].includes(t.value)) return;
     if (t.value === "varchar" || t.value === "character") {
       if (t.value === "character") this.keyword("varying");
       if (this.symbol("(")) { this.number(10485760); this.require(this.symbol(")")); }
@@ -130,6 +161,7 @@ class Parser {
   private column(): string {
     const name = this.identifier();
     this.dataType();
+    if (this.keyword("default")) this.scalar();
     if (this.keyword("not")) this.require(this.keyword("null"));
     else this.keyword("null");
     if (this.keyword("primary")) this.require(this.keyword("key"));
@@ -140,36 +172,62 @@ class Parser {
     this.symbol(";");
     this.require(this.cursor === this.input.length);
   }
-  private columnList(): void {
+  private columnList(index = false): number {
     this.require(this.symbol("("));
     const names = new Set<string>();
     do {
       const name = this.identifier();
       this.require(!names.has(name));
       names.add(name);
+      if (index) {
+        if (!this.keyword("asc")) this.keyword("desc");
+        if (this.keyword("nulls")) this.require(this.keyword("first") || this.keyword("last"));
+      }
     } while (this.symbol(","));
     this.require(this.symbol(")"));
+    return names.size;
   }
   private constraint(): void {
     this.identifier();
     if (this.keyword("primary")) { this.require(this.keyword("key")); this.columnList(); }
     else if (this.keyword("unique")) this.columnList();
     else if (this.keyword("foreign")) {
-      this.require(this.keyword("key")); this.columnList();
-      this.require(this.keyword("references")); this.qualified(); this.columnList();
+      this.require(this.keyword("key")); const arity = this.columnList();
+      this.require(this.keyword("references")); this.qualified(); this.require(this.columnList() === arity);
+      const actions = new Set<string>();
+      while (this.keyword("on")) {
+        const action = this.keyword("delete") ? "delete" : this.keyword("update") ? "update" : "";
+        this.require(Boolean(action) && !actions.has(action)); actions.add(action);
+        if (this.keyword("set")) this.require(this.keyword("null") || this.keyword("default"));
+        else if (this.keyword("no")) this.require(this.keyword("action"));
+        else this.require(this.keyword("cascade") || this.keyword("restrict"));
+      }
       if (this.keyword("not")) this.require(this.keyword("valid"));
     } else throw new Error("CONSTRAINT_UNSUPPORTED");
   }
   private scalar(): void {
+    const signed = this.symbol("-") || this.symbol("+");
     const t = this.input[this.cursor++];
-    this.require(t?.kind === "number" || (t?.kind === "word" && ["null", "true", "false"].includes(t.value)));
+    if (t?.kind === "number") {
+      if (this.symbol(".")) this.number(999999999, 0);
+      return;
+    }
+    this.require(!signed && (t?.kind === "literal" || (t?.kind === "word" && ["null", "true", "false"].includes(t.value))));
+  }
+  private nullPredicate(): boolean {
+    if (!this.keyword("where")) return false;
+    this.identifier();
+    this.require(this.keyword("is"));
+    this.keyword("not");
+    this.require(this.keyword("null"));
+    return true;
   }
   private index(concurrent: boolean): StatementKind {
     if (this.keyword("if")) { this.require(this.keyword("not")); this.require(this.keyword("exists")); }
     this.identifier();
     this.require(this.keyword("on"));
     this.qualified();
-    this.columnList();
+    this.columnList(true);
     this.end();
     return concurrent ? "create-index-concurrently" : "create-index";
   }
@@ -178,7 +236,15 @@ class Parser {
       this.require(this.keyword("table"));
       this.qualified();
       let kind: StatementKind;
-      if (this.keyword("drop")) {
+      if (this.keyword("rename")) {
+        if (this.keyword("to")) kind = "rename-table";
+        else {
+          kind = this.keyword("constraint") ? "rename-constraint" : "rename-column";
+          if (kind === "rename-column") this.keyword("column");
+          this.identifier(); this.require(this.keyword("to"));
+        }
+        this.identifier();
+      } else if (this.keyword("drop")) {
         if (this.keyword("constraint")) { kind = "drop-constraint"; }
         else { this.keyword("column"); kind = "drop-column"; }
         if (this.keyword("if")) this.require(this.keyword("exists"));
@@ -192,18 +258,26 @@ class Parser {
       } else {
         this.require(this.keyword("alter")); this.keyword("column"); this.identifier();
         if (this.keyword("type")) { this.dataType(); kind = "alter-type"; }
-        else if (this.keyword("set")) { this.require(this.keyword("not")); this.require(this.keyword("null")); kind = "set-not-null"; }
-        else { this.require(this.keyword("drop")); this.require(this.keyword("not")); this.require(this.keyword("null")); kind = "drop-not-null"; }
+        else if (this.keyword("set")) {
+          if (this.keyword("default")) { this.scalar(); kind = "set-default"; }
+          else { this.require(this.keyword("not")); this.require(this.keyword("null")); kind = "set-not-null"; }
+        } else {
+          this.require(this.keyword("drop"));
+          if (this.keyword("default")) kind = "drop-default";
+          else { this.require(this.keyword("not")); this.require(this.keyword("null")); kind = "drop-not-null"; }
+        }
       }
       this.end(); return kind;
     }
     if (this.keyword("update")) {
       this.qualified(); this.require(this.keyword("set"));
       do { this.identifier(); this.require(this.symbol("=")); this.scalar(); } while (this.symbol(","));
-      this.end(); return "update-unfiltered";
+      const filtered = this.nullPredicate();
+      this.end(); return filtered ? "update-null-filtered" : "update-unfiltered";
     }
     if (this.keyword("delete")) {
-      this.require(this.keyword("from")); this.qualified(); this.end(); return "delete-unfiltered";
+      this.require(this.keyword("from")); this.qualified();
+      const filtered = this.nullPredicate(); this.end(); return filtered ? "delete-null-filtered" : "delete-unfiltered";
     }
     if (this.keyword("create")) {
       const unique = this.keyword("unique");
