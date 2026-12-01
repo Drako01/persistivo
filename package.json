@@ -5,7 +5,8 @@
   "type": "module",
   "packageManager": "pnpm@10.11.0",
   "engines": {
-    "node": ">=22.16.0"
+    "node": ">=22.16.0",
+    "vscode": "^1.99.0"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -18,6 +19,81 @@
   "devDependencies": {
     "@types/node": "22.15.30",
     "prettier": "3.5.3",
-    "typescript": "5.8.3"
+    "typescript": "5.8.3",
+    "@types/vscode": "1.99.1"
+  },
+  "displayName": "Persistivo",
+  "description": "%extension.description%",
+  "publisher": "armotusitio",
+  "license": "MIT",
+  "author": {
+    "name": "Alejandro Daniel Di Stefano",
+    "url": "https://armotusitio.com.ar"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Drako01/persistivo.git"
+  },
+  "main": "./extension.cjs",
+  "icon": "branding/assets/persistivo-icon-256.png",
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onView:persistivo.launcher",
+    "onCommand:persistivo.openControlCenter"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "%trust.description%"
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "persistivo.openControlCenter",
+        "title": "%command.open%",
+        "category": "Persistivo"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "persistivo",
+          "title": "Persistivo",
+          "icon": "branding/assets/persistivo-activity-bar.svg"
+        }
+      ]
+    },
+    "views": {
+      "persistivo": [
+        {
+          "id": "persistivo.launcher",
+          "name": "%view.launcher%"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Persistivo",
+      "properties": {
+        "persistivo.language": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "en",
+            "es-AR",
+            "pt-BR"
+          ],
+          "default": "auto",
+          "scope": "application",
+          "description": "%setting.language%"
+        }
+      }
+    }
   }
 }

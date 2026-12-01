@@ -9,7 +9,7 @@ Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, S
 | RF-03 Engine capabilities | Parcial / NOT RUN | Identify dialect/version from declared configuration or approved probe; unsupported features stay unknown. | M1 |
 | RF-04 SQL inspection | Parcial / NOT RUN | Parse statements with dialect-aware locations; flag unsupported constructs, never split on semicolons naively. | M1 |
 | RF-05 Schema snapshot | Pendiente | Normalize catalog objects with provenance, namespace, columns, constraints, indexes and supported metadata. | M1 |
-| RF-06 Control Center | Pendiente | One Activity Bar click opens/reveals central WebviewPanel, never sidebar; Vivativo benchmark. | M1 |
+| RF-06 Control Center | Parcial / NOT RUN | One Activity Bar click opens/reveals central WebviewPanel, never sidebar; Vivativo benchmark. | M1 |
 | RF-07 Destructive DDL | Pendiente | Identify DROP, TRUNCATE, column removal and destructive transformations; distinguish static inference from observed effect. | M2 |
 | RF-08 Type and nullability changes | Pendiente | Identify narrowing, conversion, NOT NULL, defaults and validation requirements. | M2 |
 | RF-09 Constraint changes | Pendiente | Identify PK/FK/unique/check changes, referential actions and validation gaps. | M2 |
@@ -46,7 +46,7 @@ Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, S
 | RF-40 CI integration | Pendiente | Offline analysis and opt-in disposable rehearsal with explicit limits; artifacts redacted, no production secrets. | M6 |
 | RF-41 Framework adapters | Pendiente | Support explicit SQL outputs/manifests from Flyway, Liquibase, Prisma, TypeORM, Alembic and Go migration tools incrementally; unsupported formats clear. | M6 |
 | RF-42 Ecosystem adapters | Pendiente | Optional evidence exchanges with Noditrivo, Probato PR, Orquestivo, Vinculivo, Contractivo and Vivativo. | M6 |
-| RF-43 Localization and onboarding | Pendiente | Complete EN/es-AR/pt-BR, synthetic demo, actionable setup and real screenshots. | M6 |
+| RF-43 Localization and onboarding | Parcial / NOT RUN | Complete EN/es-AR/pt-BR, synthetic demo, actionable setup and real screenshots. | M6 |
 | RF-44 Multi-engine parity | Pendiente | Qualify PostgreSQL, MySQL, MariaDB and SQLite separately with capability matrix and real fixtures. | M6 |
 | RF-45 SQL Server expansion | Pendiente | Versioned adapter, separate dialect/runtime/permission tests and acceptance. | M9 |
 | RF-46 Document databases | Pendiente | MongoDB schema/data evolution and validators as separate capability model; no fake SQL equivalence. | M9 |
@@ -83,3 +83,12 @@ Local CLI and core tests added; no verified test results yet. Commands: `pnpm in
 - 2026-12-01 UTC, PR head `17d573ca75e25abdf476ad8f61b51cc0e9a6dda6`, tested merge SHA `25bd2a3c06706dfefea0b1b83194af51cdac0c2f`, Node 22.16.0 / pnpm 10.11.0, [Quality run 46720753940](https://github.com/Drako01/persistivo/actions/runs/46720753940).
 - `pnpm install --frozen-lockfile`, `pnpm typecheck`: PASS on Linux, macOS and Windows. `pnpm test`: PASS Linux/macOS; Windows 8 PASS / 1 FAIL (`SOURCE_CHANGED` at path/handle identity comparison).
 - Correction uses handle-to-handle identity verification with bounded reads and unchanged symlink rejection. New candidate remains NOT RUN until CI completes. No RF closed; adversarial race protection and E2E pending.
+
+### Verified M1 offline candidate
+
+- 2026-12-01 UTC — PR #4 head `d4cc7de541cda252894ed21ff4f350c4ee5d7203`, merged main `f8ad002bbea69ded60a5e5b9388432c489381c48`. [Quality run 46721690722](https://github.com/Drako01/persistivo/actions/runs/46721690722): frozen install, typecheck and tests PASS on Linux, Windows and macOS; Node 22.16.0 / pnpm 10.11.0. Scope: bounded offline discovery, no DB or extension-host E2E.
+
+### M1 Control Center increment
+
+- RF-01/06 and RF-43 partial: root selection, trusted local offline analysis, single central panel, Activity Bar visibility launcher, command alternative, three localized catalogs, stale request rejection and escaped metadata. No execution or catalog access.
+- New unit/contract tests and existing CI matrix; candidate NOT RUN at authoring. Real Extension Host single-click, accessibility and visual comparison remain NOT RUN; no RF closed.
