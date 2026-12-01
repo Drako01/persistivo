@@ -1,3 +1,10 @@
+import type {reviewProjectPolicy} from "../../adapters/src/policy-analysis.js";
+import type {readBoundStatementJournal} from "../../adapters/src/statement-binding.js";
+import type {compareStatementRuns} from "../../core/src/statement-evidence.js";
+import type {qualificationHistory} from "../../adapters/src/qualification-history.js";
+import type {reviewQualificationSuiteFile} from "../../adapters/src/qualification-suite.js";
+import type {reviewReleaseDossier} from "../../adapters/src/release-dossier.js";
+import type {reviewProjectPortfolio} from "../../adapters/src/project-index-analysis.js";
 import type {readStatementJournal} from "../../adapters/src/statement-store.js";
 import type {reviewGoose} from "../../adapters/src/goose-analysis.js";
 import type {nativeStateReview} from "../../adapters/src/native-framework-analysis.js";
@@ -54,7 +61,15 @@ export type Metadata =
   | {kind:"gooseReview";data:Awaited<ReturnType<typeof reviewGoose>>}
   | {kind:"nativeState";data:Awaited<ReturnType<typeof nativeStateReview>>}
   | {kind:"archiveRemoval";data:Awaited<ReturnType<typeof previewArchiveRemoval>>}
-  | {kind:"bundleReview";data:Awaited<ReturnType<typeof importExchangeBundle>>};
+  | {kind:"bundleReview";data:Awaited<ReturnType<typeof importExchangeBundle>>}
+  | {kind:"policyReview";data:Awaited<ReturnType<typeof reviewProjectPolicy>>}
+  | {kind:"boundStatementReview";data:Awaited<ReturnType<typeof readBoundStatementJournal>>}
+  | {kind:"statementCompare";data:ReturnType<typeof compareStatementRuns>}
+  | {kind:"qualificationHistory";data:Awaited<ReturnType<typeof qualificationHistory>>}
+  | {kind:"suiteReview";data:Awaited<ReturnType<typeof reviewQualificationSuiteFile>>}
+  | {kind:"releasePrepare";data:{offlineReportSha256:string;configSha256:string}}
+  | {kind:"releaseReview";data:Awaited<ReturnType<typeof reviewReleaseDossier>>}
+  | {kind:"projectPortfolio";data:Awaited<ReturnType<typeof reviewProjectPortfolio>>};
 export type Metric={label:MessageKey;value:number|string|boolean};
 const metric=(label:MessageKey,value:Metric["value"]):Metric=>({label,value});
 const digest=(value:string)=>/^[a-f0-9]{64}$/.test(value)?value:"—";
@@ -65,6 +80,28 @@ const ledgerCodes=[
 ] as const;
 // No arbitrary keys, free text, schema names, ledger filenames or SQL appear here.
 export function presentMetadata(metadata:Metadata):Metric[]{
+  if(metadata.kind==="policyReview"){
+    const d=metadata.data;return [metric("inputDigest",digest(d.policySha256)),metric("findings",count(d.findings)),metric("waivedFindings",count(d.waived)),metric("criticalRisks",count(d.open.critical)),metric("highRisks",count(d.open.high)),metric("waiverExpired",count(d.statuses.expired)),metric("waiverForbidden",count(d.statuses.forbidden)),metric("waiverUnmatched",count(d.statuses["not-matched"])),metric("waiverAmbiguous",count(d.statuses.ambiguous))];
+  }
+  if(metadata.kind==="boundStatementReview"){
+    const d=metadata.data;return [metric("chainDigest",digest(d.chainSha256)),metric("planDigest",digest(d.planSha256)),metric("plannedSteps",count(d.planned)),metric("observedSteps",count(d.completed)),metric("observedSnapshots",count(d.snapshots)),metric("expectedErrors",count(d.expectedErrors)),metric("typedParentMatched",d.parentMatched),metric("boundParentClean",d.parentClean),metric("claimsConsistent",d.claimsConsistent)];
+  }
+  if(metadata.kind==="statementCompare"){
+    const d=metadata.data;return [metric("beforeDigest",digest(d.beforeChainSha256)),metric("afterDigest",digest(d.afterChainSha256)),metric("comparable",d.comparable),...(d.delta?[metric("deltaCompleted",d.delta.completed),metric("deltaSnapshots",d.delta.snapshots),metric("deltaExpectedErrors",d.delta.expectedErrors)]:[])];
+  }
+  if(metadata.kind==="qualificationHistory"){
+    const d=metadata.data.counts;return [metric("historyRuns",count(d.total)),metric("historyInterrupted",count(d.interrupted)),metric("historyCorrupt",count(d.corrupt)),metric("historyResidual",count(d.residual)),metric("historyUnknownResidual",count(d.unknownResidual)),metric("historyMatchedBindings",count(d.matchedBindings))];
+  }
+  if(metadata.kind==="suiteReview"){
+    const d=metadata.data;return [metric("inputDigest",digest(d.inputSha256)),metric("configSummary",digest(d.configSha256)),metric("runtimeChecks",Object.keys(d.checks).length),metric("runtimePassed",Object.values(d.checks).filter(Boolean).length),metric("claimsConsistent",d.claimsConsistent)];
+  }
+  if(metadata.kind==="releasePrepare"){const d=metadata.data;return [metric("configSummary",digest(d.configSha256)),metric("normalizedDigest",digest(d.offlineReportSha256))];}
+  if(metadata.kind==="releaseReview"){
+    const d=metadata.data;return [metric("inputDigest",digest(d.inputSha256)),metric("configSummary",digest(d.configSha256)),metric("gateMatched",count(d.counts.matched)),metric("gateBlocked",count(d.counts.blocked)),metric("gateInconsistent",count(d.counts.inconsistent)),metric("runtimeNotRun",count(d.counts.notRun)),metric("gateUnverified",count(d.counts.unverified)),metric("criticalRisks",count(d.staticOpen.critical)),metric("highRisks",count(d.staticOpen.high))];
+  }
+  if(metadata.kind==="projectPortfolio"){
+    const d=metadata.data;return [metric("inputDigest",digest(d.indexSha256)),metric("projectCount",count(d.counts.total)),metric("portfolioReviewed",count(d.counts.reviewed)),metric("portfolioUnavailable",count(d.counts.unavailable)),metric("files",count(d.counts.files)),metric("bytes",count(d.counts.bytes)),metric("spans",count(d.counts.statements)),metric("unknownFiles",count(d.counts.unknown)),metric("criticalRisks",count(d.counts.critical)),metric("highRisks",count(d.counts.high)),metric("frameworkBlocked",count(d.counts.blocked))];
+  }
   if(metadata.kind==="statementReview"){
     const d=metadata.data;return [metric("planDigest",digest(d.planSha256)),metric("chainDigest",digest(d.chainSha256)),metric("plannedSteps",count(d.planned)),metric("observedSteps",count(d.completed)),metric("expectedErrors",count(d.expectedErrors)),metric("observedSnapshots",count(d.snapshots)),metric("runtimeFailed",count(d.failed)),metric("runtimeUnknown",count(d.unknown)),metric("pendingStatement",d.pending),metric("interruptedRun",d.interrupted)];
   }

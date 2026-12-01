@@ -1,3 +1,10 @@
+import {reviewProjectPolicy} from "../../adapters/src/policy-analysis.js";
+import {readBoundStatementJournal} from "../../adapters/src/statement-binding.js";
+import {compareStatementRuns} from "../../core/src/statement-evidence.js";
+import {qualificationHistory} from "../../adapters/src/qualification-history.js";
+import {reviewQualificationSuiteFile} from "../../adapters/src/qualification-suite.js";
+import {prepareReleaseDossier,reviewReleaseDossier} from "../../adapters/src/release-dossier.js";
+import {reviewProjectPortfolio} from "../../adapters/src/project-index-analysis.js";
 import {readStatementJournal} from "../../adapters/src/statement-store.js";
 import {reviewGoose} from "../../adapters/src/goose-analysis.js";
 import {nativeStateReview} from "../../adapters/src/native-framework-analysis.js";
@@ -59,8 +66,16 @@ export type Request =
   | {action:"gooseReview";file:string}
   | {action:"nativeState";file:string;ledger:string}
   | {action:"archiveRemoval";file:string}
-  | {action:"bundleReview";file:string};
-export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFile"|"afterFile"|"ledgerFile"|"evidenceFile"|"baselineFile"|"currentFile"|"captureFile"|"planFile"|"journalFile"|"integrityFile"|"recoveryFile"|"runtimeRunId"|"runtimeBeforeId"|"runtimeAfterId"|"typedMigrationFile"|"frameworkFile"|"frameworkLedgerFile"|"exchangeFile"|"nativeSelectionFile"|"projectIndexFile"|"projectId"|"retentionFile"|"gooseFile"|"nativeStateFile"|"bundleFile";
+  | {action:"bundleReview";file:string}
+  | {action:"policyReview";config:string;file:string}
+  | {action:"boundStatementReview";runId:string}
+  | {action:"statementCompare";before:string;after:string}
+  | {action:"qualificationHistory"}
+  | {action:"suiteReview";file:string}
+  | {action:"releasePrepare";file:string}
+  | {action:"releaseReview";file:string}
+  | {action:"projectPortfolio";file:string};
+export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFile"|"afterFile"|"ledgerFile"|"evidenceFile"|"baselineFile"|"currentFile"|"captureFile"|"planFile"|"journalFile"|"integrityFile"|"recoveryFile"|"runtimeRunId"|"runtimeBeforeId"|"runtimeAfterId"|"typedMigrationFile"|"frameworkFile"|"frameworkLedgerFile"|"exchangeFile"|"nativeSelectionFile"|"projectIndexFile"|"projectId"|"retentionFile"|"gooseFile"|"nativeStateFile"|"bundleFile"|"waiverFile"|"suiteFile"|"releaseSelectionFile"|"releaseDossierFile";
 // VS Code returns Thenable, not necessarily a native Promise.
 export type Ask=(key:PromptKey,initial:string)=>PromiseLike<string|undefined>;
 export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>boolean):Promise<Request|undefined>{
@@ -76,6 +91,15 @@ export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>bo
   }
   if(action==="nativeManifest"||action==="retentionReview"){
     const file=await read(action==="nativeManifest"?"nativeSelectionFile":"retentionFile",action==="nativeManifest"?"native-selection.json":"retention.json");if(!file)return;
+    return {action,file};
+  }
+  if(action==="policyReview"){
+    const config=await read("configFile","persistivo.json");if(!config)return;
+    const file=await read("waiverFile","risk-waivers.json");if(!file)return;
+    return {action,config,file};
+  }
+  if(action==="suiteReview"||action==="releasePrepare"||action==="releaseReview"||action==="projectPortfolio"){
+    const file=await read(action==="suiteReview"?"suiteFile":action==="releasePrepare"?"releaseSelectionFile":action==="releaseReview"?"releaseDossierFile":"projectIndexFile",action==="suiteReview"?"suite.json":action==="releasePrepare"?"release-selection.json":action==="releaseReview"?"release-dossier.json":"project-index.json");if(!file)return;
     return {action,file};
   }
   if(action==="projectReview"){
@@ -107,7 +131,7 @@ export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>bo
     const file=await read("exchangeFile","exchange.json");if(!file)return;
     return {action,file};
   }
-  if(action==="typedReview"||action==="statementReview"){
+  if(action==="typedReview"||action==="statementReview"||action==="boundStatementReview"){
     const runId=await read("runtimeRunId","");if(!runId)return;
     return {action,runId};
   }
@@ -123,8 +147,8 @@ export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>bo
     const runId=await read("runtimeRunId","");if(!runId)return;
     return {action,runId};
   }
-  if(action==="runtimeHistory")return valid()?{action}:undefined;
-  if(action==="runtimeCompare"){
+  if(action==="runtimeHistory"||action==="qualificationHistory")return valid()?{action}:undefined;
+  if(action==="runtimeCompare"||action==="statementCompare"){
     const before=await read("runtimeBeforeId","");if(!before)return;
     const after=await read("runtimeAfterId","");if(!after)return;
     return {action,before,after};
@@ -205,6 +229,14 @@ export async function runWorkflow(root:string,request:Request):Promise<State>{
     case "frameworkAnalyze":return {kind:"metadata",metadata:{kind:"frameworkAnalyze",data:await frameworkSummary(root,request.file)}};
     case "frameworkLedger":return {kind:"metadata",metadata:{kind:"frameworkLedger",data:await frameworkLedgerReview(root,request.file,request.ledger)}};
     case "exchangeReview":return {kind:"metadata",metadata:{kind:"exchangeReview",data:await exchangeSummary(root,request.file)}};
+    case "policyReview":return {kind:"metadata",metadata:{kind:"policyReview",data:await reviewProjectPolicy(root,request.config,request.file)}};
+    case "boundStatementReview":return {kind:"metadata",metadata:{kind:"boundStatementReview",data:await readBoundStatementJournal(root,request.runId)}};
+    case "statementCompare":return {kind:"metadata",metadata:{kind:"statementCompare",data:compareStatementRuns(await readStatementJournal(root,request.before),await readStatementJournal(root,request.after))}};
+    case "qualificationHistory":return {kind:"metadata",metadata:{kind:"qualificationHistory",data:await qualificationHistory(root)}};
+    case "suiteReview":return {kind:"metadata",metadata:{kind:"suiteReview",data:await reviewQualificationSuiteFile(root,request.file)}};
+    case "releasePrepare":{const d=await prepareReleaseDossier(root,request.file);return {kind:"metadata",metadata:{kind:"releasePrepare",data:{offlineReportSha256:d.offlineReportSha256,configSha256:d.project.sha256}}};}
+    case "releaseReview":return {kind:"metadata",metadata:{kind:"releaseReview",data:await reviewReleaseDossier(root,request.file)}};
+    case "projectPortfolio":return {kind:"metadata",metadata:{kind:"projectPortfolio",data:await reviewProjectPortfolio(root,request.file)}};
     case "statementReview":return {kind:"metadata",metadata:{kind:"statementReview",data:await readStatementJournal(root,request.runId)}};
     case "gooseReview":return {kind:"metadata",metadata:{kind:"gooseReview",data:await reviewGoose(root,request.file)}};
     case "nativeState":return {kind:"metadata",metadata:{kind:"nativeState",data:await nativeStateReview(root,request.file,request.ledger)}};
