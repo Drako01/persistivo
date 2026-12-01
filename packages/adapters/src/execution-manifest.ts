@@ -22,5 +22,5 @@ export async function revalidateExecutionManifest(root:string,projectFile:string
 }
 export async function executionManifestSummary(root:string,projectFile:string,draft:string){
   const {manifest,manifestSha256}=await executionManifest(root,projectFile,draft);
-  return {manifestSha256,planSha256:manifest.planSha256,files:manifest.sources.length,statements:manifest.totalStatements,unknownFiles:manifest.unknown,blockers:manifest.blockerCount,verdict:manifest.verdict,executable:false as const};
+  return {manifestSha256,planSha256:manifest.planSha256,files:manifest.sources.length,statements:manifest.totalStatements,unknownFiles:manifest.unknown,safety:manifest.safety.counts,blockers:manifest.blockerCount,verdict:manifest.verdict,executable:false as const};
 }

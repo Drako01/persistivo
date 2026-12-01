@@ -9,7 +9,7 @@ export async function runTypedSmoke({bin,env,socket}){
  const execute=async sql=>{
   try{await query(sql);return {kind:"success"};}
   catch(e){
-   if(e.status!==3||e.signal||!e.stderr)return {kind:"unknown"};
+   if(![1,3].includes(e.status)||e.signal||!e.stderr)return {kind:"unknown"};
    const m=/ERROR:\s+([0-9A-Z]{5}):/.exec(String(e.stderr));return m?{kind:"sql-error",sqlState:m[1]}:{kind:"unknown"};
   }
  };
