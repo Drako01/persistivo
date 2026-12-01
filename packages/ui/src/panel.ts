@@ -30,6 +30,9 @@ export function render(locale: Locale, state: State, nonce: string): string {
     [t.bytes, report.totalBytes],
     [t.duplicates, report.duplicates.length],
     [t.gaps, report.gaps.length],
+    [t.criticalRisks, report.analysis?.severity.critical ?? 0],
+    [t.highRisks, report.analysis?.severity.high ?? 0],
+    [t.unknownFiles, report.analysis?.unknownFiles ?? 0],
   ].map(([label, count]) => '<div><dt>' + e(String(label)) + '</dt><dd>' + Number(count).toLocaleString(locale) + '</dd></div>').join("") + '</dl>' : "";
   const rows = report?.migrations.map((file) => {
     const label = file.inspection.status === "partial" ? t.partialState : t[file.inspection.status];

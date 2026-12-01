@@ -28,7 +28,10 @@ const catalogs = {
     "launcher": "Open Control Center",
     "unsupported": "Unsupported",
     "malformed": "Malformed",
-    "partialState": "Partial"
+    "partialState": "Partial",
+    "criticalRisks": "Critical static risks",
+    "highRisks": "High static risks",
+    "unknownFiles": "Files with unknown syntax"
   },
   "es-AR": {
     "title": "Centro de control",
@@ -59,7 +62,10 @@ const catalogs = {
     "launcher": "Abrir centro de control",
     "unsupported": "No soportado",
     "malformed": "Malformado",
-    "partialState": "Parcial"
+    "partialState": "Parcial",
+    "criticalRisks": "Riesgos estáticos críticos",
+    "highRisks": "Riesgos estáticos altos",
+    "unknownFiles": "Archivos con sintaxis desconocida"
   },
   "pt-BR": {
     "title": "Central de controle",
@@ -90,7 +96,10 @@ const catalogs = {
     "launcher": "Abrir central de controle",
     "unsupported": "Não suportado",
     "malformed": "Malformado",
-    "partialState": "Parcial"
+    "partialState": "Parcial",
+    "criticalRisks": "Riscos estáticos críticos",
+    "highRisks": "Riscos estáticos altos",
+    "unknownFiles": "Arquivos com sintaxe desconhecida"
   }
 } as const;
 

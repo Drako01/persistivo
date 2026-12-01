@@ -1,0 +1,29 @@
+import type { Snapshot, Table } from "./catalog.js";
+export type Difference = { object: "table" | "column" | "constraint" | "index"; identity: string[]; kind: "metadata-changed" | "only-before" | "only-after"; fields: string[]; certainty: "declared-only" | "unknown" };
+const key = (namespace: string, name: string) => JSON.stringify([namespace,name]);
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+function compareMembers<T extends {name:string}>(before: T[], after: T[], object: Difference["object"], table: Table, fields: (a:T,b:T)=>string[]): Difference[] {
+  const old = new Map(before.map(x => [x.name,x])), next = new Map(after.map(x => [x.name,x]));
+  const result: Difference[] = [];
+  for (const name of [...new Set([...old.keys(),...next.keys()])].sort()) {
+    const a = old.get(name), b = next.get(name), identity = [table.namespace,table.name,name];
+    if (!a || !b) result.push({object,identity,kind:a ? "only-before":"only-after",fields:[],certainty:"unknown"});
+    else { const changed = fields(a,b); if(changed.length) result.push({object,identity,kind:"metadata-changed",fields:changed,certainty:"declared-only"}); }
+  }
+  return result;
+}
+export function compareSchemas(before: Snapshot, after: Snapshot) {
+  const comparable = before.schemaVersion === after.schemaVersion && same(before.engine,after.engine) && same(before.scope,after.scope) && before.provenance === after.provenance;
+  const differences: Difference[] = [];
+  if (comparable) {
+    const old = new Map(before.tables.map(t=>[key(t.namespace,t.name),t])), next = new Map(after.tables.map(t=>[key(t.namespace,t.name),t]));
+    for(const id of [...new Set([...old.keys(),...next.keys()])].sort()){
+      const a=old.get(id),b=next.get(id);
+      if (!a || !b) { const t=a??b!; differences.push({object:"table",identity:[t.namespace,t.name],kind:a?"only-before":"only-after",fields:[],certainty:"unknown"}); continue; }
+      differences.push(...compareMembers(a.columns,b.columns,"column",a,(x,y)=>["ordinal","type","nullable","defaultPresent"].filter(k=>!same(x[k as keyof typeof x],y[k as keyof typeof y]))));
+      differences.push(...compareMembers(a.constraints,b.constraints,"constraint",a,(x,y)=>["kind","columns","validated","references"].filter(k=>!same(x[k as keyof typeof x],y[k as keyof typeof y]))));
+      differences.push(...compareMembers(a.indexes,b.indexes,"index",a,(x,y)=>["columns","unique","valid"].filter(k=>!same(x[k as keyof typeof x],y[k as keyof typeof y]))));
+    }
+  }
+  return { comparable, differences, verdict:"INCONCLUSIVE" as const, limitations:[...new Set([...before.omissions,...after.omissions,"DECLARED_METADATA_ONLY",...(!comparable?["INCOMPATIBLE_SCOPE_OR_ENGINE"]:[])])].sort() };
+}

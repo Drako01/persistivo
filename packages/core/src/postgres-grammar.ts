@@ -1,7 +1,7 @@
 import { inspectPostgres, type Span } from "./lexical.js";
 
 type Token = { kind: "word" | "quoted" | "number" | "symbol"; value: string };
-export type StatementKind = "create-table" | "drop-table" | "truncate" | "unsupported";
+export type StatementKind = "create-table" | "drop-table" | "truncate" | "drop-column" | "add-column" | "alter-type" | "set-not-null" | "drop-not-null" | "drop-constraint" | "add-constraint" | "validate-constraint" | "create-index" | "create-index-concurrently" | "drop-index" | "drop-index-concurrently" | "update-unfiltered" | "delete-unfiltered" | "unsupported";
 export type StatementSummary = { kind: StatementKind; span: Span; line: number; column: number };
 export type GrammarReport = {
   statements: StatementSummary[];
@@ -62,7 +62,7 @@ function tokens(input: string): Token[] {
       result.push({ kind: "number", value: input.slice(start, i) });
       continue;
     }
-    if ("(),.;".includes(c)) {
+    if ("(),.;=".includes(c)) {
       result.push({ kind: "symbol", value: c });
       i++;
       continue;
@@ -140,9 +140,75 @@ class Parser {
     this.symbol(";");
     this.require(this.cursor === this.input.length);
   }
+  private columnList(): void {
+    this.require(this.symbol("("));
+    const names = new Set<string>();
+    do {
+      const name = this.identifier();
+      this.require(!names.has(name));
+      names.add(name);
+    } while (this.symbol(","));
+    this.require(this.symbol(")"));
+  }
+  private constraint(): void {
+    this.identifier();
+    if (this.keyword("primary")) { this.require(this.keyword("key")); this.columnList(); }
+    else if (this.keyword("unique")) this.columnList();
+    else if (this.keyword("foreign")) {
+      this.require(this.keyword("key")); this.columnList();
+      this.require(this.keyword("references")); this.qualified(); this.columnList();
+      if (this.keyword("not")) this.require(this.keyword("valid"));
+    } else throw new Error("CONSTRAINT_UNSUPPORTED");
+  }
+  private scalar(): void {
+    const t = this.input[this.cursor++];
+    this.require(t?.kind === "number" || (t?.kind === "word" && ["null", "true", "false"].includes(t.value)));
+  }
+  private index(concurrent: boolean): StatementKind {
+    if (this.keyword("if")) { this.require(this.keyword("not")); this.require(this.keyword("exists")); }
+    this.identifier();
+    this.require(this.keyword("on"));
+    this.qualified();
+    this.columnList();
+    this.end();
+    return concurrent ? "create-index-concurrently" : "create-index";
+  }
   parse(): StatementKind {
-    if (this.keyword("create")) {
+    if (this.keyword("alter")) {
       this.require(this.keyword("table"));
+      this.qualified();
+      let kind: StatementKind;
+      if (this.keyword("drop")) {
+        if (this.keyword("constraint")) { kind = "drop-constraint"; }
+        else { this.keyword("column"); kind = "drop-column"; }
+        if (this.keyword("if")) this.require(this.keyword("exists"));
+        this.identifier();
+        if (!this.keyword("cascade")) this.keyword("restrict");
+      } else if (this.keyword("add")) {
+        if (this.keyword("constraint")) { this.constraint(); kind = "add-constraint"; }
+        else { this.keyword("column"); this.column(); kind = "add-column"; }
+      } else if (this.keyword("validate")) {
+        this.require(this.keyword("constraint")); this.identifier(); kind = "validate-constraint";
+      } else {
+        this.require(this.keyword("alter")); this.keyword("column"); this.identifier();
+        if (this.keyword("type")) { this.dataType(); kind = "alter-type"; }
+        else if (this.keyword("set")) { this.require(this.keyword("not")); this.require(this.keyword("null")); kind = "set-not-null"; }
+        else { this.require(this.keyword("drop")); this.require(this.keyword("not")); this.require(this.keyword("null")); kind = "drop-not-null"; }
+      }
+      this.end(); return kind;
+    }
+    if (this.keyword("update")) {
+      this.qualified(); this.require(this.keyword("set"));
+      do { this.identifier(); this.require(this.symbol("=")); this.scalar(); } while (this.symbol(","));
+      this.end(); return "update-unfiltered";
+    }
+    if (this.keyword("delete")) {
+      this.require(this.keyword("from")); this.qualified(); this.end(); return "delete-unfiltered";
+    }
+    if (this.keyword("create")) {
+      const unique = this.keyword("unique");
+      if (this.keyword("index")) return this.index(this.keyword("concurrently"));
+      this.require(!unique && this.keyword("table"));
       if (this.keyword("if")) { this.require(this.keyword("not")); this.require(this.keyword("exists")); }
       this.qualified();
       this.require(this.symbol("("));
@@ -157,6 +223,13 @@ class Parser {
       return "create-table";
     }
     if (this.keyword("drop")) {
+      if (this.keyword("index")) {
+        const concurrent = this.keyword("concurrently");
+        if (this.keyword("if")) this.require(this.keyword("exists"));
+        do { this.qualified(); } while (this.symbol(","));
+        if (!this.keyword("cascade")) this.keyword("restrict");
+        this.end(); return concurrent ? "drop-index-concurrently" : "drop-index";
+      }
       this.require(this.keyword("table"));
       if (this.keyword("if")) this.require(this.keyword("exists"));
       do { this.qualified(); } while (this.symbol(","));
