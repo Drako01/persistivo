@@ -39,3 +39,5 @@ The Linux CI fixed SQL semantics smoke creates two private PostgreSQL 16 cluster
 The fixed SQL smoke also exercises six transaction groups with real expected not-null violation, explicit rollback, schema/data snapshots, compensating cleanup and competing connection lock timeout. No user JSON is executed.
 
 The Linux fixed SQL smoke writes and rereads typed checkpoint chains and exercises an actual restricted metadata-only role against its own fresh cluster. It verifies catalog import, denial of business rows and writes, rejected system scope and unchanged fixture. Never execute negative probes on a real source.
+
+Seven framework golden SQL-export fixtures, dependency cycles, ledger native-checksum uncertainty, unsafe paths, tampered sources, strict ecosystem envelope and grouped UI action coverage are included. The fixtures are not actual native framework executions.

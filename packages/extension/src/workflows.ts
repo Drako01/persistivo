@@ -1,3 +1,5 @@
+import { frameworkSummary,frameworkLedgerReview } from "../../adapters/src/framework-analysis.js";
+import { exchangeSummary } from "../../adapters/src/ecosystem-exchange.js";
 import { discover } from "../../adapters/src/discovery.js";
 import { analyzeProject,catalogSummary,ledgerSummary,schemaSummary } from "../../adapters/src/metadata-analysis.js";
 import { evidenceSummary, baselineSummary } from "../../adapters/src/evidence-analysis.js";
@@ -38,8 +40,11 @@ export type Request =
   | {action:"independentPlan";file:string}
   | {action:"independentReview";runId:string}
   | {action:"typedMigration";file:string}
-  | {action:"typedReview";runId:string};
-export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFile"|"afterFile"|"ledgerFile"|"evidenceFile"|"baselineFile"|"currentFile"|"captureFile"|"planFile"|"journalFile"|"integrityFile"|"recoveryFile"|"runtimeRunId"|"runtimeBeforeId"|"runtimeAfterId"|"typedMigrationFile";
+  | {action:"typedReview";runId:string}
+  | {action:"frameworkAnalyze";file:string}
+  | {action:"frameworkLedger";file:string;ledger:string}
+  | {action:"exchangeReview";file:string};
+export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFile"|"afterFile"|"ledgerFile"|"evidenceFile"|"baselineFile"|"currentFile"|"captureFile"|"planFile"|"journalFile"|"integrityFile"|"recoveryFile"|"runtimeRunId"|"runtimeBeforeId"|"runtimeAfterId"|"typedMigrationFile"|"frameworkFile"|"frameworkLedgerFile"|"exchangeFile";
 // VS Code returns Thenable, not necessarily a native Promise.
 export type Ask=(key:PromptKey,initial:string)=>PromiseLike<string|undefined>;
 export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>boolean):Promise<Request|undefined>{
@@ -52,6 +57,16 @@ export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>bo
     const directory=await read("directory","migrations");if(!directory)return;
     const version=await read("version","16");if(!version)return;
     return {action,directory,version};
+  }
+  if(action==="frameworkAnalyze"||action==="frameworkLedger"){
+    const file=await read("frameworkFile","framework-flyway.json");if(!file)return;
+    if(action==="frameworkAnalyze")return {action,file};
+    const ledger=await read("frameworkLedgerFile","framework-ledger.json");if(!ledger)return;
+    return {action,file,ledger};
+  }
+  if(action==="exchangeReview"){
+    const file=await read("exchangeFile","exchange.json");if(!file)return;
+    return {action,file};
   }
   if(action==="typedReview"){
     const runId=await read("runtimeRunId","");if(!runId)return;
@@ -141,6 +156,9 @@ export async function runWorkflow(root:string,request:Request):Promise<State>{
     }
     case "executionManifest":return {kind:"metadata",metadata:{kind:"executionManifest",data:await executionManifestSummary(root,request.config,request.draft)}};
     case "runtimeEvidence":return {kind:"metadata",metadata:{kind:"runtimeEvidence",data:await readRuntimeEvidence(root,request.runId)}};
+    case "frameworkAnalyze":return {kind:"metadata",metadata:{kind:"frameworkAnalyze",data:await frameworkSummary(root,request.file)}};
+    case "frameworkLedger":return {kind:"metadata",metadata:{kind:"frameworkLedger",data:await frameworkLedgerReview(root,request.file,request.ledger)}};
+    case "exchangeReview":return {kind:"metadata",metadata:{kind:"exchangeReview",data:await exchangeSummary(root,request.file)}};
     case "typedReview":return {kind:"metadata",metadata:{kind:"typedReview",data:await readTypedExecutionJournal(root,request.runId)}};
     case "typedMigration":return {kind:"metadata",metadata:{kind:"typedMigration",data:await typedMigrationSummary(root,request.file)}};
     case "independentPlan":return {kind:"metadata",metadata:{kind:"independentPlan",data:await independentPlan(root,request.file)}};

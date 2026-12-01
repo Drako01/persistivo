@@ -1,0 +1,18 @@
+import type {FrameworkEntry} from "./framework-manifest.js";
+export function inspectFrameworkDependencies(entries:readonly FrameworkEntry[]){
+ const positions=new Map(entries.map((e,i)=>[e.id,i])),edges:{from:number;to:number|null;status:"resolved"|"missing"|"out-of-order"}[]=[];
+ const graph=entries.map(e=>e.dependsOn.flatMap(id=>positions.has(id)?[positions.get(id)!]:[]));
+ const cycle=new Set<number>(),missing=new Set<number>(),outOfOrder=new Set<number>();
+ for(const [i,e] of entries.entries()){
+  for(const id of e.dependsOn){
+   const j=positions.get(id);if(j===undefined){missing.add(i);edges.push({from:i+1,to:null,status:"missing"});}
+   else{if(j>=i)outOfOrder.add(i);edges.push({from:i+1,to:j+1,status:j>=i?"out-of-order":"resolved"});}
+  }
+  const reachable=new Set<number>(),stack=[...graph[i]!];
+  while(stack.length){const n=stack.pop()!;if(reachable.has(n))continue;reachable.add(n);stack.push(...graph[n]!);}
+  if(reachable.has(i))cycle.add(i);
+ }
+ const affected=new Set([...cycle,...missing,...outOfOrder]);let changed=true;
+ while(changed){changed=false;for(const [i,deps] of graph.entries())if(!affected.has(i)&&deps.some(n=>affected.has(n))){affected.add(i);changed=true;}}
+ return {edges,cycles:[...cycle].sort((a,b)=>a-b).map(i=>i+1),missing:[...missing].map(i=>i+1),outOfOrder:[...outOfOrder].map(i=>i+1),blocked:[...affected].sort((a,b)=>a-b).map(i=>i+1),executable:false as const};
+}

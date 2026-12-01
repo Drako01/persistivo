@@ -54,3 +54,5 @@ Offline evidence import and baseline comparison: `persistivo evidence ROOT FILE 
 `persistivo typed-migration ROOT FILE` emits a deterministic, nonexecutable typed fixture plan (exit 4). See [TYPED_MIGRATION_SAFETY](TYPED_MIGRATION_SAFETY.md).
 
 `persistivo typed-review ROOT RUNID` reviews immutable local group checkpoints and parent binding (exit 4). The explicit interactive `node tools/postgres/qualify-runtime.mjs ROOT DRAFT --typed-fixture` candidate is documented in [TYPED_RUNTIME_JOURNAL](TYPED_RUNTIME_JOURNAL.md).
+
+Framework commands: `framework-analyze ROOT MANIFEST`, `framework-ledger ROOT MANIFEST LEDGER`, `exchange-export ROOT MANIFEST CONSUMER`, `exchange-import ROOT FILE [SHA256]`, `exchange-compare ROOT BEFORE AFTER`. Exit 4, no execution authority; export to stdout only. See [FRAMEWORK_WORKBENCH](FRAMEWORK_WORKBENCH.md).

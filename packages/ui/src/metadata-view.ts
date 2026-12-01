@@ -1,3 +1,5 @@
+import type { frameworkSummary,frameworkLedgerReview } from "../../adapters/src/framework-analysis.js";
+import type { exchangeSummary } from "../../adapters/src/ecosystem-exchange.js";
 import type { catalogSummary, ledgerSummary, schemaSummary } from "../../adapters/src/metadata-analysis.js";
 import type { evidenceSummary,baselineSummary } from "../../adapters/src/evidence-analysis.js";
 import type { captureSummary } from "../../adapters/src/catalog-capture-analysis.js";
@@ -34,7 +36,10 @@ export type Metadata =
   | {kind:"independentPlan";data:Awaited<ReturnType<typeof independentPlan>>}
   | {kind:"independentReview";data:Awaited<ReturnType<typeof readIndependentJournal>>}
   | {kind:"typedMigration";data:Awaited<ReturnType<typeof typedMigrationSummary>>}
-  | {kind:"typedReview";data:Awaited<ReturnType<typeof readTypedExecutionJournal>>};
+  | {kind:"typedReview";data:Awaited<ReturnType<typeof readTypedExecutionJournal>>}
+  | {kind:"frameworkAnalyze";data:Awaited<ReturnType<typeof frameworkSummary>>}
+  | {kind:"frameworkLedger";data:Awaited<ReturnType<typeof frameworkLedgerReview>>}
+  | {kind:"exchangeReview";data:Awaited<ReturnType<typeof exchangeSummary>>};
 export type Metric={label:MessageKey;value:number|string|boolean};
 const metric=(label:MessageKey,value:Metric["value"]):Metric=>({label,value});
 const digest=(value:string)=>/^[a-f0-9]{64}$/.test(value)?value:"—";
@@ -50,6 +55,15 @@ export function presentMetadata(metadata:Metadata):Metric[]{
   }
   if(metadata.kind==="runtimeEvidence"){
     const d=metadata.data;return [metric("inputDigest",digest(d.evidenceSha256)),metric("chainDigest",digest(d.chainSha256)),metric("runtimePassed",count(d.counts.pass)),metric("runtimeFailed",count(d.counts.fail)),metric("runtimeNotRun",count(d.counts.notRun)),metric("residualResource",d.residual===true)];
+  }
+  if(metadata.kind==="frameworkAnalyze"){
+    const d=metadata.data;return [metric("inputDigest",digest(d.inputSha256)),metric("normalizedDigest",digest(d.reportSha256)),metric("files",count(d.files)),metric("bytes",count(d.totalBytes)),metric("spans",count(d.statements)),metric("unknownFiles",count(d.unknownFiles)),metric("criticalRisks",count(d.critical)),metric("highRisks",count(d.high)),metric("dependencies",count(d.dependencies)),metric("cycles",count(d.cycles)),metric("frameworkBlocked",count(d.blocked)),metric("unresolved",count(d.missing))];
+  }
+  if(metadata.kind==="frameworkLedger"){
+    const d=metadata.data;return [metric("ledgerDigest",digest(d.ledgerSha256)),metric("frameworkMatched",count(d.matched)),metric("duplicateLedger",count(d.counts.DUPLICATE)),metric("missingLocal",count(d.counts.MISSING_LOCAL)),metric("notApplied",count(d.counts.NOT_APPLIED)),metric("checksumChanged",count(d.counts.CHECKSUM_CHANGED)),metric("frameworkUncomparable",count(d.counts.CHECKSUM_UNCOMPARABLE)),metric("runtimeFailed",count(d.counts.FAILED)),metric("runtimeUnknown",count(d.counts.UNKNOWN_STATE)),metric("reordered",count(d.counts.REORDERED))];
+  }
+  if(metadata.kind==="exchangeReview"){
+    const d=metadata.data,m=d.metrics;return [metric("inputDigest",digest(d.inputSha256)),metric("normalizedDigest",digest(d.normalizedSha256)),metric("files",count(m.files)),metric("spans",count(m.statements)),metric("unknownFiles",count(m.unknownFiles)),metric("criticalRisks",count(m.critical)),metric("highRisks",count(m.high)),metric("frameworkBlocked",count(m.blocked))];
   }
   if(metadata.kind==="typedReview"){
     const d=metadata.data;return [metric("chainDigest",digest(d.chainSha256)),metric("journalEvents",count(d.entries)),metric("typedCompleted",count(d.completed)),metric("interruptedRun",d.interrupted===true),metric("typedUncertain",d.uncertain===true),metric("typedParentMatched",d.parent==="MATCHED")];

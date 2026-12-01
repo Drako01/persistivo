@@ -44,8 +44,8 @@ Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, S
 | RF-38 Change review | Parcial / NOT RUN | Generate migration review summary linked to exact file/line and evidence; no automatic code edits. | M5 |
 | RF-39 CLI parity | Parcial / NOT RUN | validate, analyze, plan, rehearse, compare, report and gate share engine; documented exit codes. | M6 |
 | RF-40 CI integration | Parcial / NOT RUN | Offline analysis and opt-in disposable rehearsal with explicit limits; artifacts redacted, no production secrets. | M6 |
-| RF-41 Framework adapters | Pendiente | Support explicit SQL outputs/manifests from Flyway, Liquibase, Prisma, TypeORM, Alembic and Go migration tools incrementally; unsupported formats clear. | M6 |
-| RF-42 Ecosystem adapters | Pendiente | Optional evidence exchanges with Noditrivo, Probato PR, Orquestivo, Vinculivo, Contractivo and Vivativo. | M6 |
+| RF-41 Framework adapters | Parcial / NOT RUN | Support explicit SQL outputs/manifests from Flyway, Liquibase, Prisma, TypeORM, Alembic and Go migration tools incrementally; unsupported formats clear. | M6 |
+| RF-42 Ecosystem adapters | Parcial / NOT RUN | Optional evidence exchanges with Noditrivo, Probato PR, Orquestivo, Vinculivo, Contractivo and Vivativo. | M6 |
 | RF-43 Localization and onboarding | Parcial / NOT RUN | Complete EN/es-AR/pt-BR, synthetic demo, actionable setup and real screenshots. | M6 |
 | RF-44 Multi-engine parity | Pendiente | Qualify PostgreSQL, MySQL, MariaDB and SQLite separately with capability matrix and real fixtures. | M6 |
 | RF-45 SQL Server expansion | Pendiente | Versioned adapter, separate dialect/runtime/permission tests and acceptance. | M9 |
@@ -207,3 +207,8 @@ Local CLI and core tests added; no verified test results yet. Commands: `pnpm in
 
 - PR #21 head `c20fca80cf9c57fc70006198851d21bd11110ccd`, merged main `eb7199cb0624b27180d373c905df4bce50b07b02`, [PR Quality 46745933770](https://github.com/Drako01/persistivo/actions/runs/46745933770) and [main Quality 46746127635](https://github.com/Drako01/persistivo/actions/runs/46746127635) PASS on Ubuntu/Windows/macOS. PR Ubuntu 478/478 tests and PostgreSQL 16.16 six fixed groups, rollback, lock timeout and independent cluster restore PASS.
 - RF-20–23/25/32/33/35/37/39/40/43 partial candidate: append-only typed group intent/observation journal, exact program/parent binding, no retry after unknown, optional explicit owned Docker fixed typed fixture integration with dual approval, CLI and central three-locale review; fixed SQL capture repair and real metadata-only role negative privilege tests on private CI cluster. Candidate NOT RUN at authoring. Docker real isolation, imported SQL, external source connector and actual Extension Host UX still unqualified.
+
+### Verified PR #22 and framework/evidence workbench candidate
+
+- PR #22 head `97c76d4aef0fd4bc906f5bd5c3c5a019a8790002`, merged main `02eb38ff3047631a94a4f8855e6ce379e57fd369`, [PR Quality 46747074454](https://github.com/Drako01/persistivo/actions/runs/46747074454) and [main Quality 46747242013](https://github.com/Drako01/persistivo/actions/runs/46747242013) PASS on Ubuntu/Windows/macOS; Ubuntu PR 487/487 and PostgreSQL 16.16 metadata-only role, catalog capture/import, six privilege-denial probes, typed journal and fixed restore PASS.
+- RF-02/13/14/33/34/37/38/39/41–43 partial candidate: seven explicit SQL-export framework profiles, exact source hashes and bounded path traversal checks, declared dependency graph, raw/native ledger reconciliation, versioned redacted ecosystem evidence envelope and import/compare, five CLI commands, grouped central workbench with three locales, fixtures and regression tests. Candidate NOT RUN at authoring. Native tool invocation/format ingestion, other-extension consumption contracts, external source, real Docker and Extension Host, other engines and release remain unqualified.

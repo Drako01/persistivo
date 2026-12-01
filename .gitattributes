@@ -1,0 +1,2 @@
+# Exact-byte framework fixture hashes must be portable.
+fixtures/frameworks/**/*.sql text eol=lf
