@@ -48,7 +48,7 @@ function column(value: unknown): Column {
     const c = record(row.collation, ["namespace", "name"]);
     result.collation = {namespace: identifier(c.namespace), name: identifier(c.name)};
   }
-  if (Object.hasOwn(row, "identity")) result.identity = enumeration(row.identity, ["always", "by-default", "none"]);
+  if (Object.hasOwn(row, "identity")) result.identity = enumeration(row.identity, ["always", "by-default", "none"] as const);
   if (Object.hasOwn(row, "generated")) result.generated = bool(row.generated);
   return result;
 }
@@ -67,7 +67,7 @@ function constraint(value: unknown): Constraint {
     const actions: readonly ReferentialAction[] = ["no-action","restrict","cascade","set-null","set-default"];
     if (Object.hasOwn(ref, "onDelete")) result.references.onDelete = enumeration(ref.onDelete, actions);
     if (Object.hasOwn(ref, "onUpdate")) result.references.onUpdate = enumeration(ref.onUpdate, actions);
-    if (Object.hasOwn(ref, "match")) result.references.match = enumeration(ref.match, ["simple","full"]);
+    if (Object.hasOwn(ref, "match")) result.references.match = enumeration(ref.match, ["simple","full"] as const);
   } else if (Object.hasOwn(row, "references")) throw new Error("UNEXPECTED_REFERENCE");
   return result;
 }
@@ -76,7 +76,7 @@ function index(value: unknown): Index {
   const columns = names(row.columns);
   if (!columns.length) throw new Error("EMPTY_INDEX");
   const result: Index = { name: identifier(row.name), columns, unique: bool(row.unique), valid: bool(row.valid) };
-  if (Object.hasOwn(row, "method")) result.method = enumeration(row.method, ["btree","hash","gist","spgist","gin","brin"]);
+  if (Object.hasOwn(row, "method")) result.method = enumeration(row.method, ["btree","hash","gist","spgist","gin","brin"] as const);
   if (Object.hasOwn(row, "order")) {
     result.order = list(row.order, 256).map(v => enumeration(v, ["asc","desc","not-applicable"] as const));
     if (result.order.length !== columns.length) throw new Error("INDEX_ORDER_ARITY");
