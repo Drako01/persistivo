@@ -30,7 +30,7 @@ export function presentMetadata(metadata:Metadata):Metric[]{
   if(metadata.kind==="recovery"){
     const d=metadata.data;
     return [metric("inputDigest",digest(d.inputSha256)),metric("fixtureDigest",digest(d.fixtureSha256)),metric("contractDigest",digest(d.contractSha256)),
-      metric("simulatedMutations",count(d.appliedMutations)),metric("recoveredMutations",count(d.recoveredMutations)),metric("syntheticPassed",count(d.counts.pass)),
+      metric("simulatedMutations",count(d.appliedMutations)),metric("recoveredMutations",count(d.recoveredMutations)),metric("recoveryResult",["PASS","FAIL","INCONCLUSIVE"].includes(d.simulationResult)?d.simulationResult:"—"),metric("preservationResult",["PASS","FAIL","INCONCLUSIVE"].includes(d.preservation)?d.preservation:"—"),metric("syntheticPassed",count(d.counts.pass)),
       metric("syntheticFailed",count(d.counts.fail)),metric("syntheticUnknown",count(d.counts.inconclusive)),
       metric("simulationComplete",d.simulationComplete),metric("recoveryEquivalent",d.simulationComplete&&d.comparison.result==="PASS"),
       metric("separateRestore",d.separateRestoreTarget),...(d.compatibility?[metric("legacyCompatible",d.compatibility.legacyCompatible),metric("newCompatible",d.compatibility.newCompatible),metric("contractAllowed",d.compatibility.contractAllowed)]:[])];

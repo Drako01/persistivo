@@ -10,8 +10,8 @@
   },
   "migration": [
     {
-      "kind": "backfill-references",
-      "id": null
+      "kind": "clear-reference",
+      "id": 3
     }
   ],
   "failure": {

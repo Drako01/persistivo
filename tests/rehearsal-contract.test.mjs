@@ -3,7 +3,7 @@ import {test} from "node:test";
 import {readFile} from "node:fs/promises";
 import {parseRehearsalConfig,classifyEnvironment} from "../dist/packages/core/src/rehearsal-contract.js";
 import {generateSyntheticFixture} from "../dist/packages/core/src/synthetic-fixture.js";
-import {inspectDeclaredTarget} from "../dist/packages/core/src/target-inspection.js";
+import {inspectDeclaredTarget,inspectDeclaredTargetForPlan} from "../dist/packages/core/src/target-inspection.js";
 const raw=await readFile(new URL("../fixtures/rehearsal-draft.json",import.meta.url),"utf8");
 const draft=()=>JSON.parse(raw);
 test("strict offline rehearsal contract",()=>{
@@ -45,4 +45,18 @@ for(const key of ["hostMounts","privileged","dockerSocket","publishedPorts"])tes
 test("remote, nonisolated and unbounded target rejected",()=>{
  const a=target();a.local=false;a.network="bridge";a.memoryMiB=0;
  const r=inspectDeclaredTarget(id,a);assert.equal(r.declaredMatch,false);assert.ok(r.reasons.includes("REMOTE_CONTEXT"));assert.ok(r.reasons.includes("NETWORK_NOT_ISOLATED"));
+});
+
+test("declared isolation is bounded by the specific draft, never by global ceilings alone",()=>{
+ const config=draft();config.budgets.cpuMillis=500;
+ const result=inspectDeclaredTargetForPlan(config,id.planSha256,id,target());
+ assert.equal(result.declaredMatch,false);assert.ok(result.reasons.includes("PLAN_BUDGET_EXCEEDED_CPUMILLIS"));
+ assert.equal(result.executable,false);assert.equal(result.cleanupAuthorized,false);
+});
+test("plan-bound matching claims still cannot attest image or authorize execution",()=>{
+ const config=draft(),actual=target();actual.cpuMillis=config.budgets.cpuMillis;actual.memoryMiB=config.budgets.memoryMiB;actual.diskMiB=config.budgets.diskMiB;
+ const result=inspectDeclaredTargetForPlan(config,id.planSha256,id,actual);
+ assert.equal(result.declaredMatch,true);assert.equal(result.verdict,"BLOCKED");assert.ok(result.reasons.includes("IMAGE_MANIFEST_BINDING_UNVERIFIED"));
+ const mismatch=inspectDeclaredTargetForPlan(config,"e".repeat(64),id,actual);
+ assert.equal(mismatch.declaredMatch,false);assert.ok(mismatch.reasons.includes("PLAN_BINDING_MISMATCH"));
 });

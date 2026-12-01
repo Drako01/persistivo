@@ -1,4 +1,4 @@
-import { exactRecord,sha256,boundedInteger } from "./rehearsal-contract.js";
+import { exactRecord,sha256,boundedInteger,parseRehearsalConfig } from "./rehearsal-contract.js";
 
 export function parseTargetIdentity(value:unknown){
   const r=exactRecord(value,["kind","containerId","imageId","planSha256","ownerNonceSha256","engineVersion"]);
@@ -20,4 +20,20 @@ export function inspectDeclaredTarget(expectedInput:unknown,actualInput:unknown)
     try{boundedInteger(a[key],1,max);}catch{reasons.push("INVALID_"+key.toUpperCase());}
   }
   return {kind:"declared-target-inspection" as const,declaredMatch:reasons.length===0,reasons:[...reasons,"EXTERNAL_CLAIMS_UNVERIFIED"],verdict:"BLOCKED" as const,executable:false as const,cleanupAuthorized:false as const};
+}
+
+/** Compare claims against the exact draft binding and its resource ceilings, not actual Docker state. */
+export function inspectDeclaredTargetForPlan(configInput:unknown,planDigest:unknown,expectedInput:unknown,actualInput:unknown){
+  const config=parseRehearsalConfig(configInput),planSha256=sha256(planDigest);
+  const expected=parseTargetIdentity(expectedInput);
+  const inspected=inspectDeclaredTarget(expected,actualInput);
+  const a=exactRecord(actualInput,["identity","local","network","hostMounts","privileged","dockerSocket","publishedPorts","cpuMillis","memoryMiB","diskMiB"]);
+  const reasons=inspected.reasons.filter(r=>r!=="EXTERNAL_CLAIMS_UNVERIFIED");
+  if(expected.planSha256!==planSha256)reasons.push("PLAN_BINDING_MISMATCH");
+  if(expected.engineVersion!==config.engine.version)reasons.push("PLAN_ENGINE_MISMATCH");
+  for(const key of ["cpuMillis","memoryMiB","diskMiB"] as const){
+    try{boundedInteger(a[key],1,config.budgets[key]);}catch{reasons.push("PLAN_BUDGET_EXCEEDED_"+key.toUpperCase());}
+  }
+  // Image manifest digest and local image ID differ; no equivalence is inferred.
+  return {...inspected,declaredMatch:reasons.length===0,reasons:[...reasons,"IMAGE_MANIFEST_BINDING_UNVERIFIED","EXTERNAL_CLAIMS_UNVERIFIED"]};
 }

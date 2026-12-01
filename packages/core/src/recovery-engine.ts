@@ -45,13 +45,15 @@ export function evaluateSyntheticRecovery(input:unknown){
   const migrationComparison=compareRecoveryStates(before,afterMigration);
   const checks=evaluateDatasetAssertions(scenario.assertions,before,final,complete);
   const compatibility=mode==="expand-contract"?assessCompatibility(before,afterMigration,final,scenario.recovery.retireLegacy,complete):null;
+  const metrics=recoveryMetrics(final);
+  const preservation= !comparison.comparable?"INCONCLUSIVE" as const:comparison.missing!==0||comparison.added!==0||metrics.orphans>0||metrics.invalidAmounts>0?"FAIL" as const:"PASS" as const;
   const exactRequired=mode==="transactional-rollback"||mode==="backup-restore"||mode==="authored-down";
-  const result=!complete?"INCONCLUSIVE":checks.counts.fail|| (exactRequired&&comparison.result==="FAIL")||compatibility?.result==="FAIL"?"FAIL":
-    checks.counts.inconclusive||(exactRequired&&comparison.result==="INCONCLUSIVE")||compatibility?.result==="INCONCLUSIVE"?"INCONCLUSIVE":"PASS";
+  const result=!complete?"INCONCLUSIVE":checks.counts.fail||preservation==="FAIL"|| (exactRequired&&comparison.result==="FAIL")||compatibility?.result==="FAIL"?"FAIL":
+    checks.counts.inconclusive||preservation==="INCONCLUSIVE"||(exactRequired&&comparison.result==="INCONCLUSIVE")||compatibility?.result==="INCONCLUSIVE"?"INCONCLUSIVE":"PASS";
   return {schemaVersion:1 as const,kind:"synthetic-recovery-report" as const,provenance:"synthetic-in-memory" as const,mode,
     failureKind:scenario.failure.kind,migrationOutcome:migration.outcome,appliedMutations:migration.applied,recoveredMutations,
-    recoveryStatus,separateRestoreTarget,comparison,migrationComparison,compatibility,
-    snapshots:{before:recoveryMetrics(before),afterMigration:recoveryMetrics(afterMigration),afterRecovery:recoveryMetrics(final)},
+    recoveryStatus,separateRestoreTarget,preservation:complete?preservation:"INCONCLUSIVE",comparison,migrationComparison,compatibility,
+    snapshots:{before:recoveryMetrics(before),afterMigration:recoveryMetrics(afterMigration),afterRecovery:metrics},
     ...checks,simulationResult:result,simulationComplete:complete,verdict:"INCONCLUSIVE" as const,executionStatus:"NOT_RUN" as const,
     executable:false as const,cleanupAuthorized:false as const,
     limitations:["NO_DATABASE_EXECUTION","NO_DDL_OR_SCHEMA_OBSERVATION","NO_RUNTIME_ISOLATION_ATTESTATION","FIXTURE_ONLY","NO_PRODUCTION_GUARANTEE","NO_RELEASE_APPROVAL"] as const};

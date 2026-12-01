@@ -54,3 +54,14 @@ test("strict recovery rejects unsafe or impossible contracts",async()=>{
   const input=await load("down");change(input);assert.throws(()=>parseRecoveryCase(input));
  }
 });
+
+test("fixed preservation guards cannot be waived by omitting identity checks",async()=>{
+ const input=await load("down-loss");input.recovery.mode="forward-recovery";
+ input.assertions=[{id:"A001",kind:"foreign-key-violations",equals:0}];
+ const r=evaluateSyntheticRecovery(input);assert.equal(r.counts.pass,1);assert.equal(r.preservation,"FAIL");assert.equal(r.simulationResult,"FAIL");
+});
+test("duplicates cannot masquerade as a successful forward recovery",async()=>{
+ const input=await load("forward");input.failure={kind:"none",after:null};
+ input.migration=[{kind:"duplicate-order",id:1}];input.assertions=[{id:"A001",kind:"foreign-key-violations",equals:0}];
+ const r=evaluateSyntheticRecovery(input);assert.equal(r.preservation,"INCONCLUSIVE");assert.equal(r.simulationResult,"INCONCLUSIVE");
+});
