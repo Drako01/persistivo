@@ -47,7 +47,7 @@ export async function archiveJournal(root:string,file:string){
     await assertRoot();
     const temp=await lstat(temporary,{bigint:true});
     if(temp.isFile()&&!temp.isSymbolicLink()&&temp.dev===identity.dev&&temp.ino===identity.ino)await unlink(temporary);
-    else if(process.platform==="win32"){
+    else if(process.platform==="win32"&&temp.isFile()&&!temp.isSymbolicLink()){
       // Compare two handle identities rather than trusting a Windows path stat.
       const check=await open(temporary,"r");
       try{
