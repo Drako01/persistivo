@@ -6,7 +6,8 @@ import {fileURLToPath} from "node:url";
 const hash=b=>createHash("sha256").update(b).digest("hex");
 const limit=20*1024*1024;
 const required=["[Content_Types].xml","extension.vsixmanifest","extension/package.json","extension/extension.cjs","extension/LICENSE","extension/README.md","extension/package.nls.json","extension/package.nls.es.json","extension/package.nls.pt-br.json","extension/branding/assets/persistivo-icon-256.png","extension/branding/assets/persistivo-activity-bar.svg","extension/dist/packages/extension/src/host.js"];
-const allowed=name=>required.includes(name)||/^extension\/dist\/packages\/(?:adapters|core|cli|extension|ui)\/src\/[a-z0-9-]+\.js$/.test(name)||/^extension\/(?:docs\/[A-Z_a-z0-9-]+\.md|branding\/(?:README|BRAND_GUIDELINES)\.md|branding\/assets\/persistivo-[a-z0-9-]+\.(?:png|svg)|branding\/assets\/control-center-concept\.svg|CHANGELOG\.md)$/.test(name);
+const canonical=name=>({"extension/readme.md":"extension/README.md","extension/changelog.md":"extension/CHANGELOG.md","extension/license.txt":"extension/LICENSE","extension/license":"extension/LICENSE"})[name.toLowerCase()]??name;
+const allowed=name=>required.includes(canonical(name))||/^extension\/dist\/packages\/(?:adapters|core|cli|extension|ui)\/src\/[a-z0-9-]+\.js$/.test(name)||/^extension\/(?:docs\/[A-Z_a-z0-9-]+\.md|branding\/(?:README|BRAND_GUIDELINES)\.md|branding\/assets\/persistivo-[a-z0-9-]+\.(?:png|svg)|branding\/assets\/control-center-concept\.svg|CHANGELOG\.md)$/.test(name);
 function check(ok){if(!ok)throw Error("INVALID_VSIX");}
 function crc32(bytes){let crc=0xffffffff;for(const b of bytes){crc^=b;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}return (crc^0xffffffff)>>>0;}
 export function inspectVsix(bytes){
@@ -22,7 +23,7 @@ export function inspectVsix(bytes){
   const nameLen=bytes.readUInt16LE(pos+28),extra=bytes.readUInt16LE(pos+30),comment=bytes.readUInt16LE(pos+32),disk=bytes.readUInt16LE(pos+34),attrs=bytes.readUInt32LE(pos+38),local=bytes.readUInt32LE(pos+42);
   check((flags&~0x080e)===0&&(method===0||method===8)&&disk===0&&nameLen>0&&nameLen<=240&&pos+46+nameLen+extra+comment<=end);
   const rawName=bytes.subarray(pos+46,pos+46+nameLen),name=rawName.toString("ascii");
-  check(rawName.every(b=>b>=32&&b<=126)&&allowed(name)&&!entries.has(name)&&((attrs>>>16)&0xf000)!==0xa000);
+  check(rawName.every(b=>b>=32&&b<=126)&&allowed(canonical(name))&&!entries.has(canonical(name))&&((attrs>>>16)&0xf000)!==0xa000);
   check(local+30<=offset&&bytes.readUInt32LE(local)===0x04034b50&&bytes.readUInt16LE(local+6)===flags&&bytes.readUInt16LE(local+8)===method);
   const ln=bytes.readUInt16LE(local+26),le=bytes.readUInt16LE(local+28),start=local+30+ln+le,stop=start+compressed;
   check(ln===nameLen&&stop<=offset&&bytes.subarray(local+30,local+30+ln).equals(rawName));
@@ -32,13 +33,13 @@ export function inspectVsix(bytes){
   check(total+uncompressed<=limit&&uncompressed<=5*1024*1024);
   const payload=method===0?bytes.subarray(start,stop):inflateRawSync(bytes.subarray(start,stop),{maxOutputLength:Math.max(1,uncompressed)});
   check(payload.length===uncompressed&&crc32(payload)===crc);total+=payload.length;
-  entries.set(name,{sha256:hash(payload),bytes:payload.length,payload});ranges.push([local,recordEnd]);pos+=46+nameLen+extra+comment;
+  entries.set(canonical(name),{path:name,sha256:hash(payload),bytes:payload.length,payload});ranges.push([local,recordEnd]);pos+=46+nameLen+extra+comment;
  }
  check(pos===end&&required.every(n=>entries.has(n)));
  ranges.sort((a,b)=>a[0]-b[0]);check(ranges[0][0]===0&&ranges.at(-1)[1]===offset&&ranges.every((r,i)=>i===0||ranges[i-1][1]===r[0]));
  const manifest=JSON.parse(entries.get("extension/package.json").payload.toString("utf8"));
  check(manifest.name==="persistivo"&&manifest.publisher==="armotusitio"&&typeof manifest.version==="string"&&/^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/.test(manifest.version)&&manifest.main==="./extension.cjs"&&manifest.license==="MIT"&&Object.keys(manifest.dependencies??{}).length===0);
- const inventory=[...entries].map(([path,v])=>({path,sha256:v.sha256,bytes:v.bytes})).sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
+ const inventory=[...entries].map(([,v])=>({path:v.path,sha256:v.sha256,bytes:v.bytes})).sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
  return {kind:"persistivo-vsix-inspection",artifactSha256:hash(bytes),version:manifest.version,files:inventory,bytes:bytes.length,unpackedBytes:total,publicationAuthorized:false,release:"INCONCLUSIVE"};
 }
 export function createSbom(report){

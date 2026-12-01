@@ -23,3 +23,6 @@ A versioned Persistivo manifest explicitly declares order, IDs, SHA-256 of exact
 `pnpm persistivo exchange-export fixtures framework-flyway.json probato-pr` emits a redacted JSON envelope on stdout, exit 4 by design. Consumers: probato-pr, contractivo, noditrivo, orquestivo, vinculivo, vivativo. The envelope is a proposed producer contract; actual consumer compatibility requires separate acceptance. No API, IPC, publication or write to another repository. To review a saved envelope, `pnpm persistivo exchange-import ROOT FILE [SHA256]`; `exchange-compare ROOT BEFORE AFTER` only compares the same consumer, framework and manifest. Both remain inconclusive. Names, paths, SQL and native checksums are excluded from reports.
 
 The central editor now groups all operations by intent and exposes framework analysis, ledger and exchange review through host-mediated prompts. No execution controls. Real VS Code host and accessibility visual acceptance pending.
+
+
+The [native ingestion candidate](NATIVE_RELEASE_ENGINEERING.md) adds bounded path/version draft generation and a strict Liquibase JSON sqlFile subset; the original export profiles and execution restrictions remain unchanged.
