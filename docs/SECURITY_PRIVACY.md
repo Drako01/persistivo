@@ -48,3 +48,5 @@ Synthetic integrity accepts only fixed fixture spec, numeric IDs and allowlisted
 
 
 The local qualification candidate uses a trusted Linux root-owned Docker binary and socket, no inherited Docker context, pinned image, two explicit reviews, fixed fixture SQL and exact ownership rechecks. No product runtime authority is granted. See [POSTGRES_RUNTIME_QUALIFICATION](POSTGRES_RUNTIME_QUALIFICATION.md).
+
+The explicit runtime checkpoint writer uses exclusive temporary files, file sync, no-overwrite hard links, directory sync on Linux and exact-byte verification. Hash links detect inconsistency, not authorship. No raw container IDs, nonce, SQL, rows or credentials are stored. Use trusted local filesystems; missing terminal records cannot authorize cleanup or resume. No claim of adversarial directory replacement protection or automatic retention.
