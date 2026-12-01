@@ -8,7 +8,7 @@ Updated: 2026-12-01. Package 1/5: PostgreSQL Productive Runtime.
 - Last merged PR: [#27](https://github.com/Drako01/persistivo/pull/27).
 - Observed main: `b2168dd8ae2fbac48bef732192cee982ffb6509e`.
 - Active branch: `feat/postgresql-runtime-completion`.
-- Last observed code checkpoint before this increment: `b2168dd8ae2fbac48bef732192cee982ffb6509e`.
+- Last observed code checkpoint before this increment: `0b3eca363e98564c287d1c6eb7c35f67d9e8c8f6`.
 - Branch created from merged PR #27; zero divergence before this increment.
 - Open PR: none; #27 merged; do not open #28 until functional scope complete.
 - AutoMerge: authorized only after full package implementation and opening PR. Required checks must pass. Scheduled automation disabled by owner.
@@ -49,3 +49,7 @@ Additional increment: artifact allowlist for parent/child binding and redacted e
 PR #27 merged at `b2168dd8ae2fbac48bef732192cee982ffb6509e`. New branch `feat/postgresql-runtime-completion` remains unsubmitted until the entire package scope is implemented. This increment adds bounded synthetic integer/boolean/null INSERT and NULL-only backfill, deterministic state simulation, nullability/unique constraints and exact redacted row multiset verification, source-bound data hashes, runtime integration and tests. No tests executed in this session; no RF/RNF promotion. Pending transactional/down/forward recovery, independent workspace backup/restore, lock observations and live metadata-only connector with credential/TLS/DNS security. No Multi-Engine work.
 
 Next concrete action: implement source-bound transactional and explicit recovery execution. Owner requested full package before opening or enabling AutoMerge. Automation remains disabled.
+
+## Atomic workspace increment (2026-12-01)
+
+Source-bound plan v3 includes fixed BEGIN/COMMIT steps and journals both boundaries. A missing commit acknowledgement cannot pass. Bounded per-statement timings, aggregate owned-role lock observations and post-close empty-baseline rollback verification are included; cancelled or unreachable targets remain unverified. Real private-cluster smoke extended with disconnect rollback and schema/data checks. Tests added but not executed here (GitHub DNS, no Docker/psql). No new RF/RNF closed. Pending explicit down/forward rehearsal, independent backup/restore and external metadata-only credential/TLS/DNS integration. No PR until package complete.

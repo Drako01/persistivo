@@ -245,3 +245,7 @@ Introduces interactive owned-container rehearsal for the restricted workspace DD
 ## PostgreSQL completion branch — 2026-12-01
 
 PR #27 merged at `b2168dd8ae2fbac48bef732192cee982ffb6509e`. New branch `feat/postgresql-runtime-completion` remains unsubmitted until the entire package scope is implemented. This increment adds bounded synthetic integer/boolean/null INSERT and NULL-only backfill, deterministic state simulation, nullability/unique constraints and exact redacted row multiset verification, source-bound data hashes, runtime integration and tests. No tests executed in this session; no RF/RNF promotion. Pending transactional/down/forward recovery, independent workspace backup/restore, lock observations and live metadata-only connector with credential/TLS/DNS security. No Multi-Engine work.
+
+## Atomic workspace increment (2026-12-01)
+
+Source-bound plan v3 includes fixed BEGIN/COMMIT steps and journals both boundaries. A missing commit acknowledgement cannot pass. Bounded per-statement timings, aggregate owned-role lock observations and post-close empty-baseline rollback verification are included; cancelled or unreachable targets remain unverified. Real private-cluster smoke extended with disconnect rollback and schema/data checks. Tests added but not executed here (GitHub DNS, no Docker/psql). No new RF/RNF closed. Pending explicit down/forward rehearsal, independent backup/restore and external metadata-only credential/TLS/DNS integration. No PR until package complete.

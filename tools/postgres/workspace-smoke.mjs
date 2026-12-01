@@ -23,8 +23,8 @@ export async function runWorkspaceSmoke({bin,env,socket,root}){
  assert.equal(restricted(workspaceRoleProbe),workspaceRoleExpected);
  assert.equal(observeWorkspaceSnapshot(restricted(workspaceSnapshotQuery),emptyWorkspaceModel).matched,true);
  const r=await runWorkspaceStatements(p,{open:async allowed=>fixedPsqlSession(spawn(bin+"/psql",[...base,"-U","persistivo_workspace"],{env,shell:false,stdio:["pipe","pipe","pipe"]}),allowed),current:async()=>p.planSha256===(await buildWorkspacePlan(project,"persistivo.json")).planSha256,cancelled:()=>false,remaining:()=>20000,statementTimeoutMs:10000},j.append);
- assert.equal(r.result,"PASS",JSON.stringify(r));assert.equal(r.completed,8);assert.equal(r.sessionClosed,true);
- const review=await readWorkspaceJournal(project,j.runId,p.planSha256,p.steps);assert.equal(review.claimedResult,"PASS");assert.equal(review.entries,16);
+ assert.equal(r.result,"PASS",JSON.stringify(r));assert.equal(r.completed,10);assert.equal(r.sessionClosed,true);
+ const review=await readWorkspaceJournal(project,j.runId,p.planSha256,p.steps);assert.equal(review.claimedResult,"PASS");assert.equal(review.entries,20);
  assert.equal(observeWorkspaceSnapshot(restricted(workspaceSnapshotQuery),p.model).matched,true);
  assert.equal((await observeWorkspaceData(p.data,async sql=>restricted(sql))).matched,true);
  assert.equal(admin("SELECT string_agg(column_name||':'||is_nullable,',' ORDER BY column_name) FROM information_schema.columns WHERE table_schema='persistivo_workspace' AND table_name='orders';"),"id:NO,ref:YES");
@@ -32,5 +32,12 @@ export async function runWorkspaceSmoke({bin,env,socket,root}){
  for(const sql of ["CREATE ROLE persistivo_forbidden","CREATE TABLE public.persistivo_forbidden (id integer)","CREATE TEMP TABLE persistivo_forbidden (id integer)","SET ROLE postgres"]){
   assert.throws(()=>execFileSync(bin+"/psql",[...base,"-U","persistivo_workspace","-c",sql],{env,encoding:"utf8",timeout:20000,maxBuffer:16384,stdio:["ignore","pipe","pipe"]}));
  }
- console.log("PASS workspace migration subset: 8 real file-derived statements, 16 immutable checkpoints, exact final catalog, restricted login role, denied privileged operations; private cluster only.");
+ // A disconnect before COMMIT must undo every mutation. Use only the private cluster.
+ const tx=fixedPsqlSession(spawn(bin+"/psql",[...base,"-U","persistivo_workspace"],{env,shell:false,stdio:["pipe","pipe","pipe"]}),["BEGIN",'ALTER TABLE "persistivo_workspace"."orders" ADD COLUMN "transient" integer']);
+ assert.equal((await tx.execute("BEGIN",10000)).kind,"success");
+ assert.equal((await tx.execute('ALTER TABLE "persistivo_workspace"."orders" ADD COLUMN "transient" integer',10000)).kind,"success");
+ assert.equal(await tx.close(),true);
+ assert.equal(observeWorkspaceSnapshot(restricted(workspaceSnapshotQuery),p.model).matched,true);
+ assert.equal((await observeWorkspaceData(p.data,async sql=>restricted(sql))).matched,true);
+ console.log("PASS workspace migration subset: 8 real file-derived statements plus BEGIN/COMMIT, 20 immutable checkpoints, exact final catalog, restricted login role, denied privileged operations; private cluster only.");
 }

@@ -17,7 +17,7 @@ export async function buildWorkspacePlan(root:string,projectFile:string){
   const sql=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes),lexical=inspectPostgres(sql);
   if(lexical.status!=="partial"||!lexical.spans.length)throw Error("WORKSPACE_SOURCE_BLOCKED");
   for(const span of lexical.spans){
-   if(steps.length>=workspaceLimits.statements)throw Error("WORKSPACE_STATEMENT_LIMIT");
+   if(steps.length>=workspaceLimits.statements-2)throw Error("WORKSPACE_STATEMENT_LIMIT");
    const raw=sql.slice(span.start,span.end),op=parseWorkspaceStatement(raw),compiled=compileWorkspaceOperation(op);
    if(compiled.length>workspaceLimits.statementBytes)throw Error("WORKSPACE_STATEMENT_LIMIT");
    operations.push(op);steps.push({ordinal:steps.length+1,sourceOrdinal:m.ordinal,sourceSha256:m.sha256,statementSha256:hash(raw),compiledSha256:hash(compiled),sql:compiled});
@@ -27,8 +27,10 @@ export async function buildWorkspacePlan(root:string,projectFile:string){
  const current=await analyzeProject(selected,projectFile);
  if(current.project.configSha256!==project.configSha256||JSON.stringify(current.report.migrations.map(m=>({ordinal:m.ordinal,sha256:m.sha256,bytes:m.bytes})))!==JSON.stringify(sources))throw Error("WORKSPACE_PLAN_CHANGED");
  await verify();
- const manifest={schemaVersion:1,kind:"workspace-rehearsal-plan",policy:workspacePolicy,engine:"postgresql",version:project.config.version,schema:workspaceSchema,projectSha256:project.configSha256,sources,steps:steps.map(({sql,...s})=>s),modelSha256:hash(JSON.stringify(model)),dataSha256:hash(JSON.stringify(data))};
- return {manifest,planSha256:hash(JSON.stringify(manifest)),steps,model,data};
+ const boundary=(sql:"BEGIN"|"COMMIT")=>({ordinal:0,sourceOrdinal:0,sourceSha256:hash(workspacePolicy),statementSha256:hash("transaction:"+sql),compiledSha256:hash(sql),sql});
+ const transactional=[boundary("BEGIN"),...steps,boundary("COMMIT")].map((s,i)=>({...s,ordinal:i+1}));
+ const manifest={schemaVersion:1,transaction:"atomic" as const,kind:"workspace-rehearsal-plan",policy:workspacePolicy,engine:"postgresql",version:project.config.version,schema:workspaceSchema,projectSha256:project.configSha256,sources,steps:transactional.map(({sql,...s})=>s),modelSha256:hash(JSON.stringify(model)),dataSha256:hash(JSON.stringify(data))};
+ return {manifest,planSha256:hash(JSON.stringify(manifest)),steps:transactional,model,data};
 }
 export async function workspacePlanSummary(root:string,projectFile:string){
  const p=await buildWorkspacePlan(root,projectFile);

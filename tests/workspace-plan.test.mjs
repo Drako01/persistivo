@@ -14,8 +14,8 @@ async function fixture(fn){
  }finally{await rm(d,{recursive:true,force:true});}
 }
 test("workspace plan binds original bytes and compiled SQL separately without exposing identifiers in summary",async()=>fixture(async d=>{
- const a=await buildWorkspacePlan(d,"persistivo.json"),b=await buildWorkspacePlan(d,"persistivo.json");assert.deepEqual(a,b);assert.equal(a.steps.length,1);
- assert.notEqual(a.steps[0].statementSha256,a.steps[0].compiledSha256);
+ const a=await buildWorkspacePlan(d,"persistivo.json"),b=await buildWorkspacePlan(d,"persistivo.json");assert.deepEqual(a,b);assert.equal(a.steps.length,3);assert.equal(a.steps[0].sql,"BEGIN");assert.equal(a.steps.at(-1).sql,"COMMIT");
+ assert.notEqual(a.steps[1].statementSha256,a.steps[1].compiledSha256);
  const summary=await workspacePlanSummary(d,"persistivo.json");assert.equal(summary.executable,false);
  const cli=await dispatch(["workspace-plan",d,"persistivo.json"]);assert.equal(cli.code,4);assert.deepEqual(JSON.parse(cli.stdout),summary);assert.doesNotMatch(cli.stdout,/private_canary|CREATE TABLE/);
  await writeFile(join(d,"migrations","001_private_canary.sql"),"CREATE TABLE private_canary (id integer PRIMARY KEY); -- changed\n");

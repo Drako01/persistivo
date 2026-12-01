@@ -24,6 +24,7 @@ function setup(plan,flags={}){
   if(sql===workspaceRoleProbe)return flags.roleBlocked?"blocked":workspaceRoleExpected;
   if(sql===workspaceSnapshotQuery){observations++;return JSON.stringify(expectedWorkspaceSnapshot(observations===1||flags.drift?emptyWorkspaceModel:plan.model));}
   if(typeof sql==="string"&&sql.startsWith("SELECT COALESCE(json_agg(r)"))return flags.dataDrift?"[[1]]":"[]";
+  if(typeof sql==="string"&&sql.startsWith("SELECT count(*)::integer,count(*) FILTER"))return "0|0";
   return "";
  }};
  return {options,context,events,get calls(){return calls;},get statements(){return statements;}};
@@ -36,7 +37,7 @@ test("exact workspace review binds compiled statements, model and version",()=>f
 }));
 test("workspace execution verifies baseline, role, statements and final schema",()=>fixture(async plan=>{
  const m=setup(plan),r=await executeWorkspaceRuntime(m.options,m.context);
- assert.equal(r.result,"PASS");assert.equal(r.before.matched,true);assert.equal(r.after.matched,true);assert.equal(m.events.length,2);assert.equal(m.statements,1);
+ assert.equal(r.result,"PASS");assert.equal(r.before.matched,true);assert.equal(r.after.matched,true);assert.equal(m.events.length,6);assert.equal(m.statements,3);assert.equal(r.execution.commitAcknowledged,true);assert.equal(r.locks.length,3);
 }));
 for(const flags of [{stale:true},{roleBlocked:true}])test("workspace blocks before executing reviewed SQL "+JSON.stringify(flags),()=>fixture(async plan=>{
  const m=setup(plan,flags);await assert.rejects(executeWorkspaceRuntime(m.options,m.context));assert.equal(m.statements,0);

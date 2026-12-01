@@ -20,8 +20,8 @@ function mock(options={}){
 }
 test("every reviewed mutation has persisted intent and observation, private identifiers excluded",async()=>fixture(async(root,p)=>{
  const m=mock(),j=await createWorkspaceJournal(root,p.planSha256,p.steps),r=await runWorkspaceStatements(p,m,j.append);
- assert.equal(r.result,"PASS");assert.equal(r.completed,2);assert.equal(m.closed,1);
- const review=await readWorkspaceJournal(root,j.runId,p.planSha256,p.steps);assert.equal(review.claimedResult,"PASS");assert.equal(review.entries,4);
+ assert.equal(r.result,"PASS");assert.equal(r.completed,4);assert.equal(r.commitAcknowledged,true);assert.equal(m.closed,1);
+ const review=await readWorkspaceJournal(root,j.runId,p.planSha256,p.steps);assert.equal(review.claimedResult,"PASS");assert.equal(review.entries,8);
  for(const f of (await readdir(root)).filter(s=>s.startsWith("workspace-")))assert.doesNotMatch(await readFile(join(root,f),"utf8"),/private_canary|CREATE TABLE/);
 }));
 for(const [options,result] of [[{failAt:1},"FAIL"],[{unknownAt:1},"INCONCLUSIVE"],[{staleAt:1},"INCONCLUSIVE"],[{cancelAt:1},"INCONCLUSIVE"],[{closeFailure:true},"INCONCLUSIVE"]])test("workspace runner stops or blocks "+JSON.stringify(options),async()=>fixture(async(root,p)=>{
@@ -57,4 +57,10 @@ test("workspace recovery distinguishes failure, incomplete and complete journals
   const report=await reviewWorkspaceRun(root,"persistivo.json",j.runId);
   assert.equal(report.recovery,expected);assert.equal(report.resumeAuthorized,false);
  }
+}));
+
+test("commit intent without acknowledgement cannot produce PASS",async()=>fixture(async(root,p)=>{
+ const j=await createWorkspaceJournal(root,p.planSha256,p.steps),m=mock({unknownAt:p.steps.length}),r=await runWorkspaceStatements(p,m,j.append);
+ assert.equal(r.result,"INCONCLUSIVE");assert.equal(r.commitAcknowledged,false);assert.equal(r.completed,p.steps.length-1);
+ const review=await readWorkspaceJournal(root,j.runId,p.planSha256,p.steps);assert.equal(review.claimedResult,"INCONCLUSIVE");assert.equal(review.unknown,true);
 }));

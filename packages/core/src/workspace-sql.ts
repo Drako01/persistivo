@@ -1,7 +1,7 @@
 import {inspectPostgres} from "./lexical.js";
 export const workspaceSchema="persistivo_workspace";
 export const workspaceRole="persistivo_workspace";
-export const workspacePolicy="postgres-workspace-subset-v2";
+export const workspacePolicy="postgres-workspace-subset-v3-atomic";
 export const workspaceLimits=Object.freeze({statements:100,columns:32,tables:32,statementBytes:1024,files:100,rows:100});
 function fail():never{throw Error("WORKSPACE_SQL_UNSUPPORTED");}
 export type WorkspaceValue=number|boolean|null;
