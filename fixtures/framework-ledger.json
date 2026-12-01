@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "kind": "framework-ledger-export",
+  "framework": "flyway",
+  "entries": [
+    {
+      "id": "initial",
+      "checksumKind": "raw-sha256",
+      "checksum": "45c70ba047f34c081d113d877952c504074f84be27176c39d9c491103b61f132",
+      "state": "applied"
+    },
+    {
+      "id": "reference",
+      "checksumKind": "native",
+      "checksum": "123456789",
+      "state": "applied"
+    }
+  ]
+}

@@ -47,3 +47,5 @@ Import accepts only current-rule-version offline evidence v1 and reconciles sour
 Imported journal review exports a bounded allowlist of state/count/digest metadata without raw events, run ID or target identity. A claimed completion or cleanup is external-unverified, never PASS. Explicit archive is a redacted local review, not an authentic execution record.
 
 Synthetic integrity reports distinguish in-memory assertion result from global database verdict and NOT_RUN execution status. The fixture, input and contract digests bind reproducible simulations but cannot attest a runtime observation.
+
+A versioned redacted exchange envelope carries aggregate evidence and exact report/manifest digests, targeted at a named ecosystem product. It is a proposed Persistivo-side contract, not proof of consumer compatibility or release approval. See [FRAMEWORK_WORKBENCH](FRAMEWORK_WORKBENCH.md).

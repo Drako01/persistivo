@@ -1,0 +1,25 @@
+# Framework and evidence workbench
+
+## Supported inputs (offline only)
+
+| Framework | Explicit SQL export profile |
+| --- | --- |
+| Flyway | V1__description.sql versioned SQL only; repeatable migrations unsupported |
+| Prisma | 14-digit timestamp directory / migration.sql |
+| Go Migrate | numbered .up.sql, no implicit down |
+| Goose | numbered SQL explicitly exported as forward-only; native directives not interpreted |
+| Liquibase | reviewed SQL export; no XML/YAML changeLog interpreter |
+| TypeORM | reviewed SQL export; no JavaScript or TypeScript invocation |
+| Alembic | reviewed SQL export; no Python invocation |
+
+A versioned Persistivo manifest explicitly declares order, IDs, SHA-256 of exact bytes and dependencies. No native tool execution or network. Paths are relative, bounded, with symlink rejection. The manifest is not a native framework format or proof that order matches a real applied ledger. Dependency analysis distinguishes missing edges, cycles, forward references and descendants. SQL remains partial grammar diagnostics, never applied. Native checksums cannot be compared with raw SHA-256; explicit ledger state and exact file digest are claims, not live observations.
+
+## Try the fixtures
+
+`pnpm build` then `pnpm persistivo framework-analyze fixtures framework-flyway.json` or any of the seven framework fixture manifests. `pnpm persistivo framework-ledger fixtures framework-flyway.json framework-ledger.json` demonstrates a raw digest match and a native checksum that is not comparable.
+
+## Evidence exchange
+
+`pnpm persistivo exchange-export fixtures framework-flyway.json probato-pr` emits a redacted JSON envelope on stdout, exit 4 by design. Consumers: probato-pr, contractivo, noditrivo, orquestivo, vinculivo, vivativo. The envelope is a proposed producer contract; actual consumer compatibility requires separate acceptance. No API, IPC, publication or write to another repository. To review a saved envelope, `pnpm persistivo exchange-import ROOT FILE [SHA256]`; `exchange-compare ROOT BEFORE AFTER` only compares the same consumer, framework and manifest. Both remain inconclusive. Names, paths, SQL and native checksums are excluded from reports.
+
+The central editor now groups all operations by intent and exposes framework analysis, ledger and exchange review through host-mediated prompts. No execution controls. Real VS Code host and accessibility visual acceptance pending.

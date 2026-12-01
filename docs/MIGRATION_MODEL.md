@@ -36,3 +36,5 @@ Severidad: critical/high/medium/low/info + confidence qualitative + ruleVersion.
 Parser dialect-aware con límites; strings, quoted identifiers, dollar quotes, delimitadores y batch syntax específicos. No usar split(';'). La ejecución usa el mismo statement identity validado; si el parser no puede asegurar clasificación/segmentación, bloquear rehearsal, permitir análisis parcial. No interpolar SQL desde webview; parámetros para catálogo e invariantes; identifiers allowlisted/quoted por adapter. SQL de migración es input no confiable, incluso versionado en Git; el aislamiento sigue siendo obligatorio aunque supere análisis estático.
 
 The typed fixture planner is an independent restricted model, not a general PostgreSQL parser. It produces deterministic group hashes and simulated transitions, with runtime authority always blocked. See [TYPED_MIGRATION_SAFETY](TYPED_MIGRATION_SAFETY.md).
+
+Seven explicit SQL export profiles now use a Persistivo manifest with ordered IDs, local SQL paths, exact SHA-256 and declared dependencies. Native scripts, ORM execution and native checksum equivalence are not supported. See [FRAMEWORK_WORKBENCH](FRAMEWORK_WORKBENCH.md).
