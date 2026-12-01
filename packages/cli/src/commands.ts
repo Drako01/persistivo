@@ -56,7 +56,7 @@ export async function dispatch(args:readonly string[]):Promise<CliResult>{
     if(extra!==undefined&&!/^[a-f0-9]{64}$/.test(extra))return invalid();
   }else if(command==="runtime-evidence"||command==="release-review"||command==="statement-review"){
     if(extra!==undefined&&!["json","markdown","junit"].includes(extra))return invalid();
-  }else if(["workspace-recovery-plan","workspace-review","workspace-bound-review","liquibase-manifest","project-review","project-compare","native-compare","native-ledger","native-state","framework-ledger","exchange-export","exchange-compare","exchange-bundle","runtime-compare","statement-compare","compare","ledger","report","policy-review","baseline","plan","execution-manifest"].includes(command)?!extra:args.length!==3)return invalid();
+  }else if(["workspace-recovery-plan","workspace-independent-review","workspace-review","workspace-bound-review","liquibase-manifest","project-review","project-compare","native-compare","native-ledger","native-state","framework-ledger","exchange-export","exchange-compare","exchange-bundle","runtime-compare","statement-compare","compare","ledger","report","policy-review","baseline","plan","execution-manifest"].includes(command)?!extra:args.length!==3)return invalid();
   if((command==="runtime-history"||command==="qualification-history")&&file!=="all")return invalid();
   if(command==="report"&&!["json","markdown","junit"].includes(extra!))return invalid();
   try{
