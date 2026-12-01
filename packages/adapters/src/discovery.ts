@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { lstat, opendir, realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { rootGuard } from "./runtime-journal-store.js";
 import { inspectPostgres } from "../../core/src/lexical.js";
 import { summarizeGrammar } from "../../core/src/postgres-grammar.js";
 import { staticRisks } from "../../core/src/risk-rules.js";
@@ -15,33 +16,36 @@ export async function discover(root: string, directory: string, version: string)
   const engine = declaredPostgres(version);
   if (!/^[a-zA-Z0-9_-]+$/.test(directory)) throw new Error("INVALID_DIRECTORY");
   const selected = resolve(root);
-  if (await realpath(selected) !== selected) throw new Error("UNSAFE_ROOT");
+  const rootIdentity=await rootGuard(selected);
   const folder = join(selected, directory);
   const stat = await lstat(folder);
   if (!stat.isDirectory() || stat.isSymbolicLink() || (await realpath(folder)) !== folder) {
     throw new Error("UNSAFE_DIRECTORY");
   }
-  const names: string[] = [];
-  let entries = 0;
-  const dir = await opendir(folder);
-  for await (const entry of dir) {
-    if (++entries > limits.entries) throw new Error("ENTRY_LIMIT");
-    if (!/\.sql$/i.test(entry.name)) continue;
-    if (!entry.isFile() || entry.isSymbolicLink()) throw new Error("UNSAFE_FILE");
-    names.push(entry.name);
-    if (names.length > limits.files) throw new Error("FILE_LIMIT");
-  }
+  const folderIdentity=await rootGuard(folder);
+  const verify=async()=>{await rootIdentity.verify();await folderIdentity.verify();};
+  const list=async()=>{
+    await verify();const names:string[]=[];let entries=0;
+    for await(const entry of await opendir(folder)){
+      if(++entries>limits.entries)throw Error("ENTRY_LIMIT");
+      if(!/\.sql$/i.test(entry.name))continue;
+      if(!entry.isFile()||entry.isSymbolicLink())throw Error("UNSAFE_FILE");
+      names.push(entry.name);if(names.length>limits.files)throw Error("FILE_LIMIT");
+    }
+    await verify();return names.sort();
+  };
+  const names=await list();
   const order = orderMigrations(names);
   let totalBytes = 0;
   let totalStatements=0,totalFindings=0;
   const migrations = [];
   for (const item of order.files) {
-    if ((await realpath(folder)) !== folder) throw new Error("SOURCE_CHANGED");
+    await verify();
     const path = join(folder, item.name);
     if ((await realpath(path)) !== path) throw new Error("UNSAFE_FILE");
     const buffer = await readBounded(path, limits.bytes - totalBytes);
     totalBytes += buffer.length;
-    if ((await realpath(folder)) !== folder) throw new Error("SOURCE_CHANGED");
+    await verify();
     const sql = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(buffer);
     const sha256 = createHash("sha256").update(buffer).digest("hex");
     const inspection=inspectPostgres(sql);
@@ -60,6 +64,14 @@ export async function discover(root: string, directory: string, version: string)
       findings,
     });
   }
+  // Revalidate the complete source set and exact bytes before emitting a review.
+  if(JSON.stringify(await list())!==JSON.stringify(names))throw Error("SOURCE_SET_CHANGED");
+  for(const m of migrations){
+    await verify();const p=join(folder,m.name);
+    if(await realpath(p)!==p||createHash("sha256").update(await readBounded(p,m.bytes)).digest("hex")!==m.sha256)throw Error("SOURCE_CHANGED");
+  }
+  if(JSON.stringify(await list())!==JSON.stringify(names))throw Error("SOURCE_SET_CHANGED");
+  await verify();
   return {
     schemaVersion: 1,
     mode: "offline" as const,
