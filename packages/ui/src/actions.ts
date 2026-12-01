@@ -1,4 +1,4 @@
-export const operationActions = ["analyze","configured","catalog","compare","ledger","evidence","baseline","capture","plan","journal","integrity","recovery","runtimePreflight","executionManifest","runtimeJournal","runtimeEvidence","runtimeHistory","runtimeCompare","independentPlan","independentReview","typedMigration","typedReview"] as const;
+export const operationActions = ["analyze","configured","catalog","compare","ledger","evidence","baseline","capture","plan","journal","integrity","recovery","runtimePreflight","executionManifest","runtimeJournal","runtimeEvidence","runtimeHistory","runtimeCompare","independentPlan","independentReview","typedMigration","typedReview","frameworkAnalyze","frameworkLedger","exchangeReview"] as const;
 export const previewActions = ["previewJson","previewMarkdown","previewJUnit"] as const;
 export type OperationAction = typeof operationActions[number];
 export type PreviewAction = typeof previewActions[number];
