@@ -24,3 +24,7 @@ Todo soporte es objetivo, no implementación. El adapter publica una matriz de c
 ## Compatibilidad y fixtures
 
 Versiones concretas se seleccionan al implementar usando documentación oficial y versiones mantenidas; fijar imágenes por digest, registrar disponibilidad/licencia y testear cada combinación declarada. Cada adapter tiene casos good/regressed, DDL destructivo, error parcial, cancelación, constraints, diferencias de catálogo y restore. Capability parcial no se presenta como PASS global. La UI muestra matriz y límites; reportes llevan versión exacta. No publicar una lista de versiones soportadas hasta ejecutar la matriz.
+
+## PostgreSQL metadata capture candidate
+
+See [POSTGRES_CATALOG_CAPTURE](POSTGRES_CATALOG_CAPTURE.md). A manually reviewed SQL extractor and strict offline import are available. Import version range 14–18 is a format guard only; no server version or source permission is qualified. The product never invokes psql or connects to a database in this increment.

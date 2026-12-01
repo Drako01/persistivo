@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "kind": "postgresql-catalog-capture",
+  "serverVersionNum": 160004,
+  "transactionReadOnly": true,
+  "scope": "public",
+  "truncated": false,
+  "omitted": {
+    "otherRelations": 1,
+    "unsupportedConstraints": 0,
+    "unsupportedIndexes": 1
+  },
+  "tables": [
+    {
+      "namespace": "public",
+      "name": "orders",
+      "columns": [
+        {
+          "name": "id",
+          "ordinal": 1,
+          "type": "bigint",
+          "nullable": false,
+          "defaultPresent": false,
+          "identity": "always",
+          "generated": false
+        },
+        {
+          "name": "customer_id",
+          "ordinal": 2,
+          "type": "bigint",
+          "nullable": false,
+          "defaultPresent": false,
+          "identity": "none",
+          "generated": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "orders_pk",
+          "kind": "primary",
+          "columns": [
+            "id"
+          ],
+          "validated": true
+        },
+        {
+          "name": "orders_fk",
+          "kind": "foreign",
+          "columns": [
+            "customer_id"
+          ],
+          "validated": true,
+          "references": {
+            "namespace": "public",
+            "table": "customers",
+            "columns": [
+              "id"
+            ],
+            "onDelete": "restrict",
+            "onUpdate": "no-action",
+            "match": "simple"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_pk",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "valid": true,
+          "method": "btree",
+          "order": [
+            "asc"
+          ]
+        }
+      ]
+    },
+    {
+      "namespace": "public",
+      "name": "customers",
+      "columns": [
+        {
+          "name": "id",
+          "ordinal": 1,
+          "type": "bigint",
+          "nullable": false,
+          "defaultPresent": false,
+          "identity": "always",
+          "generated": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "customers_pk",
+          "kind": "primary",
+          "columns": [
+            "id"
+          ],
+          "validated": true
+        }
+      ],
+      "indexes": []
+    }
+  ]
+}

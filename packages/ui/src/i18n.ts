@@ -98,7 +98,16 @@ const catalogs = {
     "conflicting": "Conflicting same-hash evidence",
     "existingFindings": "Matching static findings",
     "newFindings": "Findings in new sources",
-    "unknownFindings": "Noncomparable findings"
+    "unknownFindings": "Noncomparable findings",
+    "capture": "Inspect PostgreSQL catalog capture",
+    "captureFile": "Catalog capture JSON filename",
+    "catalogObjects": "Catalog objects",
+    "otherRelations": "Other relations omitted",
+    "unsupportedConstraints": "Unsupported constraints omitted",
+    "unsupportedIndexes": "Unsupported indexes omitted",
+    "cycleGroups": "Actual cycle groups",
+    "cycleDependents": "Dependents blocked by cycles",
+    "unresolvedDependents": "Objects affected by unresolved references"
   },
   "es-AR": {
     "title": "Centro de control",
@@ -199,7 +208,16 @@ const catalogs = {
     "conflicting": "Evidencia conflictiva con igual hash",
     "existingFindings": "Hallazgos estáticos coincidentes",
     "newFindings": "Hallazgos en fuentes nuevas",
-    "unknownFindings": "Hallazgos no comparables"
+    "unknownFindings": "Hallazgos no comparables",
+    "capture": "Inspeccionar captura de catálogo PostgreSQL",
+    "captureFile": "Nombre del JSON de captura del catálogo",
+    "catalogObjects": "Objetos de catálogo",
+    "otherRelations": "Otras relaciones omitidas",
+    "unsupportedConstraints": "Restricciones no soportadas omitidas",
+    "unsupportedIndexes": "Índices no soportados omitidos",
+    "cycleGroups": "Grupos cíclicos",
+    "cycleDependents": "Dependientes bloqueados por ciclos",
+    "unresolvedDependents": "Objetos afectados por referencias no resueltas"
   },
   "pt-BR": {
     "title": "Central de controle",
@@ -300,7 +318,16 @@ const catalogs = {
     "conflicting": "Evidência conflitante com mesmo hash",
     "existingFindings": "Achados estáticos correspondentes",
     "newFindings": "Achados em novas fontes",
-    "unknownFindings": "Achados não comparáveis"
+    "unknownFindings": "Achados não comparáveis",
+    "capture": "Inspecionar captura de catálogo PostgreSQL",
+    "captureFile": "Nome do JSON da captura do catálogo",
+    "catalogObjects": "Objetos do catálogo",
+    "otherRelations": "Outras relações omitidas",
+    "unsupportedConstraints": "Restrições não suportadas omitidas",
+    "unsupportedIndexes": "Índices não suportados omitidos",
+    "cycleGroups": "Grupos cíclicos",
+    "cycleDependents": "Dependentes bloqueados por ciclos",
+    "unresolvedDependents": "Objetos afetados por referências não resolvidas"
   }
 } as const;
 
