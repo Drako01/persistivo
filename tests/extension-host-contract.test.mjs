@@ -17,7 +17,7 @@ function harness(trusted=true){
  },window:{
   createTreeView:()=>({visible:false,onDidChangeVisibility:f=>{visibility=f;return {dispose(){}};},dispose(){}}),
   createWebviewPanel:()=>{created++;return panel;},
-  showInputBox:async options=>answers.length?await answers.shift():options.value,
+  showInputBox:options=>({then:(resolve,reject)=>Promise.resolve(answers.length?answers.shift():options.value).then(resolve,reject)}),
   showTextDocument:async doc=>{shown.push(doc);},
  },commands:{registerCommand:(id,f)=>{command=f;return {dispose(){}};}}};
  activate(vscode,{subscriptions:[]});

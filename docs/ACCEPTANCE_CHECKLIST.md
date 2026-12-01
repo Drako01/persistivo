@@ -117,3 +117,8 @@ Local CLI and core tests added; no verified test results yet. Commands: `pnpm in
 
 - PR #8 head `e753e97c5cb3cc45b3a423755db2ce9b5287a7d5`, merged main `66e45401de69fd1337e4492a143de274e13a0ef4`, [Quality 46728027663](https://github.com/Drako01/persistivo/actions/runs/46728027663): frozen install, typecheck, tests PASS on Linux, Windows, macOS (Node 22.16.0/pnpm 10.11.0).
 - RF-01/05/06/12/13/33/37/38/43 partial: central configured project analysis, declared catalog/comparison/ledger, redacted evidence preview, localized controls, strict action bridge and session ticket invalidation, config digest revalidation, aggregate statement/finding limits and host-contract tests. See [CENTRAL_OFFLINE_WORKFLOWS](CENTRAL_OFFLINE_WORKFLOWS.md). No live DB, automatic file writes, E2E or M1 closure; candidate NOT RUN.
+
+### PR #9 CI incident — VS Code Thenable contract
+
+- 2026-12-01 UTC, PR head `c163cbb3c3b1311d0106d428ef22ccdb4ef5bf17`, tested merge `42d26c4cb840ad2b5ba376e8a701b0726497250e`, [Quality 46729385973](https://github.com/Drako01/persistivo/actions/runs/46729385973): frozen install PASS on all three platforms; typecheck FAIL on all three; tests skipped. Linux/Windows logs confirm TS2739 at host.ts:56:64: VS Code showInputBox returns Thenable rather than native Promise.
+- Correction: accept PromiseLike at prompt boundary, preserve strict typing and awaited cancellation checks, add thenable regression and use thenable in mock host. New candidate NOT RUN until matrix completes; no gate bypass or RF closure.

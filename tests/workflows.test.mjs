@@ -35,3 +35,9 @@ test("ledger workflow never writes",async()=>{
 test("untrusted paths are rejected by workflow adapter",async()=>{
  await assert.rejects(runWorkflow(root,{action:"catalog",file:"../outside.json"}),/INVALID_JSON_NAME/);
 });
+
+test("request collection accepts VS Code-style thenables without Promise methods",async()=>{
+ const ask=(key,value)=>({then:resolve=>resolve(value)});
+ assert.deepEqual(await collectRequest("configured",ask,()=>true),{action:"configured",config:"persistivo.json"});
+ assert.equal(await collectRequest("configured",()=>({then:resolve=>resolve(undefined)}),()=>true),undefined);
+});

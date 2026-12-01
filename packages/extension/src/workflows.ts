@@ -9,7 +9,8 @@ export type Request =
   | {action:"compare";before:string;after:string}
   | {action:"ledger";config:string;file:string};
 export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFile"|"afterFile"|"ledgerFile";
-export type Ask=(key:PromptKey,initial:string)=>Promise<string|undefined>;
+// VS Code returns Thenable, not necessarily a native Promise.
+export type Ask=(key:PromptKey,initial:string)=>PromiseLike<string|undefined>;
 export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>boolean):Promise<Request|undefined>{
   const read=async(key:PromptKey,initial:string)=>{
     if(!valid())return;
