@@ -66,7 +66,7 @@ export function inspectRuntimeJournal(records:readonly {entry:unknown;sha256:str
   }
   const last=prior!.checkpoint,terminal=last.phase==="terminal";
   const residual=creationAttempted&&(!terminal||last.cleanup!=="CLEANED");
-  return {kind:"runtime-journal-review" as const,runId:prior!.runId,schemaVersion:prior!.schemaVersion,configSha256:last.configSha256,planSha256:last.planSha256,executionSha256:last.executionSha256,chainSha256:previous!,entries:checkpoints.length,lastPhase:last.phase,startedAt:checkpoints[0]!.at,lastAt:last.at,phases:checkpoints.map(c=>c.phase),
+  return {kind:"runtime-journal-review" as const,runId:prior!.runId,schemaVersion:prior!.schemaVersion,configSha256:last.configSha256,planSha256:last.planSha256,executionSha256:last.executionSha256,targetSha256:last.targetSha256,chainSha256:previous!,entries:checkpoints.length,lastPhase:last.phase,startedAt:checkpoints[0]!.at,lastAt:last.at,phases:checkpoints.map(c=>c.phase),
     interrupted:!terminal,creationAttempted,cleanupStarted,residual,claimedResult:last.result??"INCONCLUSIVE",claimedCleanup:last.cleanup??"UNKNOWN",
     recovery:residual?"MANUAL_OWNERSHIP_REVIEW":terminal?"REVIEW_TERMINAL_RECORD":"REVIEW_INTERRUPTED_RUN",
     provenance:"local-unverified" as const,verdict:"BLOCKED" as const,executable:false as const,cleanupAuthorized:false as const,resumeAuthorized:false as const};

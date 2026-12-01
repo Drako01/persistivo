@@ -5,6 +5,7 @@ import { captureSummary } from "../../adapters/src/catalog-capture-analysis.js";
 import { planSummary } from "../../adapters/src/rehearsal-analysis.js";
 import { journalSummary } from "../../adapters/src/journal-analysis.js";
 import { executionManifestSummary } from "../../adapters/src/execution-manifest.js";
+import { readTypedExecutionJournal } from "../../adapters/src/typed-execution-store.js";
 import { typedMigrationSummary } from "../../adapters/src/typed-migration-analysis.js";
 import { independentPlan } from "../../adapters/src/independent-plan.js";
 import { readIndependentJournal } from "../../adapters/src/independent-journal-store.js";
@@ -36,7 +37,8 @@ export type Request =
   | {action:"runtimeCompare";before:string;after:string}
   | {action:"independentPlan";file:string}
   | {action:"independentReview";runId:string}
-  | {action:"typedMigration";file:string};
+  | {action:"typedMigration";file:string}
+  | {action:"typedReview";runId:string};
 export type PromptKey="directory"|"version"|"configFile"|"catalogFile"|"beforeFile"|"afterFile"|"ledgerFile"|"evidenceFile"|"baselineFile"|"currentFile"|"captureFile"|"planFile"|"journalFile"|"integrityFile"|"recoveryFile"|"runtimeRunId"|"runtimeBeforeId"|"runtimeAfterId"|"typedMigrationFile";
 // VS Code returns Thenable, not necessarily a native Promise.
 export type Ask=(key:PromptKey,initial:string)=>PromiseLike<string|undefined>;
@@ -50,6 +52,10 @@ export async function collectRequest(action:OperationAction,ask:Ask,valid:()=>bo
     const directory=await read("directory","migrations");if(!directory)return;
     const version=await read("version","16");if(!version)return;
     return {action,directory,version};
+  }
+  if(action==="typedReview"){
+    const runId=await read("runtimeRunId","");if(!runId)return;
+    return {action,runId};
   }
   if(action==="typedMigration"){
     const file=await read("typedMigrationFile","typed-migration.json");if(!file)return;
@@ -135,6 +141,7 @@ export async function runWorkflow(root:string,request:Request):Promise<State>{
     }
     case "executionManifest":return {kind:"metadata",metadata:{kind:"executionManifest",data:await executionManifestSummary(root,request.config,request.draft)}};
     case "runtimeEvidence":return {kind:"metadata",metadata:{kind:"runtimeEvidence",data:await readRuntimeEvidence(root,request.runId)}};
+    case "typedReview":return {kind:"metadata",metadata:{kind:"typedReview",data:await readTypedExecutionJournal(root,request.runId)}};
     case "typedMigration":return {kind:"metadata",metadata:{kind:"typedMigration",data:await typedMigrationSummary(root,request.file)}};
     case "independentPlan":return {kind:"metadata",metadata:{kind:"independentPlan",data:await independentPlan(root,request.file)}};
     case "independentReview":return {kind:"metadata",metadata:{kind:"independentReview",data:await readIndependentJournal(root,request.runId)}};

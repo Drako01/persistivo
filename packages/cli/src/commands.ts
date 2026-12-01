@@ -5,6 +5,7 @@ import { createOfflinePlan } from "../../adapters/src/rehearsal-analysis.js";
 import { journalSummary } from "../../adapters/src/journal-analysis.js";
 import { archiveJournal } from "../../adapters/src/journal-archive.js";
 import { executionManifest } from "../../adapters/src/execution-manifest.js";
+import { readTypedExecutionJournal } from "../../adapters/src/typed-execution-store.js";
 import { typedMigrationAnalysis } from "../../adapters/src/typed-migration-analysis.js";
 import { independentPlan } from "../../adapters/src/independent-plan.js";
 import { readIndependentJournal } from "../../adapters/src/independent-journal-store.js";
@@ -19,11 +20,11 @@ import { evidenceJUnit, evidenceMarkdown } from "../../core/src/evidence-formats
 export type CliResult={code:number;stdout:string;stderr:string};
 const json=(value:unknown)=>JSON.stringify(value,null,2)+"\n";
 const success=(stdout:string,code=3):CliResult=>({code,stdout,stderr:""});
-const invalid=():CliResult=>({code:2,stdout:"",stderr:"Usage: persistivo validate ROOT CONFIG | analyze ROOT CONFIG | report ROOT CONFIG json|markdown|junit | gate ROOT CONFIG | catalog ROOT FILE | compare ROOT BEFORE AFTER | ledger ROOT CONFIG FILE | evidence ROOT FILE [SHA256] | baseline ROOT BEFORE AFTER | capture ROOT FILE [SHA256] | plan ROOT CONFIG DRAFT | journal ROOT FILE [SHA256] | journal-archive ROOT FILE | integrity ROOT FILE [SHA256] | recovery ROOT FILE [SHA256] | runtime-preflight ROOT DRAFT | execution-manifest ROOT CONFIG DRAFT | runtime-journal ROOT RUNID | runtime-evidence ROOT RUNID [json|markdown|junit] | runtime-compare ROOT BEFORE AFTER | runtime-history ROOT all | independent-plan ROOT DRAFT | independent-review ROOT RUNID | typed-migration ROOT FILE\n"});
+const invalid=():CliResult=>({code:2,stdout:"",stderr:"Usage: persistivo validate ROOT CONFIG | analyze ROOT CONFIG | report ROOT CONFIG json|markdown|junit | gate ROOT CONFIG | catalog ROOT FILE | compare ROOT BEFORE AFTER | ledger ROOT CONFIG FILE | evidence ROOT FILE [SHA256] | baseline ROOT BEFORE AFTER | capture ROOT FILE [SHA256] | plan ROOT CONFIG DRAFT | journal ROOT FILE [SHA256] | journal-archive ROOT FILE | integrity ROOT FILE [SHA256] | recovery ROOT FILE [SHA256] | runtime-preflight ROOT DRAFT | execution-manifest ROOT CONFIG DRAFT | runtime-journal ROOT RUNID | runtime-evidence ROOT RUNID [json|markdown|junit] | runtime-compare ROOT BEFORE AFTER | runtime-history ROOT all | independent-plan ROOT DRAFT | independent-review ROOT RUNID | typed-migration ROOT FILE | typed-review ROOT RUNID\n"});
 export async function dispatch(args:readonly string[]):Promise<CliResult>{
   const [command,root,file,extra]=args;
   if(!command||!root||!file||args.length>4)return invalid();
-  if(!["validate","analyze","report","gate","catalog","compare","ledger","evidence","baseline","capture","plan","journal","journal-archive","integrity","recovery","runtime-preflight","execution-manifest","runtime-journal","runtime-evidence","runtime-compare","runtime-history","independent-plan","independent-review","typed-migration"].includes(command))return invalid();
+  if(!["validate","analyze","report","gate","catalog","compare","ledger","evidence","baseline","capture","plan","journal","journal-archive","integrity","recovery","runtime-preflight","execution-manifest","runtime-journal","runtime-evidence","runtime-compare","runtime-history","independent-plan","independent-review","typed-migration","typed-review"].includes(command))return invalid();
   if(command==="evidence"||command==="capture"||command==="journal"||command==="integrity"||command==="recovery"){
     if(args.length!==3&&args.length!==4)return invalid();
     if(extra!==undefined&&!/^[a-f0-9]{64}$/.test(extra))return invalid();
@@ -44,6 +45,7 @@ export async function dispatch(args:readonly string[]):Promise<CliResult>{
       const e=await readRuntimeEvidence(root,file);return success(extra==="markdown"?runtimeMarkdown(e):extra==="junit"?runtimeJUnit(e):json(e),4);
     }
     if(command==="runtime-compare")return success(json(await compareRuntimeRuns(root,file,extra!)),4);
+    if(command==="typed-review")return success(json(await readTypedExecutionJournal(root,file)),4);
     if(command==="typed-migration")return success(json(await typedMigrationAnalysis(root,file)),4);
     if(command==="independent-plan")return success(json(await independentPlan(root,file)),4);
     if(command==="independent-review")return success(json(await readIndependentJournal(root,file)),4);

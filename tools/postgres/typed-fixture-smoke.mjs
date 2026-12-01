@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import {qualifyTypedFixture} from "../../dist/packages/adapters/src/typed-migration-qualification.js";
+import {createTypedExecutionJournal,readTypedExecutionJournal} from "../../dist/packages/adapters/src/typed-execution-store.js";
+import {qualifyTypedFixture,typedProgramSha256} from "../../dist/packages/adapters/src/typed-migration-qualification.js";
 import {execFile,execFileSync} from "node:child_process";
 // The caller owns the cluster and provides its private Unix socket, never a DSN.
-export async function runTypedSmoke({bin,env,socket}){
+export async function runTypedSmoke({bin,env,socket,root}){
  const args=["-h",socket,"-p","55432","-U","postgres","-d","postgres","-w","-X","-q","-A","-t","-v","ON_ERROR_STOP=1","-v","VERBOSITY=verbose"];
  const psql=bin+"/psql";
  const query=async sql=>execFileSync(psql,[...args,"-c",sql],{env,encoding:"utf8",timeout:20000,maxBuffer:65536,stdio:["ignore","pipe","pipe"]}).trim();
@@ -13,7 +14,9 @@ export async function runTypedSmoke({bin,env,socket}){
    const m=/ERROR:\s+([0-9A-Z]{5}):/.exec(String(e.stderr));return m?{kind:"sql-error",sqlState:m[1]}:{kind:"unknown"};
   }
  };
- const r=await qualifyTypedFixture({query,execute});assert.equal(r.result,"PASS",JSON.stringify(r));
+ const j=await createTypedExecutionJournal(root,{programSha256:typedProgramSha256(),parentRunId:null,configSha256:null,targetSha256:null,executionSha256:null});
+ const r=await qualifyTypedFixture({query,execute},j.append);assert.equal(r.result,"PASS",JSON.stringify(r));
+ const review=await readTypedExecutionJournal(root,j.runId);assert.equal(review.completed,6);assert.equal(review.claimedResult,"PASS");assert.equal(review.parent,"NOT_APPLICABLE");assert.equal(r.journalPersisted,true);
  assert.equal(r.checks.length,6);assert.ok(r.checks.every(c=>c.result==="PASS"));
  assert.equal(r.checks[0].outcome,"EXPECTED_FAILURE");assert.equal(r.checks[0].beforeSha256,r.checks[0].afterSha256);
  assert.equal(r.checks[2].beforeSha256,r.checks[2].afterSha256);assert.equal(r.checks[4].beforeSha256,r.checks[4].afterSha256);

@@ -4,10 +4,12 @@ import {loadRuntimeConfig} from "../../dist/packages/adapters/src/runtime-prefli
 import {withLocalDocker} from "../../dist/packages/adapters/src/docker-local.js";
 import {createRuntimeJournal} from "../../dist/packages/adapters/src/runtime-journal-store.js";
 import {persistRuntimeEvidence} from "../../dist/packages/adapters/src/runtime-evidence-store.js";
+import {createTypedExecutionJournal,readTypedExecutionJournal} from "../../dist/packages/adapters/src/typed-execution-store.js";
 import {qualifyRuntime} from "../../dist/packages/adapters/src/runtime-qualification.js";
 const [root,file,...rest]=process.argv.slice(2);
-if(!root||!file||rest.length||!process.stdin.isTTY||!process.stdout.isTTY){
- console.error("Usage (interactive Linux only): node tools/postgres/qualify-runtime.mjs ROOT DRAFT");process.exitCode=2;
+const typed=rest.length===1&&rest[0]==="--typed-fixture";
+if(!root||!file||(rest.length&&!typed)||!process.stdin.isTTY||!process.stdout.isTTY){
+ console.error("Usage (interactive Linux only): node tools/postgres/qualify-runtime.mjs ROOT DRAFT [--typed-fixture]");process.exitCode=2;
 }else{
  const rl=createInterface({input:process.stdin,output:process.stdout});
  const stop=new AbortController();
@@ -25,11 +27,14 @@ if(!root||!file||rest.length||!process.stdin.isTTY||!process.stdout.isTTY){
   },{
    current:async()=>{try{return (await loadRuntimeConfig(root,file)).configSha256===configSha256;}catch{return false;}},
    cancelled:()=>stop.signal.aborted
-  },undefined,journal.append));
+  },undefined,journal.append,typed?{parentRunId:journal.runId,open:async binding=>{
+    const child=await createTypedExecutionJournal(root,binding);console.log(JSON.stringify({typedRunId:child.runId}));return child;
+  }}:undefined));
   if(report.journalPersisted){
    const evidence=await persistRuntimeEvidence(root,journal.runId,report);
    console.log(JSON.stringify({evidenceSha256:evidence.evidenceSha256,chainSha256:evidence.chainSha256}));
   }
+  if(report.typedRunId&&report.typedResult?.journalPersisted)console.log(JSON.stringify(await readTypedExecutionJournal(root,report.typedRunId),null,2));
   console.log(JSON.stringify(report,null,2));process.exitCode=report.cancelled?130:report.result==="PASS"&&report.journalPersisted?0:4;
  }catch{console.error("LOCAL_QUALIFICATION_BLOCKED");process.exitCode=4;}finally{process.off("SIGINT",cancel);rl.close();}
 }

@@ -54,3 +54,5 @@ The explicit runtime checkpoint writer uses exclusive temporary files, file sync
 The v2 backup archive remains in bounded container tmpfs, never transferred to host or accepted as input. Terminal evidence is fixed-schema and reconciled with local journal claims, not authenticated. No automatic deletion or retention.
 
 Typed migration planning accepts only exact JSON shape and 15 fixed enum operations. No arbitrary identifiers, values or SQL. Offline plan is not a capability; real smoke executes only its hardcoded program against an explicitly fresh private CI cluster. No production/source connection.
+
+The optional typed runtime qualification is fixed code only, included in both operator approval digests. Before each SQL command recheck the existing owned container and configuration; before each group persist intent. SQL errors expose only a validated SQLSTATE, not raw stderr. Journal review cannot authorize execution or cleanup. Synthetic metadata-only privilege smoke tests are not an external source connector attestation.

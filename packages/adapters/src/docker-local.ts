@@ -3,6 +3,7 @@ import {lstat,mkdtemp,realpath,rmdir} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 
+export class DockerSqlError extends Error {constructor(readonly sqlState:string){super("DOCKER_SQL_ERROR");}}
 export type DockerCommand=(args:readonly string[],timeoutMs:number,input?:string)=>Promise<string>;
 const socket="/run/docker.sock",binary="/usr/bin/docker";
 export async function withLocalDocker<T>(fn:(run:DockerCommand)=>Promise<T>):Promise<T>{
@@ -19,7 +20,11 @@ export async function withLocalDocker<T>(fn:(run:DockerCommand)=>Promise<T>):Pro
     return new Promise((resolve,reject)=>{
       const child=execFile(binary,["--config",dir,"--host","unix://"+socket,...args],{
         cwd:dir,env:{PATH:"/usr/bin:/bin",HOME:dir,LANG:"C",LC_ALL:"C"},shell:false,timeout:timeoutMs,killSignal:"SIGKILL",maxBuffer:1024*1024,encoding:"utf8"
-      },(err,stdout)=>err?reject(new Error("DOCKER_COMMAND_FAILED")):resolve(stdout));
+      },(err,stdout,stderr)=>{
+        if(!err){resolve(stdout);return;}
+        const sqlState=args[0]==="container"&&args[1]==="exec"&&args[3]==="psql"&&args.includes("VERBOSITY=verbose")&&!err.killed&&!err.signal&&[1,3].includes(Number(err.code))?/^ERROR:\s+([0-9A-Z]{5}):/m.exec(stderr)?.[1]:undefined;
+        reject(sqlState?new DockerSqlError(sqlState):new Error("DOCKER_COMMAND_FAILED"));
+      });
       child.stdin?.on("error",()=>{});child.stdin?.end(input);
     });
   };

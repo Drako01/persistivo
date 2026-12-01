@@ -47,3 +47,5 @@ Build with `pnpm install --frozen-lockfile && pnpm build`; open the repository a
 ## Central offline operations
 
 See [CENTRAL_OFFLINE_WORKFLOWS](CENTRAL_OFFLINE_WORKFLOWS.md). Actions remain in the central editor, with host-mediated prompts, bounded localized results, and explicit untitled evidence preview. No sidebar dashboard or automatic save. Real host UX remains NOT RUN.
+
+An explicit local real Extension Host smoke harness is available after build: `node tools/vscode/run-host-smoke.mjs ABSOLUTE_CODE_EXECUTABLE`. It uses a separate temporary VS Code profile and tests activation, command, central editor tab, singleton and close/reopen through public APIs. NOT RUN here; Activity Bar click, trust dialogs, keyboard, theme, visual benchmark and packaging remain separately pending. No VS Code download or publication.
