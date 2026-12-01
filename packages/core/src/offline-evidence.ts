@@ -3,7 +3,9 @@ import type { GrammarReport } from "./postgres-grammar.js";
 import { declaredPostgres, limits } from "./migrations.js";
 
 export type EvidenceInput = { engine:{version:string}; migrations: readonly {ordinal:number;sha256:string;bytes:number;grammar:GrammarReport;findings:readonly Finding[]}[]; duplicates:readonly number[];gaps:readonly {after:number;before:number}[] };
+export const OFFLINE_LIMITATIONS = ["PARTIAL_GRAMMAR","DECLARED_VERSION","NO_LIVE_CATALOG","NO_RUNTIME_OBSERVATIONS","SOURCE_NAMES_OMITTED"] as const;
 const knownRules=new Set(Object.values(rules).flatMap(group=>group.map(r=>JSON.stringify([r.id,r.severity,r.rationale]))));
+export const knownOfflineFinding = (id: string, severity: string, rationale: string) => knownRules.has(JSON.stringify([id,severity,rationale]));
 const severities:Severity[]=["critical","high","medium","low","info"];
 const integer=(n:number,min=0,max=Number.MAX_SAFE_INTEGER)=>{if(!Number.isSafeInteger(n)||n<min||n>max)throw new Error("INVALID_EVIDENCE_NUMBER");return n;};
 const hash=(value:string)=>{if(!/^[a-f0-9]{64}$/.test(value))throw new Error("INVALID_HASH");return value;};
@@ -23,6 +25,7 @@ export function buildOfflineEvidence(input: EvidenceInput) {
     if(status!=="partial")unknownFiles++;
     const statementCount=integer(file.grammar.statements.length,0,10000);
     statements+=statementCount;
+    if(statements>10000)throw new Error("STATEMENT_LIMIT");
     const knownSpans=new Set(file.grammar.statements.map(s=>JSON.stringify([s.span.start,s.span.end,s.line,s.column])));
     const staticFindings=file.findings.map(f=>{
       if(f.sourceHash!==sha256||f.ruleVersion!==RULE_VERSION||f.evidence!=="STATIC_RISK"||!severities.includes(f.severity)||!knownRules.has(JSON.stringify([f.id,f.severity,f.rationale])))throw new Error("INVALID_FINDING");
@@ -39,7 +42,7 @@ export function buildOfflineEvidence(input: EvidenceInput) {
     schemaVersion:1 as const, kind:"persistivo-offline-evidence" as const, engine:{family:"postgresql" as const,version,provenance:"declared" as const},ruleVersion:RULE_VERSION,
     targetKind:"none" as const,executionStatus:"NOT_RUN" as const,verdict:"INCONCLUSIVE" as const,executable:false as const,
     summary:{files:sources.length,totalBytes,unknownFiles,statements,findings,severity,duplicateOrdinals:integer(input.duplicates.length,0,limits.files),orderingGaps:integer(input.gaps.length,0,limits.files)},
-    sources,limitations:["PARTIAL_GRAMMAR","DECLARED_VERSION","NO_LIVE_CATALOG","NO_RUNTIME_OBSERVATIONS","SOURCE_NAMES_OMITTED"] as const
+    sources,limitations:OFFLINE_LIMITATIONS
   };
 }
 export type OfflineEvidence=ReturnType<typeof buildOfflineEvidence>;

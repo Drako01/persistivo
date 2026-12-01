@@ -1,9 +1,12 @@
 import type { catalogSummary, ledgerSummary, schemaSummary } from "../../adapters/src/metadata-analysis.js";
+import type { evidenceSummary,baselineSummary } from "../../adapters/src/evidence-analysis.js";
 import type { MessageKey } from "./i18n.js";
 export type Metadata =
   | {kind:"catalog";data:Awaited<ReturnType<typeof catalogSummary>>}
   | {kind:"compare";data:Awaited<ReturnType<typeof schemaSummary>>}
-  | {kind:"ledger";data:Awaited<ReturnType<typeof ledgerSummary>>};
+  | {kind:"ledger";data:Awaited<ReturnType<typeof ledgerSummary>>}
+  | {kind:"evidence";data:Awaited<ReturnType<typeof evidenceSummary>>}
+  | {kind:"baseline";data:Awaited<ReturnType<typeof baselineSummary>>};
 export type Metric={label:MessageKey;value:number|string|boolean};
 const metric=(label:MessageKey,value:Metric["value"]):Metric=>({label,value});
 const digest=(value:string)=>/^[a-f0-9]{64}$/.test(value)?value:"—";
@@ -24,6 +27,17 @@ export function presentMetadata(metadata:Metadata):Metric[]{
   if(metadata.kind==="compare"){
     const d=metadata.data;return [metric("beforeDigest",digest(d.beforeSha256)),metric("afterDigest",digest(d.afterSha256)),metric("comparable",d.comparable===true),
       metric("changedMetadata",count(d.counts["metadata-changed"])),metric("onlyBefore",count(d.counts["only-before"])),metric("onlyAfter",count(d.counts["only-after"]))];
+  }
+  if(metadata.kind==="evidence"){
+    const d=metadata.data;
+    return [metric("inputDigest",digest(d.inputSha256)),metric("normalizedDigest",digest(d.normalizedSha256)),
+      metric("files",count(d.summary.files)),metric("findings",count(d.summary.findings)),metric("unknownFiles",count(d.summary.unknownFiles)),
+      metric("criticalRisks",count(d.summary.severity.critical)),metric("highRisks",count(d.summary.severity.high))];
+  }
+  if(metadata.kind==="baseline"){
+    const d=metadata.data;
+    return [metric("beforeDigest",digest(d.beforeSha256)),metric("afterDigest",digest(d.afterSha256)),metric("comparable",d.comparable===true),
+      ...(["unchanged","added","removed","modified","ambiguous","conflicting","existingFindings","newFindings","unknownFindings"] as const).map(key=>metric(key,count(d.counts[key])))];
   }
   return [metric("ledgerDigest",digest(metadata.data.ledgerSha256)),...ledgerCodes.map(([code,label])=>metric(label,count(metadata.data.counts[code])))];
 }

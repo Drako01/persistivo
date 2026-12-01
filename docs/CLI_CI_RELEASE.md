@@ -29,3 +29,5 @@ No publicación automática ni claims de 1.0 hasta completar gates. Mantener MIT
 ## Current offline subset
 
 See [OFFLINE_CLI_EVIDENCE](OFFLINE_CLI_EVIDENCE.md) for implemented positional commands and exit codes. The proposed full interface and rehearsal commands above remain future work. No publishing enabled.
+
+Offline evidence import and baseline comparison: `persistivo evidence ROOT FILE [SHA256]` and `persistivo baseline ROOT BEFORE AFTER`. Both return exit 3 for structurally valid but inconclusive external static evidence, 4 for blocked imports, 2 for invalid usage. No automatic disk writes.

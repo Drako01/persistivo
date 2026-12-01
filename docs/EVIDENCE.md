@@ -39,3 +39,7 @@ ID estable = rule/assertion ID + object/operation + source identity. Comparabili
 
 ## Export
 JSON canónico fuente de verdad; Markdown ejecutivo + detalle + límites; JUnit: FAIL failure, operational error error, blocked/skip/cancel/unsupported skipped con razón y gate independiente, INCONCLUSIVE obligatorio error. Escape XML/MD y no datos crudos. Import schema y hash verificados, no autenticidad automática; provenance external/unverified. Export atomic, límites y preview. Nunca convertir reporte incompleto en aprobación.
+
+## Offline baseline subset
+
+Import accepts only current-rule-version offline evidence v1 and reconciles source/summary counts. The input SHA-256 may be pinned by the caller; matching a digest is not authenticity. Reports remain external-unverified, INCONCLUSIVE, nonexecutable. Comparisons require equal declared PostgreSQL versions and rule versions. Unique ordinals and equal byte hashes identify comparable static source records; duplicate ordinals are ambiguous, changed hashes and removed sources unknown, and inconsistent findings for an equal hash conflicting. New source findings are not runtime regressions. No resolution or release approval is inferred from removed or changed sources. Project identity is unverified because the offline format omits source paths. CLI and central panel share the same validation and comparison adapters.
