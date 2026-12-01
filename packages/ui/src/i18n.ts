@@ -31,7 +31,18 @@ const catalogs = {
     "partialState": "Partial",
     "criticalRisks": "Critical static risks",
     "highRisks": "High static risks",
-    "unknownFiles": "Files with unknown syntax"
+    "unknownFiles": "Files with unknown syntax",
+    "findings": "Static findings",
+    "rule": "Rule",
+    "severity": "Severity",
+    "location": "Location",
+    "detailsLimit": "First 200 findings shown; use the offline CLI for the aggregate evidence.",
+    "noFindings": "No recognized static findings; unknown syntax and runtime remain unverified.",
+    "critical": "Critical",
+    "high": "High",
+    "medium": "Medium",
+    "low": "Low",
+    "info": "Info"
   },
   "es-AR": {
     "title": "Centro de control",
@@ -65,7 +76,18 @@ const catalogs = {
     "partialState": "Parcial",
     "criticalRisks": "Riesgos estáticos críticos",
     "highRisks": "Riesgos estáticos altos",
-    "unknownFiles": "Archivos con sintaxis desconocida"
+    "unknownFiles": "Archivos con sintaxis desconocida",
+    "findings": "Hallazgos estáticos",
+    "rule": "Regla",
+    "severity": "Severidad",
+    "location": "Ubicación",
+    "detailsLimit": "Se muestran los primeros 200 hallazgos; usá la CLI offline para la evidencia agregada.",
+    "noFindings": "Sin hallazgos estáticos reconocidos; la sintaxis desconocida y el runtime siguen sin verificar.",
+    "critical": "Crítica",
+    "high": "Alta",
+    "medium": "Media",
+    "low": "Baja",
+    "info": "Informativa"
   },
   "pt-BR": {
     "title": "Central de controle",
@@ -99,7 +121,18 @@ const catalogs = {
     "partialState": "Parcial",
     "criticalRisks": "Riscos estáticos críticos",
     "highRisks": "Riscos estáticos altos",
-    "unknownFiles": "Arquivos com sintaxe desconhecida"
+    "unknownFiles": "Arquivos com sintaxe desconhecida",
+    "findings": "Achados estáticos",
+    "rule": "Regra",
+    "severity": "Severidade",
+    "location": "Localização",
+    "detailsLimit": "Primeiros 200 achados exibidos; use a CLI offline para a evidência agregada.",
+    "noFindings": "Nenhum achado estático reconhecido; sintaxe desconhecida e runtime não verificados.",
+    "critical": "Crítica",
+    "high": "Alta",
+    "medium": "Média",
+    "low": "Baixa",
+    "info": "Informativa"
   }
 } as const;
 

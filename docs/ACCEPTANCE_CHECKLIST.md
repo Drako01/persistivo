@@ -36,13 +36,13 @@ Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, S
 | RF-30 Expand/contract | Pendiente | Model compatibility windows, old/new consumers and staged backfill with explicit tests. | M4 |
 | RF-31 Failure injection | Pendiente | Test interruption, bad SQL and partial DDL in owned fixture; record recovery path and uncertainty. | M4 |
 | RF-32 Lock observations | Pendiente | Collect bounded actual timings/lock metadata from fixture; not extrapolate production downtime. | M4 |
-| RF-33 Evidence report | Pendiente | Versioned JSON, Markdown and JUnit, source hashes, target class, engine version, observations, verdicts and scope. | M5 |
+| RF-33 Evidence report | Parcial / NOT RUN | Versioned JSON, Markdown and JUnit, source hashes, target class, engine version, observations, verdicts and scope. | M5 |
 | RF-34 Baseline comparison | Pendiente | Compare semantically equivalent checks, fixture versions and engine; label new/existing/resolved/unknown. | M5 |
 | RF-35 Run history | Pendiente | Per-project bounded atomic persistence, retention, corruption recovery and import validation. | M5 |
-| RF-36 Release readiness gate | Pendiente | Policy distinguishes proven failure, unknown, unsupported, blocked and skip; no green when evidence required but absent. | M5 |
-| RF-37 Redaction and export | Pendiente | No raw rows or credentials by default; preview redacted reports, fail closed when unsafe. | M5 |
-| RF-38 Change review | Pendiente | Generate migration review summary linked to exact file/line and evidence; no automatic code edits. | M5 |
-| RF-39 CLI parity | Pendiente | validate, analyze, plan, rehearse, compare, report and gate share engine; documented exit codes. | M6 |
+| RF-36 Release readiness gate | Parcial / NOT RUN | Policy distinguishes proven failure, unknown, unsupported, blocked and skip; no green when evidence required but absent. | M5 |
+| RF-37 Redaction and export | Parcial / NOT RUN | No raw rows or credentials by default; preview redacted reports, fail closed when unsafe. | M5 |
+| RF-38 Change review | Parcial / NOT RUN | Generate migration review summary linked to exact file/line and evidence; no automatic code edits. | M5 |
+| RF-39 CLI parity | Parcial / NOT RUN | validate, analyze, plan, rehearse, compare, report and gate share engine; documented exit codes. | M6 |
 | RF-40 CI integration | Pendiente | Offline analysis and opt-in disposable rehearsal with explicit limits; artifacts redacted, no production secrets. | M6 |
 | RF-41 Framework adapters | Pendiente | Support explicit SQL outputs/manifests from Flyway, Liquibase, Prisma, TypeORM, Alembic and Go migration tools incrementally; unsupported formats clear. | M6 |
 | RF-42 Ecosystem adapters | Pendiente | Optional evidence exchanges with Noditrivo, Probato PR, Orquestivo, Vinculivo, Contractivo and Vivativo. | M6 |
@@ -107,3 +107,8 @@ Local CLI and core tests added; no verified test results yet. Commands: `pnpm in
 
 - PR #6 head `908634073fb57b5953bbe19d87f755ecc3946c88`, merged main `109a05fd17c87c957ba2156e921eb3eb337f26d0`, [Quality 46723232965](https://github.com/Drako01/persistivo/actions/runs/46723232965): frozen install, typecheck and tests PASS on Linux, Windows, macOS (Node 22.16.0/pnpm 10.11.0). Real catalog and extension-host gates still pending.
 - RF-04, RF-07–15 partial: expanded restricted grammar, versioned static findings, conservative declared schema comparison, ledger discrepancy detection, FK graph, exact-scope waiver policy and localized risk summary. See [M2_STATIC_INTELLIGENCE](M2_STATIC_INTELLIGENCE.md). No M1 exit gate claimed; these are offline foundations shared with M2. Candidate NOT RUN. No execution or live database access.
+
+### Verified PR #7 and offline workflow candidate
+
+- PR #7 head `ed315822afccc247d38fa3557bc9affab3a95ce8`, merged main `853d5516ba5e4188c09a3db35ab65e867359f2cf`, [Quality 46725828478](https://github.com/Drako01/persistivo/actions/runs/46725828478): completed SUCCESS for existing three-platform matrix (Node 22.16.0/pnpm 10.11.0; frozen install, typecheck, tests). No live catalog or runtime validation.
+- RF-01/02/05/12/13/14/33/36/37/38/39/43 partial: strict local JSON config and ledger import, bounded file reader reuse, catalog digest/summary, compare/ledger CLI, allowlist redacted evidence, Markdown/JUnit, fail-closed gate, localized detailed findings. Shared offline foundations only; no M1 gate closed, no live connection, rehearsal, persistence or publishing. See [OFFLINE_CLI_EVIDENCE](OFFLINE_CLI_EVIDENCE.md). Candidate NOT RUN; E2E pending.

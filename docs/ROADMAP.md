@@ -127,3 +127,8 @@ No inflar PRs ni dividir funcionalidades artificialmente. Implementación acumul
 
 - PR #6 head `908634073fb57b5953bbe19d87f755ecc3946c88`, merged main `109a05fd17c87c957ba2156e921eb3eb337f26d0`, [Quality 46723232965](https://github.com/Drako01/persistivo/actions/runs/46723232965): frozen install, typecheck and tests PASS on Linux, Windows, macOS (Node 22.16.0/pnpm 10.11.0). Real catalog and extension-host gates still pending.
 - RF-04, RF-07–15 partial: expanded restricted grammar, versioned static findings, conservative declared schema comparison, ledger discrepancy detection, FK graph, exact-scope waiver policy and localized risk summary. See [M2_STATIC_INTELLIGENCE](M2_STATIC_INTELLIGENCE.md). No M1 exit gate claimed; these are offline foundations shared with M2. Candidate NOT RUN. No execution or live database access.
+
+### Verified PR #7 and offline workflow candidate
+
+- PR #7 head `ed315822afccc247d38fa3557bc9affab3a95ce8`, merged main `853d5516ba5e4188c09a3db35ab65e867359f2cf`, [Quality 46725828478](https://github.com/Drako01/persistivo/actions/runs/46725828478): completed SUCCESS for existing three-platform matrix (Node 22.16.0/pnpm 10.11.0; frozen install, typecheck, tests). No live catalog or runtime validation.
+- RF-01/02/05/12/13/14/33/36/37/38/39/43 partial: strict local JSON config and ledger import, bounded file reader reuse, catalog digest/summary, compare/ledger CLI, allowlist redacted evidence, Markdown/JUnit, fail-closed gate, localized detailed findings. Shared offline foundations only; no M1 gate closed, no live connection, rehearsal, persistence or publishing. See [OFFLINE_CLI_EVIDENCE](OFFLINE_CLI_EVIDENCE.md). Candidate NOT RUN; E2E pending.

@@ -25,3 +25,7 @@ Monorepo pnpm frozen lockfile, TypeScript strict, Prettier, ESLint, unit/integra
 5. Publicación protegida y explícitamente autorizada por owner, credenciales mínimas/OIDC si soportado, comprobar versión descargable y documentar recuperación/rollback de release.
 
 No publicación automática ni claims de 1.0 hasta completar gates. Mantener MIT original. No prometer RPO/RTO ni garantía de ausencia de pérdida de datos.
+
+## Current offline subset
+
+See [OFFLINE_CLI_EVIDENCE](OFFLINE_CLI_EVIDENCE.md) for implemented positional commands and exit codes. The proposed full interface and rehearsal commands above remain future work. No publishing enabled.
