@@ -5,6 +5,7 @@ export function record(value:unknown):Record<string,unknown>{
 }
 export function one(value:unknown){if(!Array.isArray(value)||value.length!==1)throw new Error("INVALID_RUNTIME_RESPONSE");return record(value[0]);}
 const empty=(v:unknown)=>v===null||Array.isArray(v)&&v.length===0||!!v&&typeof v==="object"&&Object.keys(v).length===0;
+const unpublished=(v:unknown)=>v===null||!!v&&typeof v==="object"&&!Array.isArray(v)&&Object.values(v).every(p=>p===null);
 const same=(a:unknown,b:readonly string[])=>Array.isArray(a)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
 export function inspectDaemon(value:unknown){
   const d=record(value);
@@ -46,7 +47,7 @@ export function inspectContainer(value:unknown,target:OwnedTarget,config:Runtime
   const checks={
     owned:ownsContainer(value,target),
     process:c.User==="999:999"&&same(c.Entrypoint,["/bin/sh"])&&same(c.Cmd,["-ec",command]),
-    network:h.NetworkMode==="none"&&Object.keys(networks).every(v=>v==="none")&&empty(h.PortBindings)&&empty(n.Ports)&&h.PublishAllPorts===false&&empty(h.ExtraHosts),
+    network:h.NetworkMode==="none"&&Object.keys(networks).every(v=>v==="none")&&empty(h.PortBindings)&&unpublished(n.Ports)&&h.PublishAllPorts===false&&empty(h.ExtraHosts),
     namespaces:h.PidMode===""&&h.IpcMode==="private"&&h.UTSMode===""&&h.CgroupnsMode==="private"&&h.UsernsMode==="",
     root:h.ReadonlyRootfs===true&&h.Privileged===false,
     capabilities:same(h.CapDrop,["ALL"])&&empty(h.CapAdd)&&same(h.SecurityOpt,["no-new-privileges=true"]),
@@ -69,6 +70,17 @@ export function inspectLiveIsolation(mountInfo:string,interfaces:string,status:s
     return sep>=6&&m[sep+1]==="tmpfs"&&["rw","nosuid","nodev","noexec"].every(o=>options.includes(o));
   });
   const checks={root:root.length===1&&root[0]![5]?.split(",").includes("ro")===true,tmpfs:required,
-    loopback:interfaces.trim()==="lo",capabilities:/^CapEff:\s+0+$/m.test(status),noNewPrivileges:/^NoNewPrivs:\s+1$/m.test(status),seccomp:/^Seccomp:\s+2$/m.test(status)};
+    loopback:interfaces.trim()==="lo",capabilities:["CapEff","CapPrm","CapBnd","CapAmb"].every(k=>new RegExp("^"+k+":\\s+0+$","m").test(status)),user:/^Uid:\s+999\s+999\s+999\s+999$/m.test(status),noNewPrivileges:/^NoNewPrivs:\s+1$/m.test(status),seccomp:/^Seccomp:\s+2$/m.test(status)};
+  return {checks,ready:Object.values(checks).every(Boolean)};
+}
+
+export function inspectLiveBudgets(raw:string,config:RuntimeConfig){
+  const lines=raw.trim().split("\n"),cpu=lines[0]?.split(" ")??[];
+  const quota=Number(cpu[0]),period=Number(cpu[1]);
+  const checks={
+    cpu:cpu.length===2&&Number.isSafeInteger(quota)&&Number.isSafeInteger(period)&&period>0&&quota*1000===period*config.budgets.cpuMillis,
+    memory:lines[1]===String(config.budgets.memoryMiB*1048576),
+    swap:lines[2]==="0",pids:lines[3]==="64",shape:lines.length===4
+  };
   return {checks,ready:Object.values(checks).every(Boolean)};
 }

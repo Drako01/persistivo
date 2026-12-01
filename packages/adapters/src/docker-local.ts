@@ -12,7 +12,8 @@ export async function withLocalDocker<T>(fn:(run:DockerCommand)=>Promise<T>):Pro
   const dir=await mkdtemp(join(tmpdir(),"persistivo-docker-"));
   const run:DockerCommand=async(args,timeoutMs)=>{
     if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>60000)throw new Error("DOCKER_TIMEOUT_LIMIT");
-    const current=await lstat(socket);
+    const current=await lstat(socket),currentExe=await lstat(binary);
+    if(!currentExe.isFile()||currentExe.dev!==exe.dev||currentExe.ino!==exe.ino||currentExe.uid!==0||(currentExe.mode&0o022)!==0)throw new Error("DOCKER_BINARY_CHANGED");
     if(!current.isSocket()||current.dev!==sock.dev||current.ino!==sock.ino)throw new Error("DOCKER_SOCKET_CHANGED");
     return new Promise((resolve,reject)=>{
       execFile(binary,["--config",dir,"--host","unix://"+socket,...args],{

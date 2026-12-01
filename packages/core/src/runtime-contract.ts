@@ -7,7 +7,7 @@ export const tmpMount="/tmp";
 export const runtimeMounts=[dataMount,socketMount,tmpMount] as const;
 export function runtimeConfig(input:unknown){
   const config=parseRehearsalConfig(input);
-  if(!/^16\.\d{1,2}$/.test(config.engine.version))throw new Error("RUNTIME_ENGINE_UNSUPPORTED");
+  if(!/^16\.(0|[1-9]\d?)$/.test(config.engine.version))throw new Error("RUNTIME_ENGINE_UNSUPPORTED");
   if(config.budgets.memoryMiB<256||config.budgets.diskMiB<128)throw new Error("RUNTIME_BUDGET_UNSUPPORTED");
   return config;
 }
