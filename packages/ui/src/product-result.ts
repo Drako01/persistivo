@@ -1,3 +1,4 @@
+import {runtimeProductDetails,runtimeDetailCopy} from "./runtime-product-details.js";
 import {sourceProfileCopy} from "./source-profile-copy.js";
 import {credentialCopy} from "./credential-copy.js";
 import {controlCopy} from "./product-controls.js";
@@ -100,7 +101,8 @@ export function projectProductResult(locale:Locale,action:ProductResult["action"
  if(r.recoveryStatus!==undefined)metrics.push([detail.recovery,allowed(r.recoveryStatus,["NOT_RUN","COMPLETED","FAILED","BLOCKED"])]);
  const snapshots=record(r.snapshots),measures=["customers","orders","duplicateOrders","duplicateCustomers","orphans","remainingReferences","invalidAmounts","amountCents"] as const;
  table(detail.snapshots,[t.stage,...measures],["before","afterMigration","afterRecovery"].filter(phase=>Object.hasOwn(snapshots,phase)).map(phase=>({phase,...record(snapshots[phase])})),x=>[allowed(x.phase,["before","afterMigration","afterRecovery"]),...measures.map(k=>signed(x[k]))]);
- return {locale,action,tables,metrics,graph:dependencyView(value)};
+ const runtime=runtimeProductDetails(locale,value);
+ return {locale,action,tables:[...tables,...runtime.tables],metrics:[...metrics,...runtime.metrics],graph:dependencyView(value)};
 }
 
 const extraCopy={
@@ -125,7 +127,7 @@ export function localizeProductResult(result:ProductResult,locale:Locale):Produc
   const lookup=(copy:object,key:string)=>(copy as Record<string,string>)[key];
   return {...result,locale,metrics:result.metrics.map(([label,value])=>{const key=keys.find(k=>lookup(from,k)===label);return [key?lookup(to,key)??label:label,value];})};
  }
- const from={...tableCopy[result.locale],...extraCopy[result.locale],...historyCopy[result.locale],...detailCopy[result.locale]},to={...tableCopy[locale],...extraCopy[locale],...historyCopy[locale],...detailCopy[locale]};
+ const from={...tableCopy[result.locale],...extraCopy[result.locale],...historyCopy[result.locale],...detailCopy[result.locale],...runtimeDetailCopy[result.locale]},to={...tableCopy[locale],...extraCopy[locale],...historyCopy[locale],...detailCopy[locale],...runtimeDetailCopy[locale]};
  const translate=(value:string)=>{for(const key of Object.keys(from) as (keyof typeof from)[]){if(value===from[key])return to[key];if(value.startsWith(from[key]+" ("))return to[key]+value.slice(from[key].length);}return value;};
  return {...result,locale,metrics:result.metrics.map(([label,value])=>[translate(label),value]),tables:result.tables.map(table=>({...table,title:translate(table.title),columns:table.columns.map(translate)}))};
 }

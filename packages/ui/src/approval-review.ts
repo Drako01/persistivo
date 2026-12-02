@@ -10,7 +10,7 @@ const limitKeys=["seconds","diskBytes","memoryBytes","maxStatements","maxRows"] 
 /** A strictly bounded, display-only projection. Raw plan, SQL, endpoint, credentials and native target IDs never enter it. */
 export function projectApproval(value:unknown,override?:Phase):ApprovalView|undefined{
  const r=record(value),phase=override??phases.find(p=>p===r.phase);
- if(!phase||!sha(r.digest)||typeof r.expiresAt!=="number"||!Number.isSafeInteger(r.expiresAt)||r.expiresAt<=0)return;
+ if(!phase||!sha(r.digest)||typeof r.expiresAt!=="number"||!Number.isSafeInteger(r.expiresAt)||r.expiresAt<=0||r.expiresAt>8640000000000000)return;
  const details=record(r.details),limits=record(details.limits);
  const hashes=hashKeys.flatMap(label=>{const digest=details[label];return sha(digest)?[{label,digest}]:[];});
  const boundedLimits=limitKeys.flatMap(label=>{const value=limits[label];return typeof value==="number"&&Number.isSafeInteger(value)&&value>=0?[{label,value}]:[];});

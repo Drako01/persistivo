@@ -4,7 +4,7 @@ import {recoverOwnedWorkspace,type OwnedSide} from "../../adapters/src/workspace
 import type * as VSCode from "vscode";
 import type {Locale} from "../../ui/src/i18n.js";
 import type {PostgresAction} from "../../ui/src/actions.js";
-import {workspacePlanSummary,workspaceRecoverySummary,buildWorkspacePlan} from "../../adapters/src/workspace-plan.js";
+import {buildWorkspacePlan,buildWorkspaceRecovery} from "../../adapters/src/workspace-plan.js";
 import {reviewBoundWorkspace,reviewRecoveryWorkspace,reviewIndependentWorkspace} from "../../adapters/src/workspace-runtime-store.js";
 import {resolveOperationalEngine} from "../../adapters/src/engine-operational-adapter.js";
 import type {Approve} from "../../adapters/src/runtime-qualification.js";
@@ -29,10 +29,16 @@ export async function postgresWorkspaceCommand(vscode:typeof VSCode,locale:Local
   const selected=await inspectSelectedProject(root);
   if(!current())return;
   const project=await ask(t.config,selected.status==="configured"&&selected.engine==="postgresql"?selected.file:"persistivo.json");if(!project||!current())return;
-  if(action==="workspacePlan"){await show(await workspacePlanSummary(root,project));return;}
+  if(action==="workspacePlan"){
+   const plan=await buildWorkspacePlan(root,project);
+   await show({kind:"workspace-plan-review",engine:"postgresql",version:plan.manifest.version,planSha256:plan.planSha256,files:plan.manifest.sources.length,statements:plan.steps.length,tables:plan.model.tables.length,indexes:plan.model.indexes.length,planStages:[plan.manifest],release:"INCONCLUSIVE",executable:false});return;
+  }
   if(action==="workspaceRecoveryPlan"||action==="workspaceRecoveryReview"){
    const selection=await ask(t.selection,"recovery.json");if(!selection||!current())return;
-   if(action==="workspaceRecoveryPlan")await show(await workspaceRecoverySummary(root,project,selection));
+   if(action==="workspaceRecoveryPlan"){
+    const recovery=await buildWorkspaceRecovery(root,project,selection);
+    await show({kind:"workspace-recovery-review",engine:"postgresql",version:recovery.up.manifest.version,selectionSha256:recovery.selectionSha256,planStages:[recovery.up.manifest,recovery.down.manifest,recovery.forward.manifest],release:"INCONCLUSIVE",executable:false});
+   }
    else{const id=await ask(t.run);if(id&&current())await show(await reviewRecoveryWorkspace(root,project,selection,id));}return;
   }
   if(action==="workspaceBoundReview"||action==="workspaceIndependentReview"){

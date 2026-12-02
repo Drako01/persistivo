@@ -191,7 +191,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       }
       const result=await runWorkflow(picked.uri.fsPath,request);
       if(projectValid()){
-        if(result.kind==="metadata"&&["integrity","recovery","baseline","ledger","runtimeEvidence","runtimeCompare"].includes(result.metadata.kind))state={kind:"product",result:projectProductResult(locale(),result.metadata.kind,result.metadata.data),metadata:result.metadata};
+        if(result.kind==="metadata"&&["integrity","recovery","baseline","ledger","runtimeEvidence","runtimeCompare","runtimeJournal","independentReview","typedReview","statementReview","boundStatementReview"].includes(result.metadata.kind))state={kind:"product",result:projectProductResult(locale(),result.metadata.kind,result.metadata.data),metadata:result.metadata};
         else{state=result;if(result.kind==="result")rememberSources(result.report,root);}
       }
     }catch(error){
