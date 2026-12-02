@@ -1,3 +1,5 @@
+import {configureSource} from "./source-profile-settings.js";
+import {sourceProfileCopy} from "../../ui/src/source-profile-copy.js";
 import {projectApproval,type ApprovalView} from "../../ui/src/approval-review.js";
 import {ViewResults,reviewView} from "./view-results.js";
 import {analyzeFramework} from "../../adapters/src/framework-analysis.js";
@@ -72,7 +74,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     const owner=panel;
     const prior=state;
     const rootBefore=session.project();
-    if(action!=="onboarding"&&action!=="selectProject"&&action!=="languagePreference"&&action!=="removeReviewArchive"&&action!=="exportProduct"&&action!=="analyzeSelected"&&action!=="manageCredential"&&isPreview(action)&&(prior.kind!=="result"||!rootBefore||!localFolders().some(f=>f.uri.toString()===rootBefore)))return;
+    if(action!=="onboarding"&&action!=="selectProject"&&action!=="languagePreference"&&action!=="removeReviewArchive"&&action!=="exportProduct"&&action!=="analyzeSelected"&&action!=="manageCredential"&&action!=="configureSource"&&isPreview(action)&&(prior.kind!=="result"||!rootBefore||!localFolders().some(f=>f.uri.toString()===rootBefore)))return;
     if(action==="exportProduct"&&(prior.kind!=="product"||!selectedRoot||!localFolders().some(f=>f.uri.toString()===selectedRoot)))return;
     const ticket=session.begin();if(!ticket)return;
     inFlight=true;
@@ -103,7 +105,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
         return;
       }
       if(action==="languagePreference"){await setLanguagePreference(vscode,locale(),valid);if(valid())state=prior;return;}
-      if(action!=="onboarding"&&action!=="selectProject"&&action!=="removeReviewArchive"&&action!=="analyzeSelected"&&action!=="manageCredential"&&isPreview(action)){
+      if(action!=="onboarding"&&action!=="selectProject"&&action!=="removeReviewArchive"&&action!=="analyzeSelected"&&action!=="manageCredential"&&action!=="configureSource"&&isPreview(action)){
         if(prior.kind!=="result")return;
         const doc=await vscode.workspace.openTextDocument(previewEvidence(action,prior.report));
         if(valid()&&localFolders().some(f=>f.uri.toString()===rootBefore)){
@@ -137,6 +139,10 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
         if(!projectValid())return;
         if(result.configSha256!==expected||latest.status!=="configured"||latest.sha256!==expected){selection=latest;reviewCache.clear();state={kind:"changed"};return;}
         rememberSources(result,root);state={kind:"product",result:projectProductResult(locale(),"engineProject",result)};return {kind:"offline-project-review" as const,engine:result.report.profile.family,version:result.report.profile.version,migrations:result.report.migrations.length,findings:result.report.totalFindings,release:"INCONCLUSIVE" as const,executable:false as const};
+      }
+      if(action==="configureSource"){
+        const result=await configureSource(vscode,locale(),picked.uri.fsPath,projectValid);
+        if(result&&projectValid()){const t=sourceProfileCopy[locale()];state={kind:"product",result:{locale:locale(),action:"configureSource",tables:[],metrics:[[t.digest,result.digest],[result.created?t.created:t.review,true],[t.notice,true]]}};}return;
       }
       if(action==="manageCredential"){
         const result=await manageSourceCredential(vscode,context,locale(),picked.uri.fsPath,projectValid);

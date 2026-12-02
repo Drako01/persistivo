@@ -1,7 +1,7 @@
 import {views,type View} from "./product-navigation.js";
 import type {Locale} from "./i18n.js";
 
-export const productControls=["selectProject","onboarding","cancelOperation","languagePreference","removeReviewArchive","exportProduct","analyzeSelected","manageCredential"] as const;
+export const productControls=["selectProject","onboarding","cancelOperation","languagePreference","removeReviewArchive","exportProduct","analyzeSelected","manageCredential","configureSource"] as const;
 export type ProductControl=typeof productControls[number];
 export function parseProductControl(value:unknown,nonce:string):ProductControl|undefined{
  if(!/^[a-f0-9]{32}$/.test(nonce)||!value||typeof value!=="object"||Array.isArray(value))return;

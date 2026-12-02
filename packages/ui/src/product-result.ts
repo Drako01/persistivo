@@ -1,3 +1,4 @@
+import {sourceProfileCopy} from "./source-profile-copy.js";
 import {credentialCopy} from "./credential-copy.js";
 import {controlCopy} from "./product-controls.js";
 import {historyCopy} from "./history-controls.js";
@@ -7,7 +8,7 @@ import type { Action } from "./actions.js";
 
 export type Cell = string | number | boolean;
 export type ProductTable = {title:string;columns:readonly string[];rows:readonly (readonly Cell[])[];truncated:boolean;sourceLinked?:boolean;historyLinked?:boolean};
-export type ProductResult = {locale?:Locale;graph?:DependencyView;action:Action|"onboarding"|"manageCredential"|"removeReviewArchive";tables:ProductTable[];metrics:readonly (readonly [string,Cell])[]};
+export type ProductResult = {locale?:Locale;graph?:DependencyView;action:Action|"onboarding"|"manageCredential"|"removeReviewArchive"|"configureSource";tables:ProductTable[];metrics:readonly (readonly [string,Cell])[]};
 const record=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const list=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
 const bounded=(v:unknown):Cell=>typeof v==="boolean"?v:typeof v==="number"&&Number.isSafeInteger(v)&&v>=0?v:"—";
@@ -114,6 +115,10 @@ const detailCopy={
 } as const;
 export function localizeProductResult(result:ProductResult,locale:Locale):ProductResult{
  if(!result.locale||result.locale===locale)return result;
+ if(result.action==="configureSource"){
+  const from=sourceProfileCopy[result.locale],to=sourceProfileCopy[locale];
+  return {...result,locale,metrics:result.metrics.map(([label,value])=>{const key=(["digest","created","review","notice"] as const).find(k=>from[k]===label);return [key?to[key]:label,value];})};
+ }
  if(result.action==="manageCredential"||result.action==="removeReviewArchive"){
   const keys=result.action==="manageCredential"?["existing","stored","removed"] as const:["removed","preserved"] as const;
   const from=result.action==="manageCredential"?credentialCopy[result.locale]:controlCopy[result.locale],to=result.action==="manageCredential"?credentialCopy[locale]:controlCopy[locale];

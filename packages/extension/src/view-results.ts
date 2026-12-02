@@ -9,6 +9,7 @@ export function reviewView(state:State):View|undefined{
  if(state.kind!=="product"&&state.kind!=="metadata")return;
  const action=state.kind==="product"?state.result.action:state.metadata.kind;
  if(action==="onboarding")return "overview";
+ if(action==="configureSource")return "environments";
  if(action==="manageCredential"||action==="removeReviewArchive")return "settings";
  const operation=operationActions.find(a=>a===action);
  return operation?actionView(operation):undefined;
