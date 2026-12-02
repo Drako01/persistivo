@@ -3,8 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const root = new URL("../", import.meta.url);
-const prefix =
-  "https://raw.githubusercontent.com/Drako01/persistivo/";
+const prefix = "https://raw.githubusercontent.com/Drako01/persistivo/";
 const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
 for (const [file, expected] of [

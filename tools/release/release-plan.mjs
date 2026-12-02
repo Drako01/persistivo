@@ -100,11 +100,28 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
       !Array.isArray(files) ||
       files.length === 0 ||
       files.length >= 100 ||
-      files.some((file) => !allowed.has(file.filename) || file.status === "renamed" || file.status === "removed") ||
+      files.some(
+        (file) => !allowed.has(file.filename) || !["added", "modified"].includes(file.status),
+      ) ||
       !files.some((file) => file.filename === "README.md") ||
       !files.some((file) => file.filename === "package.json")
     )
       deny("documentation patch scope");
+    const manifestPatch = files.find((file) => file.filename === "package.json");
+    const changed = (manifestPatch.patch ?? "")
+      .split("\n")
+      .filter((line) => /^[+-]/.test(line) && !/^(---|\+\+\+)/.test(line));
+    const previous = /^-\s*"version": "(\d+)\.(\d+)\.(\d+)",$/.exec(
+      changed[0] ?? "",
+    );
+    if (
+      manifestPatch.status !== "modified" ||
+      changed.length !== 2 ||
+      !previous ||
+      version !== [previous[1], previous[2], Number(previous[3]) + 1].join(".") ||
+      changed[1]?.trim() !== '+  "version": "' + version + '",'
+    )
+      deny("documentation patch manifest");
   }
   if (
     get(`git/commits/${head}`).tree.sha !== get(`git/commits/${sha}`).tree.sha
