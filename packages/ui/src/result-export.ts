@@ -1,7 +1,14 @@
+import {presentMetadata,type Metadata} from "./metadata-view.js";
+import {operationActions} from "./actions.js";
 import {localizeProductResult,type ProductResult,type Cell} from "./product-result.js";
 import {graphCopy} from "./dependency-view.js";
 import {messages,type Locale} from "./i18n.js";
-export type ResultFormat="json"|"markdown";
+export type ResultFormat="json"|"markdown"|"junit";
+export function metadataSummary(metadata:Metadata,locale:Locale):ProductResult|undefined{
+ const action=operationActions.find(a=>a===metadata.kind);if(!action)return;
+ const t=messages(locale);
+ return {locale,action,tables:[],metrics:presentMetadata(metadata).map(({label,value})=>[t[label],value] as const)};
+}
 const md=(v:Cell)=>String(v).replace(/[\r\n\t]/g," ").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/[\\|*_\x60\[\]]/g,"\\$&");
 export const exportCopy={
  en:{export:"Preview redacted summary",format:"Summary format",filter:"Filter result rows",empty:"No matching result rows",notice:"Display summary only; not complete evidence or release authorization."},
@@ -13,6 +20,11 @@ export function exportProductResult(input:ProductResult,locale:Locale,format:Res
  const result=localizeProductResult(input,locale),t=exportCopy[locale],g=graphCopy[locale],m=messages(locale);
  const projection={schemaVersion:1,kind:"product-display-summary",release:"INCONCLUSIVE",executable:false,notice:t.notice,action:result.action,metrics:result.metrics,tables:result.tables,graph:result.graph??null};
  if(format==="json")return {language:"json",content:JSON.stringify(projection,null,2)+"\n"};
+ if(format==="junit"){
+  // Display summaries are not assertions. Every displayed row is skipped; release remains fail-closed.
+  const count=result.metrics.length+result.tables.reduce((sum,x)=>sum+x.rows.length,0),cases=Array.from({length:count},(_,i)=>'<testcase classname="persistivo.summary.unverified" name="display-'+(i+1)+'"><skipped message="Display-only observation"/></testcase>').join("");
+  return {language:"xml",content:'<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="persistivo.display-summary" tests="'+(count+1)+'" skipped="'+count+'" failures="0" errors="1">'+cases+'<testcase classname="persistivo.gate" name="release"><error message="Display summary cannot certify release"/></testcase></testsuite>\n'};
+ }
  const table=(columns:readonly string[],rows:readonly (readonly Cell[])[])=>["| "+columns.map(md).join(" | ")+" |","| "+columns.map(()=>"---").join(" | ")+" |",...rows.map(r=>"| "+r.map(md).join(" | ")+" |")].join("\n");
  const parts=["# Persistivo — "+md(result.action),t.notice,"Release: INCONCLUSIVE",table([m.metadata,graphCopy[locale].status],result.metrics)];
  for(const x of result.tables){parts.push("## "+md(x.title),table(x.columns,x.rows));if(x.truncated)parts.push(t.notice);}

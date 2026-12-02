@@ -1,3 +1,5 @@
+import {parseSourceProfile} from "./postgres-source.js";
+import {parseServerSource} from "./server-source.js";
 import {createHash,randomBytes} from "node:crypto";
 import {link,lstat,open,realpath,unlink} from "node:fs/promises";
 import {join} from "node:path";
@@ -12,6 +14,7 @@ export async function saveNewEngineConfiguration(root:string,input:unknown,curre
 }
 export async function saveNewReviewedConfiguration(root:string,file:"persistivo-engine.json"|"postgres-source.json"|"server-source.json",config:unknown,current:()=>boolean=()=>true){
  if(!["persistivo-engine.json","postgres-source.json","server-source.json"].includes(file))throw Error("INVALID_CONFIG_NAME");
+ if(file==="persistivo-engine.json")parseEngineProjectConfig(config,true);else if(file==="postgres-source.json")parseSourceProfile(config);else parseServerSource(config);
  const guard=await rootGuard(root);
  const bytes=JSON.stringify(config,null,2)+"\n",sha256=createHash("sha256").update(bytes).digest("hex");
  const temp=join(guard.selected,".persistivo-config-"+randomBytes(16).toString("hex")+".tmp");

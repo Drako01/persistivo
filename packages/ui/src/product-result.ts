@@ -4,7 +4,7 @@ import {credentialCopy} from "./credential-copy.js";
 import {controlCopy} from "./product-controls.js";
 import {historyCopy} from "./history-controls.js";
 import {dependencyView,type DependencyView} from "./dependency-view.js";
-import type { Locale } from "./i18n.js";
+import {messages,type Locale} from "./i18n.js";
 import type { Action } from "./actions.js";
 
 export type Cell = string | number | boolean;
@@ -127,7 +127,12 @@ export function localizeProductResult(result:ProductResult,locale:Locale):Produc
   const lookup=(copy:object,key:string)=>(copy as Record<string,string>)[key];
   return {...result,locale,metrics:result.metrics.map(([label,value])=>{const key=keys.find(k=>lookup(from,k)===label);return [key?lookup(to,key)??label:label,value];})};
  }
- const from={...tableCopy[result.locale],...extraCopy[result.locale],...historyCopy[result.locale],...detailCopy[result.locale],...runtimeDetailCopy[result.locale]},to={...tableCopy[locale],...extraCopy[locale],...historyCopy[locale],...detailCopy[locale],...runtimeDetailCopy[locale]};
- const translate=(value:string)=>{for(const key of Object.keys(from) as (keyof typeof from)[]){if(value===from[key])return to[key];if(value.startsWith(from[key]+" ("))return to[key]+value.slice(from[key].length);}return value;};
- return {...result,locale,metrics:result.metrics.map(([label,value])=>[translate(label),value]),tables:result.tables.map(table=>({...table,title:translate(table.title),columns:table.columns.map(translate)}))};
+ const catalogs=[tableCopy,extraCopy,historyCopy,detailCopy,runtimeDetailCopy] as const;
+ const pairs:readonly (readonly [Readonly<Record<string,string>>,Readonly<Record<string,string>>])[]=[
+  ...catalogs.map(c=>[c[result.locale!],c[locale]] as const),
+  [messages(result.locale),messages(locale)]
+ ];
+ const translate=(value:string)=>{for(const [from,to] of pairs)for(const key of Object.keys(from)){const original=from[key],target=to[key];if(!original||!target)continue;if(value===original)return target;if(value.startsWith(original+" ("))return target+value.slice(original.length);}return value;};
+ const originLabel=runtimeDetailCopy[result.locale].provenance;
+ return {...result,locale,metrics:result.metrics.map(([label,value])=>[translate(label),label===originLabel&&typeof value==="string"?translate(value):value]),tables:result.tables.map(table=>({...table,title:translate(table.title),columns:table.columns.map(translate)}))};
 }

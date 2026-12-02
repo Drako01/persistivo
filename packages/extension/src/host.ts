@@ -11,7 +11,7 @@ import {postgresCatalogView,postgresDriftView,postgresCaptureView} from "../../a
 import {inspectSelectedProject,type ProjectSelection} from "../../adapters/src/selected-project.js";
 import {analyzeEngineProject} from "../../adapters/src/engine-project.js";
 import {relationalFailure,type RelationalFailure} from "../../core/src/relational-failure.js";
-import {exportCopy,exportProductResult} from "../../ui/src/result-export.js";
+import {exportCopy,exportProductResult,metadataSummary} from "../../ui/src/result-export.js";
 import {findingTargets,readFindingSource,type FindingTarget} from "../../adapters/src/finding-source.js";
 import { parseProductControl, parseFindingMessage, parseNavigationMessage, type NavigationState, normalizePhase, parseRuntimeProgress, controlCopy, type ProductControl, type OperationPhase } from "../../ui/src/product-controls.js";
 import { setLanguagePreference, reviewAndRemoveArchive } from "./product-settings.js";
@@ -75,7 +75,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     const prior=state;
     const rootBefore=session.project();
     if(action!=="onboarding"&&action!=="selectProject"&&action!=="languagePreference"&&action!=="removeReviewArchive"&&action!=="exportProduct"&&action!=="analyzeSelected"&&action!=="manageCredential"&&action!=="configureSource"&&isPreview(action)&&(prior.kind!=="result"||!rootBefore||!localFolders().some(f=>f.uri.toString()===rootBefore)))return;
-    if(action==="exportProduct"&&(prior.kind!=="product"||!selectedRoot||!localFolders().some(f=>f.uri.toString()===selectedRoot)))return;
+    if(action==="exportProduct"&&(prior.kind!=="product"&&prior.kind!=="metadata"||!selectedRoot||!localFolders().some(f=>f.uri.toString()===selectedRoot)))return;
     const ticket=session.begin();if(!ticket)return;
     inFlight=true;
     cancelled=false;
@@ -95,10 +95,11 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     state={kind:"busy"};draw();
     try{
       if(action==="exportProduct"){
-        if(prior.kind!=="product")return;
-        const root=selectedRoot,format=await vscode.window.showQuickPick(["json","markdown"],{placeHolder:exportCopy[locale()].format});
-        if((format!=="json"&&format!=="markdown")||!valid()||selectedRoot!==root)return;
-        const doc=await vscode.workspace.openTextDocument(exportProductResult(prior.result,locale(),format));
+        const summary=prior.kind==="product"?prior.result:prior.kind==="metadata"?metadataSummary(prior.metadata,locale()):undefined;
+        if(!summary)return;
+        const root=selectedRoot,format=await vscode.window.showQuickPick(["json","markdown","junit"],{placeHolder:exportCopy[locale()].format});
+        if((format!=="json"&&format!=="markdown"&&format!=="junit")||!valid()||selectedRoot!==root)return;
+        const doc=await vscode.workspace.openTextDocument(exportProductResult(summary,locale(),format));
         if(!valid()||selectedRoot!==root)return;
         await vscode.window.showTextDocument(doc,{viewColumn:vscode.ViewColumn.Beside,preview:true});
         if(valid())state=prior;
