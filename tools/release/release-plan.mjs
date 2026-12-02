@@ -43,7 +43,7 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
     const priorVersion = JSON.parse(
       Buffer.from(prior.content, "base64").toString("utf8"),
     ).version;
-    if (!/^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$/.test(priorVersion ?? ""))
+    if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(priorVersion ?? ""))
       deny("previous manifest version");
     if (version === priorVersion) {
       if (acceptance?.status !== "owner-authorized-release-repair" || acceptance.repairOf !== before)
@@ -127,7 +127,7 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
       deny("release repair scope");
     const manifestPatch = files.find(file => file.filename === "package.json");
     const changes = (manifestPatch?.patch ?? "").split("\n")
-      .filter(line => /^[+-]/.test(line) && !/^(---|\\+\\+\\+)/.test(line))
+      .filter(line => /^[+-]/.test(line) && !/^(---|\+\+\+)/.test(line))
       .map(line => line.trim());
     if (JSON.stringify(changes) !== JSON.stringify([
       '-    "assets/screenshots/*.jpg",',

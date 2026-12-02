@@ -2,6 +2,8 @@
 
 ## [0.1.1] — 2026-12-02
 
+- Automatically publish accepted release versions on merge into main; retain verified tag and manual recovery paths.
+- Remove unmatched screenshot packaging glob and expose the original VSCE error on failed packaging.
 - Publish GitHub Releases automatically alongside Marketplace and Open VSX using the same verified artifact.
 - Correct the eight screenshot filename extensions to match their actual JPEG bytes, without recompression.
 - Fix broken Marketplace screenshots in English, Spanish and Portuguese using public HTTPS JPEG URLs.

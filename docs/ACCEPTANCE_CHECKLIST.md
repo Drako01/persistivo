@@ -1,5 +1,11 @@
 # Checklist de aceptación
 
+## 0.1.1 — automatic release repair (2026-12-02)
+
+- PR #32 merged at `161e48fb37a5d602d15fe0f40b305af16ae8d59b` with failed installed E2E (Quality 46974168438): all three offline-core jobs and public JPEG byte checks passed, but VSCE packaging failed before host startup. Its original stderr was suppressed. Remove the unmatched PNG screenshot glob and surface bounded VSCE subprocess diagnostics; exact cause awaits a successful rerun.
+- Owner requires publication on merge into main, including GitHub Releases, Marketplace and Open VSX. The publish workflow triggers automatically on manifest/acceptance changes, skips unchanged versions except the explicitly authorized, exact-base 0.1.1 repair, and rejects downgrades. Exact-head four-job qualification, artifact verification and source-tree equality remain mandatory. GitHub Release creates/verifies the tag and assets before registry publication. Tag and confirmed dispatch remain recovery paths.
+- Version stays 0.1.1; no successful GitHub Release exists yet. Exact-head CI and actual publication pending. Make Installed VSIX E2E required in the repository ruleset before merging. Trusted publisher setup is external.
+
 ## 0.1.1 — Marketplace README patch (2026-12-02)
 
 - Owner ratified mandatory GitHub Releases alongside Marketplace and Open VSX for every authorized version. The new job reuses the attested VSIX and all six release files, verifies tag/main binding and remote bytes, and publishes a draft only after verification. Existing assets are never overwritten. Live publication remains pending.

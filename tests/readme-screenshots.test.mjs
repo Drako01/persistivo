@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 
 const root = new URL("../", import.meta.url);
@@ -31,3 +31,19 @@ for (const [file, expected] of [
       assert.ok(url.startsWith("https://"), url);
   });
 }
+
+test("every screenshot packaging glob matches at least one real file", async () => {
+  const manifest = JSON.parse(
+    await readFile(new URL("package.json", root), "utf8"),
+  );
+  const files = await readdir(new URL("assets/screenshots/", root));
+  const patterns = manifest.files.filter((pattern) =>
+    pattern.startsWith("assets/screenshots/"),
+  );
+  assert.ok(patterns.length > 0);
+  for (const pattern of patterns) {
+    assert.match(pattern, /^assets\/screenshots\/\*\.(?:jpg|png)$/);
+    const extension = pattern.slice(pattern.lastIndexOf("."));
+    assert.ok(files.some((file) => file.endsWith(extension)), pattern);
+  }
+});
