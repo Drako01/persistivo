@@ -168,7 +168,7 @@ test("explicit owner documentation patch authorization retains scope and quality
   assert.throws(() => releasePlan(f), /documentation patch scope/);
   f.data.set(endpoint, [
     files[0],
-    { ...files[1], patch: files[1].patch + "\n+  \"extra\": true," },
+    { ...files[1], patch: files[1].patch + '\n+  "extra": true,' },
   ]);
   assert.throws(() => releasePlan(f), /documentation patch manifest/);
   f.data.set(endpoint, files);
