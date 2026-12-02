@@ -3,7 +3,7 @@ Updated: 2026-12-01. Package 1/5: PostgreSQL Productive Runtime.
 
 ## Git
 - Last merged PR: #27; main observed `b2168dd8ae2fbac48bef732192cee982ffb6509e`.
-- Active branch: `feat/postgresql-runtime-completion`; code checkpoint before this documentation and cleanup UI increment: `0fe0824bbcb14683fead20f09212d11c81010d26`.
+- Active branch: `feat/postgresql-runtime-completion`; verified code checkpoint: `d2456874c45ca0f6c6888e08b7351b4ade040029`.
 - Owner gate: package implementation must be complete before opening #28; no AutoMerge before qualification checks. No publication or Multi-Engine work. Scheduled automation disabled.
 - Resolve branch HEAD and PR state directly from GitHub on continuation.
 
@@ -23,7 +23,15 @@ Updated: 2026-12-01. Package 1/5: PostgreSQL Productive Runtime.
 - No RF/RNF closure claimed. PRODUCTION_GO=NO until actual evidence; qualification of Windows/macOS/Linux offline, real Docker, Extension Host and installed VSIX remains required.
 
 ## Validation and next action
-- Direct Git DNS and Docker/PostgreSQL unavailable in this session; implementation and tests committed via GitHub; no claimed new PASS/coverage. Branch-push Quality run 46774560501 identified TS7053 in panel action labels; corrected in 0fe0824. Required matrix remains unchanged; branch-specific push trigger added to qualify before PR opening.
+- Direct Git DNS and Docker/PostgreSQL unavailable in this session; implementation and tests committed via GitHub. Branch-push CI initially found TS7053 in panel labels and cross-family BlockList address rejection; both corrected. See verified evidence below. Required matrix unchanged.
 - Required checks offline-core (ubuntu-latest), (windows-latest), (macos-latest). Validate exact HEAD with `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, `pnpm test:coverage:gate`, `pnpm test:benchmark`; private PostgreSQL 16 harness on Linux `node tools/postgres/test-fixed-sql.mjs`.
 - Local real Docker: `pnpm build`; `node tools/postgres/rehearse-workspace-docker.mjs ROOT CONFIG DRAFT [RECOVERY_SELECTION]`; `node tools/postgres/qualify-independent.mjs ROOT DRAFT CONFIG`; interrupted cleanup `node tools/postgres/recover-workspace.mjs ROOT DRAFT PARENT_RUN_ID runtime|origin|destination`.
-- Confirm actual checks and inspect any failures. No production gate or other engine may be advanced without PostgreSQL qualification.
+- Open the complete implementation PR; require green checks on its exact merge candidate, preserve local qualification gates, and do not begin another engine or publish.
+
+### PostgreSQL completion — verified branch CI, 2026-12-02 UTC (2026-12-01 Argentina)
+
+- Exact tested code SHA: `d2456874c45ca0f6c6888e08b7351b4ade040029`; [Quality run 46775161678](https://github.com/Drako01/persistivo/actions/runs/46775161678), Node 22.16.0, frozen pnpm install and typecheck PASS on Ubuntu, Windows and macOS.
+- Tests: Ubuntu 747 PASS / 0 FAIL; Windows and macOS 746 PASS / 0 FAIL / 1 Linux-only ownership receipt test skipped per platform. Core coverage: lines 98.53%, branches 91.56%, functions 98.39%.
+- Real private PostgreSQL 16.16 on Ubuntu: rollback on disconnect, per-statement journal, down/forward exact catalog and data, partial concurrent index failure, restricted role, independent cluster restore and actual loopback TLS metadata-only/denial tests PASS.
+- This qualifies the tested code and private-cluster integration, not Docker isolation/provisioning end-to-end, real Extension Host / installed VSIX, or production release. Those remain NOT RUN; PRODUCTION_GO=NO. RF/RNF statuses are not promoted without their complete evidence.
+- Branch-specific Quality push trigger allows pre-PR testing; original required check names and protections unchanged. No next engine until owner-approved qualification boundary.

@@ -289,3 +289,11 @@ Added in-flight cancellation to owned psql sessions, bounded abort watcher and e
 ### PostgreSQL Productive Runtime completion candidate — 2026-12-01
 
 Implemented bounded DML, atomic/segmented concurrent index execution, partial durability evidence, authored down/forward plans, independent workspace backup/restore, bounded in-flight cancellation and lock observations, live TLS metadata-only source with SecretStorage, private-receipt ownership recovery, Control Center integration and private PostgreSQL 16 smoke fixtures. Exact candidate qualification remains NOT RUN: direct Git/Docker/PostgreSQL unavailable in authoring environment. No RF/RNF marked complete; unsupported SQL and platforms remain blocked. See CONTINUITY_STATE.md and PRODUCT_QUALIFICATION.md. No next engine or publication.
+
+### PostgreSQL completion — verified branch CI, 2026-12-02 UTC (2026-12-01 Argentina)
+
+- Exact tested code SHA: `d2456874c45ca0f6c6888e08b7351b4ade040029`; [Quality run 46775161678](https://github.com/Drako01/persistivo/actions/runs/46775161678), Node 22.16.0, frozen pnpm install and typecheck PASS on Ubuntu, Windows and macOS.
+- Tests: Ubuntu 747 PASS / 0 FAIL; Windows and macOS 746 PASS / 0 FAIL / 1 Linux-only ownership receipt test skipped per platform. Core coverage: lines 98.53%, branches 91.56%, functions 98.39%.
+- Real private PostgreSQL 16.16 on Ubuntu: rollback on disconnect, per-statement journal, down/forward exact catalog and data, partial concurrent index failure, restricted role, independent cluster restore and actual loopback TLS metadata-only/denial tests PASS.
+- This qualifies the tested code and private-cluster integration, not Docker isolation/provisioning end-to-end, real Extension Host / installed VSIX, or production release. Those remain NOT RUN; PRODUCTION_GO=NO. RF/RNF statuses are not promoted without their complete evidence.
+- Branch-specific Quality push trigger allows pre-PR testing; original required check names and protections unchanged. No next engine until owner-approved qualification boundary.
