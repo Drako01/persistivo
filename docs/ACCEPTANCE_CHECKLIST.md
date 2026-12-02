@@ -1,5 +1,13 @@
 # Checklist de aceptación
 
+## 0.1.1 — Marketplace README patch (2026-12-02)
+
+- Owner reported broken screenshots in the installed Marketplace README for 0.1.0 and requested 0.1.1 automatic publication.
+- Base PR #31 merged at `09afe26deeb95c3b2fe8a44cb22b4c6662a70ff7`; Quality 46969100488 and 46969089670 passed.
+- All three public README variants now use immutable public HTTPS PNG URLs; documentation links are absolute. UTF-8 BOM removed from the public guides and release acceptance JSON.
+- Offline tests check image references and PNG signatures; installed qualification additionally downloads each public PNG and compares its bytes against the local asset.
+- Owner authorized this documentation-only patch for publication, not a new manual UI certification. Exact-head three-platform CI, installed VSIX E2E, final tree and artifact verification remain mandatory. Marketplace rendering and registry OIDC registration/publication are not yet verified.
+
 ## Release preparation — 2026-12-02
 
 - PR #31 exact head `ece11b4211046a942ba843dd539ae36feeb88e78`: both Quality runs

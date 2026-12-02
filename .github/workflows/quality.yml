@@ -87,6 +87,15 @@ jobs:
           node-version: '22.16.0'
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
+      - name: Verify publicly hosted README PNG bytes
+        run: |
+          set -euo pipefail
+          for image in overview-en.png rehearsal-en.png evidence-es.png migrations-es.png; do
+            curl --fail --silent --show-error --retry 3 --max-time 30 \
+              "https://raw.githubusercontent.com/Drako01/persistivo/09afe26deeb95c3b2fe8a44cb22b4c6662a70ff7/assets/screenshots/$image" \
+              --output "$RUNNER_TEMP/persistivo-$image"
+            cmp "assets/screenshots/$image" "$RUNNER_TEMP/persistivo-$image"
+          done
       - name: Prepare Electron sandbox for both pinned VS Code hosts
         run: |
           set -euo pipefail

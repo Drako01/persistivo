@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.1] — 2026-12-02
+
+- Fix broken Marketplace screenshots in English, Spanish and Portuguese using public HTTPS PNG URLs.
+- Fix public documentation links and remove UTF-8 BOM from the release acceptance JSON.
+- Verify screenshot references and exact remote image bytes during release qualification.
+
 ## [0.1.0] — 2026-12-02
 
 - Nine localized central sections, guided configuration and verified source navigation.

@@ -1,13 +1,13 @@
-﻿# Persistivo
+# Persistivo
 
 **Altere o esquema. Preserve os dados.**
 
 Inspecione migrações, ensaie alterações em bancos descartáveis próprios e revise evidências na área
 principal do VS Code. PostgreSQL, MySQL, MariaDB e SQLite têm capacidades independentes.
 
-[English](../README.md) · [Español](README_ES.md)
+[English](https://github.com/Drako01/persistivo/blob/main/README.md) · [Español](https://github.com/Drako01/persistivo/blob/main/docs/README_ES.md)
 
-![Central de controle instalada com dados sintéticos](../assets/screenshots/overview-en.png)
+![Central de controle instalada com dados sintéticos](https://raw.githubusercontent.com/Drako01/persistivo/09afe26deeb95c3b2fe8a44cb22b4c6662a70ff7/assets/screenshots/overview-en.png)
 
 ## Primeiros passos
 
@@ -29,7 +29,7 @@ backup/restauração independentes produzem observações separadas. O cancelame
 Revise journals e histórico, compare execuções compatíveis e visualize JSON, Markdown ou JUnit
 com dados sensíveis omitidos. Evidências locais não autorizam um deploy de produção.
 
-![Ensaio real com backup e limpeza verificados](../assets/screenshots/rehearsal-en.png)
+![Ensaio real com backup e limpeza verificados](https://raw.githubusercontent.com/Drako01/persistivo/09afe26deeb95c3b2fe8a44cb22b4c6662a70ff7/assets/screenshots/rehearsal-en.png)
 
 As capturas mostram a extensão instalada no VS Code 1.149.0 com dados sintéticos.
 A análise local funciona no Windows, macOS e Linux. Ensaios de servidor exigem Linux Docker confiável
@@ -38,10 +38,10 @@ Workspaces remotos, SQL Server e MongoDB não estão qualificados nesta versão.
 
 Sem telemetria ou conexão implícita. Fontes fornecem somente metadados, com aprovação e TLS em servidores.
 Credenciais ficam no SecretStorage e não são enviadas ao painel. Migrações nunca executam em produção;
-recursos de terceiros nunca são removidos. Consulte a [matriz](MULTI_ENGINE_QUALIFICATION.md),
-as [evidências](PRODUCTION_VALIDATION.md) e o [modelo de segurança](SECURITY_PRIVACY.md).
+recursos de terceiros nunca são removidos. Consulte a [matriz](https://github.com/Drako01/persistivo/blob/main/docs/MULTI_ENGINE_QUALIFICATION.md),
+as [evidências](https://github.com/Drako01/persistivo/blob/main/docs/PRODUCTION_VALIDATION.md) e o [modelo de segurança](https://github.com/Drako01/persistivo/blob/main/docs/SECURITY_PRIVACY.md).
 
 ## Licença
 
-[MIT](../LICENSE). Desenvolvido por **Alejandro Daniel Di Stefano** ·
+[MIT](https://github.com/Drako01/persistivo/blob/main/LICENSE). Desenvolvido por **Alejandro Daniel Di Stefano** ·
 [ArmotuSitio](https://armotusitio.com.ar).

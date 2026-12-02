@@ -1,4 +1,4 @@
-﻿# Release preparation
+# Release preparation
 
 ## Build and qualify
 
@@ -33,7 +33,7 @@ No PAT secrets are needed. Restrict the GitHub environments to the release refs 
 
 ## Publish
 
-Ordinary merges never publish. After the release PR passes all platform and installed E2E checks,
+Ordinary merges never publish. A documentation-only patch explicitly authorized by the owner may use `owner-authorized-documentation-patch` in the acceptance record; the release planner independently limits its changed paths and retains every exact-tree, CI and artifact gate. This records authorization, not a new manual UI certification. Other releases still require `qualified`. After the release PR passes all platform and installed E2E checks,
 finalize `release/acceptance.json`, merge through repository protections and create the matching `vVERSION` tag.
 The workflow requires that revision to equal current main and the tested PR tree.
 

@@ -142,3 +142,23 @@ test("tree divergence, failed checks, wrong workflow and expired artifacts block
     assert.throws(() => releasePlan(f), /RELEASE_DENIED/);
   }
 });
+
+test("explicit owner documentation patch authorization retains scope and quality gates", () => {
+  const f = fixture();
+  f.acceptance.status = "owner-authorized-documentation-patch";
+  const endpoint = "pulls/31/files?per_page=100";
+  const files = [
+    { filename: "README.md", status: "modified" },
+    { filename: "package.json", status: "modified" },
+  ];
+  f.data.set(endpoint, files);
+  assert.equal(releasePlan(f).version, "0.1.0");
+  f.data.set(endpoint, [
+    ...files,
+    { filename: "packages/core/src/unsafe.ts", status: "modified" },
+  ]);
+  assert.throws(() => releasePlan(f), /documentation patch scope/);
+  f.data.set(endpoint, files);
+  f.data.get("actions/runs/9/jobs?per_page=100").jobs.pop();
+  assert.throws(() => releasePlan(f), /missing or failed/);
+});

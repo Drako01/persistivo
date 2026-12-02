@@ -58,7 +58,8 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
   if (
     acceptance?.schemaVersion !== 1 ||
     acceptance.version !== version ||
-    acceptance.status !== "qualified" ||
+    (acceptance.status !== "qualified" &&
+      acceptance.status !== "owner-authorized-documentation-patch") ||
     acceptance.minimumEditor !== "1.147.0" ||
     !Array.isArray(acceptance.screenshots) ||
     acceptance.screenshots.length < 2
@@ -76,6 +77,35 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
   );
   if (prs.length !== 1) deny("one merged same-repository PR required");
   const head = prs[0].head.sha;
+  if (acceptance.status === "owner-authorized-documentation-patch") {
+    const allowed = new Set([
+      "README.md",
+      "docs/README_ES.md",
+      "docs/README_PT.md",
+      "docs/ROADMAP.md",
+      "docs/ACCEPTANCE_CHECKLIST.md",
+      "docs/CONTINUITY_STATE.md",
+      "docs/RELEASING.md",
+      "CHANGELOG.md",
+      "package.json",
+      "release/acceptance.json",
+      ".github/workflows/quality.yml",
+      "tools/release/release-plan.mjs",
+      "tests/release-plan.test.mjs",
+      "tests/readme-screenshots.test.mjs",
+    ]);
+    const pr = prs[0];
+    const files = get(`pulls/${pr.number}/files?per_page=100`);
+    if (
+      !Array.isArray(files) ||
+      files.length === 0 ||
+      files.length >= 100 ||
+      files.some((file) => !allowed.has(file.filename) || file.status === "renamed" || file.status === "removed") ||
+      !files.some((file) => file.filename === "README.md") ||
+      !files.some((file) => file.filename === "package.json")
+    )
+      deny("documentation patch scope");
+  }
   if (
     get(`git/commits/${head}`).tree.sha !== get(`git/commits/${sha}`).tree.sha
   )
