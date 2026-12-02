@@ -24,5 +24,5 @@ export async function reviewAndRemoveArchive(vscode:typeof VSCode,locale:Locale,
  const approved=await vscode.window.showInputBox({prompt:t.approval,ignoreFocusOut:true});
  if(!current()||approved!==review.approvalSha256)return;
  // No batch removal or automatic retention. Only the existing independently reproduced redacted archive is eligible.
- return removeReviewArchive(root,file,approved);
+ return removeReviewArchive(root,file,approved,current);
 }

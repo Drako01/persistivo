@@ -24,8 +24,8 @@ export async function previewArchiveRemoval(root:string,source:string){
  const p=await prepareArchiveRemoval(root,source);
  return {...p.details,approvalSha256:p.approvalSha256,deleted:false,originalPreserved:true,automaticDeletion:false,verdict:"BLOCKED" as const};
 }
-export async function removeReviewArchive(root:string,source:string,approved:string){
- sha256(approved);
+export async function removeReviewArchive(root:string,source:string,approved:string,current:()=>boolean=()=>true){
+ sha256(approved);if(!current())throw Error("ARCHIVE_APPROVAL_CANCELLED");
  const first=await prepareArchiveRemoval(root,source);
  if(first.approvalSha256!==approved)throw Error("ARCHIVE_APPROVAL_MISMATCH");
  const second=await prepareArchiveRemoval(root,source);
@@ -34,6 +34,7 @@ export async function removeReviewArchive(root:string,source:string,approved:str
  const last=await lstat(first.path,{bigint:true});
  if(!last.isFile()||last.isSymbolicLink()||last.nlink!==1n||last.dev!==first.stat.dev||last.ino!==first.stat.ino||last.ctimeNs!==first.stat.ctimeNs||last.size!==first.stat.size)throw Error("ARCHIVE_REVIEW_CHANGED");
  // Trusted non-hostile local directory only; no claim of adversarial TOCTOU protection.
+ if(!current())throw Error("ARCHIVE_APPROVAL_CANCELLED");
  await unlink(first.path);
  await first.guard.verify();
  return {...first.details,approvalSha256:approved,deleted:true,originalPreserved:true,automaticDeletion:false,verdict:"BLOCKED" as const};

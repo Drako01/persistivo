@@ -18,7 +18,7 @@ export async function relationalCommand(vscode:typeof VSCode,locale:Locale,actio
   const show=async(value:unknown,review=false)=>{if(!review)publish?.(value);if(!current())return;const doc=await vscode.workspace.openTextDocument({language:"json",content:JSON.stringify(value,null,2)+"\n"});if(current())await vscode.window.showTextDocument(doc,{viewColumn:vscode.ViewColumn.Beside,preview:true});};
   try{
     if(action==="engineProject"||action==="enginePolicy"||action==="engineFramework"){
-      const file=await ask(t.config,action==="engineFramework"?"framework.json":"persistivo.json");if(!file||!current())return;
+      const file=await ask(t.config,action==="engineFramework"?"framework.json":"persistivo-engine.json");if(!file||!current())return;
       if(action==="engineFramework"){
         const ledger=await ask(t.optionalLedger,"");if(ledger===undefined||!current())return;
         const {analyzeEngineFramework}=await import("../../adapters/src/engine-framework.js");await show(await analyzeEngineFramework(root,file,ledger||undefined));return;

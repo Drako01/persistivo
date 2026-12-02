@@ -1,3 +1,4 @@
+import {parseEngineProjectConfig} from "../../core/src/engine-project-config.js";
 import {createHash} from "node:crypto";
 import {exactRecord} from "../../core/src/rehearsal-contract.js";
 import {resolveEngine} from "../../core/src/engine-registry.js";
@@ -7,8 +8,7 @@ import {readLocalJson} from "./local-file.js";
 import {rootGuard} from "./runtime-journal-store.js";
 const hash=(v:Buffer)=>createHash("sha256").update(v).digest("hex");
 export async function analyzeEngineProject(root:string,file:string,waiver?:string){
- const guard=await rootGuard(root),raw=await readLocalJson(guard.selected,file,16384),r=exactRecord(raw.value,["schemaVersion","engine","version","directory","mode"]);
- if(r.schemaVersion!==1||r.mode!=="offline"||typeof r.engine!=="string"||typeof r.version!=="string"||typeof r.directory!=="string")throw Error("ENGINE_PROJECT_CONFIG");
+ const guard=await rootGuard(root),raw=await readLocalJson(guard.selected,file,16384),r=parseEngineProjectConfig(raw.value);
  const profile=resolveEngine(r.engine).describe(r.version);
  const report=await analyzeEngineDirectory(guard.selected,r.engine,r.version,r.directory);
  if(hash((await readLocalJson(guard.selected,file,16384)).bytes)!==hash(raw.bytes))throw Error("ENGINE_CONFIG_CHANGED");
