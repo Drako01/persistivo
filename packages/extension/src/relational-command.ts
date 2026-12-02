@@ -12,10 +12,10 @@ en:{engine:"Database engine",version:"Exact engine version",dir:"Project-relativ
 "es-AR":{engine:"Motor de base de datos",version:"Versión exacta del motor",dir:"Directorio SQL relativo al proyecto",file:"Plan JSON de ensayo relativo al proyecto",database:"Archivo SQLite en la raíz del proyecto",run:"ID de ejecución del journal",digest:"Digest exacto de imagen oficial instalada localmente (sha256:...)",approve:"Escribí el SHA-256 de la revisión para autorizar esta fase",title:"Persistivo — ensayo relacional propio",blocked:"Operación bloqueada, cancelada o no soportada en este host.",ledger:"Ledger declarado del motor (JSON)",snapshot:"Archivo JSON de snapshot",after:"Archivo JSON del snapshot actual",format:"Formato de evidencia",profile:"Perfil de fuente metadata-only (JSON)",client:"Ruta absoluta al cliente confiable del motor",password:"Contraseña de solo metadatos",use:"Usar credencial guardada",replace:"Reemplazar credencial",forget:"Olvidar credencial",store:"¿Guardar en SecretStorage de VS Code?",yes:"Guardar",config:"Configuración o manifiesto del motor (JSON)",optionalLedger:"Ledger opcional vinculado al motor (vacío para omitir)",waiver:"Política de excepciones del motor (JSON)"},
 "pt-BR":{engine:"Motor de banco de dados",version:"Versão exata do motor",dir:"Diretório SQL relativo ao projeto",file:"Plano JSON de ensaio relativo ao projeto",database:"Arquivo SQLite na raiz do projeto",run:"ID da execução do journal",digest:"Digest exato da imagem oficial instalada localmente (sha256:...)",approve:"Digite o SHA-256 da revisão para autorizar esta fase",title:"Persistivo — ensaio relacional próprio",blocked:"Operação bloqueada, cancelada ou não suportada neste host.",ledger:"Ledger declarado do motor (JSON)",snapshot:"Arquivo JSON de snapshot",after:"Arquivo JSON do snapshot atual",format:"Formato de evidência",profile:"Perfil de fonte somente metadados (JSON)",client:"Caminho absoluto do cliente confiável do motor",password:"Senha somente metadados",use:"Usar credencial armazenada",replace:"Substituir credencial",forget:"Esquecer credencial",store:"Armazenar no SecretStorage do VS Code?",yes:"Armazenar",config:"Configuração ou manifesto do motor (JSON)",optionalLedger:"Ledger opcional vinculado ao motor (vazio para omitir)",waiver:"Política de exceções do motor (JSON)"}
 } as const;
-export async function relationalCommand(vscode:typeof VSCode,locale:Locale,action:RelationalAction,root:string,valid:()=>boolean,context?:VSCode.ExtensionContext,publish?:(value:unknown)=>void){
+export async function relationalCommand(vscode:typeof VSCode,locale:Locale,action:RelationalAction,root:string,valid:()=>boolean,context?:VSCode.ExtensionContext,publish?:(value:unknown)=>void,progress?:(phase:unknown)=>void){
   const t=copy[locale],current=()=>valid()&&vscode.workspace.isTrusted;
   const ask=(prompt:string,value="")=>current()?vscode.window.showInputBox({prompt,value,ignoreFocusOut:true}):undefined;
-  const show=async(value:unknown,review=false)=>{if(!current())return;if(!review)publish?.(value);const doc=await vscode.workspace.openTextDocument({language:"json",content:JSON.stringify(value,null,2)+"\n"});if(current())await vscode.window.showTextDocument(doc,{viewColumn:vscode.ViewColumn.Beside,preview:true});};
+  const show=async(value:unknown,review=false)=>{if(!review)publish?.(value);if(!current())return;const doc=await vscode.workspace.openTextDocument({language:"json",content:JSON.stringify(value,null,2)+"\n"});if(current())await vscode.window.showTextDocument(doc,{viewColumn:vscode.ViewColumn.Beside,preview:true});};
   try{
     if(action==="engineProject"||action==="enginePolicy"||action==="engineFramework"){
       const file=await ask(t.config,action==="engineFramework"?"framework.json":"persistivo.json");if(!file||!current())return;
@@ -63,8 +63,8 @@ export async function relationalCommand(vscode:typeof VSCode,locale:Locale,actio
         const controller=new AbortController(),sub=token.onCancellationRequested(()=>controller.abort());
         const timer=setInterval(()=>{if(!current()||token.isCancellationRequested)controller.abort();},100);
         try{return await captureServerSource({root,profileFile,client,current,signal:controller.signal,approve:async phase=>{
-          if(!current()||controller.signal.aborted)return false;await show(phase,true);
-          const response=await ask(t.approve);return current()&&!controller.signal.aborted&&response===phase.digest;
+          if(!current()||controller.signal.aborted)return false;progress?.(phase.phase);await show(phase,true);
+          const response=await ask(t.approve);const approved=current()&&!controller.signal.aborted&&response===phase.digest;if(approved)progress?.("running");return approved;
         },password:async key=>{
           const existing=await context?.secrets.get(key);
           if(existing){const choice=await vscode.window.showQuickPick([t.use,t.replace,t.forget],{placeHolder:t.password});if(!current()||controller.signal.aborted)return;if(choice===t.use)return existing;if(choice===t.forget){await context?.secrets.delete(key);return;}if(choice!==t.replace)return;}
@@ -85,7 +85,7 @@ export async function relationalCommand(vscode:typeof VSCode,locale:Locale,actio
         const controller=new AbortController(),sub=token.onCancellationRequested(()=>controller.abort());
         const timer=setInterval(()=>{if(!current()||token.isCancellationRequested)controller.abort();},100);
         try{return await recoverRelationalOwnership({root,file,runId:id,current,signal:controller.signal,approve:async phase=>{
-          if(!current()||controller.signal.aborted)return false;await show(phase,true);const answer=await ask(t.approve);return current()&&!controller.signal.aborted&&answer===phase.digest;
+          if(!current()||controller.signal.aborted)return false;progress?.(phase.phase);await show(phase,true);const answer=await ask(t.approve);const approved=current()&&!controller.signal.aborted&&answer===phase.digest;if(approved)progress?.("running");return approved;
         }});}finally{clearInterval(timer);sub.dispose();}
       });await show(report);return;
     }
@@ -96,8 +96,8 @@ export async function relationalCommand(vscode:typeof VSCode,locale:Locale,actio
       const timer=setInterval(()=>{if(!current()||token.isCancellationRequested)controller.abort();},100);
       try{return await rehearseRelational(root,file,digest,async phase=>{
         if(!current()||controller.signal.aborted||Date.now()>=phase.expiresAt)return false;
-        await show(phase,true);const response=await ask(t.approve);
-        return current()&&!controller.signal.aborted&&Date.now()<phase.expiresAt&&response===phase.digest;
+        progress?.(phase.phase);await show(phase,true);const response=await ask(t.approve);
+        const approved=current()&&!controller.signal.aborted&&Date.now()<phase.expiresAt&&response===phase.digest;if(approved)progress?.("running");return approved;
       },controller.signal);}finally{clearInterval(timer);sub.dispose();}
     });
     await show(report);
