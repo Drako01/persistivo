@@ -32,7 +32,7 @@ function parse(input:unknown):Evidence{
 }
 export async function persistRelationalEvidence(root:string,report:Report){
  const journal=await reviewRelationalJournal(root,report.runId);
- if(!journal.terminal||!journal.chainSha256||journal.pending||!report.journalPersisted||journal.planSha256!==report.planSha256||journal.engine!==report.engine)throw Error("RELATIONAL_EVIDENCE_UNBOUND");
+ if(!journal.terminal||!journal.chainSha256||journal.pending||!report.journalPersisted||journal.planSha256!==report.planSha256||journal.engine!==report.engine||journal.targetSha256!==report.targetSha256)throw Error("RELATIONAL_EVIDENCE_UNBOUND");
  const evidence=parse({schemaVersion:1,kind:"relational-evidence",runId:report.runId,engine:report.engine,version:report.version,sourceSha256:report.sourceSha256,targetSha256:report.targetSha256,backupSha256:report.backupSha256,image:"image" in report?report.image:null,planSha256:report.planSha256,executionSha256:report.executionSha256,chainSha256:journal.chainSha256,stages:report.stages.map(s=>({stage:s.stage,result:s.result,rollbackVerified:s.rollbackVerified,schemaSha256:s.snapshot?.schemaSha256??null,dataSha256:s.snapshot?.dataSha256??null,acknowledged:"acknowledged" in s?s.acknowledged:null,implicitCommits:"implicitCommits" in s?s.implicitCommits:null,groupRollbacks:"groupRollbacks" in s?s.groupRollbacks:null,partialEffects:s.partialEffects,elapsedMs:s.elapsedMs,lockSamples:"lockSamples" in s?s.lockSamples:[],checks:s.checks})),result:report.result,cleanup:report.cleanup,backupVerified:report.backupVerified,release:"INCONCLUSIVE"});
  await publishRuntimeArtifact(root,"relational-evidence-"+report.runId+".json",JSON.stringify(evidence)+"\n");
  return evidence;
@@ -40,7 +40,7 @@ export async function persistRelationalEvidence(root:string,report:Report){
 export async function readRelationalEvidence(root:string,id:string){
  if(!runId(id))throw Error("RELATIONAL_EVIDENCE_ID");
  const evidence=parse((await readLocalJson(root,"relational-evidence-"+id+".json",65536)).value),journal=await reviewRelationalJournal(root,id);
- const bound=evidence.runId===id&&evidence.planSha256===journal.planSha256&&evidence.engine===journal.engine&&evidence.chainSha256===journal.chainSha256&&journal.terminal&&!journal.pending;
+ const bound=evidence.runId===id&&evidence.planSha256===journal.planSha256&&evidence.engine===journal.engine&&evidence.targetSha256===journal.targetSha256&&evidence.chainSha256===journal.chainSha256&&journal.terminal&&!journal.pending;
  const terminal=evidence.result==="PASS"?"OK":evidence.result==="FAIL"?"FAIL":evidence.result==="BLOCKED"?"BLOCKED":"UNKNOWN";
  if(!bound||terminal!==journal.terminalResult)throw Error("RELATIONAL_EVIDENCE_UNBOUND");
  return {evidence,sha256:hash(evidence),provenance:"local-unverified" as const,release:"INCONCLUSIVE" as const};

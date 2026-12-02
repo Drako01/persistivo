@@ -1,6 +1,8 @@
 // Explicit integration entry point. Requires an already installed official, digest-addressed image.
 // Never accepts a remote endpoint, existing database, container or non-synthetic data.
 import assert from "node:assert/strict";
+import {execFileSync} from "node:child_process";
+import {serverPolicy,verifyServerTarget} from "../../dist/packages/core/src/server-runtime-policy.js";
 import {mkdtemp,writeFile,rm,realpath,readdir,readFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
@@ -26,6 +28,8 @@ try{
   console.log(JSON.stringify(report));
   assert.equal(report.result,"PASS");
   assert.equal(report.backupVerified,true);
+  assert.match(report.backupSha256,/^[a-f0-9]{64}$/);
+  assert.ok(report.stages.every(s=>s.lockSamples.length>0));
   assert.equal(report.cleanup,"CLEANED");
   assert.equal(report.journalPersisted,true);
   assert.deepEqual(phases,["provision","execute"]);
@@ -68,6 +72,43 @@ try{
     assert.equal((await reviewRelationalJournal(cancelRoot,cancelled.runId)).resumeAllowed,false);
    }finally{if(timer)clearInterval(timer);}
   }finally{await rm(cancelRoot,{recursive:true,force:true});}
+  // Actual process/connection loss: stop only the exact verified synthetic target
+  // after the journal records the first up intent. No retry or automatic replay.
+  const lostRoot=await mkdtemp(join(dir,"lost-"));
+  try{
+    const lossPlan={...plan,up:[{kind:"update-equal",table:"orders",column:"amount",value:11,whereColumn:"id",whereValue:1}],down:[],forward:[],afterChecks:[{id:"rows",kind:"count",table:"orders",expected:1}]};
+    await writeFile(join(lostRoot,"plan.json"),JSON.stringify(lossPlan));
+    let timer,busy=false,stopped=false,fault;
+    try{
+      const lost=await rehearseServer(lostRoot,"plan.json",imageDigest,async review=>{
+        if(review.phase==="execute"){
+          const target=review.details.targets[0],policy=serverPolicy(lossPlan,imageDigest);
+          timer=setInterval(async()=>{
+            if(busy||stopped||fault)return;busy=true;
+            try{
+              for(const name of await readdir(lostRoot)){
+                if(!/^relational-[a-f0-9]{32}-[0-9]{3}\.json$/.test(name))continue;
+                const e=JSON.parse(await readFile(join(lostRoot,name),"utf8"));
+                if(e.stage!=="up"||e.phase!=="intent")continue;
+                const raw=JSON.parse(execFileSync("docker",["container","inspect",target.id],{encoding:"utf8",timeout:5000}));
+                assert.equal(verifyServerTarget(raw,target,policy),true);
+                execFileSync("docker",["container","kill",target.id],{timeout:5000});
+                stopped=true;break;
+              }
+            }catch(e){fault=e;}finally{busy=false;}
+          },5);
+        }
+        return true;
+      });
+      if(fault)throw fault;
+      assert.equal(stopped,true);
+      assert.equal(lost.result,"INCONCLUSIVE");
+      assert.equal(lost.cleanup,"CLEANED");
+      const reviewed=await reviewRelationalJournal(lostRoot,lost.runId);
+      assert.equal(reviewed.resumeAllowed,false);
+      assert.notEqual(reviewed.terminalResult,"OK");
+    }finally{if(timer)clearInterval(timer);}
+  }finally{await rm(lostRoot,{recursive:true,force:true});}
   const denied=await rehearseServer(dir,"plan.json",imageDigest,async()=>false);
   assert.equal(denied.result,"BLOCKED");assert.equal(denied.cleanup,"NOT_REQUIRED");
 }finally{await rm(dir,{recursive:true,force:true});}
