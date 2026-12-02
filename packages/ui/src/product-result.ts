@@ -1,0 +1,51 @@
+import type { Locale } from "./i18n.js";
+import type { Action } from "./actions.js";
+
+export type Cell = string | number | boolean;
+export type ProductTable = {title:string;columns:readonly string[];rows:readonly (readonly Cell[])[];truncated:boolean};
+export type ProductResult = {action:Action|"onboarding";tables:ProductTable[];metrics:readonly (readonly [string,Cell])[]};
+const record=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
+const list=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
+const bounded=(v:unknown):Cell=>typeof v==="boolean"?v:typeof v==="number"&&Number.isSafeInteger(v)&&v>=0?v:typeof v==="string"&&/^[a-zA-Z0-9_.:-]{1,100}$/.test(v)?v:"—";
+const hash=(v:unknown):string=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v)?v:"—";
+const path=(v:unknown):string=>typeof v==="string"&&v.length<=240&&/^[a-zA-Z0-9_.-]+\.sql$/i.test(v)?v:"—";
+const allowed=(v:unknown,values:readonly string[]):string=>typeof v==="string"&&values.includes(v)?v:"—";
+const outcomes=["PASS","FAIL","BLOCKED","INCONCLUSIVE","UNSUPPORTED","NOT RUN","OK","UNKNOWN","CLEANED","NOT_REQUIRED"] as const;
+const engines=["postgresql","mysql","mariadb","sqlite"] as const;
+const stages=["provision","setup","up","down","forward","backup","cleanup"] as const;
+const riskLevels=["critical","high","medium","low","info"] as const;
+export const tableCopy = {
+ en:{migrations:"Migrations",findings:"Static findings",dependencies:"Dependencies",history:"Run history",stages:"Observed stages",catalog:"Catalog objects",drift:"Catalog changes",components:"Component changes",capabilities:"Engine capabilities",truncated:"First 200 rows shown. Review the complete local evidence separately.",notice:"Local evidence only. Release qualification remains independent.",engine:"Engine",version:"Version",result:"Outcome",cleanup:"Cleanup",release:"Release",source:"Source",digest:"Digest",ordinal:"Ordinal",status:"Status",rule:"Rule",severity:"Severity",line:"Line",column:"Column",from:"From",to:"To",kind:"Kind",id:"ID",terminal:"Terminal",pending:"Pending",evidence:"Evidence",residual:"Residual risk",stage:"Stage",elapsed:"Elapsed (ms)",rollback:"Rollback verified",count:"Count",object:"Object",component:"Component",support:"Support",bytes:"Bytes",statements:"Statements",records:"Records",observed:"Observed",failed:"Failed",unknown:"Unknown",backup:"Backup verified"},
+ "es-AR":{migrations:"Migraciones",findings:"Hallazgos estáticos",dependencies:"Dependencias",history:"Historial de ejecuciones",stages:"Etapas observadas",catalog:"Objetos del catálogo",drift:"Cambios del catálogo",components:"Cambios de componentes",capabilities:"Capacidades del motor",truncated:"Primeras 200 filas. Revisá la evidencia local completa por separado.",notice:"Solo evidencia local. La cualificación de release es independiente.",engine:"Motor",version:"Versión",result:"Resultado",cleanup:"Limpieza",release:"Release",source:"Origen",digest:"Digest",ordinal:"Ordinal",status:"Estado",rule:"Regla",severity:"Severidad",line:"Línea",column:"Columna",from:"Desde",to:"Hasta",kind:"Tipo",id:"ID",terminal:"Terminal",pending:"Pendiente",evidence:"Evidencia",residual:"Riesgo residual",stage:"Etapa",elapsed:"Duración (ms)",rollback:"Rollback verificado",count:"Cantidad",object:"Objeto",component:"Componente",support:"Soporte",bytes:"Bytes",statements:"Statements",records:"Registros",observed:"Observados",failed:"Fallidos",unknown:"Desconocidos",backup:"Backup verificado"},
+ "pt-BR":{migrations:"Migrações",findings:"Achados estáticos",dependencies:"Dependências",history:"Histórico de execuções",stages:"Etapas observadas",catalog:"Objetos do catálogo",drift:"Alterações do catálogo",components:"Alterações de componentes",capabilities:"Capacidades do motor",truncated:"Primeiras 200 linhas. Revise a evidência local completa separadamente.",notice:"Somente evidência local. A qualificação de release é independente.",engine:"Motor",version:"Versão",result:"Resultado",cleanup:"Limpeza",release:"Release",source:"Origem",digest:"Digest",ordinal:"Ordinal",status:"Estado",rule:"Regra",severity:"Severidade",line:"Linha",column:"Coluna",from:"De",to:"Para",kind:"Tipo",id:"ID",terminal:"Terminal",pending:"Pendente",evidence:"Evidência",residual:"Risco residual",stage:"Etapa",elapsed:"Duração (ms)",rollback:"Rollback verificado",count:"Quantidade",object:"Objeto",component:"Componente",support:"Suporte",bytes:"Bytes",statements:"Statements",records:"Registros",observed:"Observados",failed:"Falhas",unknown:"Desconhecidos",backup:"Backup verificado"}
+} as const;
+export function projectProductResult(locale:Locale,action:ProductResult["action"],value:unknown):ProductResult{
+ const t=tableCopy[locale],outer=record(value),r=record(outer.report??outer.evidence??value),p=record(r.profile),snapshot=record(r.snapshot??r);
+ const metrics: [string,Cell][]=[];
+ const tables:ProductTable[]=[];
+ const metric=(label:string,v:unknown)=>{if(v!==undefined)metrics.push([label,bounded(v)]);};
+ const table=(title:string,columns:string[],items:unknown[],row:(v:Record<string,unknown>)=>Cell[])=>{if(items.length)tables.push({title,columns,rows:items.slice(0,200).map(x=>row(record(x))),truncated:items.length>200});};
+ const family=r.engine??r.family??p.family??snapshot.family;
+ if(family!==undefined)metrics.push([t.engine,allowed(family,engines)]);
+ const version=r.version??p.version??snapshot.version;
+ if(version!==undefined)metrics.push([t.version,typeof version==="string"&&/^\d{1,2}(\.\d{1,3}){0,2}$/.test(version)?version:"—"]);
+ if(r.result!==undefined||r.verdict!==undefined)metrics.push([t.result,allowed(r.result??r.verdict,outcomes)]);
+ if(r.cleanup!==undefined)metrics.push([t.cleanup,allowed(r.cleanup,outcomes)]);
+ for(const [label,key] of [[t.bytes,"totalBytes"],[t.statements,"totalStatements"],[t.records,"records"],[t.observed,"observed"],[t.failed,"failed"],[t.unknown,"unknown"],[t.pending,"pending"],[t.terminal,"terminal"],[t.backup,"backupVerified"]] as const)metric(label,r[key]);
+ metrics.push([t.release,"INCONCLUSIVE"]);
+ const migrations=list(r.migrations);
+ table(t.migrations,[t.ordinal,t.source,t.digest,t.status],migrations,m=>[bounded(m.ordinal),path(m.name),hash(m.sha256),allowed(record(m.inspection).status,["partial","unsupported","malformed"])]);
+ const findings:Record<string,unknown>[]=[];let truncated=false;
+ for(const m of migrations.slice(0,500)){for(const f of list(record(m).findings)){if(findings.length>=201){truncated=true;break;}findings.push(record(f));}if(truncated)break;}
+ table(t.findings,[t.rule,t.severity,t.line,t.column],findings,f=>[typeof f.id==="string"&&/^[A-Z0-9-]{1,40}$/.test(f.id)?f.id:"—",allowed(f.severity,riskLevels),bounded(f.line),bounded(f.column)]);
+ table(t.dependencies,[t.from,t.to,t.kind],list(record(r.dependencies).edges),d=>[bounded(d.from),bounded(d.to),allowed(d.kind,["resolved","forward","missing","ambiguous"])]);
+ table(t.history,[t.id,t.engine,t.terminal,t.pending,t.evidence,t.residual],list(r.runs),x=>[typeof x.id==="string"&&/^[a-f0-9]{32}$/.test(x.id)?x.id:"—",allowed(x.engine,engines),bounded(x.terminal),bounded(x.pending),bounded(x.evidence),bounded(x.residual)]);
+ table(t.stages,[t.stage,t.result,t.elapsed,t.rollback],list(r.stages),x=>[allowed(x.stage,stages),allowed(x.result,outcomes),bounded(x.elapsedMs),bounded(x.rollbackVerified)]);
+ table(t.catalog,[t.object,t.digest,t.dependencies,t.count],list(snapshot.objects),x=>[hash(x.key),hash(x.digest),list(x.dependencies).length,list(x.components).length]);
+ table(t.drift,[t.object,t.kind],list(r.changes),x=>[hash(x.key),allowed(x.kind,["added","removed","changed"])]);
+ table(t.components,[t.object,t.component,t.kind],list(r.componentChanges),x=>[hash(x.object),allowed(x.component,["table","column","constraint","index","foreign-key","rule","definition"]),allowed(x.kind,["added","removed","changed"])]);
+ const caps=record(p.capabilities??r.capabilities);
+ const known=["metadataOnly","catalog","execution","journal","backupRestore","cancellation","recovery","sqlInspection","ledger","drift","typedSyntheticCompiler","transactionalDdl","implicitCommitDdl","transactionalDml","truncate","concurrentIndex","sqlModes","charsetCollation","foreignKeys","wal","tableRebuild","attach","alterType","alterNullability","returning","sequences","systemVersioning"];
+ table(t.capabilities,[t.kind,t.support],known.filter(k=>Object.hasOwn(caps,k)).map(k=>({key:k,support:record(caps[k]).support})),x=>[bounded(x.key),allowed(x.support,["supported","partial","unknown","unsupported"])]);
+ return {action,tables,metrics};
+}
