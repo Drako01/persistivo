@@ -11,7 +11,7 @@ const copy={
 export const defaultVersions:Readonly<Record<EngineFamily,string>>=Object.freeze({postgresql:"16.16",mysql:"8.4.4",mariadb:"11.4.5",sqlite:"3.49.1"});
 export function onboardingConfig(engine:unknown,version:string,directory:string){
  const profile=resolveEngine(engine).describe(version);
- if(profile.versionStatus!=="candidate"||directory.length>240||!directory.split("/").every(p=>/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(p)&&p!==".."&&p!=="."))throw Error("ONBOARDING_CONFIG");
+ if(profile.versionStatus!=="candidate"||!/^[A-Za-z0-9_-]{1,80}$/.test(directory))throw Error("ONBOARDING_CONFIG");
  return {schemaVersion:1 as const,engine:profile.family,version:profile.version,directory,mode:"offline" as const};
 }
 export async function onboard(vscode:typeof VSCode,locale:Locale,root:string,current:()=>boolean){
