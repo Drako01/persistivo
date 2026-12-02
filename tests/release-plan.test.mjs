@@ -77,6 +77,7 @@ function fixture() {
 }
 test("release consumes only the exact qualified pre-merge artifact", () => {
   assert.deepEqual(releasePlan(fixture()), {
+    publish: "true",
     version: "0.1.0",
     run_id: "9",
     source_sha: "b".repeat(40),
@@ -104,7 +105,7 @@ test("manual recovery requires main, typed authorization and the exact version",
 });
 test("ordinary merges, prereleases and unqualified acceptance cannot publish", () => {
   const mutations = [
-    (f) => (f.env.GITHUB_REF = "refs/heads/main"),
+    (f) => (f.env.GITHUB_REF = "refs/heads/feature"),
     (f) => (f.env.GITHUB_REPOSITORY = "attacker/persistivo"),
     (f) => (f.manifest.version = "0.1.0-dev"),
     (f) => (f.manifest.private = true),
@@ -184,4 +185,60 @@ test("explicit owner documentation patch authorization retains scope and quality
   f.data.set(endpoint, files);
   f.data.get("actions/runs/9/jobs?per_page=100").jobs.pop();
   assert.throws(() => releasePlan(f), /missing or failed/);
+});
+
+test("qualified version bumps on main publish automatically; ordinary merges skip", () => {
+  const f = fixture();
+  const before = "d".repeat(40);
+  f.env.GITHUB_REF = "refs/heads/main";
+  f.env.PREVIOUS_SHA = before;
+  const key = `contents/package.json?ref=${before}`;
+  const previous = (version) => ({
+    encoding: "base64",
+    content: Buffer.from(JSON.stringify({ version })).toString("base64"),
+  });
+  f.data.set(key, previous("0.0.9"));
+  assert.equal(releasePlan(f).publish, "true");
+  f.data.set(key, previous("0.1.0"));
+  assert.deepEqual(releasePlan(f), { publish: "false" });
+  f.data.set(key, previous("0.1.1"));
+  assert.throws(() => releasePlan(f), /version must increase/);
+  f.data.set(key, previous("0.0.9"));
+  f.data.get("actions/runs/9/jobs?per_page=100").jobs.pop();
+  assert.throws(() => releasePlan(f), /missing or failed/);
+});
+
+test("same-version automatic repair is limited to the authorized failed release", () => {
+  const f = fixture();
+  const before = "161e48fb37a5d602d15fe0f40b305af16ae8d59b";
+  f.env.GITHUB_REF = "refs/heads/main";
+  f.env.PREVIOUS_SHA = before;
+  f.manifest.version = "0.1.1";
+  f.acceptance.version = "0.1.1";
+  f.acceptance.status = "owner-authorized-release-repair";
+  f.acceptance.repairOf = before;
+  f.changelog = "## [0.1.1] — 2026-12-02\n";
+  f.data.set(`contents/package.json?ref=${before}`, {
+    encoding: "base64",
+    content: Buffer.from('{"version":"0.1.1"}').toString("base64"),
+  });
+  f.data.get(`git/commits/${f.env.GITHUB_SHA}`).parents = [{ sha: before }];
+  const key = "pulls/31/files?per_page=100";
+  f.data.set(key, [
+    {
+      filename: "package.json",
+      status: "modified",
+      patch: [
+        '-    "assets/screenshots/*.jpg",',
+        '-    "assets/screenshots/*.png"',
+        '+    "assets/screenshots/*.jpg"',
+      ].join("\n"),
+    },
+  ]);
+  assert.equal(releasePlan(f).publish, "true");
+  f.data.get(key).push({
+    filename: "packages/core/src/unsafe.ts",
+    status: "modified",
+  });
+  assert.throws(() => releasePlan(f), /release repair scope/);
 });

@@ -132,7 +132,6 @@
     "branding/BRAND_GUIDELINES.md",
     "branding/assets/*.png",
     "branding/assets/*.svg",
-    "assets/screenshots/*.jpg",
-    "assets/screenshots/*.png"
+    "assets/screenshots/*.jpg"
   ]
 }

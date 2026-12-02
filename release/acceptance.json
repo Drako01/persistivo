@@ -2,11 +2,12 @@
   "schemaVersion": 1,
   "version": "0.1.1",
   "minimumEditor": "1.147.0",
-  "status": "owner-authorized-documentation-patch",
+  "status": "owner-authorized-release-repair",
   "screenshots": [
     "assets/screenshots/overview-en.jpg",
     "assets/screenshots/rehearsal-en.jpg",
     "assets/screenshots/evidence-es.jpg",
     "assets/screenshots/migrations-es.jpg"
-  ]
+  ],
+  "repairOf": "161e48fb37a5d602d15fe0f40b305af16ae8d59b"
 }

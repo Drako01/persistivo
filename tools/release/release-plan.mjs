@@ -33,7 +33,27 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
   )
     deny("release manifest");
   const version = manifest.version;
-  if (event === "push") {
+  const automatic = event === "push" && ref === "refs/heads/main";
+  if (automatic) {
+    const before = env.PREVIOUS_SHA;
+    if (!/^[a-f0-9]{40}$/.test(before ?? "") || /^0{40}$/.test(before))
+      deny("previous main revision");
+    const prior = get(`contents/package.json?ref=${before}`);
+    if (prior.encoding !== "base64") deny("previous manifest encoding");
+    const priorVersion = JSON.parse(
+      Buffer.from(prior.content, "base64").toString("utf8"),
+    ).version;
+    if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(priorVersion ?? ""))
+      deny("previous manifest version");
+    if (version === priorVersion) {
+      if (acceptance?.status !== "owner-authorized-release-repair" || acceptance.repairOf !== before)
+        return { publish: "false" };
+    } else {
+      const parts = version.split(".").map(Number), old = priorVersion.split(".").map(Number);
+      const first = parts.findIndex((part, index) => part !== old[index]);
+      if (first < 0 || parts[first] <= old[first]) deny("version must increase");
+    }
+  } else if (event === "push") {
     if (ref !== "refs/tags/v" + version) deny("exact version tag required");
   } else if (event === "workflow_dispatch") {
     if (
@@ -59,7 +79,8 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
     acceptance?.schemaVersion !== 1 ||
     acceptance.version !== version ||
     (acceptance.status !== "qualified" &&
-      acceptance.status !== "owner-authorized-documentation-patch") ||
+      acceptance.status !== "owner-authorized-documentation-patch" &&
+      acceptance.status !== "owner-authorized-release-repair") ||
     acceptance.minimumEditor !== "1.147.0" ||
     !Array.isArray(acceptance.screenshots) ||
     acceptance.screenshots.length < 2
@@ -77,6 +98,43 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
   );
   if (prs.length !== 1) deny("one merged same-repository PR required");
   const head = prs[0].head.sha;
+  if (acceptance.status === "owner-authorized-release-repair") {
+    const parent = get(`git/commits/${sha}`).parents?.[0]?.sha;
+    if (version !== "0.1.1" || acceptance.repairOf !== "161e48fb37a5d602d15fe0f40b305af16ae8d59b" || parent !== acceptance.repairOf)
+      deny("release repair binding");
+    const allowed = new Set([
+      "package.json",
+      "release/acceptance.json",
+      ".github/workflows/publish.yml",
+      "tools/release/package-candidate.mjs",
+      "tools/release/release-plan.mjs",
+      "tools/release/publish-github-release.sh",
+      "tests/release-plan.test.mjs",
+      "tests/github-release.test.mjs",
+      "tests/readme-screenshots.test.mjs",
+      "README.md",
+      "AGENTS.md",
+      "docs/PROMPT_MAESTRO.md",
+      "docs/RELEASING.md",
+      "docs/ROADMAP.md",
+      "docs/ACCEPTANCE_CHECKLIST.md",
+      "docs/CONTINUITY_STATE.md",
+      "CHANGELOG.md",
+    ]);
+    const files = get(`pulls/${prs[0].number}/files?per_page=100`);
+    if (!Array.isArray(files) || !files.length || files.length >= 100 ||
+        files.some(file => !allowed.has(file.filename) || file.status !== "modified"))
+      deny("release repair scope");
+    const manifestPatch = files.find(file => file.filename === "package.json");
+    const changes = (manifestPatch?.patch ?? "").split("\n")
+      .filter(line => /^[+-]/.test(line) && !/^(---|\+\+\+)/.test(line))
+      .map(line => line.trim());
+    if (JSON.stringify(changes) !== JSON.stringify([
+      '-    "assets/screenshots/*.jpg",',
+      '-    "assets/screenshots/*.png"',
+      '+    "assets/screenshots/*.jpg"',
+    ])) deny("release repair manifest");
+  }
   if (acceptance.status === "owner-authorized-documentation-patch") {
     const allowed = new Set([
       "README.md",
@@ -174,7 +232,7 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
       artifact.name === "persistivo-verified-vsix" && !artifact.expired,
   );
   if (artifacts.length !== 1) deny("unexpired qualified artifact required");
-  return { version, run_id: String(run.id), source_sha: head };
+  return { publish: "true", version, run_id: String(run.id), source_sha: head };
 }
 
 if (

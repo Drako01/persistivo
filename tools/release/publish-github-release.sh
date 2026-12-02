@@ -24,7 +24,7 @@ tag_commit() {
 [[ "$(gh api "repos/$repo/branches/main" --jq .commit.sha)" == "$GITHUB_SHA" ]]
 target=$(tag_commit)
 if [[ -z "$target" ]]; then
-  [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]
+  [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" || ( "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/main" ) ]]
   gh api --method POST "repos/$repo/git/refs" -f "ref=refs/tags/$tag" -f "sha=$GITHUB_SHA" >/dev/null
 fi
 [[ "$(tag_commit)" == "$GITHUB_SHA" ]]
