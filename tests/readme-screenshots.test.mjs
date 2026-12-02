@@ -32,7 +32,7 @@ for (const [file, expected] of [
   });
 }
 
-test("every screenshot packaging glob matches at least one real file", async () => {
+test("screenshot packaging globs match actual files", async () => {
   const manifest = JSON.parse(
     await readFile(new URL("package.json", root), "utf8"),
   );
