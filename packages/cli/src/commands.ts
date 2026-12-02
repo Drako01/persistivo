@@ -1,6 +1,5 @@
 import { analyzeEngineDirectory } from "../../adapters/src/engine-analysis.js";
 import { resolveEngine } from "../../core/src/engine-registry.js";
-import { inspectSqliteSource, summarizeSqliteCatalog } from "../../adapters/src/sqlite-catalog.js";
 import {reviewRecoveryWorkspace,reviewIndependentWorkspace} from "../../adapters/src/workspace-runtime-store.js";
 import {workspaceRecoverySummary} from "../../adapters/src/workspace-plan.js";
 import {reviewBoundWorkspace} from "../../adapters/src/workspace-runtime-store.js";
@@ -52,7 +51,7 @@ export async function dispatch(args:readonly string[]):Promise<CliResult>{
     try{
       if(command==="engine-capabilities"&&args.length===3&&root&&file)return success(json(resolveEngine(root).describe(file)),3);
       if(command==="engine-analyze"&&args.length===5&&root&&file&&extra&&runId)return success(json(await analyzeEngineDirectory(root,file,extra,runId)),3);
-      if(command==="sqlite-catalog"&&args.length===3&&root&&file)return success(json(summarizeSqliteCatalog(inspectSqliteSource(root,file))),3);
+      if(command==="sqlite-catalog"&&args.length===3&&root&&file){const {inspectSqliteSource,summarizeSqliteCatalog}=await import("../../adapters/src/sqlite-catalog.js");return success(json(summarizeSqliteCatalog(inspectSqliteSource(root,file))),3);}
       return invalid();
     }catch{return {code:4,stdout:"",stderr:"ENGINE_OPERATION_BLOCKED\n"};}
   }

@@ -1,7 +1,10 @@
 import {createHash} from "node:crypto";
 import {mkdtemp,lstat,open,unlink,rmdir,realpath} from "node:fs/promises";
 import {join} from "node:path";
-import {DatabaseSync,backup} from "node:sqlite";
+import {DatabaseSync} from "node:sqlite";
+import * as sqlite from "node:sqlite";
+// Node 22.16 ships backup; its pinned @types/node predates that export.
+const nativeBackup=(sqlite as unknown as {backup?:(source:DatabaseSync,destination:string)=>Promise<number>}).backup;
 import {compileRelationalPlan,type RelationalPlan,type CompiledCheck,type CompiledStatement} from "../../core/src/relational-plan.js";
 import {rootGuard} from "./runtime-journal-store.js";
 import {createRelationalJournal,type RelationalEvent} from "./relational-journal.js";
@@ -21,7 +24,9 @@ async function ownFile(path:string):Promise<FileIdentity>{
 }
 async function verifyFile(file:FileIdentity){
   const s=await lstat(file.path,{bigint:true});
-  if(!s.isFile()||s.isSymbolicLink()||s.dev!==file.dev||s.ino!==file.ino||s.nlink!==1n||await realpath(file.path)!==file.path||s.size>67108864n)throw Error("SQLITE_TARGET_CHANGED");
+  if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1n||await realpath(file.path)!==file.path||s.size>67108864n)throw Error("SQLITE_TARGET_CHANGED");
+  const handle=await open(file.path,"r");
+  try{const actual=await handle.stat({bigint:true});if(actual.dev!==file.dev||actual.ino!==file.ino||actual.nlink!==1n||actual.size!==s.size)throw Error("SQLITE_TARGET_CHANGED");}finally{await handle.close();}
 }
 function metric(db:DatabaseSync,check:CompiledCheck){
   const actual=db.prepare(check.sql).get()?.metric;
@@ -139,7 +144,8 @@ export async function rehearseSqlite(root:string,file:string,approve:Approve,sig
     const backupSha=hash("sqlite-native-backup-v1");
     await append({stage:"backup",phase:"intent",targetSha256,statementSha256:backupSha,result:null});
     try{
-      await backup(db,destination.path);
+      if(typeof nativeBackup!=="function")throw Error("SQLITE_BACKUP_UNSUPPORTED");
+      await nativeBackup(db,destination.path);
       await active();
       const restored=new DatabaseSync(destination.path,{readOnly:true,allowExtension:false,enableForeignKeyConstraints:true});
       try{restored.exec("PRAGMA query_only=ON; PRAGMA trusted_schema=OFF;");backupVerified=integrity(restored)&&digest(snapshot(restored))===digest(up);}

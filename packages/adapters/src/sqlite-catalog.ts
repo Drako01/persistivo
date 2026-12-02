@@ -104,7 +104,8 @@ export function inspectSqliteSource(root: string, filename: string): SqliteSnaps
   const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   let db: DatabaseSync | undefined;
   try {
-    if (!same(before, fstatSync(fd,{bigint:true}))) throw Error("SQLITE_SOURCE_CHANGED");
+    const opened=fstatSync(fd,{bigint:true});
+    if (!opened.ino || opened.size!==before.size || (process.platform!=="win32"&&!same(before,opened))) throw Error("SQLITE_SOURCE_CHANGED");
     const header = Buffer.alloc(100);
     if (readSync(fd,header,0,100,0)!==100 || header.subarray(0,16).toString("latin1") !== "SQLite format 3\0" || header[18]!==1 || header[19]!==1) throw Error("SQLITE_SOURCE_WAL_OR_FORMAT");
     db = new DatabaseSync(path,{readOnly:true,allowExtension:false,enableForeignKeyConstraints:true});
@@ -112,7 +113,9 @@ export function inspectSqliteSource(root: string, filename: string): SqliteSnaps
     const snapshot = readSqliteCatalog(db);
     db.exec("ROLLBACK;");
     db.close(); db = undefined;
-    if (!same(before, identity(path)) || !same(before, fstatSync(fd,{bigint:true}))) throw Error("SQLITE_SOURCE_CHANGED");
+    if (!same(before, identity(path)) || !same(opened, fstatSync(fd,{bigint:true}))) throw Error("SQLITE_SOURCE_CHANGED");
+    const reopened=openSync(path,constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+    try{if(!same(opened,fstatSync(reopened,{bigint:true})))throw Error("SQLITE_SOURCE_CHANGED");}finally{closeSync(reopened);}
     const current = lstatSync(folder,{bigint:true});
     if (current.dev !== parent.dev || current.ino !== parent.ino || realpathSync(folder)!==folder) throw Error("SQLITE_SOURCE_CHANGED");
     for (const suffix of ["-wal","-shm","-journal"]) absent(path+suffix);
