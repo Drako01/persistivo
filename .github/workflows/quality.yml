@@ -3,7 +3,7 @@ name: Quality
 on:
   pull_request:
   push:
-    branches: [main, feat/postgresql-runtime-completion]
+    branches: [main, feat/postgresql-runtime-completion, feat/multi-engine-architecture-29]
 
 permissions:
   contents: read
@@ -24,7 +24,12 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      - run: pnpm build
       - run: pnpm test
+      - run: pnpm test:coverage:gate
+        if: runner.os == 'Linux'
+      - run: pnpm test:benchmark
+        if: runner.os == 'Linux'
 
       - name: Install PostgreSQL 16 integration dependency
         if: runner.os == 'Linux'
