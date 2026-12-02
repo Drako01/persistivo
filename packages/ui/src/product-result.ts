@@ -59,7 +59,7 @@ export function projectProductResult(locale:Locale,action:ProductResult["action"
  table(extra.checks,[extra.phase,t.ordinal,extra.expected],plannedChecks.map((check,index)=>({...check,index:index+1})),x=>[allowed(x.phase,["beforeChecks","afterChecks"]),bounded(x.index),signed(x.expected)]);
  const comparison=list(r.stages).filter(x=>Object.hasOwn(record(x),"comparable"));
  table(extra.comparison,[t.stage,extra.comparable,extra.schemaEqual,extra.dataEqual,extra.left,extra.right],comparison,x=>[allowed(x.stage,stages),bounded(x.comparable),bounded(x.schemaEqual),bounded(x.dataEqual),allowed(x.leftResult,outcomes),allowed(x.rightResult,outcomes)]);
- table(extra.ledger,[t.rule,t.digest],list(r.findings).filter(x=>Object.hasOwn(record(x),"migrationSha256")),x=>[allowed(x.code,["MISSING","DIVERGED","OUT_OF_ORDER","DUPLICATE","UNAPPLIED","MISSING_LOCAL","CHECKSUM_MISMATCH","DUPLICATE_VERSION","OUT_OF_ORDER_APPLIED","PENDING","CHECKSUM_DRIFT","MISSING_APPLIED","DUPLICATE_APPLIED"]),hash(x.migrationSha256)]);
+ table(extra.ledger,[t.rule,t.digest],list(r.findings).filter(x=>Object.hasOwn(record(x),"migrationSha256")),x=>[allowed(x.code,["DUPLICATE_LOCAL","DUPLICATE_LEDGER","CHECKSUM_CHANGED","MISSING_LOCAL","NOT_LISTED_AS_APPLIED","REORDERED"]),hash(x.migrationSha256)]);
  const workspace=record(r.workspaceResult);
  for(const [label,key] of [[extra.partial,"partialEffects"],[extra.comparable,"comparable"],[extra.complete,"complete"]] as const)metric(label,r[key]);
  if(Object.keys(workspace).length){metric(t.rollback,workspace.rollbackVerified);metrics.push([extra.workspace,allowed(workspace.result,outcomes)]);}

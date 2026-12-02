@@ -49,3 +49,12 @@ test("PostgreSQL controls refuse untrusted or cancelled host operations and forg
  const h=harness();h.click();h.answers.push(undefined);await h.send("workspaceRehearse");assert.equal(h.documents.length,0);
  await h.send("workspacePlan",{sql:"DROP DATABASE external"});assert.equal(h.documents.length,0);
 });
+
+test("cancelled operation keeps exclusion until pending native prompt settles",async()=>{
+ const h=harness();h.click();let resolve;h.answers.push(new Promise(r=>{resolve=r;}));
+ const pending=h.send("configured");await h.send("cancelOperation");await h.send("configured");
+ assert.match(h.panel.webview.html,/Cancellation requested/);
+ h.change();await h.send("configured");resolve("persistivo.json");await pending;
+ assert.doesNotMatch(h.panel.webview.html,/Configuration digest/);
+ await h.send("configured");assert.match(h.panel.webview.html,/Configuration digest/);
+});
