@@ -1,6 +1,5 @@
+import {ViewResults,reviewView} from "./view-results.js";
 import {analyzeFramework} from "../../adapters/src/framework-analysis.js";
-import {actionView} from "../../ui/src/product-navigation.js";
-import {operationActions} from "../../ui/src/actions.js";
 import {historyTarget,parseHistoryMessage} from "../../ui/src/history-controls.js";
 import {runtimeHistory} from "../../adapters/src/runtime-evidence-store.js";
 import {manageSourceCredential} from "./credential-settings.js";
@@ -48,6 +47,8 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
   let lastProgressDraw=0;
   let state:State={kind:"idle"};
   const session=new Session();
+  const reviewCache=new ViewResults();
+  const selectionBinding=(value:ProjectSelection)=>value.status==="configured"?value.file+":"+value.sha256:value.status;
   const localFolders=()=> (vscode.workspace.workspaceFolders??[]).filter(f=>f.uri.scheme==="file");
   const locale=()=>resolveLocale(vscode.workspace.getConfiguration("persistivo").get<string>("language","auto"),vscode.env.language);
   const resting=():State=>!vscode.workspace.isTrusted?{kind:"blocked"}:!localFolders().length?{kind:"noFolder"}:{kind:"idle"};
@@ -58,7 +59,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     panel.webview.html=render(locale(),state,nonce,{project:localFolders().find(f=>f.uri.toString()===selectedRoot)?.name,cancelling:cancelled,phase,operation:operation&&Object.hasOwn(messages(locale()),operation)?messages(locale())[operation as Action]:undefined,cancelled:cancelledNotice,observed,navigation,selection,sources:sources.map(Boolean)});
   };
   const invalidate=()=>{
-    session.invalidate();resetSources();selectedRoot=undefined;selection=undefined;cancelled=inFlight;state=inFlight?{kind:"busy"}:resting();draw();
+    session.invalidate();reviewCache.clear();resetSources();selectedRoot=undefined;selection=undefined;cancelled=inFlight;state=inFlight?{kind:"busy"}:resting();draw();
   };
   const run=async(action:Action|Exclude<ProductControl,"cancelOperation">,selectedRun?:string)=>{
     if(!panel||!vscode.workspace.isTrusted||inFlight)return;
@@ -119,6 +120,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       const inspected=await inspectSelectedProject(picked.uri.fsPath);
       if(!projectValid())return;
       selection=inspected;
+      reviewCache.bind(root,selectionBinding(inspected));
       if(action==="selectProject"){state=resting();return;}
       if(action==="analyzeSelected"){
         if(selection.status!=="configured"){state={kind:"failed",reason:"BLOCKED"};return;}
@@ -126,7 +128,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
         if(!projectValid())return;
         const latest=await inspectSelectedProject(picked.uri.fsPath);
         if(!projectValid())return;
-        if(result.configSha256!==expected||latest.status!=="configured"||latest.sha256!==expected){selection=latest;state={kind:"changed"};return;}
+        if(result.configSha256!==expected||latest.status!=="configured"||latest.sha256!==expected){selection=latest;reviewCache.clear();state={kind:"changed"};return;}
         rememberSources(result,root);state={kind:"product",result:projectProductResult(locale(),"engineProject",result)};return {kind:"offline-project-review" as const,engine:result.report.profile.family,version:result.report.profile.version,migrations:result.report.migrations.length,findings:result.report.totalFindings,release:"INCONCLUSIVE" as const,executable:false as const};
       }
       if(action==="manageCredential"){
@@ -134,7 +136,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
         if(result&&projectValid()){const t=credentialCopy[locale()];state={kind:"product",result:{action:"sourceCapture",tables:[],metrics:[[t.existing,result.existing],[result.stored?t.stored:t.removed,true]]}};}return;
       }
       if(action==="removeReviewArchive"){const result=await reviewAndRemoveArchive(vscode,locale(),picked.uri.fsPath,projectValid,()=>progress("cleanup"));if(result&&projectValid())state={kind:"product",result:{action:"archiveRemoval",tables:[],metrics:[[controlCopy[locale()].removed,result.deleted],[controlCopy[locale()].preserved,result.originalPreserved]]}};return;}
-      if(action==="onboarding"){const result=await onboard(vscode,locale(),picked.uri.fsPath,projectValid);if(result&&projectValid()){const latest=await inspectSelectedProject(picked.uri.fsPath);if(projectValid()){selection=latest;rememberSources(result,root);state={kind:"product",result:projectProductResult(locale(),action,result)};}}return;}
+      if(action==="onboarding"){const result=await onboard(vscode,locale(),picked.uri.fsPath,projectValid);if(result&&projectValid()){const latest=await inspectSelectedProject(picked.uri.fsPath);if(projectValid()){selection=latest;reviewCache.bind(root,selectionBinding(latest));rememberSources(result,root);state={kind:"product",result:projectProductResult(locale(),action,result)};}}return;}
       const publish=(value:unknown,targets?:readonly (FindingTarget|null)[])=>{if(scopeCurrent()&&localFolders().some(f=>f.uri.toString()===root)){if(targets){sources=targets;sourceRoot=root;}else rememberSources(value,root);state={kind:"product",result:projectProductResult(locale(),action,value)};}};
       const fail=(reason:RelationalFailure)=>{if(projectValid())state={kind:"failed",reason};};
       if(isRelationalAction(action)){await relationalCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,context,publish,progress,fail,selectedRun);return;}
@@ -184,10 +186,12 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     }finally{
       const current=session.finish(ticket);
       inFlight=false;
-      if(current&&panel===owner&&!cancelled&&(state.kind==="product"||state.kind==="result"||state.kind==="metadata")){
-        const resultAction=state.kind==="product"?state.result.action:state.kind==="metadata"?state.metadata.kind:"configured";
-        const view=operationActions.find(a=>a===resultAction);
-        if(view&&action!=="exportProduct"&&action!=="languagePreference"&&!action.startsWith("preview"))navigation={filter:actionView(view),search:""};
+      if(current&&panel===owner&&!cancelled&&selectedRoot){
+        const view=reviewView(state);
+        if(view&&action!=="exportProduct"&&action!=="languagePreference"&&!action.startsWith("preview")){
+          reviewCache.remember(selectedRoot,state,sources);
+          navigation={filter:action==="manageCredential"?"settings":view,search:""};
+        }
       }
       if(!current||panel!==owner||state.kind==="busy")state=resting();
       cancelledNotice=cancelled&&current&&panel===owner;
@@ -214,7 +218,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       if(!valid())return;
       await vscode.window.showTextDocument(doc,{viewColumn:vscode.ViewColumn.Beside,preview:true,selection:new vscode.Range(line,column,line,column)});
       if(valid())state=prior;
-    }catch{if(valid()){resetSources();state={kind:"changed"};}}
+    }catch{if(valid()){reviewCache.clear();resetSources();state={kind:"changed"};}}
     finally{
       const current=session.finish(ticket);inFlight=false;
       if(!current||panel!==owner)state=resting();else if(state.kind==="busy")state=prior;
@@ -228,7 +232,16 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     panel=opened;
     const listener=opened.webview.onDidReceiveMessage((message:unknown)=>{
       if(opened!==panel)return;
-      const remembered=parseNavigationMessage(message,nonce);if(remembered){navigation=remembered;return;}
+      const remembered=parseNavigationMessage(message,nonce);if(remembered){
+        const changed=remembered.filter!==navigation.filter;navigation=remembered;
+        if(changed&&!inFlight&&vscode.workspace.isTrusted){
+          const cached=reviewCache.get(selectedRoot,navigation.filter);
+          if(cached){state=cached.state;sources=cached.sources;sourceRoot=selectedRoot;}
+          else{state=resting();resetSources();}
+          draw();
+        }
+        return;
+      }
       const history=parseHistoryMessage(message,nonce);
       if(history){if(state.kind==="product"&&selectedRoot&&!inFlight){const target=historyTarget(state.result,history.index,history.kind);if(target)return run(target.action,target.runId);}return;}
       const index=parseFindingMessage(message,nonce);if(index!==undefined)return openFinding(index);
@@ -240,7 +253,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     });
     opened.onDidDispose(()=>{
       listener.dispose();
-      if(panel===opened){panel=undefined;session.invalidate();resetSources();cancelled=inFlight;state=inFlight?{kind:"busy"}:resting();}
+      if(panel===opened){panel=undefined;session.invalidate();reviewCache.clear();resetSources();cancelled=inFlight;state=inFlight?{kind:"busy"}:resting();}
     });
     draw();
   };
