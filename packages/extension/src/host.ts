@@ -135,7 +135,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       }
       if(action==="removeReviewArchive"){const result=await reviewAndRemoveArchive(vscode,locale(),picked.uri.fsPath,projectValid,()=>progress("cleanup"));if(result&&projectValid())state={kind:"product",result:{action:"archiveRemoval",tables:[],metrics:[[controlCopy[locale()].removed,result.deleted],[controlCopy[locale()].preserved,result.originalPreserved]]}};return;}
       if(action==="onboarding"){const result=await onboard(vscode,locale(),picked.uri.fsPath,projectValid);if(result&&projectValid()){const latest=await inspectSelectedProject(picked.uri.fsPath);if(projectValid()){selection=latest;rememberSources(result,root);state={kind:"product",result:projectProductResult(locale(),action,result)};}}return;}
-      const publish=(value:unknown)=>{if(scopeCurrent()&&localFolders().some(f=>f.uri.toString()===root)){rememberSources(value,root);state={kind:"product",result:projectProductResult(locale(),action,value)};}};
+      const publish=(value:unknown,targets?:readonly (FindingTarget|null)[])=>{if(scopeCurrent()&&localFolders().some(f=>f.uri.toString()===root)){if(targets){sources=targets;sourceRoot=root;}else rememberSources(value,root);state={kind:"product",result:projectProductResult(locale(),action,value)};}};
       const fail=(reason:RelationalFailure)=>{if(projectValid())state={kind:"failed",reason};};
       if(isRelationalAction(action)){await relationalCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,context,publish,progress,fail,selectedRun);return;}
       if(isPostgresAction(action)){
@@ -147,8 +147,9 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       if(!request||!projectValid())return;
       if(request.action==="runtimeHistory"){const result=await runtimeHistory(picked.uri.fsPath);if(projectValid())state={kind:"product",result:projectProductResult(locale(),request.action,result)};return;}
       if(request.action==="capture"||request.action==="frameworkAnalyze"){
-        const value=request.action==="capture"?await postgresCaptureView(picked.uri.fsPath,request.file):await analyzeFramework(picked.uri.fsPath,request.file);
-        if(projectValid())state={kind:"product",result:projectProductResult(locale(),request.action,value)};return;
+        let targets:readonly (FindingTarget|null)[]|undefined;
+        const value=request.action==="capture"?await postgresCaptureView(picked.uri.fsPath,request.file):await analyzeFramework(picked.uri.fsPath,request.file,result=>{targets=result;});
+        if(projectValid()){if(targets){sources=targets;sourceRoot=root;}state={kind:"product",result:projectProductResult(locale(),request.action,value)};}return;
       }
       if(request.action==="catalog"||request.action==="compare"){
         const value=request.action==="catalog"?await postgresCatalogView(picked.uri.fsPath,request.file):await postgresDriftView(picked.uri.fsPath,request.before,request.after);

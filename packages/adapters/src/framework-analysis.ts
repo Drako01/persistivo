@@ -1,3 +1,4 @@
+import {findingTargets,type FindingTarget} from "./finding-targets.js";
 import {lstat,realpath} from "node:fs/promises";
 import {join} from "node:path";
 import {parseFrameworkManifest,parseFrameworkLedger,sqlPath} from "../../core/src/framework-manifest.js";
@@ -20,7 +21,7 @@ export async function checkedPath(root:string,path:string){
  }
  return current;
 }
-export async function analyzeFramework(root:string,file:string){
+export async function analyzeFramework(root:string,file:string,onSources?:(targets:readonly (FindingTarget|null)[])=>void){
  const {selected,verify}=await rootGuard(root),raw=await readLocalJson(selected,file,262144),manifest=parseFrameworkManifest(raw.value);
  const dependencies=inspectFrameworkDependencies(manifest.entries),migrations=[];let totalBytes=0,statements=0,findings=0;
  for(const [i,e] of manifest.entries.entries()){
@@ -35,6 +36,7 @@ export async function analyzeFramework(root:string,file:string){
  const current=await readLocalJson(selected,file,262144);if(hash(current.bytes)!==hash(raw.bytes))throw Error("FRAMEWORK_MANIFEST_CHANGED");
  for(const e of manifest.entries){await verify();const p=await checkedPath(selected,e.path);if(hash(await readBounded(p,limits.bytes))!==e.sha256)throw Error("FRAMEWORK_SOURCE_CHANGED");}
  await verify();
+ onSources?.(findingTargets({migrations:migrations.map((m,i)=>({...m,relativePath:manifest.entries[i]!.path}))}));
  const analysis=summarizeAnalysis(migrations);
  const report={kind:"framework-analysis" as const,framework:manifest.framework,version:manifest.engine.version,inputSha256:hash(raw.bytes),totalBytes,dependencies,analysis,
   files:migrations.map(m=>({ordinal:m.ordinal,sha256:m.sha256,bytes:m.bytes,status:m.grammar.status,statements:m.grammar.statements.map(s=>({kind:s.kind,line:s.line,column:s.column,safety:migrationSafety(s.kind).category})),findings:m.findings.map(f=>({id:f.id,severity:f.severity,line:f.line,column:f.column}))})),

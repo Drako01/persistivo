@@ -1,3 +1,4 @@
+import {findingTargets,type FindingTarget} from "./finding-targets.js";
 import {createHash} from "node:crypto";
 import {exactRecord,sha256} from "../../core/src/rehearsal-contract.js";
 import {resolveEngine} from "../../core/src/engine-registry.js";
@@ -26,7 +27,7 @@ export function parseEngineFramework(input:unknown){
  if(new Set(entries.map(e=>e.id.toLowerCase())).size!==entries.length||new Set(entries.map(e=>e.path.toLowerCase())).size!==entries.length)throw Error("ENGINE_FRAMEWORK_DUPLICATE");
  return {framework,profile,entries};
 }
-export async function analyzeEngineFramework(root:string,file:string,ledgerFile?:string){
+export async function analyzeEngineFramework(root:string,file:string,ledgerFile?:string,onSources?:(targets:readonly (FindingTarget|null)[])=>void){
  const guard=await rootGuard(root),raw=await readLocalJson(guard.selected,file,262144),manifest=parseEngineFramework(raw.value),adapter=resolveEngine(manifest.profile.family);
  const dependencies=inspectFrameworkDependencies(manifest.entries),files=[];let bytes=0,statements=0,findings=0;
  for(const [i,e] of manifest.entries.entries()){
@@ -47,5 +48,5 @@ export async function analyzeEngineFramework(root:string,file:string,ledgerFile?
   ledger={...compareFrameworkLedger(manifest,parseFrameworkLedger(r.ledger)),ledgerSha256:hash(input.bytes)};
   if(hash((await readLocalJson(guard.selected,ledgerFile,262144)).bytes)!==hash(input.bytes))throw Error("FRAMEWORK_LEDGER_CHANGED");
  }
- await guard.verify();return {schemaVersion:1,kind:"engine-framework-analysis",framework:manifest.framework,profile:manifest.profile,inputSha256:hash(raw.bytes),bytes,statements,findings,dependencies,files,ledger,release:"INCONCLUSIVE" as const,executable:false as const};
+ await guard.verify();onSources?.(findingTargets({files:files.map((f,i)=>({...f,relativePath:manifest.entries[i]!.path}))}));return {schemaVersion:1,kind:"engine-framework-analysis",framework:manifest.framework,profile:manifest.profile,inputSha256:hash(raw.bytes),bytes,statements,findings,dependencies,files,ledger,release:"INCONCLUSIVE" as const,executable:false as const};
 }
