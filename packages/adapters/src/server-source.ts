@@ -46,7 +46,7 @@ export function serverSourceArguments(p:ServerSource,dir:string){
   // Connect only to the approved numeric IP. Certificate identity must match this IP;
   // DNS is never resolved by the client, and a DNS-only certificate fails closed.
   return ["--defaults-file="+join(dir,"client.cnf"),"--protocol=TCP","--host="+p.ip,"--port="+p.port,"--ssl-ca="+join(dir,"root.pem"),
-    ...(p.engine==="mysql"?["--ssl-mode=VERIFY_IDENTITY","--tls-version=TLSv1.2,TLSv1.3","--no-login-paths"]:["--ssl","--ssl-verify-server-cert","--tls-version=TLSv1.2,TLSv1.3"]),
+    ...(p.engine==="mysql"?["--ssl-mode=VERIFY_IDENTITY","--tls-version=TLSv1.2,TLSv1.3"]:["--ssl","--ssl-verify-server-cert","--tls-version=TLSv1.2,TLSv1.3"]),
     "--connect-timeout=5","--batch","--raw","--skip-column-names","--binary-mode","--local-infile=0"];
 }
 const sections=["tables","columns","constraints","indexes","foreignKeys","rules"] as const;
@@ -113,6 +113,18 @@ async function trustedClientDigest(path:string){
     return sha.digest("hex");
   }finally{await h.close();}
 }
+// Never expose raw client stderr (it may contain a password, account or object name).
+export function serverClientFailure(stderr:string,code:unknown){
+  const sql=/^ERROR (\d{4})\b/m.exec(stderr)?.[1];
+  if(sql==="2026"||sql==="2061")return "SERVER_METADATA_BLOCKED_TLS";
+  if(sql==="1045"||sql==="1698")return "SERVER_METADATA_BLOCKED_AUTH";
+  if(sql==="1044"||sql==="1142"||sql==="1227")return "SERVER_METADATA_BLOCKED_PRIVILEGES";
+  if(sql==="2002"||sql==="2003"||sql==="2013"||sql==="2006")return "SERVER_METADATA_BLOCKED_CONNECTION";
+  if(sql==="1054"||sql==="1064"||sql==="1193")return "SERVER_METADATA_BLOCKED_CATALOG_COMPATIBILITY";
+  if(/unknown (?:option|variable)|unrecognized option/i.test(stderr))return "SERVER_METADATA_BLOCKED_CLIENT_OPTIONS";
+  if(code==="ABORT_ERR")return "SERVER_METADATA_BLOCKED_CANCELLED";
+  return "SERVER_METADATA_BLOCKED_CLIENT";
+}
 export async function captureServerSource(o:Options){
   const guard=await rootGuard(o.root),deadline=Date.now()+60000;
   const current=()=>o.current()&&!o.signal.aborted&&Date.now()<deadline;
@@ -143,7 +155,7 @@ export async function captureServerSource(o:Options){
     if(!current()||(await checked()).profileSha256!==initial.profileSha256)return fail();
     const work=dir,signal=AbortSignal.any([o.signal,AbortSignal.timeout(Math.max(1,Math.min(20000,deadline-Date.now())))]);
     const output=await new Promise<string>((ok,no)=>{
-      const child=execFile(o.client,serverSourceArguments(p,work),{cwd:work,env:{PATH:"",HOME:work,USERPROFILE:work,APPDATA:work,LANG:"C",LC_ALL:"C",...(process.platform==="win32"&&process.env.SystemRoot?{SystemRoot:process.env.SystemRoot}:{})},shell:false,windowsHide:true,signal,timeout:20000,maxBuffer:5*1024*1024,encoding:"utf8"},(err,stdout,stderr)=>err||stderr.trim()?no(Error("SERVER_METADATA_BLOCKED")):ok(stdout));
+      const child=execFile(o.client,serverSourceArguments(p,work),{cwd:work,env:{PATH:"",HOME:work,USERPROFILE:work,APPDATA:work,MYSQL_TEST_LOGIN_FILE:join(work,"absent-login.cnf"),LANG:"C",LC_ALL:"C",...(process.platform==="win32"&&process.env.SystemRoot?{SystemRoot:process.env.SystemRoot}:{})},shell:false,windowsHide:true,signal,timeout:20000,maxBuffer:5*1024*1024,encoding:"utf8"},(err,stdout,stderr)=>err||stderr.trim()?no(Error(serverClientFailure(stderr,err?.code))):ok(stdout));
       child.stdin?.on("error",()=>{});child.stdin?.end(program);
     });
     if(!current()||(await checked()).profileSha256!==initial.profileSha256||JSON.stringify(await resolveSource(p))!==JSON.stringify(addresses))return fail();
