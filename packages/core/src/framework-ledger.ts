@@ -1,7 +1,7 @@
 import type {FrameworkManifest,FrameworkLedger} from "./framework-manifest.js";
 export const frameworkLedgerCodes=["DUPLICATE","MISSING_LOCAL","NOT_APPLIED","CHECKSUM_CHANGED","CHECKSUM_UNCOMPARABLE","FAILED","UNKNOWN_STATE","REORDERED"] as const;
 type Code=typeof frameworkLedgerCodes[number];
-export function compareFrameworkLedger(manifest:FrameworkManifest,ledger:FrameworkLedger){
+export function compareFrameworkLedger(manifest:Pick<FrameworkManifest,"framework"|"entries">,ledger:FrameworkLedger){
  if(manifest.framework!==ledger.framework)throw Error("FRAMEWORK_MISMATCH");
  const pos=new Map(manifest.entries.map((e,i)=>[e.id,i])),seen=new Set<string>();
  const findings:{code:Code;ordinal:number|null}[]=[];let last=-1,matched=0;

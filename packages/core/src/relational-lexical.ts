@@ -4,6 +4,8 @@ import type { Span } from "./lexical.js";
 
 type RelationalFamily = Exclude<EngineFamily, "postgresql">;
 type Token = { kind: "word" | "quoted" | "literal" | "symbol"; value: string; start: number; end: number };
+export type DialectFeature = "primary-key"|"foreign-key"|"unique"|"check"|"default"|"not-null"|"type-change"|"backfill"|"filter"|"online-ddl"|"storage-engine"|"collation"|"charset"|"returning"|"sequence"|"system-versioning"|"strict-table"|"without-rowid"|"transaction-control";
+export type DialectReference={role:"defines"|"reads"|"mutates"|"drops";span:Span};
 export type DialectStatement = {
   kind: string;
   span: Span;
@@ -11,6 +13,8 @@ export type DialectStatement = {
   column: number;
   durability: "transactional" | "implicit-commit" | "standalone" | "unknown";
   risk: "destructive" | "data-change" | "schema-change" | "unknown";
+  features?: DialectFeature[];
+  references?: DialectReference[];
   executable: false;
 };
 export type DialectInspection = {
@@ -120,6 +124,7 @@ function classify(tokens: Token[], family: RelationalFamily): Pick<DialectStatem
   const unknown = { kind: "unsupported", durability: "unknown", risk: "unknown" } as const;
   const w = tokens.filter(t => t.kind === "word").map(t => t.value);
   if (w.some(t => unsafe.has(t))) return unknown;
+  if (family==="mysql"&&w.includes("RETURNING")||family!=="mariadb"&&w.includes("SYSTEM")&&w.includes("VERSIONING"))return unknown;
   const at = (index: number, value: string) => tokens[index]?.kind === "word" && tokens[index]?.value === value;
   const ddl = (kind: string, destructive = false) => ({
     kind, durability: family === "sqlite" ? "transactional" as const : "implicit-commit" as const,
@@ -130,10 +135,12 @@ function classify(tokens: Token[], family: RelationalFamily): Pick<DialectStatem
     risk: destructive ? "destructive" as const : "data-change" as const,
   });
   if (at(0,"CREATE")) {
+    if(at(1,"SEQUENCE"))return family==="mariadb"?ddl("create-sequence"):unknown;
     if (at(1,"TABLE") && tokens.some(t=>t.value==="(")) return ddl("create-table");
     if (at(1,"INDEX") || (at(1,"UNIQUE") && at(2,"INDEX"))) return ddl("create-index");
   }
   if (at(0,"DROP")) {
+    if(at(1,"SEQUENCE"))return family==="mariadb"?ddl("drop-sequence",true):unknown;
     if (at(1,"TABLE")) return ddl("drop-table", true);
     if (at(1,"INDEX")) return ddl("drop-index");
   }
@@ -158,10 +165,61 @@ function classify(tokens: Token[], family: RelationalFamily): Pick<DialectStatem
     if (family !== "sqlite" && (at(pos,"MODIFY") || at(pos,"CHANGE"))) return ddl("change-column-definition", true);
     if (family !== "sqlite" && at(pos,"ALTER")) return ddl("alter-column");
   }
+  if(at(0,"BEGIN")||at(0,"START")&&at(1,"TRANSACTION")||at(0,"COMMIT")||at(0,"ROLLBACK")||at(0,"SAVEPOINT")||at(0,"RELEASE")&&at(1,"SAVEPOINT"))return {kind:"transaction-control",durability:"transactional",risk:"unknown"};
   if (at(0,"INSERT") && at(1,"INTO") && w.includes("VALUES")) return dml("insert", false);
   if (at(0,"UPDATE") && w.includes("SET")) return dml(w.includes("WHERE") ? "update-filtered" : "update-unfiltered", !w.includes("WHERE"));
   if (at(0,"DELETE") && at(1,"FROM")) return dml(w.includes("WHERE") ? "delete-filtered" : "delete-unfiltered", !w.includes("WHERE"));
   return unknown;
+}
+function features(tokens:Token[],kind:string,family:RelationalFamily):DialectFeature[]{
+ const result=new Set<DialectFeature>(),has=(v:string)=>tokens.some(t=>t.kind==="word"&&t.value===v),pair=(a:string,b:string)=>tokens.some((t,i)=>t.kind==="word"&&t.value===a&&tokens[i+1]?.kind==="word"&&tokens[i+1]?.value===b);
+ if(pair("PRIMARY","KEY"))result.add("primary-key");
+ if(pair("FOREIGN","KEY")||has("REFERENCES"))result.add("foreign-key");
+ if(has("UNIQUE"))result.add("unique");
+ if(has("CHECK"))result.add("check");
+ if(has("DEFAULT"))result.add("default");
+ if(pair("NOT","NULL"))result.add("not-null");
+ if(kind==="change-column-definition")result.add("type-change");
+ if(kind.startsWith("update")&&pair("IS","NULL"))result.add("backfill");
+ if(has("WHERE")&&/^(update|delete)/.test(kind))result.add("filter");
+ if(family!=="sqlite"&&(has("ALGORITHM")||has("LOCK")))result.add("online-ddl");
+ if(family!=="sqlite"&&has("ENGINE"))result.add("storage-engine");
+ if(has("COLLATE"))result.add("collation");
+ if(family!=="sqlite"&&(pair("CHARACTER","SET")||has("CHARSET")))result.add("charset");
+ if(family!=="mysql"&&has("RETURNING"))result.add("returning");
+ if(family==="mariadb"&&has("SEQUENCE"))result.add("sequence");
+ if(family==="mariadb"&&pair("SYSTEM","VERSIONING"))result.add("system-versioning");
+ if(family==="sqlite"&&has("STRICT"))result.add("strict-table");
+ if(family==="sqlite"&&pair("WITHOUT","ROWID"))result.add("without-rowid");
+ if(kind==="transaction-control")result.add("transaction-control");
+ return [...result];
+}
+function references(tokens:Token[],kind:string):DialectReference[]{
+ if(kind==="unsupported")return [];
+ const result:DialectReference[]=[];
+ const at=(i:number,v:string)=>tokens[i]?.kind==="word"&&tokens[i]?.value===v;
+ const identifier=(i:number)=>["word","quoted"].includes(tokens[i]?.kind??"");
+ const read=(i:number,role:DialectReference["role"])=>{
+   if(at(i,"IF")&&at(i+1,"NOT")&&at(i+2,"EXISTS"))i+=3;
+   else if(at(i,"IF")&&at(i+1,"EXISTS"))i+=2;
+   if(!identifier(i))return;
+   let end=i;
+   if(tokens[i+1]?.value==="."&&identifier(i+2))end=i+2;
+   result.push({role,span:{start:tokens[i]!.start,end:tokens[end]!.end}});
+ };
+ if(kind==="create-table")read(2,"defines");
+ else if(kind==="drop-table")read(2,"drops");
+ else if(kind==="truncate")read(at(1,"TABLE")?2:1,"mutates");
+ else if(kind==="insert")read(2,"mutates");
+ else if(kind.startsWith("update"))read(1,"mutates");
+ else if(kind.startsWith("delete"))read(2,"mutates");
+ else if(at(0,"ALTER")&&at(1,"TABLE"))read(2,"mutates");
+ else if(kind==="create-index"||kind==="drop-index"){
+   const on=tokens.findIndex((t,i)=>i>1&&t.kind==="word"&&t.value==="ON");
+   if(on>=0)read(on+1,"mutates");
+ }
+ if(kind==="create-table"||at(0,"ALTER"))for(const [i,t] of tokens.entries())if(t.kind==="word"&&t.value==="REFERENCES")read(i+1,"reads");
+ return result;
 }
 function inspect(sql: string, policy: Policy): DialectInspection {
   try {
@@ -176,7 +234,8 @@ function inspect(sql: string, policy: Policy): DialectInspection {
         else if (ch === "\n") { if (sql[offset-2] !== "\r") line++; column = 1; }
         else column++;
       }
-      statements.push({ ...classify(tokens, policy.family), span: { start, end: tokens.at(-1)!.end }, line, column, executable: false });
+      const classification=classify(tokens,policy.family);
+      statements.push({ ...classification, features:features(tokens,classification.kind,policy.family), references:references(tokens,classification.kind), span: { start, end: tokens.at(-1)!.end }, line, column, executable: false });
     }
     const unsupported = statements.some(s => s.kind === "unsupported");
     return { family: policy.family, status: unsupported ? "unsupported" : "partial", reason: unsupported ? "UNKNOWN_CONSTRUCT" : "STATIC_CLASSIFICATION_ONLY", statements, executable: false };

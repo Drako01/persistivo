@@ -32,7 +32,7 @@ const common = {
   sqlInspection: partial, ledger: unknown, drift: unknown, typedSyntheticCompiler: partial,
 };
 function profile(family: EngineFamily, version: string, candidate: boolean, specific: Record<string, Capability>): EngineProfile {
-  if (!(family === "postgresql" ? /^[0-9]{1,2}(?:\.[0-9]{1,3}){1,2}$/ : /^[0-9]{1,2}(?:\.[0-9]{1,3}){2}$/).test(version)) throw Error("INVALID_ENGINE_VERSION");
+  if (!(family === "postgresql" ? /^[0-9]{1,2}(?:\.[0-9]{1,3}){0,2}$/ : /^[0-9]{1,2}(?:\.[0-9]{1,3}){2}$/).test(version)) throw Error("INVALID_ENGINE_VERSION");
   return { schemaVersion: 1, family, version, versionStatus: candidate ? "candidate" : "unknown",
     provenance: "declared", capabilities: { ...common, ...specific } };
 }
@@ -74,7 +74,7 @@ const mariadb: EngineAdapter = {
     transactionalDdl: unsupported, implicitCommitDdl: capability("supported", "DDL_IMPLICIT_COMMIT_SEMANTICS"),
     transactionalDml: capability("partial", "TRANSACTIONAL_STORAGE_ENGINE_REQUIRES_PROBE"),
     truncate: capability("supported", "DDL_IMPLICIT_COMMIT_SEMANTICS"),
-    concurrentIndex: unsupported, sqlModes: partial, charsetCollation: unknown,
+    concurrentIndex: unsupported, sqlModes: partial, charsetCollation: partial,
     returning: unknown, sequences: unknown, systemVersioning: unknown,
   }),
   inspect: inspectMariaDb,
