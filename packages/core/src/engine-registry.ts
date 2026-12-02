@@ -85,9 +85,9 @@ const sqlite: EngineAdapter = {
     transactionalDdl: capability("supported", "SQLITE_SCHEMA_TRANSACTION_SEMANTICS"),
     implicitCommitDdl: unsupported, transactionalDml: capability("supported", "SQLITE_TRANSACTION_SEMANTICS"),
     truncate: unsupported, concurrentIndex: unsupported, attach: unsupported,
-    foreignKeys: capability("partial", "CONNECTION_PRAGMA_REQUIRED"), wal: unknown,
+    foreignKeys: capability("partial", "CONNECTION_PRAGMA_REQUIRED"), wal: partial,
     metadataOnly: partial, catalog: partial, drift: partial, ledger: partial, execution: partial, journal: partial, backupRestore: partial, cancellation: partial, recovery: partial,
-    alterType: unsupported, alterNullability: unsupported, tableRebuild: unknown,
+    alterType: unsupported, alterNullability: unsupported, tableRebuild: partial,
   }),
   inspect: inspectSqlite,
 };

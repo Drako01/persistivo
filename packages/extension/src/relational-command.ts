@@ -38,7 +38,7 @@ export async function relationalCommand(vscode:typeof VSCode,locale:Locale,actio
       const id=await ask(t.run);if(!id||!current())return;
       if(action==="relationalGate"){await show(await e.relationalGate(root,id));return;}
       const format=await vscode.window.showQuickPick(["json","markdown","junit"] as const,{placeHolder:t.format});
-      if(!format||!current())return;
+      if((format!=="json"&&format!=="markdown"&&format!=="junit")||!current())return;
       const value=e.formatRelationalEvidence(await e.readRelationalEvidence(root,id),format);
       if(current()){const doc=await vscode.workspace.openTextDocument({content:value,language:format==="junit"?"xml":format});if(current())await vscode.window.showTextDocument(doc,{viewColumn:vscode.ViewColumn.Beside,preview:true});}return;
     }

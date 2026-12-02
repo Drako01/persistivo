@@ -2,7 +2,7 @@ import {createHash,randomBytes} from "node:crypto";
 import {compileRelationalPlan,type CompiledCheck,type CompiledStatement} from "../../core/src/relational-plan.js";
 import {serverPolicy,inspectServerImage,serverCreateArgs,verifyServerTarget,serverClientArgs,verifyServerProfile,verifyServerLive} from "../../core/src/server-runtime-policy.js";
 import {ownsContainer,type OwnedTarget} from "../../core/src/docker-inspection.js";
-import {withLocalDocker,type DockerCommand} from "./docker-local.js";
+import {withLocalDocker,DockerSqlError,type DockerCommand} from "./docker-local.js";
 import {daemonObservation} from "./runtime-preflight.js";
 import {ownedServerSnapshot} from "./server-catalog.js";
 import {readLocalJson} from "./local-file.js";
@@ -22,17 +22,17 @@ export async function rehearseServer(root:string,file:string,imageDigest:string,
   const deadline=Date.now()+180000;
   let result:Result="BLOCKED",cleanup:"NOT_REQUIRED"|"CLEANED"|"UNKNOWN"="NOT_REQUIRED",targetSha256:string|null=null,executionSha256:string|null=null,persisted=true,backupVerified=false;
   const targets:OwnedTarget[]=[];
-  const stages:{stage:Stage;result:Result;acknowledged:number;implicitCommits:number;snapshot:Awaited<ReturnType<typeof ownedServerSnapshot>>|null;rollbackVerified:false}[]=[];
+  const stages:{stage:Stage;result:Result;acknowledged:number;implicitCommits:number;snapshot:Awaited<ReturnType<typeof ownedServerSnapshot>>|null;rollbackVerified:boolean;groupRollbacks:number;partialEffects:boolean;elapsedMs:number;lockSamples:number[]}[]=[];
   const append=async(e:RelationalEvent)=>{try{await journal.append(e);}catch(err){persisted=false;throw err;}};
   const active=async()=>{if(signal?.aborted||Date.now()>=deadline)throw Error("SERVER_INTERRUPTED");await guard.verify();if(hash((await readLocalJson(guard.selected,file,262144)).bytes)!==sourceSha256)throw Error("SERVER_PLAN_CHANGED");};
   const review=async(phase:"provision"|"execute",details:unknown)=>{await active();const sha256=digest(details);if(!await approve({phase,digest:sha256,details,expiresAt:deadline}))throw Error("SERVER_APPROVAL_DENIED");await active();return sha256;};
   await append({stage:"provision",phase:"start",targetSha256:null,statementSha256:null,result:null});
   try{
-    await withLocalDocker(async(run)=>{
+    await withLocalDocker(async(run,_fixed,_workspace,openServer)=>{
       const daemon=await daemonObservation(run);if(!daemon.ready)throw Error("SERVER_DAEMON_BLOCKED");
-      const call: DockerCommand=async(args,timeout,input)=>{await active();return run(args,Math.max(1,Math.min(timeout,deadline-Date.now())),input);};
+      const call: DockerCommand=async(args,timeout,input)=>{await active();return run(args,Math.max(1,Math.min(timeout,deadline-Date.now())),input,signal);};
       const inspect=async(t:OwnedTarget)=>JSON.parse(await call(["container","inspect",t.id],10000)) as unknown;
-      const verify=async(t:OwnedTarget,running=true)=>{if(verifyServerTarget(await inspect(t),t,p)!==running)throw Error("SERVER_TARGET_STATE");};
+      const verify=async(t:OwnedTarget,running=true)=>{const current=await daemonObservation(call);if(!current.ready||current.id!==daemon.id)throw Error("SERVER_DAEMON_CHANGED");if(verifyServerTarget(await inspect(t),t,p)!==running)throw Error("SERVER_TARGET_STATE");};
       const sql=async(t:OwnedTarget,statement:string,role:"root"|"persistivo_runner"="persistivo_runner",database=true)=>{
         await verify(t);return call(serverClientArgs(p,t.id,role,database,session+statement),15000);
       };
@@ -70,21 +70,78 @@ export async function rehearseServer(root:string,file:string,imageDigest:string,
         }
         const origin=targets[0]!,destination=targets[1]!;
         const query=(s:string)=>sql(origin,s);
-        const execute=async(stage:Stage,step:CompiledStatement)=>{
-          const statementSha256=hash(step.sql),base={stage,targetSha256,statementSha256};
+        const execute=async(stage:Stage,statement:string,operation:()=>Promise<void>)=>{
+          const statementSha256=hash(statement),base={stage,targetSha256,statementSha256};
           await active();await append({...base,phase:"intent",result:null});
-          try{await query(step.sql);await append({...base,phase:"observed",result:"OK"});}
-          catch{try{await append({...base,phase:"observed",result:"UNKNOWN"});}catch{}throw Error("SERVER_STATEMENT_UNCERTAIN");}
+          let outcome:"OK"|"FAIL"|"UNKNOWN"="UNKNOWN";
+          try{await operation();outcome="OK";}catch(e){if(e instanceof DockerSqlError)outcome="FAIL";}
+          await append({...base,phase:"observed",result:outcome});
+          if(outcome!=="OK")throw Error(outcome==="FAIL"?"SERVER_STATEMENT_FAILED":"SERVER_STATEMENT_UNCERTAIN");
         };
         const stage=async(name:Stage,steps:CompiledStatement[],checks:CompiledCheck[],expected?:Awaited<ReturnType<typeof ownedServerSnapshot>>)=>{
-          let acknowledged=0,implicitCommits=0,snapshot:Awaited<ReturnType<typeof ownedServerSnapshot>>|null=null,stageResult:Result="INCONCLUSIVE";
+          const began=performance.now(),prior=await ownedServerSnapshot(query,p.family);
+          let acknowledged=0,implicitCommits=0,groupRollbacks=0,snapshot:Awaited<ReturnType<typeof ownedServerSnapshot>>|null=null,stageResult:Result="INCONCLUSIVE",rollbackVerified=false,partialEffects=false;
+          const lockSamples:number[]=[];
+          const sample=async()=>{try{
+            // No PROCESS privilege is granted; an inaccessible metric remains absent.
+            const raw=(await query("SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE TRX_STATE='LOCK WAIT'")).trim();
+            if(/^\d+$/.test(raw)&&lockSamples.length<32)lockSamples.push(Number(raw));
+          }catch{}};
+          const preamble=session.trim().split("; ").map(v=>v.replace(/;$/,""));
           try{
-            for(const step of steps){await execute(name,step);acknowledged++;if(step.durability==="implicit-commit")implicitCommits++;}
+            for(let i=0;i<steps.length;){
+              await sample();
+              const step=steps[i]!;
+              if(step.durability==="implicit-commit"){
+                await execute(name,step.sql,async()=>{await query(step.sql);});
+                acknowledged++;implicitCommits++;i++;continue;
+              }
+              const group:CompiledStatement[]=[];
+              while(i<steps.length&&steps[i]!.durability==="transactional")group.push(steps[i++]!);
+              const groupBefore=await ownedServerSnapshot(query,p.family);
+              await verify(origin);
+              const transaction=["START TRANSACTION","SAVEPOINT persistivo_group","RELEASE SAVEPOINT persistivo_group","COMMIT"];
+              const handle=await openServer(p,origin.id,[...preamble,...transaction,...group.map(x=>x.sql)]);
+              let closed=false,committed=false;
+              const runStatement=async(statement:string)=>{
+                await verify(origin);await active();
+                const abort=()=>handle.abort?.();signal?.addEventListener("abort",abort,{once:true});
+                if(signal?.aborted)abort();
+                try{
+                  const r=await handle.execute(statement,Math.max(1,Math.min(15000,deadline-Date.now())));
+                  if(r.kind==="sql-error")throw new DockerSqlError(r.sqlState);
+                  if(r.kind!=="success")throw Error("SERVER_SESSION_UNCERTAIN");
+                }finally{signal?.removeEventListener("abort",abort);}
+              };
+              try{
+                for(const setup of preamble)await runStatement(setup);
+                await execute(name,transaction[0]!,()=>runStatement(transaction[0]!));
+                await execute(name,transaction[1]!,()=>runStatement(transaction[1]!));
+                for(const item of group){await execute(name,item.sql,()=>runStatement(item.sql));acknowledged++;}
+                await execute(name,transaction[2]!,()=>runStatement(transaction[2]!));
+                await execute(name,transaction[3]!,()=>runStatement(transaction[3]!));committed=true;
+              }finally{
+                closed=await handle.close().catch(()=>false);
+                if(!committed&&closed){try{
+                  const after=await ownedServerSnapshot(query,p.family);
+                  if(digest(after)===digest(groupBefore))groupRollbacks++;
+                }catch{}}
+              }
+              if(!closed||!committed)throw Error("SERVER_SESSION_UNCERTAIN");
+            }
             let valid=true;
             for(const check of checks){const raw=(await query(check.sql)).trim();if(!/^-?\d+$/.test(raw)||Number(raw)!==check.expected)valid=false;}
             snapshot=await ownedServerSnapshot(query,p.family);
             stageResult=valid&&(!expected||digest(expected)===digest(snapshot))?"PASS":"FAIL";
-          }finally{stages.push({stage:name,result:stageResult,acknowledged,implicitCommits,snapshot,rollbackVerified:false});}
+            partialEffects=stageResult!=="PASS"&&digest(snapshot)!==digest(prior);
+          }catch(e){
+            if((e as Error).message==="SERVER_STATEMENT_FAILED")stageResult="FAIL";
+            try{
+              snapshot=await ownedServerSnapshot(query,p.family);
+              partialEffects=digest(snapshot)!==digest(prior);
+              rollbackVerified=groupRollbacks>0&&!partialEffects&&implicitCommits===0;
+            }catch{partialEffects=acknowledged>0||implicitCommits>0;}
+          }finally{stages.push({stage:name,result:stageResult,acknowledged,implicitCommits,snapshot,rollbackVerified,groupRollbacks,partialEffects,elapsedMs:Math.max(0,Math.round(performance.now()-began)),lockSamples});}
           if(stageResult!=="PASS"){result=stageResult;throw Error("SERVER_STAGE_STOPPED");}return snapshot!;
         };
         const baseline=await stage("setup",plan.setup,plan.beforeChecks);
@@ -108,6 +165,7 @@ export async function rehearseServer(root:string,file:string,imageDigest:string,
           try{
             if((await daemonObservation(run)).id!==daemon.id||!ownsContainer(JSON.parse(await run(["container","inspect",t.id],10000)),t))throw Error("SERVER_CLEANUP_OWNERSHIP");
             await run(["container","rm","-f",t.id],15000);
+            if((await run(["container","ls","-aq","--no-trunc","--filter","id="+t.id],5000)).trim()!=="")throw Error("SERVER_CLEANUP_RESIDUAL");
           }catch{clean=false;}
         }
         if(clean)cleanup="CLEANED";

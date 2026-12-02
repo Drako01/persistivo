@@ -64,6 +64,7 @@ export async function rehearseSqlite(root:string,file:string,approve:Approve,sig
   let targetSha256:string|null=null,db:DatabaseSync|undefined,dir:string|undefined,dirGuard:Awaited<ReturnType<typeof rootGuard>>|undefined;
   const owned:FileIdentity[]=[];
   const stages:{stage:Stage;result:Outcome;rollbackVerified:boolean;checks:ReturnType<typeof metric>[];snapshot:ReturnType<typeof snapshot>|null}[]=[];
+  let checkpointVerified=false;
   let result:Outcome="BLOCKED",cleanup:"NOT_REQUIRED"|"CLEANED"|"UNKNOWN"="NOT_REQUIRED",backupVerified=false,persisted=true,executionSha256:string|null=null;
   const append=async(event:RelationalEvent)=>{try{await journal.append(event);}catch(e){persisted=false;throw e;}};
   const active=async()=>{
@@ -131,7 +132,8 @@ export async function rehearseSqlite(root:string,file:string,approve:Approve,sig
     await append({stage:"provision",phase:"target",targetSha256,statementSha256:null,result:null});
     executionSha256=await review("execute",{planSha256,targetSha256,program:plan,cleanup:"exact-owned-files-only",deadline});
     db=new DatabaseSync(origin.path,{allowExtension:false,enableForeignKeyConstraints:true});
-    db.exec("PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=1000; PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA max_page_count=16384;");
+    db.exec("PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=1000; PRAGMA journal_mode="+(plan.journalMode==="wal"?"WAL":"DELETE")+"; PRAGMA synchronous=FULL; PRAGMA max_page_count=16384; PRAGMA wal_autocheckpoint=32;");
+    if(db.prepare("PRAGMA journal_mode").get()?.journal_mode!==plan.journalMode)throw Error("SQLITE_JOURNAL_MODE");
     const version=db.prepare("SELECT sqlite_version() AS version").get()?.version;
     if(version!==plan.version||db.prepare("PRAGMA foreign_keys").get()?.foreign_keys!==1)throw Error("SQLITE_TARGET_PROFILE");
     const baseline=await stage("setup",plan.setup,plan.beforeChecks);
@@ -141,6 +143,11 @@ export async function rehearseSqlite(root:string,file:string,approve:Approve,sig
       await stage("forward",plan.forward,plan.afterChecks,up);
     }
     await active();
+    if(plan.journalMode==="wal"){
+      const checkpoint=db.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get();
+      if(checkpoint?.busy!==0||checkpoint.log!==0||checkpoint.checkpointed!==0)throw Error("SQLITE_CHECKPOINT_BLOCKED");
+      checkpointVerified=true;
+    }
     const backupSha=hash("sqlite-native-backup-v1");
     await append({stage:"backup",phase:"intent",targetSha256,statementSha256:backupSha,result:null});
     try{
@@ -167,5 +174,5 @@ export async function rehearseSqlite(root:string,file:string,approve:Approve,sig
     try{await append({stage:"cleanup",phase:"terminal",targetSha256,statementSha256:null,result:result==="PASS"?"OK":result==="FAIL"?"FAIL":result==="BLOCKED"?"BLOCKED":"UNKNOWN"});}
     catch{result="INCONCLUSIVE";}
   }
-  return {schemaVersion:1,kind:"sqlite-owned-rehearsal",runId:journal.runId,planSha256,executionSha256,engine:plan.engine,version:plan.version,stages,backupVerified,cleanup,journalPersisted:persisted,result,release:"INCONCLUSIVE" as const};
+  return {schemaVersion:1,kind:"sqlite-owned-rehearsal",runId:journal.runId,planSha256,executionSha256,engine:plan.engine,version:plan.version,stages,backupVerified,checkpointVerified,journalMode:plan.journalMode,cleanup,journalPersisted:persisted,result,release:"INCONCLUSIVE" as const};
 }

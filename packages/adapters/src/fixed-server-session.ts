@@ -1,0 +1,56 @@
+import {randomBytes} from "node:crypto";
+import type {ChildProcessWithoutNullStreams} from "node:child_process";
+import type {BoundedPsqlSession} from "./fixed-psql-session.js";
+import type {CommandOutcome} from "../../core/src/typed-migration-outcome.js";
+type Pending={marker:string;resolve:(result:CommandOutcome)=>void;timer:ReturnType<typeof setTimeout>};
+const unknown=():CommandOutcome=>({kind:"unknown"});
+// The client runs in batch mode without reconnect or force. Only compiler-owned
+// statements are accepted; a marker is emitted by the same session after each SQL acknowledgement.
+export function fixedServerSession(child:ChildProcessWithoutNullStreams,allowed:readonly string[]):BoundedPsqlSession{
+ const commands=new Set(allowed);
+ if(!commands.size||commands.size>160||[...commands].some(s=>!s||s.length>8192||/[\r\n\\;\0]/.test(s)))throw Error("SERVER_SESSION_PROGRAM");
+ let pending:Pending|null=null,stdout="",stderr="",ended=false,closing=false,killed=false,exitCode:number|null=null,exitSignal:NodeJS.Signals|null=null,sqlFailure=false;
+ let resolveExit!:()=>void;const exited=new Promise<void>(resolve=>{resolveExit=resolve;});
+ const finish=(outcome:CommandOutcome)=>{const p=pending;if(!p)return;pending=null;clearTimeout(p.timer);p.resolve(outcome);};
+ const stop=()=>{killed=true;try{child.kill("SIGKILL");}catch{}};
+ const invalidate=()=>{stop();finish(unknown());};
+ child.stdout.setEncoding("utf8");child.stderr.setEncoding("utf8");
+ child.stdout.on("data",(chunk:string)=>{
+  stdout+=chunk;if(Buffer.byteLength(stdout)>16384){invalidate();return;}
+  if(pending&&stdout.split(/\r?\n/).includes(pending.marker)){
+   const lines=stdout.split(/\r?\n/).filter(Boolean);
+   if(lines.length===1&&stderr===""){stdout="";finish({kind:"success"});}else invalidate();
+  }
+ });
+ child.stderr.on("data",(chunk:string)=>{stderr+=chunk;if(Buffer.byteLength(stderr)>16384)invalidate();});
+ child.stdin.on("error",()=>{if(!ended&&!closing)invalidate();});
+ child.on("error",()=>{killed=true;finish(unknown());});
+ child.on("close",(code,signal)=>{
+  ended=true;exitCode=code;exitSignal=signal;
+  if(pending){
+   const match=!killed&&!signal&&code===1?/^ERROR \d+ \(([0-9A-Z]{5})\) at line \d+:/m.exec(stderr):null;
+   // Connection failures are ambiguous, even if the client returns a SQLSTATE.
+   if(match&&!/^(08|HYT)/.test(match[1]!)){sqlFailure=true;finish({kind:"sql-error",sqlState:match[1]!});}
+   else finish(unknown());
+  }resolveExit();
+ });
+ return {
+  abort(){if(!ended&&!closing)invalidate();},
+  execute(sql,timeoutMs){
+   if(ended||pending||closing||killed||!commands.has(sql)||!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>60000)return Promise.resolve(unknown());
+   stdout="";stderr="";
+   return new Promise(resolve=>{
+    const marker="persistivo_ack_"+randomBytes(16).toString("hex");
+    pending={marker,resolve,timer:setTimeout(invalidate,timeoutMs)};
+    try{child.stdin.write(sql+";\nSELECT '"+marker+"';\n");}catch{invalidate();}
+   });
+  },
+  async close(){
+   if(pending)invalidate();closing=true;if(!ended)child.stdin.end();
+   let timer:ReturnType<typeof setTimeout>|undefined;
+   const finished=await Promise.race([exited.then(()=>true),new Promise<boolean>(resolve=>{timer=setTimeout(()=>{stop();resolve(false);},10000);})]);
+   if(timer)clearTimeout(timer);
+   return finished&&!killed&&!exitSignal&&(exitCode===0||exitCode===1&&sqlFailure);
+  }
+ };
+}

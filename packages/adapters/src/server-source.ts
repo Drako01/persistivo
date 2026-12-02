@@ -20,7 +20,7 @@ export function parseServerSource(input:unknown){
   const ip=sourceIp(p.ip),host=p.host.toLowerCase();
   if(isIP(host)?sourceIp(host)!==ip:(!host.split(".").every(v=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(v))||/^[0-9.]+$/.test(host)))return fail();
   const scope=name(p.scope),role=name(p.role);
-  if(["mysql","sys","information_schema","performance_schema"].includes(scope.toLowerCase())||role.toLowerCase()==="root")return fail();
+  if(!/^[A-Za-z][A-Za-z0-9]{0,47}$/.test(scope)||["mysql","sys","information_schema","performance_schema"].includes(scope.toLowerCase())||role.toLowerCase()==="root")return fail();
   return {engine:p.engine,version:p.version,host,ip,port:boundedInteger(p.port,1,65535),scope,role,caFile:p.caFile,caSha256:sha256(p.caSha256),clientSha256:sha256(p.clientSha256)} as const;
 }
 export type ServerSource=ReturnType<typeof parseServerSource>;
@@ -46,13 +46,13 @@ export function serverSourceArguments(p:ServerSource,dir:string){
   // Connect only to the approved numeric IP. Certificate identity must match this IP;
   // DNS is never resolved by the client, and a DNS-only certificate fails closed.
   return ["--defaults-file="+join(dir,"client.cnf"),"--protocol=TCP","--host="+p.ip,"--port="+p.port,"--ssl-ca="+join(dir,"root.pem"),
-    ...(p.engine==="mysql"?["--ssl-mode=VERIFY_IDENTITY","--tls-version=TLSv1.2,TLSv1.3","--get-server-public-key=0"]:["--ssl","--ssl-verify-server-cert","--tls-version=TLSv1.2,TLSv1.3"]),
+    ...(p.engine==="mysql"?["--ssl-mode=VERIFY_IDENTITY","--tls-version=TLSv1.2,TLSv1.3","--no-login-paths"]:["--ssl","--ssl-verify-server-cert","--tls-version=TLSv1.2,TLSv1.3"]),
     "--connect-timeout=5","--batch","--raw","--skip-column-names","--binary-mode","--local-infile=0"];
 }
 const sections=["tables","columns","constraints","indexes","foreignKeys","rules"] as const;
 export function serverSourceProgram(p:ServerSource){
   const scope=q(p.scope),where="TABLE_SCHEMA="+scope;
-  const h=(c:string)=>"COALESCE(HEX("+c+"),'NULL')";
+  const h=(c:string)=>"COALESCE(HEX(CAST("+c+" AS CHAR CHARACTER SET utf8mb4)),'NULL')";
   const select=(fields:string[],table:string,condition:string,order:string)=>"SELECT "+fields.map(h).join(",")+" FROM information_schema."+table+" WHERE "+condition+" ORDER BY "+order+" LIMIT 10001;";
   const tag=(s:string)=>"SELECT 'persistivo_"+s+"';\n";
   return "SET SESSION TRANSACTION READ ONLY;\nSTART TRANSACTION READ ONLY;\n"+tag("profile")+"SELECT VERSION(),CURRENT_USER(),@@port,@@"+(p.engine==="mysql"?"transaction_read_only":"tx_read_only")+";\n"+tag("tls")+"SHOW SESSION STATUS WHERE Variable_name IN ('Ssl_cipher','Ssl_version');\n"+tag("grants")+"SHOW GRANTS FOR CURRENT_USER();\n"+

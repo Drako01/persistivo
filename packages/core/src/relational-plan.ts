@@ -71,7 +71,7 @@ function fieldSql(f:Field,d:Dialect):string{
   return d.quote(f.name)+" "+d.type(f)+(f.nullable?"":" NOT NULL")+(f.defaultValue!==undefined?" DEFAULT "+literal(f.defaultValue):"")+(f.primary?" PRIMARY KEY":"");
 }
 function compileOperation(value:unknown,d:Dialect):CompiledStatement{
-  const r=record(value,["kind"],["table","columns","foreignKeys","column","index","unique","values","value","to","whereColumn","whereValue"]);
+  const r=record(value,["kind"],["table","columns","foreignKeys","column","index","unique","values","value","to","whereColumn","whereValue","sourceTable","sourceColumns"]);
   const q=(v:unknown)=>d.quote(name(v)), qualified=(v:unknown)=>q(v);
   const ddl=(sql:string):CompiledStatement=>({sql,durability:d.ddl,operation:String(r.kind)});
   const dml=(sql:string):CompiledStatement=>({sql,durability:"transactional",operation:String(r.kind)});
@@ -116,6 +116,12 @@ function compileOperation(value:unknown,d:Dialect):CompiledStatement{
     const values=list(r.values,32,1).map(scalar);
     if(columns.length!==values.length)throw Error("INSERT_ARITY");
     return dml("INSERT INTO "+q(r.table)+" ("+columns.map(d.quote).join(", ")+") VALUES ("+values.map(literal).join(", ")+")");
+  }
+  if(r.kind==="copy-columns"){
+    keys(["table","columns","sourceTable","sourceColumns"]);
+    const destination=names(r.columns,32),source=names(r.sourceColumns,32);
+    if(destination.length!==source.length||r.table===r.sourceTable)throw Error("COPY_COLUMN_ARITY");
+    return dml("INSERT INTO "+q(r.table)+" ("+destination.map(d.quote).join(", ")+") SELECT "+source.map(d.quote).join(", ")+" FROM "+q(r.sourceTable));
   }
   if(r.kind==="backfill-null"){
     keys(["table","column","value"]);const v=scalar(r.value);
@@ -162,9 +168,11 @@ function compileCheck(value:unknown,d:Dialect):CompiledCheck{
   return {id,sql,expected};
 }
 export function compileRelationalPlan(input:unknown){
-  const r=record(input,["schemaVersion","engine","version","setup","up","down","forward","beforeChecks","afterChecks"]);
+  const r=record(input,["schemaVersion","engine","version","setup","up","down","forward","beforeChecks","afterChecks"],["journalMode"]);
   if(r.schemaVersion!==1||!["mysql","mariadb","sqlite"].includes(String(r.engine))||typeof r.version!=="string"||!/^\d{1,2}\.\d{1,3}\.\d{1,3}$/.test(r.version))throw Error("INVALID_RELATIONAL_PLAN");
   const engine=r.engine as RelationalFamily,d=dialect(engine);
+  if(r.journalMode!==undefined&&(engine!=="sqlite"||r.journalMode!=="wal"&&r.journalMode!=="delete"))throw Error("INVALID_JOURNAL_MODE");
+  const journalMode=engine==="sqlite"?(r.journalMode==="wal"?"wal":"delete"):null;
   const compile=(v:unknown,min=0)=>list(v,64,min).map(x=>compileOperation(x,d));
   const checks=(v:unknown)=>{
     const c=list(v,32,1).map(x=>compileCheck(x,d));
@@ -174,7 +182,7 @@ export function compileRelationalPlan(input:unknown){
   const setup=compile(r.setup,1),up=compile(r.up,1),down=compile(r.down),forward=compile(r.forward);
   if(Boolean(down.length)!==Boolean(forward.length))throw Error("INCOMPLETE_RECOVERY_PLAN");
   if(setup.length+up.length+down.length+forward.length>128)throw Error("RELATIONAL_STATEMENT_LIMIT");
-  return {schemaVersion:1 as const,engine,version:r.version,setup,up,down,forward,beforeChecks:checks(r.beforeChecks),afterChecks:checks(r.afterChecks),
+  return {schemaVersion:1 as const,engine,version:r.version,journalMode,setup,up,down,forward,beforeChecks:checks(r.beforeChecks),afterChecks:checks(r.afterChecks),
     policy:"typed-synthetic-v1" as const,source:"owned-synthetic-only" as const};
 }
 export type RelationalPlan=ReturnType<typeof compileRelationalPlan>;
