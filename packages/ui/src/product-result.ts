@@ -27,14 +27,14 @@ export function projectProductResult(locale:Locale,action:ProductResult["action"
  const tables:ProductTable[]=[];
  const metric=(label:string,v:unknown)=>{if(v!==undefined)metrics.push([label,bounded(v)]);};
  const table=(title:string,columns:string[],items:unknown[],row:(v:Record<string,unknown>)=>Cell[])=>{if(items.length)tables.push({title,columns,rows:items.slice(0,200).map(x=>row(record(x))),truncated:items.length>200});};
- const family=r.engine??r.family??p.family??snapshot.family??(r.kind==="live-postgresql-metadata"?"postgresql":undefined);
+ const family=record(r.engine).family??r.engine??r.family??p.family??snapshot.family??(r.kind==="live-postgresql-metadata"?"postgresql":undefined);
  if(family!==undefined)metrics.push([t.engine,allowed(family,engines)]);
- const version=r.version??p.version??snapshot.version;
+ const version=r.version??record(r.engine).version??p.version??snapshot.version;
  if(version!==undefined)metrics.push([t.version,typeof version==="string"&&/^\d{1,2}(\.\d{1,3}){0,2}$/.test(version)?version:"—"]);
  if(r.result!==undefined||r.verdict!==undefined)metrics.push([t.result,allowed(r.result??r.verdict,outcomes)]);
  if(r.cleanup!==undefined)metrics.push([t.cleanup,allowed(r.cleanup,outcomes)]);
  for(const [label,key] of [[t.bytes,"totalBytes"],[t.statements,"totalStatements"],[t.records,"records"],[t.observed,"observed"],[t.failed,"failed"],[t.unknown,"unknown"],[t.pending,"pending"],[t.terminal,"terminal"],[t.backup,"backupVerified"],[t.catalog,"tables"],[t.statements,"statements"],[t.migrations,"files"],[t.count,"objects"]] as const)metric(label,r[key]);
- for(const key of ["planSha256","normalizedSha256","chainSha256","configSha256","sourceSha256"] as const){if(r[key]!==undefined)metrics.push([t.digest+" ("+key+")",hash(r[key])]);}
+ for(const key of ["planSha256","normalizedSha256","chainSha256","configSha256","sourceSha256","beforeSha256","afterSha256"] as const){if((r[key]??outer[key])!==undefined)metrics.push([t.digest+" ("+key+")",hash(r[key]??outer[key])]);}
  metrics.push([t.release,"INCONCLUSIVE"]);
  const migrations=list(r.migrations??r.files);
  table(t.migrations,[t.ordinal,t.source,t.digest,t.status],migrations,m=>[bounded(m.ordinal),path(m.name),hash(m.sha256),allowed(record(m.inspection).status,["partial","unsupported","malformed"])]);
@@ -54,6 +54,16 @@ export function projectProductResult(locale:Locale,action:ProductResult["action"
  const known=["metadataOnly","catalog","execution","journal","backupRestore","cancellation","recovery","sqlInspection","ledger","drift","typedSyntheticCompiler","transactionalDdl","implicitCommitDdl","transactionalDml","truncate","concurrentIndex","sqlModes","charsetCollation","foreignKeys","wal","tableRebuild","attach","alterType","alterNullability","returning","sequences","systemVersioning"];
  table(t.capabilities,[t.kind,t.support],known.filter(k=>Object.hasOwn(caps,k)).map(k=>({key:k,support:record(caps[k]).support})),x=>[allowed(x.key,known),allowed(x.support,["supported","partial","unknown","unsupported"])]);
  const extra=extraCopy[locale];
+ const riskCounts=Object.fromEntries(riskLevels.map(level=>[level,0])) as Record<typeof riskLevels[number],number>;
+ let unknownRisk=0;
+ for(const migration of migrations.slice(0,500))for(const raw of list(record(migration).findings).slice(0,20000)){
+  const severity=riskLevels.find(x=>x===record(raw).severity);if(severity)riskCounts[severity]++;else unknownRisk++;
+ }
+ if(migrations.length){for(const level of riskLevels)metrics.push([extra[level],riskCounts[level]]);if(unknownRisk)metric(t.unknown,unknownRisk);}
+ table(extra.catalogIssues,[t.from,t.to,t.status],list(r.dependencyIssues),x=>[hash(x.from),hash(x.to),allowed(x.status,["missing-table","missing-column","unvalidated-target"])]);
+ table(extra.catalogComponents,[t.object,t.component,t.digest],list(snapshot.objects).slice(0,200).flatMap(o=>list(record(o).components).slice(0,200).map(c=>({object:record(o).key,...record(c)}))),x=>[hash(x.object),allowed(x.kind,["table","column","constraint","index","foreign-key","rule","definition"]),hash(x.digest)]);
+ metric(extra.cycleGroups,r.cycleGroups);metric(t.unknown,r.unresolved);
+
  const planRows=["setup","up","down","forward"].flatMap(stage=>list(r[stage]).slice(0,200).map((step,index)=>({stage,index:index+1,durability:record(step).durability})));
  table(extra.plan,[t.stage,t.ordinal,extra.durability],planRows,x=>[allowed(x.stage,stages),bounded(x.index),allowed(x.durability,["transactional","implicit-commit"])]);
  const plannedChecks=["beforeChecks","afterChecks"].flatMap(phase=>list(r[phase]).slice(0,200).map(check=>({phase,...record(check)})));
@@ -68,9 +78,9 @@ export function projectProductResult(locale:Locale,action:ProductResult["action"
 }
 
 const extraCopy={
- en:{plan:"Planned operations",durability:"Durability",checks:"Planned invariant checks",phase:"Phase",expected:"Expected",comparison:"Run comparison",comparable:"Comparable",schemaEqual:"Schema equal",dataEqual:"Data equal",left:"Previous",right:"Current",ledger:"Ledger findings",partial:"Partial effects",complete:"Complete",workspace:"Workspace result"},
- "es-AR":{plan:"Operaciones planificadas",durability:"Durabilidad",checks:"Invariantes planificadas",phase:"Fase",expected:"Esperado",comparison:"Comparación de ejecuciones",comparable:"Comparable",schemaEqual:"Esquema igual",dataEqual:"Datos iguales",left:"Anterior",right:"Actual",ledger:"Hallazgos del registro",partial:"Efectos parciales",complete:"Completo",workspace:"Resultado del proyecto"},
- "pt-BR":{plan:"Operações planejadas",durability:"Durabilidade",checks:"Invariantes planejadas",phase:"Fase",expected:"Esperado",comparison:"Comparação de execuções",comparable:"Comparável",schemaEqual:"Esquema igual",dataEqual:"Dados iguais",left:"Anterior",right:"Atual",ledger:"Achados do registro",partial:"Efeitos parciais",complete:"Completo",workspace:"Resultado do projeto"}
+ en:{critical:"Critical risks",high:"High risks",medium:"Medium risks",low:"Low risks",info:"Informational findings",catalogIssues:"Unresolved catalog references",catalogComponents:"Catalog components",cycleGroups:"Dependency cycle groups",plan:"Planned operations",durability:"Durability",checks:"Planned invariant checks",phase:"Phase",expected:"Expected",comparison:"Run comparison",comparable:"Comparable",schemaEqual:"Schema equal",dataEqual:"Data equal",left:"Previous",right:"Current",ledger:"Ledger findings",partial:"Partial effects",complete:"Complete",workspace:"Workspace result"},
+ "es-AR":{critical:"Riesgos críticos",high:"Riesgos altos",medium:"Riesgos medios",low:"Riesgos bajos",info:"Hallazgos informativos",catalogIssues:"Referencias de catálogo no resueltas",catalogComponents:"Componentes del catálogo",cycleGroups:"Grupos de ciclos de dependencias",plan:"Operaciones planificadas",durability:"Durabilidad",checks:"Invariantes planificadas",phase:"Fase",expected:"Esperado",comparison:"Comparación de ejecuciones",comparable:"Comparable",schemaEqual:"Esquema igual",dataEqual:"Datos iguales",left:"Anterior",right:"Actual",ledger:"Hallazgos del registro",partial:"Efectos parciales",complete:"Completo",workspace:"Resultado del proyecto"},
+ "pt-BR":{critical:"Riscos críticos",high:"Riscos altos",medium:"Riscos médios",low:"Riscos baixos",info:"Achados informativos",catalogIssues:"Referências de catálogo não resolvidas",catalogComponents:"Componentes do catálogo",cycleGroups:"Grupos de ciclos de dependências",plan:"Operações planejadas",durability:"Durabilidade",checks:"Invariantes planejadas",phase:"Fase",expected:"Esperado",comparison:"Comparação de execuções",comparable:"Comparável",schemaEqual:"Esquema igual",dataEqual:"Dados iguais",left:"Anterior",right:"Atual",ledger:"Achados do registro",partial:"Efeitos parciais",complete:"Completo",workspace:"Resultado do projeto"}
 } as const;
 export function localizeProductResult(result:ProductResult,locale:Locale):ProductResult{
  if(!result.locale||result.locale===locale)return result;

@@ -1,3 +1,4 @@
+import {postgresCatalogView,postgresDriftView} from "../../adapters/src/postgres-catalog-view.js";
 import {inspectSelectedProject,type ProjectSelection} from "../../adapters/src/selected-project.js";
 import {analyzeEngineProject} from "../../adapters/src/engine-project.js";
 import {relationalFailure,type RelationalFailure} from "../../core/src/relational-failure.js";
@@ -133,6 +134,11 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       }
       const request=await collectRequest(action,(key,initial)=>vscode.window.showInputBox({prompt:t[key],value:initial}),projectValid);
       if(!request||!projectValid())return;
+      if(request.action==="catalog"||request.action==="compare"){
+        const value=request.action==="catalog"?await postgresCatalogView(picked.uri.fsPath,request.file):await postgresDriftView(picked.uri.fsPath,request.before,request.after);
+        if(projectValid())state={kind:"product",result:projectProductResult(locale(),request.action,value)};
+        return;
+      }
       if(request.action==="releasePrepare"){
         const dossier=await prepareReleaseDossier(picked.uri.fsPath,request.file);
         if(!projectValid())return;
