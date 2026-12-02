@@ -1,6 +1,6 @@
 import {createHash,randomBytes} from "node:crypto";
 import {compileRelationalPlan,type CompiledCheck,type CompiledStatement} from "../../core/src/relational-plan.js";
-import {serverPolicy,inspectServerImage,serverCreateArgs,verifyServerTarget,serverClientArgs,verifyServerProfile} from "../../core/src/server-runtime-policy.js";
+import {serverPolicy,inspectServerImage,serverCreateArgs,verifyServerTarget,serverClientArgs,verifyServerProfile,verifyServerLive} from "../../core/src/server-runtime-policy.js";
 import {ownsContainer,type OwnedTarget} from "../../core/src/docker-inspection.js";
 import {withLocalDocker,type DockerCommand} from "./docker-local.js";
 import {daemonObservation} from "./runtime-preflight.js";
@@ -59,9 +59,14 @@ export async function rehearseServer(root:string,file:string,imageDigest:string,
           if(!ready)throw Error("SERVER_NOT_READY");
           const interfaces=(await call(["container","exec",t.id,"ls","-1","/sys/class/net"],5000)).trim();
           const status=await call(["container","exec",t.id,"cat","/proc/self/status"],5000);
+          const mountInfo=await call(["container","exec",t.id,"cat","/proc/self/mountinfo"],5000);
+          const cgroup=await call(["container","exec",t.id,"cat","/sys/fs/cgroup/cpu.max","/sys/fs/cgroup/memory.max","/sys/fs/cgroup/memory.swap.max","/sys/fs/cgroup/pids.max"],5000);
+          verifyServerLive(mountInfo,cgroup);
           if(interfaces!=="lo"||!/^Uid:\s+999\s+999\s+999\s+999$/m.test(status)||!/^NoNewPrivs:\s+1$/m.test(status)||!/^Seccomp:\s+2$/m.test(status)||!["CapEff","CapPrm","CapBnd","CapAmb"].every(k=>new RegExp("^"+k+":\\s+0+$","m").test(status)))throw Error("SERVER_LIVE_ISOLATION");
           await sql(t,provision,"root",false);
           if((await sql(t,"SELECT CURRENT_USER();")).trim()!=="persistivo_runner@localhost")throw Error("SERVER_ROLE_MISMATCH");
+          const grants=(await sql(t,"SHOW GRANTS FOR CURRENT_USER();")).trim().split("\n");
+          if(grants.length!==2||!grants.some(g=>/^GRANT USAGE ON \*\.\* TO /.test(g))||!grants.some(g=>{const match=/^GRANT ([A-Z ,]+) ON [`]?persistivo_fixture[`]?\.\* TO [`\']?persistivo_runner[`\']?@[`\']?localhost[`\']?$/.exec(g);return !!match&&match[1]!.split(", ").sort().join(",")==="ALTER,CREATE,DELETE,DROP,INDEX,INSERT,REFERENCES,SELECT,UPDATE";}))throw Error("SERVER_ROLE_GRANTS");
         }
         const origin=targets[0]!,destination=targets[1]!;
         const query=(s:string)=>sql(origin,s);

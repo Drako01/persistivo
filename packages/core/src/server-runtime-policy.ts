@@ -41,3 +41,17 @@ export function verifyServerProfile(raw:string,p:ServerPolicy){
   const expected=p.family==="mysql"?p.version: p.version+"-MariaDB";
   if(parts.length!==6||!(p.family==="mysql"?parts[0]===expected:parts[0]===expected||parts[0]?.startsWith(expected+"-"))||parts[1]!=="1"||parts[2]!=="0"||parts[3]!=="InnoDB"||parts[4]!=="utf8mb4"||parts[5]!=="utf8mb4_bin")throw Error("SERVER_PROFILE_MISMATCH");
 }
+
+export function verifyServerLive(mountInfo:string,cgroup:string){
+  const lines=mountInfo.trim().split("\n").map(l=>l.split(" "));
+  const root=lines.filter(l=>l[4]==="/");
+  if(root.length!==1||!root[0]![5]?.split(",").includes("ro"))throw Error("SERVER_LIVE_ROOT");
+  for(const path of Object.keys(serverMounts)){
+    const matches=lines.filter(l=>l[4]===path);
+    if(matches.length!==1)throw Error("SERVER_LIVE_MOUNTS");
+    const m=matches[0]!,sep=m.indexOf("-");
+    if(sep<6||m[sep+1]!=="tmpfs"||!["rw","nosuid","nodev","noexec"].every(v=>m[5]?.split(",").includes(v)))throw Error("SERVER_LIVE_MOUNTS");
+  }
+  const limits=cgroup.trim().split("\n"),cpu=limits[0]?.split(" ").map(Number)??[];
+  if(limits.length!==4||cpu.length!==2||!cpu.every(Number.isSafeInteger)||cpu[0]!==cpu[1]||!cpu[1]||limits[1]!=="805306368"||limits[2]!=="0"||limits[3]!=="128")throw Error("SERVER_LIVE_BUDGETS");
+}
