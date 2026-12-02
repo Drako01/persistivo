@@ -72,7 +72,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       const publish=(value:unknown)=>{if(projectValid())state={kind:"product",result:projectProductResult(locale(),action,value)};};
       if(isRelationalAction(action)){await relationalCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,context,publish);return;}
       if(isPostgresAction(action)){
-        if(action==="sourceCapture")await postgresSourceCommand(vscode,context,locale(),picked,projectValid);
+        if(action==="sourceCapture")await postgresSourceCommand(vscode,context,locale(),picked,projectValid,publish);
         else await postgresWorkspaceCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,publish);
         return;
       }
