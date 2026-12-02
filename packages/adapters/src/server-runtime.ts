@@ -1,7 +1,7 @@
 import {recordRelationalOwnership} from "./relational-ownership.js";
 import {createHash,randomBytes} from "node:crypto";
 import {compileRelationalPlan,type CompiledCheck,type CompiledStatement} from "../../core/src/relational-plan.js";
-import {serverPolicy,inspectServerImage,serverCreateArgs,verifyServerTarget,serverClientArgs,verifyServerProfile,verifyServerLive} from "../../core/src/server-runtime-policy.js";
+import {serverPolicy,inspectServerImage,serverCreateArgs,verifyServerTarget,serverClientArgs,verifyServerProfile,verifyServerLive,verifyServerSessionPolicy} from "../../core/src/server-runtime-policy.js";
 import {ownsContainer,type OwnedTarget} from "../../core/src/docker-inspection.js";
 import {withLocalDocker,DockerSqlError,type DockerCommand} from "./docker-local.js";
 import {daemonObservation} from "./runtime-preflight.js";
@@ -17,11 +17,12 @@ type Stage="setup"|"up"|"down"|"forward";
 type Result="PASS"|"FAIL"|"BLOCKED"|"INCONCLUSIVE";
 const session="SET SESSION sql_mode='STRICT_ALL_TABLES,NO_BACKSLASH_ESCAPES,NO_ENGINE_SUBSTITUTION'; SET SESSION foreign_key_checks=1; SET SESSION autocommit=1; ";
 const provision="CREATE DATABASE persistivo_fixture CHARACTER SET utf8mb4 COLLATE utf8mb4_bin; CREATE USER 'persistivo_runner'@'localhost'; GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES ON persistivo_fixture.* TO 'persistivo_runner'@'localhost';";
-export async function rehearseServer(root:string,file:string,imageDigest:string,approve:Approve,signal?:AbortSignal){
+export async function rehearseServer(root:string,file:string,imageDigest:string,approve:Approve,signal?:AbortSignal,expectedSourceSha256?:string){
   const source=await readLocalJson(root,file,262144),plan=compileRelationalPlan(source.value),p=serverPolicy(plan,imageDigest),guard=await rootGuard(root);
-  const sourceSha256=hash(source.bytes),planSha256=digest({sourceSha256,plan,image:p.image}),journal=await createRelationalJournal(guard.selected,p.family,planSha256);
+  const sourceSha256=hash(source.bytes);if(expectedSourceSha256!==undefined&&sourceSha256!==expectedSourceSha256)throw Error("SERVER_PLAN_CHANGED");
+  const planSha256=digest({sourceSha256,plan,image:p.image}),journal=await createRelationalJournal(guard.selected,p.family,planSha256);
   const deadline=Date.now()+180000;
-  let result:Result="BLOCKED",cleanup:"NOT_REQUIRED"|"CLEANED"|"UNKNOWN"="NOT_REQUIRED",targetSha256:string|null=null,executionSha256:string|null=null,persisted=true,backupVerified=false;
+  let result:Result="BLOCKED",cleanup:"NOT_REQUIRED"|"CLEANED"|"UNKNOWN"="NOT_REQUIRED",targetSha256:string|null=null,executionSha256:string|null=null,persisted=true,backupVerified=false,backupSha256:string|null=null;
   const targets:OwnedTarget[]=[];
   const stages:{stage:Stage;result:Result;acknowledged:number;implicitCommits:number;snapshot:Awaited<ReturnType<typeof ownedServerSnapshot>>|null;rollbackVerified:boolean;groupRollbacks:number;partialEffects:boolean;elapsedMs:number;lockSamples:number[];checks:{id:string;expected:number;actual:number|null;result:"PASS"|"FAIL"|"INCONCLUSIVE"}[]}[]=[];
   const append=async(e:RelationalEvent)=>{try{await journal.append(e);}catch(err){persisted=false;throw err;}};
@@ -68,6 +69,7 @@ export async function rehearseServer(root:string,file:string,imageDigest:string,
           if(interfaces!=="lo"||!/^Uid:\s+999\s+999\s+999\s+999$/m.test(status)||!/^NoNewPrivs:\s+1$/m.test(status)||!/^Seccomp:\s+2$/m.test(status)||!["CapEff","CapPrm","CapBnd","CapAmb"].every(k=>new RegExp("^"+k+":\\s+0+$","m").test(status)))throw Error("SERVER_LIVE_ISOLATION");
           await sql(t,provision,"root",false);
           if((await sql(t,"SELECT CURRENT_USER();")).trim()!=="persistivo_runner@localhost")throw Error("SERVER_ROLE_MISMATCH");
+          verifyServerSessionPolicy(await sql(t,"SELECT @@session.sql_mode,@@session.foreign_key_checks,@@session.innodb_lock_wait_timeout,@@session.lock_wait_timeout,@@session.autocommit;"));
           const grants=(await sql(t,"SHOW GRANTS FOR CURRENT_USER();")).trim().split("\n");
           if(grants.length!==2||!grants.some(g=>/^GRANT USAGE ON \*\.\* TO /.test(g))||!grants.some(g=>{const match=/^GRANT ([A-Z ,]+) ON [`]?persistivo_fixture[`]?\.\* TO [`\']?persistivo_runner[`\']?@[`\']?localhost[`\']?$/.exec(g);return !!match&&match[1]!.split(", ").sort().join(",")==="ALTER,CREATE,DELETE,DROP,INDEX,INSERT,REFERENCES,SELECT,UPDATE";}))throw Error("SERVER_ROLE_GRANTS");
         }
@@ -86,8 +88,8 @@ export async function rehearseServer(root:string,file:string,imageDigest:string,
           let acknowledged=0,implicitCommits=0,groupRollbacks=0,snapshot:Awaited<ReturnType<typeof ownedServerSnapshot>>|null=null,stageResult:Result="INCONCLUSIVE",rollbackVerified=false,partialEffects=false;
           const lockSamples:number[]=[],observations:{id:string;expected:number;actual:number|null;result:"PASS"|"FAIL"|"INCONCLUSIVE"}[]=[];
           const sample=async()=>{try{
-            // No PROCESS privilege is granted; an inaccessible metric remains absent.
-            const raw=(await query("SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE TRX_STATE='LOCK WAIT'")).trim();
+            // Fixed read-only probe with PROCESS privilege inside the verified owned target only.
+            const raw=(await sql(origin,"SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE TRX_STATE='LOCK WAIT'","root",false)).trim();
             if(/^\d+$/.test(raw)&&lockSamples.length<32)lockSamples.push(Number(raw));
           }catch{}};
           const preamble=session.trim().split("; ").map(v=>v.replace(/;$/,""));
@@ -132,10 +134,9 @@ export async function rehearseServer(root:string,file:string,imageDigest:string,
               }
               if(!closed||!committed)throw Error("SERVER_SESSION_UNCERTAIN");
             }
-            let valid=true;
-            for(const check of checks){const raw=(await query(check.sql)).trim();const actual=/^-?\d+$/.test(raw)&&Number.isSafeInteger(Number(raw))?Number(raw):null;const outcome=actual===null?"INCONCLUSIVE":actual===check.expected?"PASS":"FAIL";observations.push({id:check.id,expected:check.expected,actual,result:outcome});if(outcome!=="PASS")valid=false;}
+            for(const check of checks){const raw=(await query(check.sql)).trim();const actual=/^-?\d+$/.test(raw)&&Number.isSafeInteger(Number(raw))?Number(raw):null;const outcome=actual===null?"INCONCLUSIVE":actual===check.expected?"PASS":"FAIL";observations.push({id:check.id,expected:check.expected,actual,result:outcome});}
             snapshot=await ownedServerSnapshot(query,p.family);
-            stageResult=valid&&(!expected||digest(expected)===digest(snapshot))?"PASS":"FAIL";
+            stageResult=observations.some(c=>c.result==="FAIL")||expected&&digest(expected)!==digest(snapshot)?"FAIL":observations.some(c=>c.result==="INCONCLUSIVE")||lockSamples.length===0?"INCONCLUSIVE":"PASS";
             partialEffects=stageResult!=="PASS"&&digest(snapshot)!==digest(prior);
           }catch(e){
             if((e as Error).message==="SERVER_STATEMENT_FAILED")stageResult="FAIL";
@@ -156,6 +157,7 @@ export async function rehearseServer(root:string,file:string,imageDigest:string,
           await verify(origin);await verify(destination);
           const dump=await call(["container","exec",origin.id,p.dump,"--no-defaults","--protocol=socket","--socket=/run/mysqld/mysqld.sock","--user=root","--single-transaction","--skip-lock-tables","--skip-comments",...(p.family==="mysql"?["--no-tablespaces","--set-gtid-purged=OFF"]:[]),"persistivo_fixture"],30000);
           if(!dump||Buffer.byteLength(dump)>524288)throw Error("SERVER_BACKUP_LIMIT");
+          backupSha256=hash(dump);
           await verify(destination);await call(serverClientArgs(p,destination.id,"root",true),30000,dump);
           const restored=await ownedServerSnapshot(s=>sql(destination,s),p.family);
           backupVerified=digest(restored)===digest(up);
@@ -179,5 +181,5 @@ export async function rehearseServer(root:string,file:string,imageDigest:string,
   const cleanupOutcome=():"NOT_REQUIRED"|"CLEANED"|"UNKNOWN"=>cleanup;
   if(outcome()==="PASS"&&(cleanupOutcome()!=="CLEANED"||!persisted||signal?.aborted))result="INCONCLUSIVE";
   try{await append({stage:"cleanup",phase:"terminal",targetSha256,statementSha256:null,result:outcome()==="PASS"?"OK":outcome()==="FAIL"?"FAIL":outcome()==="BLOCKED"?"BLOCKED":"UNKNOWN"});}catch{result="INCONCLUSIVE";}
-  return {schemaVersion:1,kind:"server-owned-rehearsal",runId:journal.runId,engine:p.family,version:p.version,image:p.image,planSha256,executionSha256,stages,backupVerified,cleanup:cleanupOutcome(),journalPersisted:persisted,result:outcome(),release:"INCONCLUSIVE" as const};
+  return {schemaVersion:1,kind:"server-owned-rehearsal",runId:journal.runId,engine:p.family,version:p.version,image:p.image,sourceSha256,targetSha256,planSha256,executionSha256,stages,backupVerified,backupSha256,cleanup:cleanupOutcome(),journalPersisted:persisted,result:outcome(),release:"INCONCLUSIVE" as const};
 }

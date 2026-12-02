@@ -29,3 +29,13 @@ test("image manifests, engine fingerprints and local-only capabilities fail clos
   assert.throws(()=>verifyServerProfile("8.4.4\t0\t0\tInnoDB\tutf8mb4\tutf8mb4_bin",mysql),/MISMATCH/);
   assert.throws(()=>verifyServerProfile("8.4.4\t1\t0\tInnoDB\tutf8mb4\tutf8mb4_bin",maria),/MISMATCH/);
 });
+
+test("strict session policy and ambiguous disconnects fail closed",async()=>{
+ const {verifyServerSessionPolicy,serverSqlRejection}=await import("../dist/packages/core/src/server-runtime-policy.js");
+ assert.doesNotThrow(()=>verifyServerSessionPolicy("STRICT_ALL_TABLES,NO_ENGINE_SUBSTITUTION,NO_BACKSLASH_ESCAPES\t1\t2\t2\t1"));
+ assert.throws(()=>verifyServerSessionPolicy("STRICT_ALL_TABLES\t0\t2\t2\t1"),/SERVER_SESSION_POLICY_MISMATCH/);
+ assert.equal(serverSqlRejection("ERROR 1062 (23000) at line 3: duplicate"),"23000");
+ assert.equal(serverSqlRejection("ERROR 2013 (HY000) at line 3: lost connection"),undefined);
+ assert.equal(serverSqlRejection("ERROR 2006 (HY000): server has gone away"),undefined);
+ assert.equal(serverSqlRejection("ERROR 1000 (08S01): disconnected"),undefined);
+});

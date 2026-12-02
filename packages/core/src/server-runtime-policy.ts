@@ -55,3 +55,14 @@ export function verifyServerLive(mountInfo:string,cgroup:string){
   const limits=cgroup.trim().split("\n"),cpu=limits[0]?.split(" ").map(Number)??[];
   if(limits.length!==4||cpu.length!==2||!cpu.every(Number.isSafeInteger)||cpu[0]!==cpu[1]||!cpu[1]||limits[1]!=="805306368"||limits[2]!=="0"||limits[3]!=="128")throw Error("SERVER_LIVE_BUDGETS");
 }
+
+export function verifyServerSessionPolicy(raw:string){
+ const [modes,fk,innodb,metadata,autocommit,...rest]=raw.trim().split("\t");
+ if(rest.length||modes?.split(",").sort().join(",")!=="NO_BACKSLASH_ESCAPES,NO_ENGINE_SUBSTITUTION,STRICT_ALL_TABLES"||fk!=="1"||innodb!=="2"||metadata!=="2"||autocommit!=="1")throw Error("SERVER_SESSION_POLICY_MISMATCH");
+}
+// Client/transport failures are not a proven statement rejection, even with HY000.
+export function serverSqlRejection(stderr:string){
+ const match=/^ERROR (\d+) \(([0-9A-Z]{5})\)(?: at line \d+)?:/m.exec(stderr);
+ if(!match||Number(match[1])>=2000&&Number(match[1])<=2999||/^(08|HYT)/.test(match[2]!))return undefined;
+ return match[2];
+}

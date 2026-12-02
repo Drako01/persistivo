@@ -56,17 +56,18 @@ function integrity(db:DatabaseSync){
 function checkPlan(plan:RelationalPlan){
   if(plan.engine!=="sqlite"||!/^3\.(?:4[5-9]|5[0-9])\./.test(plan.version))throw Error("SQLITE_VERSION_UNSUPPORTED");
 }
-export async function rehearseSqlite(root:string,file:string,approve:Approve,signal?:AbortSignal){
+export async function rehearseSqlite(root:string,file:string,approve:Approve,signal?:AbortSignal,expectedSourceSha256?:string){
   const source=await readLocalJson(root,file,262144),plan=compileRelationalPlan(source.value);
   checkPlan(plan);
-  const sourceSha256=hash(source.bytes),planSha256=digest({sourceSha256,plan}),guard=await rootGuard(root);
+  const sourceSha256=hash(source.bytes);if(expectedSourceSha256!==undefined&&sourceSha256!==expectedSourceSha256)throw Error("SQLITE_PLAN_CHANGED");
+  const planSha256=digest({sourceSha256,plan}),guard=await rootGuard(root);
   const journal=await createRelationalJournal(guard.selected,"sqlite",planSha256);
   const deadline=Date.now()+60000;
   let targetSha256:string|null=null,db:DatabaseSync|undefined,dir:string|undefined,dirGuard:Awaited<ReturnType<typeof rootGuard>>|undefined;
   const owned:FileIdentity[]=[];
   const stages:{stage:Stage;result:Outcome;rollbackVerified:boolean;checks:ReturnType<typeof metric>[];snapshot:ReturnType<typeof snapshot>|null;elapsedMs:number;partialEffects:boolean}[]=[];
   let checkpointVerified=false,interruptedRecoveryAvailable=false;
-  let result:Outcome="BLOCKED",cleanup:"NOT_REQUIRED"|"CLEANED"|"UNKNOWN"="NOT_REQUIRED",backupVerified=false,persisted=true,executionSha256:string|null=null;
+  let result:Outcome="BLOCKED",cleanup:"NOT_REQUIRED"|"CLEANED"|"UNKNOWN"="NOT_REQUIRED",backupVerified=false,backupSha256:string|null=null,persisted=true,executionSha256:string|null=null;
   const append=async(event:RelationalEvent)=>{try{await journal.append(event);}catch(e){persisted=false;throw e;}};
   const active=async()=>{
     if(signal?.aborted||Date.now()>=deadline)throw Error("SQLITE_RUN_INTERRUPTED");
@@ -167,6 +168,10 @@ export async function rehearseSqlite(root:string,file:string,approve:Approve,sig
         backupVerified=integrity(restored)&&digest(snapshot(restored))===digest(up);
       }
       finally{restored.close();}
+      await active();
+      const backupHandle=await open(destination.path,"r");
+      try{const before=await backupHandle.stat({bigint:true});if(before.dev!==destination.dev||before.ino!==destination.ino||before.nlink!==1n||before.size<1n||before.size>67108864n)throw Error("SQLITE_BACKUP_IDENTITY");const bytes=await backupHandle.readFile();const after=await backupHandle.stat({bigint:true});if(BigInt(bytes.length)!==before.size||after.size!==before.size||after.mtimeNs!==before.mtimeNs||after.ctimeNs!==before.ctimeNs)throw Error("SQLITE_BACKUP_CHANGED");backupSha256=hash(bytes);}finally{await backupHandle.close();}
+      await active();
       await append({stage:"backup",phase:"observed",targetSha256,statementSha256:backupSha,result:backupVerified?"OK":"FAIL"});
       result=backupVerified?"PASS":"FAIL";
     }catch{result="INCONCLUSIVE";try{await append({stage:"backup",phase:"observed",targetSha256,statementSha256:backupSha,result:"UNKNOWN"});}catch{}}
@@ -185,5 +190,5 @@ export async function rehearseSqlite(root:string,file:string,approve:Approve,sig
     try{await append({stage:"cleanup",phase:"terminal",targetSha256,statementSha256:null,result:result==="PASS"?"OK":result==="FAIL"?"FAIL":result==="BLOCKED"?"BLOCKED":"UNKNOWN"});}
     catch{result="INCONCLUSIVE";}
   }
-  return {schemaVersion:1,kind:"sqlite-owned-rehearsal",runId:journal.runId,planSha256,executionSha256,engine:plan.engine,version:plan.version,stages,backupVerified,checkpointVerified,interruptedRecoveryAvailable,journalMode:plan.journalMode,cleanup,journalPersisted:persisted,result,release:"INCONCLUSIVE" as const};
+  return {schemaVersion:1,kind:"sqlite-owned-rehearsal",runId:journal.runId,sourceSha256,targetSha256,backupSha256,planSha256,executionSha256,engine:plan.engine,version:plan.version,stages,backupVerified,checkpointVerified,interruptedRecoveryAvailable,journalMode:plan.journalMode,cleanup,journalPersisted:persisted,result,release:"INCONCLUSIVE" as const};
 }

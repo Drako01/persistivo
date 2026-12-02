@@ -1,3 +1,4 @@
+import {serverSqlRejection} from "../../core/src/server-runtime-policy.js";
 import {fixedServerSession} from "./fixed-server-session.js";
 import {serverClientArgs,type ServerPolicy} from "../../core/src/server-runtime-policy.js";
 import {execFile,spawn} from "node:child_process";
@@ -33,9 +34,9 @@ export async function withLocalDocker<T>(fn:(run:DockerCommand,openStatements:Do
         cwd:dir,env:{PATH:"/usr/bin:/bin",HOME:dir,LANG:"C",LC_ALL:"C"},shell:false,signal,timeout:timeoutMs,killSignal:"SIGKILL",maxBuffer:1024*1024,encoding:"utf8"
       },(err,stdout,stderr)=>{
         if(!err){resolve(stdout);return;}
-        const serverState=args[0]==="container"&&args[1]==="exec"&&["mysql","mariadb"].includes(args[3]??"")&&!err.killed&&!err.signal&&Number(err.code)===1?/^ERROR \d+ \(([0-9A-Z]{5})\)(?: at line \d+)?:/m.exec(stderr)?.[1]:undefined;
+        const serverState=args[0]==="container"&&args[1]==="exec"&&["mysql","mariadb"].includes(args[3]??"")&&!err.killed&&!err.signal&&Number(err.code)===1?serverSqlRejection(stderr):undefined;
         const sqlState=args[0]==="container"&&args[1]==="exec"&&args[3]==="psql"&&args.includes("VERBOSITY=verbose")&&!err.killed&&!err.signal&&[1,3].includes(Number(err.code))?/^ERROR:\s+([0-9A-Z]{5}):/m.exec(stderr)?.[1]:undefined;
-        const state=sqlState??(serverState&&!/^(08|HYT)/.test(serverState)?serverState:undefined);
+        const state=sqlState??serverState;
         reject(state?new DockerSqlError(state):new Error("DOCKER_COMMAND_FAILED"));
       });
       child.stdin?.on("error",()=>{});child.stdin?.end(input);

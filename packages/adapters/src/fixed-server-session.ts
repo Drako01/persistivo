@@ -1,3 +1,4 @@
+import {serverSqlRejection} from "../../core/src/server-runtime-policy.js";
 import {randomBytes} from "node:crypto";
 import type {ChildProcessWithoutNullStreams} from "node:child_process";
 import type {BoundedPsqlSession} from "./fixed-psql-session.js";
@@ -28,9 +29,9 @@ export function fixedServerSession(child:ChildProcessWithoutNullStreams,allowed:
  child.on("close",(code,signal)=>{
   ended=true;exitCode=code;exitSignal=signal;
   if(pending){
-   const match=!killed&&!signal&&code===1?/^ERROR \d+ \(([0-9A-Z]{5})\) at line \d+:/m.exec(stderr):null;
+   const state=!killed&&!signal&&code===1?serverSqlRejection(stderr):undefined;
    // Connection failures are ambiguous, even if the client returns a SQLSTATE.
-   if(match&&!/^(08|HYT)/.test(match[1]!)){sqlFailure=true;finish({kind:"sql-error",sqlState:match[1]!});}
+   if(state){sqlFailure=true;finish({kind:"sql-error",sqlState:state});}
    else finish(unknown());
   }resolveExit();
  });

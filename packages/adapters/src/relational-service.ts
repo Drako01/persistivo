@@ -11,8 +11,9 @@ export async function inspectRelationalPlan(root:string,file:string){
   return {sourceSha256,plan,executable:false as const,release:"INCONCLUSIVE" as const};
 }
 export async function rehearseRelational(root:string,file:string,imageDigest:string|undefined,approve:Approve,signal?:AbortSignal){
-  const {plan}=await inspectRelationalPlan(root,file);
-  const report=await resolveRelationalAdapter(plan.engine).rehearse({root,file,imageDigest,approve,signal,plan});
-  if(report.journalPersisted)await persistRelationalEvidence(root,report);
-  return report;
+  const {plan,sourceSha256}=await inspectRelationalPlan(root,file);
+  const report=await resolveRelationalAdapter(plan.engine).rehearse({root,file,imageDigest,approve,signal,plan,sourceSha256});
+  let evidencePersisted=false;
+  if(report.journalPersisted){try{await persistRelationalEvidence(root,report);evidencePersisted=true;}catch{}}
+  return {...report,evidencePersisted,result:report.result==="PASS"&&!evidencePersisted?"INCONCLUSIVE" as const:report.result};
 }
