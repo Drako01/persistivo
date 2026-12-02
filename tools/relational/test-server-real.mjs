@@ -1,7 +1,7 @@
 // Explicit integration entry point. Requires an already installed official, digest-addressed image.
 // Never accepts a remote endpoint, existing database, container or non-synthetic data.
 import assert from "node:assert/strict";
-import {mkdtemp,writeFile,rm,realpath} from "node:fs/promises";
+import {mkdtemp,writeFile,rm,realpath,readdir,readFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {rehearseServer} from "../../dist/packages/adapters/src/server-runtime.js";
@@ -51,6 +51,23 @@ try{
     assert.equal(negative.backupVerified,false);
   }
   await writeFile(join(dir,"plan.json"),JSON.stringify(plan));
+  const cancelRoot=await mkdtemp(join(dir,"cancel-"));
+  try{
+   await writeFile(join(cancelRoot,"plan.json"),JSON.stringify(plan));
+   const controller=new AbortController();
+   let timer,busy=false,interrupted=false;
+   try{
+    const cancelled=await rehearseServer(cancelRoot,"plan.json",imageDigest,async review=>{
+     if(review.phase==="execute")timer=setInterval(async()=>{
+      if(busy||controller.signal.aborted)return;busy=true;
+      try{for(const name of await readdir(cancelRoot)){if(!/^relational-[a-f0-9]{32}-[0-9]{3}\.json$/.test(name))continue;const e=JSON.parse(await readFile(join(cancelRoot,name),"utf8"));if(e.stage==="up"&&e.phase==="intent"){interrupted=true;controller.abort();break;}}}catch{}finally{busy=false;}
+     },10);
+     return true;
+    },controller.signal);
+    assert.equal(interrupted,true);assert.notEqual(cancelled.result,"PASS");assert.equal(cancelled.cleanup,"CLEANED");
+    assert.equal((await reviewRelationalJournal(cancelRoot,cancelled.runId)).resumeAllowed,false);
+   }finally{if(timer)clearInterval(timer);}
+  }finally{await rm(cancelRoot,{recursive:true,force:true});}
   const denied=await rehearseServer(dir,"plan.json",imageDigest,async()=>false);
   assert.equal(denied.result,"BLOCKED");assert.equal(denied.cleanup,"NOT_REQUIRED");
 }finally{await rm(dir,{recursive:true,force:true});}

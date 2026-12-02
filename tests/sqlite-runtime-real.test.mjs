@@ -1,5 +1,7 @@
 import {execFile} from "node:child_process";
 import {promisify} from "node:util";
+import {rehearseRelational} from "../dist/packages/adapters/src/relational-service.js";
+import {readRelationalEvidence,compareRelationalEvidence,formatRelationalEvidence,relationalGate,relationalHistory} from "../dist/packages/adapters/src/relational-evidence.js";
 import {recoverRelationalOwnership} from "../dist/packages/adapters/src/relational-ownership.js";
 import {test} from "node:test";
 import assert from "node:assert/strict";
@@ -103,4 +105,67 @@ test("abrupt SQLite termination requires matching host receipt and explicit clea
   const result=await recoverRelationalOwnership(opts);assert.equal(result.removed,2);assert.equal(result.resumeAuthorized,false);
   assert.ok(!(await readdir(dir)).includes(owned));
  }finally{if(id)await unlink(join(homedir(),".persistivo-ownership","relational-"+id+".json")).catch(()=>{});await rm(dir,{recursive:true,force:true});}
+});
+
+test("real SQLite rebuild preserves rows, uniqueness and foreign keys; down and forward verified",async()=>{
+ const dir=await root();
+ try{
+  const p=plan();
+  const make=(table,columns)=>({kind:"create-table",table,columns});
+  const copy=(table,sourceTable,columns)=>({kind:"copy-columns",table,sourceTable,columns,sourceColumns:columns});
+  const drop=table=>({kind:"drop-table",table});
+  const rename=(table,to)=>({kind:"rename-table",table,to});
+  const original=[field("id","integer",false,true),field("amount")];
+  const expanded=[...original,{...field("currency","text",false),defaultValue:"ARS"}];
+  const rebuild=cols=>[make("orders_tmp",cols),copy("orders_tmp","orders",["id","amount"]),drop("orders"),rename("orders_tmp","orders")];
+  p.up=rebuild(expanded);p.down=rebuild(original);p.forward=rebuild(expanded);
+  p.afterChecks.push({id:"unique_ids",kind:"duplicate-count",table:"orders",column:"id",expected:0},{id:"valid_range",kind:"out-of-range",table:"orders",column:"amount",min:0,max:100,expected:0});
+  await writeFile(join(dir,"plan.json"),JSON.stringify(p));
+  const report=await rehearseSqlite(dir,"plan.json",async()=>true);
+  assert.equal(report.result,"PASS",JSON.stringify(report));assert.equal(report.backupVerified,true);
+  assert.equal(report.stages[0].snapshot.dataSha256,report.stages[2].snapshot.dataSha256);
+  assert.equal(report.stages[1].snapshot.schemaSha256,report.stages[3].snapshot.schemaSha256);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
+test("real SQLite evidence persists, compares only matching plans, rejects manipulation and keeps release closed",async()=>{
+ const dir=await root();
+ try{
+  const path=join(dir,"plan.json"),p=plan();await writeFile(path,JSON.stringify(p));
+  const a=await rehearseRelational(dir,"plan.json",undefined,async()=>true),b=await rehearseRelational(dir,"plan.json",undefined,async()=>true);
+  assert.equal(a.result,"PASS");assert.equal(b.result,"PASS");
+  const evidence=await readRelationalEvidence(dir,a.runId);
+  assert.equal(evidence.evidence.stages[1].checks[0].result,"PASS");
+  assert.equal(evidence.release,"INCONCLUSIVE");assert.match(formatRelationalEvidence(evidence,"markdown"),/INCONCLUSIVE/);
+  assert.match(formatRelationalEvidence(evidence,"junit"),/skipped="1"/);
+  const cmp=await compareRelationalEvidence(dir,a.runId,b.runId);assert.equal(cmp.compatible,true);assert.equal(cmp.complete,true);assert.ok(cmp.stages.every(s=>s.schemaEqual&&s.dataEqual));
+  p.afterChecks[0].expected=2;await writeFile(path,JSON.stringify(p));const c=await rehearseRelational(dir,"plan.json",undefined,async()=>true);
+  assert.equal(c.result,"FAIL");assert.equal((await relationalGate(dir,c.runId)).result,"FAIL");
+  assert.equal((await compareRelationalEvidence(dir,a.runId,c.runId)).compatible,false);
+  assert.equal((await relationalHistory(dir)).runs.length,3);
+  const file=join(dir,"relational-evidence-"+a.runId+".json"),stored=JSON.parse(await readFile(file,"utf8"));
+  await writeFile(file,JSON.stringify({...stored,chainSha256:"0".repeat(64)}));
+  await assert.rejects(readRelationalEvidence(dir,a.runId),/RELATIONAL_EVIDENCE_UNBOUND/);
+  await writeFile(file,JSON.stringify({...stored,stages:stored.stages.map((s,i)=>i===0?{...s,checks:s.checks.map(x=>({...x,actual:x.expected+1}))}:s)}));
+  await assert.rejects(readRelationalEvidence(dir,a.runId),/RELATIONAL_EVIDENCE_CHECK/);
+  const records=(await readdir(dir)).filter(n=>n.startsWith("relational-"+b.runId+"-")).sort();
+  await writeFile(join(dir,records[1]),JSON.stringify({...JSON.parse(await readFile(join(dir,records[1]),"utf8")),previousSha256:"0".repeat(64)}));
+  await assert.rejects(readRelationalEvidence(dir,b.runId),/RELATIONAL_JOURNAL_CHAIN/);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
+test("real SQLite cancels after approval and does not replay; native concurrent lock is bounded",async()=>{
+ const dir=await root();
+ try{
+  await writeFile(join(dir,"plan.json"),JSON.stringify(plan()));
+  const controller=new AbortController();
+  const cancelled=await rehearseSqlite(dir,"plan.json",async r=>{if(r.phase==="execute")controller.abort();return true;},controller.signal);
+  assert.notEqual(cancelled.result,"PASS");assert.equal(cancelled.cleanup,"CLEANED");assert.equal(cancelled.stages.length,0);
+  const path=join(dir,"lock-test.db"),one=new DatabaseSync(path),two=new DatabaseSync(path);
+  try{
+   one.exec("CREATE TABLE test(id INTEGER PRIMARY KEY); BEGIN IMMEDIATE;");
+   two.exec("PRAGMA busy_timeout=50;");
+   const start=performance.now();assert.throws(()=>two.exec("BEGIN IMMEDIATE;"),/locked|busy/i);
+   assert.ok(performance.now()-start<2000);
+   one.exec("ROLLBACK;");two.exec("BEGIN IMMEDIATE; ROLLBACK;");
+  }finally{one.close();two.close();}
+ }finally{await rm(dir,{recursive:true,force:true});}
 });
