@@ -3,10 +3,11 @@ import type { Action } from "./actions.js";
 
 export type Cell = string | number | boolean;
 export type ProductTable = {title:string;columns:readonly string[];rows:readonly (readonly Cell[])[];truncated:boolean;sourceLinked?:boolean};
-export type ProductResult = {action:Action|"onboarding";tables:ProductTable[];metrics:readonly (readonly [string,Cell])[]};
+export type ProductResult = {locale?:Locale;action:Action|"onboarding";tables:ProductTable[];metrics:readonly (readonly [string,Cell])[]};
 const record=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const list=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
 const bounded=(v:unknown):Cell=>typeof v==="boolean"?v:typeof v==="number"&&Number.isSafeInteger(v)&&v>=0?v:"—";
+const signed=(v:unknown):Cell=>typeof v==="number"&&Number.isSafeInteger(v)?v:"—";
 const hash=(v:unknown):string=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v)?v:"—";
 const path=(v:unknown):string=>typeof v==="string"&&v.length<=240&&/^[a-zA-Z0-9_.-]+\.sql$/i.test(v)?v:"—";
 const allowed=(v:unknown,values:readonly string[]):string=>typeof v==="string"&&values.includes(v)?v:"—";
@@ -20,7 +21,7 @@ export const tableCopy = {
  "pt-BR":{migrations:"Migrações",findings:"Achados estáticos",dependencies:"Dependências",history:"Histórico de execuções",stages:"Etapas observadas",catalog:"Objetos do catálogo",drift:"Alterações do catálogo",components:"Alterações de componentes",capabilities:"Capacidades do motor",truncated:"Primeiras 200 linhas. Revise a evidência local completa separadamente.",notice:"Somente evidência local. A qualificação de release é independente.",engine:"Motor",version:"Versão",result:"Resultado",cleanup:"Limpeza",release:"Release",source:"Origem",digest:"Digest",ordinal:"Ordinal",status:"Estado",rule:"Regra",severity:"Severidade",line:"Linha",column:"Coluna",from:"De",to:"Para",kind:"Tipo",id:"ID",terminal:"Terminal",pending:"Pendente",evidence:"Evidência",residual:"Risco residual",stage:"Etapa",elapsed:"Duração (ms)",rollback:"Rollback verificado",count:"Quantidade",object:"Objeto",component:"Componente",support:"Suporte",bytes:"Bytes",statements:"Statements",records:"Registros",observed:"Observados",failed:"Falhas",unknown:"Desconhecidos",backup:"Backup verificado"}
 } as const;
 export function projectProductResult(locale:Locale,action:ProductResult["action"],value:unknown):ProductResult{
- const t=tableCopy[locale],outer=record(value),r=record(outer.report??outer.evidence??value),p=record(r.profile),snapshot=record(r.snapshot??r);
+ const t=tableCopy[locale],outer=record(value),r=record(outer.report??outer.evidence??outer.plan??value),p=record(r.profile),snapshot=record(r.snapshot??r);
  const metrics: [string,Cell][]=[];
  const tables:ProductTable[]=[];
  const metric=(label:string,v:unknown)=>{if(v!==undefined)metrics.push([label,bounded(v)]);};
@@ -34,7 +35,7 @@ export function projectProductResult(locale:Locale,action:ProductResult["action"
  for(const [label,key] of [[t.bytes,"totalBytes"],[t.statements,"totalStatements"],[t.records,"records"],[t.observed,"observed"],[t.failed,"failed"],[t.unknown,"unknown"],[t.pending,"pending"],[t.terminal,"terminal"],[t.backup,"backupVerified"],[t.catalog,"tables"],[t.statements,"statements"],[t.migrations,"files"],[t.count,"objects"]] as const)metric(label,r[key]);
  for(const key of ["planSha256","normalizedSha256","chainSha256","configSha256","sourceSha256"] as const){if(r[key]!==undefined)metrics.push([t.digest+" ("+key+")",hash(r[key])]);}
  metrics.push([t.release,"INCONCLUSIVE"]);
- const migrations=list(r.migrations);
+ const migrations=list(r.migrations??r.files);
  table(t.migrations,[t.ordinal,t.source,t.digest,t.status],migrations,m=>[bounded(m.ordinal),path(m.name),hash(m.sha256),allowed(record(m.inspection).status,["partial","unsupported","malformed"])]);
  const findings:Record<string,unknown>[]=[];let truncated=false;
  for(const m of migrations.slice(0,500)){for(const f of list(record(m).findings)){if(findings.length>=201){truncated=true;break;}findings.push({...record(f),sourceName:record(m).name});}if(truncated)break;}
@@ -44,12 +45,35 @@ export function projectProductResult(locale:Locale,action:ProductResult["action"
  table(t.history,[t.id,t.engine,t.terminal,t.pending,t.evidence,t.residual],list(r.runs),x=>[typeof x.id==="string"&&/^[a-f0-9]{32}$/.test(x.id)?x.id:"—",allowed(x.engine,engines),bounded(x.terminal),bounded(x.pending),bounded(x.evidence),bounded(x.residual)]);
  table(t.stages,[t.stage,t.result,t.elapsed,t.rollback],list(r.stages),x=>[allowed(x.stage,stages),allowed(x.result,outcomes),bounded(x.elapsedMs),bounded(x.rollbackVerified)]);
  const checks=list(r.stages).slice(0,8).flatMap(stage=>list(record(stage).checks).slice(0,200).map(check=>({stage:record(stage).stage,...record(check)})));
- table(t.findings,[t.stage,t.id,t.result,t.count],checks,x=>[allowed(x.stage,stages),typeof x.id==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(x.id)?x.id:"—",allowed(x.result,outcomes),bounded(x.actual)]);
+ table(t.findings,[t.stage,t.id,t.result,t.count],checks,x=>[allowed(x.stage,stages),typeof x.id==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(x.id)?x.id:"—",allowed(x.result,outcomes),signed(x.actual)]);
  table(t.catalog,[t.object,t.digest,t.dependencies,t.count],list(snapshot.objects),x=>[hash(x.key),hash(x.digest),list(x.dependencies).length,list(x.components).length]);
  table(t.drift,[t.object,t.kind],list(r.changes),x=>[hash(x.key),allowed(x.kind,["added","removed","changed"])]);
  table(t.components,[t.object,t.component,t.kind],list(r.componentChanges),x=>[hash(x.object),allowed(x.component,["table","column","constraint","index","foreign-key","rule","definition"]),allowed(x.kind,["added","removed","changed"])]);
  const caps=record(p.capabilities??r.capabilities);
  const known=["metadataOnly","catalog","execution","journal","backupRestore","cancellation","recovery","sqlInspection","ledger","drift","typedSyntheticCompiler","transactionalDdl","implicitCommitDdl","transactionalDml","truncate","concurrentIndex","sqlModes","charsetCollation","foreignKeys","wal","tableRebuild","attach","alterType","alterNullability","returning","sequences","systemVersioning"];
  table(t.capabilities,[t.kind,t.support],known.filter(k=>Object.hasOwn(caps,k)).map(k=>({key:k,support:record(caps[k]).support})),x=>[allowed(x.key,known),allowed(x.support,["supported","partial","unknown","unsupported"])]);
- return {action,tables,metrics};
+ const extra=extraCopy[locale];
+ const planRows=["setup","up","down","forward"].flatMap(stage=>list(r[stage]).slice(0,200).map((step,index)=>({stage,index:index+1,durability:record(step).durability})));
+ table(extra.plan,[t.stage,t.ordinal,extra.durability],planRows,x=>[allowed(x.stage,stages),bounded(x.index),allowed(x.durability,["transactional","implicit-commit"])]);
+ const plannedChecks=["beforeChecks","afterChecks"].flatMap(phase=>list(r[phase]).slice(0,200).map(check=>({phase,...record(check)})));
+ table(extra.checks,[extra.phase,t.ordinal,extra.expected],plannedChecks.map((check,index)=>({...check,index:index+1})),x=>[allowed(x.phase,["beforeChecks","afterChecks"]),bounded(x.index),signed(x.expected)]);
+ const comparison=list(r.stages).filter(x=>Object.hasOwn(record(x),"comparable"));
+ table(extra.comparison,[t.stage,extra.comparable,extra.schemaEqual,extra.dataEqual,extra.left,extra.right],comparison,x=>[allowed(x.stage,stages),bounded(x.comparable),bounded(x.schemaEqual),bounded(x.dataEqual),allowed(x.leftResult,outcomes),allowed(x.rightResult,outcomes)]);
+ table(extra.ledger,[t.rule,t.digest],list(r.findings).filter(x=>Object.hasOwn(record(x),"migrationSha256")),x=>[allowed(x.code,["MISSING","DIVERGED","OUT_OF_ORDER","DUPLICATE","UNAPPLIED","MISSING_LOCAL","CHECKSUM_MISMATCH","DUPLICATE_VERSION","OUT_OF_ORDER_APPLIED","PENDING","CHECKSUM_DRIFT","MISSING_APPLIED","DUPLICATE_APPLIED"]),hash(x.migrationSha256)]);
+ const workspace=record(r.workspaceResult);
+ for(const [label,key] of [[extra.partial,"partialEffects"],[extra.comparable,"comparable"],[extra.complete,"complete"]] as const)metric(label,r[key]);
+ if(Object.keys(workspace).length){metric(t.rollback,workspace.rollbackVerified);metrics.push([extra.workspace,allowed(workspace.result,outcomes)]);}
+ return {locale,action,tables,metrics};
+}
+
+const extraCopy={
+ en:{plan:"Planned operations",durability:"Durability",checks:"Planned invariant checks",phase:"Phase",expected:"Expected",comparison:"Run comparison",comparable:"Comparable",schemaEqual:"Schema equal",dataEqual:"Data equal",left:"Previous",right:"Current",ledger:"Ledger findings",partial:"Partial effects",complete:"Complete",workspace:"Workspace result"},
+ "es-AR":{plan:"Operaciones planificadas",durability:"Durabilidad",checks:"Invariantes planificadas",phase:"Fase",expected:"Esperado",comparison:"Comparación de ejecuciones",comparable:"Comparable",schemaEqual:"Esquema igual",dataEqual:"Datos iguales",left:"Anterior",right:"Actual",ledger:"Hallazgos del registro",partial:"Efectos parciales",complete:"Completo",workspace:"Resultado del proyecto"},
+ "pt-BR":{plan:"Operações planejadas",durability:"Durabilidade",checks:"Invariantes planejadas",phase:"Fase",expected:"Esperado",comparison:"Comparação de execuções",comparable:"Comparável",schemaEqual:"Esquema igual",dataEqual:"Dados iguais",left:"Anterior",right:"Atual",ledger:"Achados do registro",partial:"Efeitos parciais",complete:"Completo",workspace:"Resultado do projeto"}
+} as const;
+export function localizeProductResult(result:ProductResult,locale:Locale):ProductResult{
+ if(!result.locale||result.locale===locale)return result;
+ const from={...tableCopy[result.locale],...extraCopy[result.locale]},to={...tableCopy[locale],...extraCopy[locale]};
+ const translate=(value:string)=>{for(const key of Object.keys(from) as (keyof typeof from)[]){if(value===from[key])return to[key];if(value.startsWith(from[key]+" ("))return to[key]+value.slice(from[key].length);}return value;};
+ return {...result,locale,metrics:result.metrics.map(([label,value])=>[translate(label),value]),tables:result.tables.map(table=>({...table,title:translate(table.title),columns:table.columns.map(translate)}))};
 }

@@ -69,7 +69,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     };
     state={kind:"busy"};draw();
     try{
-      if(action==="languagePreference"){await setLanguagePreference(vscode,locale(),valid);return;}
+      if(action==="languagePreference"){await setLanguagePreference(vscode,locale(),valid);if(valid())state=prior;return;}
       if(action!=="onboarding"&&action!=="selectProject"&&action!=="removeReviewArchive"&&isPreview(action)){
         if(prior.kind!=="result")return;
         const doc=await vscode.workspace.openTextDocument(previewEvidence(action,prior.report));

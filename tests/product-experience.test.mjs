@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { projectProductResult,tableCopy } from "../dist/packages/ui/src/product-result.js";
+import { projectProductResult,tableCopy,localizeProductResult } from "../dist/packages/ui/src/product-result.js";
 import { render } from "../dist/packages/ui/src/panel.js";
 import { onboardingConfig,defaultVersions } from "../dist/packages/extension/src/onboarding.js";
 
@@ -35,4 +35,14 @@ test("guided configuration matches the engine adapter directory contract",()=>{
  for(const dir of ["../migrations","/tmp","nested/migrations","a\\b",".","", "x".repeat(81)])assert.throws(()=>onboardingConfig("sqlite","3.49.1",dir));
  assert.throws(()=>onboardingConfig("unknown","1.0.0","migrations"));
  assert.throws(()=>onboardingConfig("mysql","5.7.0","migrations"));
+});
+
+test("compiled plans and comparisons display only allowlisted values and retain localization",()=>{
+ const plan=projectProductResult("en","relationalPlan",{plan:{engine:"sqlite",version:"3.49.1",up:[{sql:"CANARY",durability:"transactional"}],beforeChecks:[{sql:"CANARY",expected:-5}]}});
+ assert.ok(plan.tables.some(t=>t.rows.some(r=>r.includes("transactional"))));
+ assert.ok(plan.tables.some(t=>t.rows.some(r=>r.includes(-5))));
+ assert.ok(!JSON.stringify(plan).includes("CANARY"));
+ const translated=localizeProductResult(plan,"es-AR");assert.ok(translated.tables.some(t=>t.title==="Operaciones planificadas"));
+ const comparison=projectProductResult("en","relationalCompare",{stages:[{stage:"up",comparable:true,schemaEqual:false,dataEqual:true,leftResult:"PASS",rightResult:"FAIL"}]});
+ assert.ok(comparison.tables.some(t=>t.rows.some(r=>r.includes(false)&&r.includes("FAIL"))));
 });

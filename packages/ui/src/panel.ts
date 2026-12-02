@@ -1,5 +1,5 @@
 import { controlCopy, type OperationPhase, type parseRuntimeProgress } from "./product-controls.js";
-import { tableCopy, type ProductResult } from "./product-result.js";
+import { tableCopy, localizeProductResult, type ProductResult } from "./product-result.js";
 import type { discover } from "../../adapters/src/discovery.js";
 import { messages, type Locale } from "./i18n.js";
 import { actionView, views, viewLabel, navigationCopy } from "./product-navigation.js";
@@ -28,6 +28,7 @@ export function acceptsAnalyze(value: unknown, nonce: string): boolean {
 
 export function render(locale: Locale, state: State, nonce: string, context: {project?:string;cancelling?:boolean;phase?:OperationPhase;operation?:string;cancelled?:boolean;observed?:ReturnType<typeof parseRuntimeProgress>;sources?:readonly boolean[]} = {}): string {
   if (!/^[a-f0-9]{32}$/.test(nonce)) throw new Error("INVALID_NONCE");
+  if(state.kind==="product")state={kind:"product",result:localizeProductResult(state.result,locale)};
   const t = messages(locale);
   const nav = navigationCopy(locale);
   const ctl=controlCopy[locale];
