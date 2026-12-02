@@ -46,7 +46,7 @@ function inspect(records:readonly {entry:Entry;sha256:string}[]){
     }else throw Error("RELATIONAL_JOURNAL_TRANSITION");
     previous=record.sha256;
   }
-  return {runId:first?.runId??null,engine:first?.engine??null,planSha256:first?.planSha256??null,records:records.length,observed,failed,unknown,pending:pending!==null,terminal,terminalResult,chainSha256:previous,
+  return {runId:first?.runId??null,engine:first?.engine??null,planSha256:first?.planSha256??null,records:records.length,observed,failed,unknown,pending:pending!==null,terminal,terminalResult,targetSha256:target,chainSha256:previous,
     provenance:"local-unverified" as const,resumeAllowed:false as const,cleanupAuthority:false as const,release:"INCONCLUSIVE" as const};
 }
 export async function createRelationalJournal(root:string,engine:RelationalFamily,planSha256:string){

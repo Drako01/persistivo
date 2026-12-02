@@ -1,3 +1,4 @@
+import {recordRelationalOwnership,relationalSqliteDirectoryIdentity} from "./relational-ownership.js";
 import {createHash} from "node:crypto";
 import {mkdtemp,lstat,open,unlink,rmdir,realpath} from "node:fs/promises";
 import {join} from "node:path";
@@ -64,7 +65,7 @@ export async function rehearseSqlite(root:string,file:string,approve:Approve,sig
   let targetSha256:string|null=null,db:DatabaseSync|undefined,dir:string|undefined,dirGuard:Awaited<ReturnType<typeof rootGuard>>|undefined;
   const owned:FileIdentity[]=[];
   const stages:{stage:Stage;result:Outcome;rollbackVerified:boolean;checks:ReturnType<typeof metric>[];snapshot:ReturnType<typeof snapshot>|null}[]=[];
-  let checkpointVerified=false;
+  let checkpointVerified=false,interruptedRecoveryAvailable=false;
   let result:Outcome="BLOCKED",cleanup:"NOT_REQUIRED"|"CLEANED"|"UNKNOWN"="NOT_REQUIRED",backupVerified=false,persisted=true,executionSha256:string|null=null;
   const append=async(event:RelationalEvent)=>{try{await journal.append(event);}catch(e){persisted=false;throw e;}};
   const active=async()=>{
@@ -128,7 +129,9 @@ export async function rehearseSqlite(root:string,file:string,approve:Approve,sig
     dirGuard=await rootGuard(dir);
     const origin=await ownFile(join(dir,"origin.db"));owned.push(origin);
     const destination=await ownFile(join(dir,"restored.db"));owned.push(destination);
-    targetSha256=digest(owned.map(o=>({name:o.path,dev:String(o.dev),ino:String(o.ino)})));
+    const identities=owned.map(o=>({name:o.path,dev:String(o.dev),ino:String(o.ino)}));
+    targetSha256=digest(identities);
+    if(process.platform!=="win32")interruptedRecoveryAvailable=await recordRelationalOwnership(guard.selected,journal.runId,sourceSha256,planSha256,targetSha256,{kind:"sqlite",directory:await relationalSqliteDirectoryIdentity(dir),targets:identities});
     await append({stage:"provision",phase:"target",targetSha256,statementSha256:null,result:null});
     executionSha256=await review("execute",{planSha256,targetSha256,program:plan,cleanup:"exact-owned-files-only",deadline});
     db=new DatabaseSync(origin.path,{allowExtension:false,enableForeignKeyConstraints:true});
@@ -174,5 +177,5 @@ export async function rehearseSqlite(root:string,file:string,approve:Approve,sig
     try{await append({stage:"cleanup",phase:"terminal",targetSha256,statementSha256:null,result:result==="PASS"?"OK":result==="FAIL"?"FAIL":result==="BLOCKED"?"BLOCKED":"UNKNOWN"});}
     catch{result="INCONCLUSIVE";}
   }
-  return {schemaVersion:1,kind:"sqlite-owned-rehearsal",runId:journal.runId,planSha256,executionSha256,engine:plan.engine,version:plan.version,stages,backupVerified,checkpointVerified,journalMode:plan.journalMode,cleanup,journalPersisted:persisted,result,release:"INCONCLUSIVE" as const};
+  return {schemaVersion:1,kind:"sqlite-owned-rehearsal",runId:journal.runId,planSha256,executionSha256,engine:plan.engine,version:plan.version,stages,backupVerified,checkpointVerified,interruptedRecoveryAvailable,journalMode:plan.journalMode,cleanup,journalPersisted:persisted,result,release:"INCONCLUSIVE" as const};
 }

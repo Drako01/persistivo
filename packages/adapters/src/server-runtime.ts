@@ -1,3 +1,4 @@
+import {recordRelationalOwnership} from "./relational-ownership.js";
 import {createHash,randomBytes} from "node:crypto";
 import {compileRelationalPlan,type CompiledCheck,type CompiledStatement} from "../../core/src/relational-plan.js";
 import {serverPolicy,inspectServerImage,serverCreateArgs,verifyServerTarget,serverClientArgs,verifyServerProfile,verifyServerLive} from "../../core/src/server-runtime-policy.js";
@@ -47,7 +48,9 @@ export async function rehearseServer(root:string,file:string,imageDigest:string,
           if(!/^[a-f0-9]{64}$/.test(id))throw Error("SERVER_CREATE_ID");
           const t={id,imageId,nonce:nonces[i]!};targets.push(t);await verify(t,false);
         }
-        targetSha256=digest(targets);await append({stage:"provision",phase:"target",targetSha256,statementSha256:null,result:null});
+        targetSha256=digest(targets);
+        await recordRelationalOwnership(guard.selected,journal.runId,sourceSha256,planSha256,targetSha256,{kind:"server",daemonSha256:hash(daemon.id),imageDigest,targets});
+        await append({stage:"provision",phase:"target",targetSha256,statementSha256:null,result:null});
         executionSha256=await review("execute",{planSha256,targetSha256,targets,plan,cleanup:"exact-owned-containers-only",deadline});
         for(const t of targets){
           await verify(t,false);await call(["container","start",t.id],10000);

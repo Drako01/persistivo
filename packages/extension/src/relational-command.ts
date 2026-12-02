@@ -65,6 +65,17 @@ export async function relationalCommand(vscode:typeof VSCode,locale:Locale,actio
     const file=await ask(t.file,"relational.json");if(!file||!current())return;
     const review=await inspectRelationalPlan(root,file);
     if(action==="relationalPlan"){await show(review);return;}
+    if(action==="relationalCleanup"){
+      const id=await ask(t.run);if(!id||!current())return;
+      const {recoverRelationalOwnership}=await import("../../adapters/src/relational-ownership.js");
+      const report=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:t.title,cancellable:true},async(_progress,token)=>{
+        const controller=new AbortController(),sub=token.onCancellationRequested(()=>controller.abort());
+        const timer=setInterval(()=>{if(!current()||token.isCancellationRequested)controller.abort();},100);
+        try{return await recoverRelationalOwnership({root,file,runId:id,current,signal:controller.signal,approve:async phase=>{
+          if(!current()||controller.signal.aborted)return false;await show(phase);const answer=await ask(t.approve);return current()&&!controller.signal.aborted&&answer===phase.digest;
+        }});}finally{clearInterval(timer);sub.dispose();}
+      });await show(report);return;
+    }
     const digest=review.plan.engine==="sqlite"?undefined:await ask(t.digest);
     if((review.plan.engine!=="sqlite"&&!digest)||!current())return;
     const report=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:t.title,cancellable:true},async(_progress,token)=>{

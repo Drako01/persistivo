@@ -20,8 +20,8 @@ function parseReceipt(value:unknown):Receipt{
  if(r.schemaVersion!==1||r.kind!=="private-workspace-ownership"||(r.side!=="runtime"&&r.side!=="origin"&&r.side!=="destination"))throw Error("OWNERSHIP_RECEIPT_INVALID");
  return {schemaVersion:1,kind:"private-workspace-ownership",runId:runtimeRunId(r.runId),side:r.side,projectSha256:sha256(r.projectSha256),configSha256:sha256(r.configSha256),planSha256:sha256(r.planSha256),daemonSha256:sha256(r.daemonSha256),pid:boundedInteger(r.pid,1,2147483647),target:{id:exactContainerId(t.id),imageId:imageId(t.imageId),nonce:sha256(t.nonce)}};
 }
-async function privateStore(){
- if(process.platform!=="linux"||process.getuid===undefined)throw Error("OWNERSHIP_STORE_LINUX_REQUIRED");
+export async function privateStore(allowMac=false){
+ if((process.platform!=="linux"&&!(allowMac&&process.platform==="darwin"))||process.getuid===undefined)throw Error("OWNERSHIP_STORE_LINUX_REQUIRED");
  const home=resolve(homedir());if(await realpath(home)!==home)throw Error("OWNERSHIP_HOME_UNSAFE");
  const dir=join(home,".persistivo-ownership");await mkdir(dir,{mode:0o700}).catch(e=>{if(e?.code!=="EEXIST")throw e;});
  const before=await lstat(dir,{bigint:true});
@@ -29,7 +29,7 @@ async function privateStore(){
  await verify();return {dir,verify};
 }
 function fileName(runId:string,side:OwnedSide){return runtimeRunId(runId)+"-"+side+".json";}
-function processGone(pid:number){try{process.kill(pid,0);return false;}catch(e){return (e as NodeJS.ErrnoException).code==="ESRCH";}}
+export function processGone(pid:number){try{process.kill(pid,0);return false;}catch(e){return (e as NodeJS.ErrnoException).code==="ESRCH";}}
 async function readReceipt(runId:string,side:OwnedSide){
  const {dir,verify}=await privateStore(),path=join(dir,fileName(runId,side));await verify();
  const before=await lstat(path,{bigint:true});if(!before.isFile()||before.isSymbolicLink()||before.uid!==BigInt(process.getuid!())||(before.mode&0o077n)!==0n||before.nlink!==1n||before.size>8192n)throw Error("OWNERSHIP_RECEIPT_UNSAFE");
