@@ -1,5 +1,21 @@
 # Roadmap — Persistivo
 
+## Release preparation — 2026-12-02
+
+- PR #31 exact head `ece11b4211046a942ba843dd539ae36feeb88e78`: both Quality runs
+  [46966937539](https://github.com/Drako01/persistivo/actions/runs/46966937539) and
+  [46966918772](https://github.com/Drako01/persistivo/actions/runs/46966918772) passed the three
+  offline-core jobs but failed Installed VSIX E2E before host startup: Chromium's downloaded
+  SUID helper was not root-owned with mode 4755. The Linux hosted runner now pre-downloads both
+  pinned editors and configures/verifies only their chrome-sandbox helpers before qualification.
+  No sandbox disable flag, test suppression or release authorization. Corrected exact-head CI pending.
+
+PR #30 merged; Quality `46957079685` succeeded. Current branch prepares the owner-requested 0.1.0 VSIX,
+installed E2E on VS Code 1.147.0/1.149.0, production-facing README in three languages, real screenshots
+and dual-registry OIDC publication. Actual installed SQLite rehearsal and normal UI approvals/export
+passed. See [validation](PRODUCTION_VALIDATION.md) and [release setup](RELEASING.md).
+Final branch CI/package qualification and owner acceptance remain distinct from implementation.
+
 ## Current delivery verification — 2026-12-02
 
 PR #30 is published at code `8c4410657148c893f8d241682d378d8d88e0364e`. Initial Windows Quality

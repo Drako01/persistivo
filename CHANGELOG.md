@@ -1,6 +1,14 @@
 # Changelog
 
-## 0.1.0-dev — unreleased
+## [0.1.0] — 2026-12-02
+
+- Nine localized central sections, guided configuration and verified source navigation.
+- Independent engine profiles, restricted synthetic rehearsals and redacted evidence.
+- Exact-plan approvals, cancellation, down/forward, independent backup/restore and owned cleanup.
+- Installed E2E on VS Code 1.147.0 and 1.149.0, real screenshots and OIDC release tooling.
+- Preserve native prompt focus and retain review results when export selection is cancelled.
+
+## 0.1.0-dev — development history
 
 - Offline PostgreSQL migration, schema, ledger and evidence intelligence.
 - Central Control Center and explicit synthetic qualification harnesses.

@@ -1,71 +1,80 @@
-<div align="center">
-  <img src="branding/assets/persistivo-icon-256.png" width="128" alt="Persistivo: protected layers of data and a migration path"/>
-  <h1>Persistivo</h1>
-  <p><strong>Database Migration &amp; Data Integrity Intelligence</strong></p>
-  <p><em>Change the schema. Preserve the data.</em></p>
-  <p><a href="https://armotusitio.com.ar">ArmoTuSitio</a> · Visual Studio Code · Local-first · MIT</p>
-  <p><a href="docs/README_ES.md">Español</a> · <a href="docs/PRODUCT_SCOPE.md">Product scope</a> · <a href="docs/ROADMAP.md">Roadmap</a> · <a href="branding/README.md">Brand system</a></p>
-</div>
+﻿# Persistivo
 
-> **Status: development candidate, not released.** Offline inspection, evidence review and the central Control Center support PostgreSQL, MySQL, MariaDB and SQLite through restricted, engine-specific workflows. Real runtime and release qualification remain limited to the documented evidence; arbitrary workspace SQL execution is disabled.
+**Change the schema. Preserve the data.**
 
-## Why Persistivo?
+Inspect database migrations, rehearse changes on disposable databases and review evidence from one
+Control Center in VS Code. PostgreSQL, MySQL, MariaDB and SQLite have independent capability profiles.
 
-A migration can execute successfully and still lose data, violate an invariant, block a deployment or leave a schema that cannot be recovered. Persistivo is designed to help engineers examine database changes, rehearse them in an isolated disposable environment and verify explicit integrity expectations before release.
+[Español](docs/README_ES.md) · [Português](docs/README_PT.md) ·
+[Report an issue](https://github.com/Drako01/persistivo/issues)
 
-It distinguishes **static risk**, **observed rehearsal behavior**, **verified integrity assertions** and **unknowns**. Successful rehearsal is not a guarantee of production safety.
+![The installed Persistivo Control Center](assets/screenshots/overview-en.png)
 
-## Capabilities and product scope
+## Review before running
 
-| Area | Intended capability |
-| --- | --- |
-| Migration intelligence | Discover ordered migrations, inspect SQL, review destructive DDL and ledger inconsistencies |
-| Schema intelligence | Versioned snapshots, dependency graph, schema drift and compatibility |
-| Disposable rehearsal | Review exact plan, provision isolated local test database, apply and collect evidence |
-| Integrity | Synthetic fixtures, counts, keys, constraints, backfills and explicit business invariants |
-| Recovery | Authored rollback, compensating migration and backup/restore rehearsals; verify resulting state |
-| Operational risk | Explain engine-specific locking/rewrite concerns and bounded observations |
-| Evidence | Baseline comparison, redacted JSON/Markdown/JUnit and release-readiness policy |
-| Automation | Shared VS Code/CLI engine and opt-in CI gates |
-| Ecosystem | Independent operation with optional evidence exchange |
+Analyze configured SQL migrations offline: order, exact hashes, destructive changes, dependencies,
+schema differences and migration ledgers. Open findings in their verified source files.
+Static findings describe potential risks, separately from observed execution outcomes.
 
-PostgreSQL, MySQL, MariaDB and SQLite have independently bounded capability profiles and restricted synthetic rehearsal paths. SQL Server and MongoDB are planned expansion tracks, not claimed support.
+## Rehearse and verify recovery
 
-## Intended workflow
+Review the exact plan, limits and cleanup policy. Approve provisioning and execution separately with
+the displayed digests. Persistivo writes only to disposable resources it creates and verifies.
+Authored down/forward stages, synthetic invariant checks and independent backup/restore have separate
+observations. Cancellation preserves partial outcomes and cleanup state.
 
-1. Click the Persistivo icon in the Activity Bar. The Control Center opens or focuses in the **main editor area**, never in a sidebar.
-2. Select a project or configure it through guided offline onboarding; inspect migrations, risks, dependencies and catalog differences.
-3. Review a disposable rehearsal plan with exact files, identity, limits, fixtures and cleanup.
-4. Approve and run the isolated migration; inspect before/after snapshots and integrity assertions.
-5. Rehearse recovery when explicitly configured; inspect the journal, compare compatible evidence and preview a redacted report. Credentials are managed with native SecretStorage prompts.
+![A real SQLite rehearsal with verified backup and cleanup](assets/screenshots/rehearsal-en.png)
 
-[View the conceptual Control Center with synthetic data](branding/assets/control-center-concept.svg).
+## Keep evidence visible
 
-Design benchmark: [Vivativo](https://github.com/Drako01/vivativo). Concept only, not a real screenshot.
+Review journals and history, compare compatible runs and preview redacted JSON, Markdown or JUnit.
+A local rehearsal result does not approve a production deployment; release qualification is independent.
 
-## Safety by design
+![A redacted Markdown summary beside the Control Center](assets/screenshots/evidence-es.png)
 
-- No automatic database connection, network execution, schema changes or migrations on activation.
-- Source databases are read-only metadata sources only when explicitly authorized; **never execute migrations on production or an existing shared database**.
-- Rehearsals run against verified, tool-owned disposable databases with synthetic fixtures by default.
-- No raw customer data, arbitrary imported scripts or credentials in reports.
-- Local-first, deterministic checks; no account or external AI required.
-- No promise of zero downtime, automatic rollback correctness or production certification.
+These are real screenshots of the installed extension working with synthetic data in VS Code 1.149.0.
+No customer database or production records are used.
 
-## Documentation
+## Get started
 
-See the [documentation index](docs/README.md), [architecture](docs/ARCHITECTURE.md), [safety model](docs/SECURITY_PRIVACY.md), [acceptance checklist](docs/ACCEPTANCE_CHECKLIST.md) and [development mandate](docs/PROMPT_MAESTRO.md). Brand assets and editable sources live in [branding](branding/README.md).
+1. Install the supplied `.vsix` through **Extensions → … → Install from VSIX**.
+2. Open a trusted local project in **VS Code 1.147.0 or later**.
+3. Click Persistivo in the Activity Bar. Its Control Center opens in the main editor.
+4. Choose **Configure a project**, review the generated configuration and select your SQL directory.
+5. Analyze offline. Review the synthetic fixture and both approvals before starting a rehearsal.
 
-## Development and distribution
+Choose English, Spanish (Argentina) or Brazilian Portuguese in **Settings → Language**.
 
-For a local, unpublished VSIX candidate, run `pnpm package:candidate node_modules/@vscode/vsce/vsce 4.1.1`
-after installing the frozen dependencies. The pinned packager writes the VSIX, checksum, inventory,
-inspection and packaged-file SBOM under `dist/persistivo-release-*`. Actual host and installed-byte
-smoke results, including their scope and remaining acceptance gates, are recorded in
-[continuity](docs/CONTINUITY_STATE.md). The displayed SVG concept remains an editable design reference.
+## Operating boundaries
 
-Build with `pnpm install --frozen-lockfile && pnpm build`; run `pnpm test` for the offline suite. Use `pnpm persistivo` for CLI usage. Release candidate packaging requires an explicitly supplied trusted VSCE installation; see [release engineering](docs/NATIVE_RELEASE_ENGINEERING.md). Planned distribution: Visual Studio Marketplace and Open VSX, subject to qualification and publisher authorization. Contributions and use cases are welcome through [GitHub Issues](https://github.com/Drako01/persistivo/issues).
+| Area             | Scope                                                                        |
+| ---------------- | ---------------------------------------------------------------------------- |
+| Offline analysis | Local Windows/macOS/Linux projects; bounded, engine-specific SQL inspection  |
+| Source metadata  | Explicitly approved read-only TLS connections or SQLite files                |
+| SQLite rehearsal | Newly created synthetic databases; exact native SQLite version checked       |
+| Server rehearsal | Trusted Linux Docker host, local digest-pinned images and verified isolation |
+| Migration tools  | Explicit SQL exports/manifests; no execution of imported ORM scripts         |
 
-## License and credits
+PostgreSQL 16.16, MySQL 8.4.4 and MariaDB 11.4.5 have dedicated integration fixtures.
+SQLite uses the editor's native runtime. Remote workspaces, SQL Server and MongoDB are not qualified.
+See the [capability matrix](docs/MULTI_ENGINE_QUALIFICATION.md).
 
-[MIT](LICENSE). Developed by **Alejandro Daniel Di Stefano** · [ArmoTuSitio.com.ar](https://armotusitio.com.ar). Independent project; no affiliation with database vendors or Microsoft. Trademark and registry name clearance pending.
+## Privacy and safety
+
+Offline by default, without telemetry or implicit source connections. Source access reads metadata only;
+migrations never run on source databases. Credentials remain in SecretStorage and never cross the
+webview bridge. Cleanup removes only verified owned resources. Unknown, blocked and cancelled outcomes
+remain explicit; mutations are never replayed automatically.
+
+[Security model](docs/SECURITY_PRIVACY.md) · [Validation evidence](docs/PRODUCTION_VALIDATION.md)
+
+## Development and releases
+
+Use the frozen pnpm lockfile, `pnpm typecheck`, `pnpm format:check` and `pnpm test:coverage:gate`.
+The release workflow sends the same qualified VSIX to both registries using OIDC after an owner-created
+version tag or an explicitly confirmed manual run. Ordinary merges do not publish.
+See [release preparation and publisher setup](docs/RELEASING.md).
+
+## License
+
+[MIT](LICENSE). Developed by **Alejandro Daniel Di Stefano** · [ArmotuSitio](https://armotusitio.com.ar).

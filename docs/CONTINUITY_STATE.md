@@ -1,6 +1,43 @@
 # Persistivo — continuidad operativa
 Updated: 2026-12-02 UTC. Package 3/5 — Complete Product Experience.
 
+## Release preparation — current owner request
+
+- PR #31 exact head `ece11b4211046a942ba843dd539ae36feeb88e78`: both Quality runs
+  [46966937539](https://github.com/Drako01/persistivo/actions/runs/46966937539) and
+  [46966918772](https://github.com/Drako01/persistivo/actions/runs/46966918772) passed the three
+  offline-core jobs but failed Installed VSIX E2E before host startup: Chromium's downloaded
+  SUID helper was not root-owned with mode 4755. The Linux hosted runner now pre-downloads both
+  pinned editors and configures/verifies only their chrome-sandbox helpers before qualification.
+  No sandbox disable flag, test suppression or release authorization. Corrected exact-head CI pending.
+
+- Initial new-branch macOS CI exposed `/var` to `/private/var` canonicality in the new release test.
+  Canonicalize its temporary fixture root with realpath; do not relax exact-package path checks.
+- PR #30 is merged at `0ea3ba90bd4983e2c6d3682e5319aeac0e6952da`; corrected Quality
+  `46957079685` passed all three platforms. The older AutoMerge/CI blockers below are historical.
+- Branch `feat/production-release-readiness`: owner requested production E2E, real README screenshots,
+  a manual-upload VSIX and a dual-registry publish.yml matching the other extensions. No upload or tag.
+- Manifest minimum is owner-selected VS Code 1.147.0; stable candidate 0.1.0. Official 1.147.0 and local
+  1.149.0 installed-code tests PASS, including actual SQLite rehearsal/down/forward/backup/failure,
+  denied approval/cancellation/cleanup/source preservation; SQLite versions 3.53.4 and 3.54.1 respectively.
+- Normal installed UI PASS: physical Activity Bar click, configured analysis, Markdown export by keyboard,
+  two exact approval digests, real SQLite rehearsal PASS/CLEANED/backup verified. Raw screenshots saved.
+  Light/dark/high-contrast and approximately 207% editor zoom inspected. Human screen-reader review is separate.
+- Fixed native-dialog focus theft: busy webview renders must not restore focus over native prompts;
+  export cancellation preserves the reviewed result. Runtime invariant observations now have their own label.
+- Publishing uses owner tags or confirmed dispatch, exact merged/tested tree, four green checks, qualified
+  same-byte artifact, checksum and GitHub provenance, OIDC in marketplace/open-vsx. No main-merge publication.
+  Registry trusted-publisher registrations are not present merely because workflow code exists.
+- Technical lessons: use the existing `.pnpm-store` explicitly when adding tools from the escalated shell;
+  real host test roots need the same Windows drive normalization as production. Smoke diagnostics include
+  bounded synthetic stderr, since suppressing it hid an UNSAFE_ROOT test-fixture failure.
+- README EN/es-AR/pt-BR, release instructions and validation report written; six changed documents pass
+  Markdown quality check. New branch CI and final exact VSIX qualification remain to run.
+- Final local gate: typecheck, format and coverage PASS; 844 tests, 842 passed, zero failed, two platform
+  skips; core branches 90.17%. YAML parsed and five release provenance/artifact tests PASS.
+- `release/acceptance.json` intentionally remains pending owner acceptance. No signed provenance or live
+  registry publication is claimed before those authorized workflows run. Continue final checks and delivery.
+
 ## Current continuation — brand styling and delivery
 
 - Published PR #30 at `8c4410657148c893f8d241682d378d8d88e0364e`. Quality run `46956341297`

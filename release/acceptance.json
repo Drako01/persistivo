@@ -1,0 +1,11 @@
+﻿{
+  "schemaVersion": 1,
+  "version": "0.1.0",
+  "minimumEditor": "1.147.0",
+  "status": "pending-owner-acceptance",
+  "screenshots": [
+    "assets/screenshots/overview-en.png",
+    "assets/screenshots/rehearsal-en.png",
+    "assets/screenshots/evidence-es.png"
+  ]
+}

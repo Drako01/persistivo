@@ -81,6 +81,7 @@ export const tableCopy = {
   en: {
     migrations: "Migrations",
     findings: "Static findings",
+    checks: "Observed invariant checks",
     dependencies: "Dependencies",
     history: "Run history",
     stages: "Observed stages",
@@ -130,6 +131,7 @@ export const tableCopy = {
   "es-AR": {
     migrations: "Migraciones",
     findings: "Hallazgos estáticos",
+    checks: "Comprobaciones de invariantes observadas",
     dependencies: "Dependencias",
     history: "Historial de ejecuciones",
     stages: "Etapas observadas",
@@ -180,6 +182,7 @@ export const tableCopy = {
   "pt-BR": {
     migrations: "Migrações",
     findings: "Achados estáticos",
+    checks: "Verificações de invariantes observadas",
     dependencies: "Dependências",
     history: "Histórico de execuções",
     stages: "Etapas observadas",
@@ -416,7 +419,7 @@ export function projectProductResult(
         .slice(0, 200)
         .map((check) => ({ stage: record(stage).stage, ...record(check) })),
     );
-  table(t.findings, [t.stage, t.id, t.result, t.count], checks, (x) => [
+  table(t.checks, [t.stage, t.id, t.result, t.count], checks, (x) => [
     allowed(x.stage, stages),
     typeof x.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(x.id) ? x.id : "—",
     allowed(x.result, outcomes),

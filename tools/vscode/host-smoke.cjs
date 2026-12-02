@@ -2,6 +2,8 @@
 const assert=require("node:assert/strict");
 const vscode=require("vscode");
 const fs=require("node:fs");
+const {join}=require("node:path");
+const {pathToFileURL}=require("node:url");
 const id="armotusitio.persistivo",command="persistivo.openControlCenter";
 const panels=()=>vscode.window.tabGroups.all.flatMap(g=>g.tabs).filter(t=>t.input instanceof vscode.TabInputWebview&&t.input.viewType.endsWith("persistivo.controlCenter"));
 const wait=async(fn)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,100));}throw Error("HOST_SMOKE_TIMEOUT");};
@@ -23,6 +25,33 @@ exports.run=async()=>{
  assert.equal(vscode.window.tabGroups.activeTabGroup.viewColumn,vscode.ViewColumn.One);
  const review=await vscode.commands.executeCommand("persistivo.analyzeSelectedProject");
  assert.equal(review.kind,"offline-project-review");assert.equal(review.engine,"sqlite");assert.equal(review.version,"3.49.1");assert.equal(review.migrations,2);assert.ok(review.findings>0);assert.equal(review.release,"INCONCLUSIVE");assert.equal(review.executable,false);
+ // Exercise the exact installed adapter bytes with an owned synthetic target.
+ const workspace=fs.realpathSync(vscode.workspace.workspaceFolders[0].uri.fsPath).replace(/^[a-z]:/,drive=>drive.toUpperCase());
+ const {DatabaseSync}=require("node:sqlite");
+ const probe=new DatabaseSync(":memory:");const sqliteVersion=probe.prepare("SELECT sqlite_version() AS version").get().version;probe.close();
+ const {relationalSmokePlan}=await import(pathToFileURL(join(__dirname,"product-smoke-fixture.mjs")).href);
+ const {rehearseRelational}=await import(pathToFileURL(join(ext.extensionPath,"dist/packages/adapters/src/relational-service.js")).href);
+ const {readRelationalEvidence,relationalHistory,formatRelationalEvidence}=await import(pathToFileURL(join(ext.extensionPath,"dist/packages/adapters/src/relational-evidence.js")).href);
+ const plan=relationalSmokePlan(sqliteVersion),file="installed-rehearsal.json";
+ fs.writeFileSync(join(workspace,file),JSON.stringify(plan));
+ const source=fs.readFileSync(join(workspace,"migrations/002_drop.sql"),"utf8");
+ const approvals=[];
+ const result=await rehearseRelational(workspace,file,undefined,async phase=>{
+  assert.match(phase.digest,/^[a-f0-9]{64}$/);assert.ok(phase.expiresAt>Date.now());approvals.push(phase.phase);return true;
+ });
+ assert.equal(result.result,"PASS");assert.equal(result.cleanup,"CLEANED");assert.equal(result.backupVerified,true);assert.equal(result.journalPersisted,true);
+ assert.deepEqual(approvals,["provision","execute"]);assert.deepEqual(result.stages.map(s=>s.stage),["setup","up","down","forward"]);
+ const evidence=await readRelationalEvidence(workspace,result.runId);assert.equal(evidence.evidence.result,"PASS");
+ for(const format of ["json","markdown","junit"]){const report=formatRelationalEvidence(evidence,format);assert.equal(typeof report,"string");assert.ok(!report.includes("CREATE TABLE"));}
+ assert.ok((await relationalHistory(workspace)).runs.length>0);
+ const denied=await rehearseRelational(workspace,file,undefined,async()=>false);assert.notEqual(denied.result,"PASS");
+ const failed={...plan,up:[{kind:"insert",table:"orders",columns:["id","amount"],values:[1,20]}],down:[],forward:[]};
+ fs.writeFileSync(join(workspace,file),JSON.stringify(failed));
+ const failure=await rehearseRelational(workspace,file,undefined,async()=>true);assert.equal(failure.result,"FAIL");assert.equal(failure.cleanup,"CLEANED");
+ fs.writeFileSync(join(workspace,file),JSON.stringify(plan));const cancellation=new AbortController();
+ const cancelled=await rehearseRelational(workspace,file,undefined,async phase=>{if(phase.phase==="execute")cancellation.abort();return true;},cancellation.signal);
+ assert.notEqual(cancelled.result,"PASS");assert.equal(cancelled.cleanup,"CLEANED");
+ assert.equal(fs.readFileSync(join(workspace,"migrations/002_drop.sql"),"utf8"),source);
  const cfg=vscode.workspace.getConfiguration("persistivo");const original=cfg.inspect("language")?.globalValue;
  try{
   for(const [locale,title] of [["en","Control Center"],["es-AR","Centro de control"],["pt-BR","Central de controle"]]){
@@ -31,5 +60,6 @@ exports.run=async()=>{
   }
  }finally{await cfg.update("language",original,vscode.ConfigurationTarget.Global);}
  await vscode.window.tabGroups.close(panels()[0]);
- console.log("PASS real Extension Host: activation, command, central editor, singleton, close/reopen and Activity Bar container command and real offline fixture analysis. Physical pointer click/visual/trust UX and runtime NOT RUN.");
+ console.log("PERSISTIVO_HOST_QUALIFICATION "+JSON.stringify({editor:vscode.version,node:process.versions.node,sqlite:sqliteVersion,runtime:"PASS",backupRestore:"PASS",downForward:"PASS",denial:"PASS",failure:"PASS",cancellation:"PASS",cleanup:"PASS",sourcePreserved:true}));
+ console.log("PASS real Extension Host: central lifecycle, configured analysis, installed SQLite rehearsal, down/forward, independent backup, failure, denied approval, cancellation, cleanup and locales. Physical pointer and visual acceptance are separate.");
 };

@@ -68,7 +68,7 @@ for (const locale of ["en", "es-AR", "pt-BR"]) {
       [tableCopy[locale].release, "INCONCLUSIVE"],
     );
     assert.ok(r.tables.some((t) => t.title === tableCopy[locale].stages));
-    assert.ok(r.tables.some((t) => t.title === tableCopy[locale].findings));
+    assert.ok(r.tables.some((t) => t.title === tableCopy[locale].checks));
   });
   test(
     "busy UI exposes cancel but never exposes project markup: " + locale,

@@ -1,12 +1,13 @@
 {
   "name": "persistivo",
-  "version": "0.1.0-dev",
-  "private": true,
+  "version": "0.1.0",
+  "private": false,
+  "preview": false,
   "type": "module",
   "packageManager": "pnpm@10.11.0",
   "engines": {
     "node": ">=22.16.0",
-    "vscode": "^1.99.0"
+    "vscode": "^1.147.0"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -20,13 +21,16 @@
     "inspect:vsix": "node tools/release/inspect-vsix.mjs",
     "test:installed": "node tools/vscode/run-installed-smoke.mjs",
     "test:host": "pnpm build && node tools/vscode/run-host-smoke.mjs",
+    "test:release": "pnpm build && node tools/vscode/qualify-candidate.mjs",
     "test:coverage:gate": "pnpm build && node --test --experimental-test-coverage --test-coverage-include=dist/packages/core/src/*.js --test-coverage-branches=80 tests/*.test.mjs",
     "test:benchmark": "pnpm build && node tools/quality/benchmark-offline.mjs"
   },
   "devDependencies": {
     "@types/node": "22.15.30",
     "@types/vscode": "1.99.1",
+    "@vscode/test-electron": "2.5.2",
     "@vscode/vsce": "4.1.1",
+    "ovsx": "1.4.0",
     "prettier": "3.5.3",
     "typescript": "5.8.3"
   },
@@ -127,6 +131,7 @@
     "branding/README.md",
     "branding/BRAND_GUIDELINES.md",
     "branding/assets/*.png",
-    "branding/assets/*.svg"
+    "branding/assets/*.svg",
+    "assets/screenshots/*.png"
   ]
 }

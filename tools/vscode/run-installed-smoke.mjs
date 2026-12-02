@@ -102,6 +102,9 @@ function command(args, extraEnv = {}) {
     });
     child.once("close", (code, signal) => {
       clearTimeout(timer);
+      if (stage === "HOST" && code !== 0)
+        console.error("HOST_SMOKE_DIAGNOSTIC\n" + (stdout + "\n" + stderr).split(/\r?\n/)
+          .filter(line => !/AgentHost|ChatModelSelection/.test(line)).slice(-60).join("\n").slice(-8192));
       if (expired || signal || code !== 0)
         reject(
           Error(
@@ -156,6 +159,9 @@ try {
   );
   if (!output.includes("PASS real Extension Host"))
     throw Error("HOST_SMOKE_RESULT_MISSING");
+  const hostLine = output.split(/\r?\n/).find(line => line.startsWith("PERSISTIVO_HOST_QUALIFICATION "));
+  if (!hostLine) throw Error("HOST_QUALIFICATION_MISSING");
+  const qualification = JSON.parse(hostLine.slice("PERSISTIVO_HOST_QUALIFICATION ".length));
   const after = await verifyInstalledPackage(installed, report);
   if (JSON.stringify(before) !== JSON.stringify(after))
     throw Error("INSTALLED_PACKAGE_CHANGED");
@@ -164,8 +170,9 @@ try {
       {
         ...after,
         hostSmoke: "PASS",
+        qualification,
         scope:
-          "installed bytes loaded through Extension Development Host; physical click, visual UX and runtime NOT qualified",
+          "installed bytes: central lifecycle, offline analysis and synthetic SQLite rehearsal/recovery; physical click, visual UX and server Docker qualification are separate",
       },
       null,
       2,

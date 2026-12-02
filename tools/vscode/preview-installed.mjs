@@ -1,7 +1,7 @@
 // Operator-invoked normal-mode acceptance window. No development extension or downloads.
 import { spawn, spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join, resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { codeCli } from "./code-cli.mjs";
 import { writeProductSmokeFixture } from "./product-smoke-fixture.mjs";
@@ -41,7 +41,8 @@ await writeFile(
   join(user, "User", "settings.json"),
   JSON.stringify(
     {
-      "window.title": "Persistivo acceptance fixture",
+      "window.title": "Persistivo acceptance " + basename(root),
+      "git.openRepositoryInParentFolders": "never",
       "workbench.startupEditor": "none",
       "window.restoreWindows": "none",
       "update.mode": "none",
@@ -121,7 +122,7 @@ console.log(
       workspace,
       artifactSha256: report.artifactSha256,
       installedFiles: verified.verifiedFiles,
-      title: "Persistivo acceptance fixture",
+      title: "Persistivo acceptance " + basename(root),
       mode: "normal installed extension; manual acceptance pending",
     },
     null,
