@@ -51,3 +51,15 @@ test("server metadata dependencies retain cross-schema identities, rejects orpha
  assert.equal(catalogDependencies(other).unresolved.length,1);
  assert.throws(()=>normalizeServerCatalog("mysql","8.4.4","s","source",{...sections,columns:[["missing"]]}),/UNBOUND/);
 });
+
+test("field-level drift is independently identified while column names and defaults remain redacted",()=>{
+ const sections={tables:[["account","InnoDB","utf8mb4_bin","BASE TABLE"]],columns:[["account","private_field","1","bigint","NO","SECRET_CANARY","PRI","NULL","","NULL"]],constraints:[],indexes:[],foreignKeys:[],rules:[]};
+ const a=normalizeServerCatalog("mysql","8.4.4","s","source",sections);
+ const b=normalizeServerCatalog("mysql","8.4.4","s","source",{...sections,columns:[["account","private_field","1","varchar(32)","YES","NULL","","utf8mb4_bin","","utf8mb4"]]});
+ assert.equal(a.objects[0].components.find(c=>c.kind==="column").flags.includes("NOT_NULL"),true);
+ const drift=compareRelationalCatalogs(a,b);assert.equal(drift.comparable,true);
+ assert.equal(drift.componentChanges.length,1);assert.equal(drift.componentChanges[0].component,"column");
+ assert.ok(!JSON.stringify(a).includes("private_field"));assert.ok(!JSON.stringify(a).includes("SECRET_CANARY"));
+ const forged=structuredClone(a);forged.objects[0].components[0].flags.push("secret-data");
+ assert.throws(()=>parseRelationalCatalog(forged),/CATALOG_COMPONENT/);
+});
