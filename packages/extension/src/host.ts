@@ -1,3 +1,4 @@
+import { projectProductResult } from "../../ui/src/product-result.js";
 import {onboard} from "./onboarding.js";
 import {relationalCommand} from "./relational-command.js";
 import {postgresWorkspaceCommand} from "./postgres-workspace-command.js";
@@ -65,11 +66,12 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       if(!projectValid()||!session.bind(ticket,root))return;
       selectedRoot=root;
       if(action==="selectProject"){state=resting();return;}
-      if(action==="onboarding"){await onboard(vscode,locale(),picked.uri.fsPath,projectValid);return;}
-      if(isRelationalAction(action)){await relationalCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,context);return;}
+      if(action==="onboarding"){const result=await onboard(vscode,locale(),picked.uri.fsPath,projectValid);if(result&&projectValid())state={kind:"product",result:projectProductResult(locale(),action,result)};return;}
+      const publish=(value:unknown)=>{if(projectValid())state={kind:"product",result:projectProductResult(locale(),action,value)};};
+      if(isRelationalAction(action)){await relationalCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,context,publish);return;}
       if(isPostgresAction(action)){
         if(action==="sourceCapture")await postgresSourceCommand(vscode,context,locale(),picked,projectValid);
-        else await postgresWorkspaceCommand(vscode,locale(),action,picked.uri.fsPath,projectValid);
+        else await postgresWorkspaceCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,publish);
         return;
       }
       const request=await collectRequest(action,(key,initial)=>vscode.window.showInputBox({prompt:t[key],value:initial}),projectValid);
@@ -99,7 +101,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     }finally{
       const current=session.finish(ticket);
       if(current&&panel===owner){
-        if(state.kind==="busy")state=resting();
+        if(state.kind==="busy"||cancelled)state=resting();
         cancelled=false;
         draw();
       }
