@@ -36,6 +36,21 @@ try{
   assert.equal(report.stages[1].snapshot.dataSha256,report.stages[3].snapshot.dataSha256);
   const journal=await reviewRelationalJournal(dir,report.runId);
   assert.equal(journal.terminal,true);assert.equal(journal.pending,false);assert.equal(journal.resumeAllowed,false);
+  const duplicate={kind:"insert",table:"orders",columns:["id","amount"],values:[1,20]};
+  const first={kind:"insert",table:"orders",columns:["id","amount"],values:[2,20]};
+  for(const ddl of [false,true]){
+    const failed={...plan,up:[...(ddl?[add]:[]),first,duplicate],down:[],forward:[]};
+    await writeFile(join(dir,"plan.json"),JSON.stringify(failed));
+    const negative=await rehearseServer(dir,"plan.json",imageDigest,async()=>true);
+    console.log(JSON.stringify(negative));
+    assert.equal(negative.result,"FAIL");
+    assert.equal(negative.cleanup,"CLEANED");
+    assert.equal(negative.stages[1].groupRollbacks,1);
+    assert.equal(negative.stages[1].partialEffects,ddl);
+    assert.equal(negative.stages[1].rollbackVerified,!ddl);
+    assert.equal(negative.backupVerified,false);
+  }
+  await writeFile(join(dir,"plan.json"),JSON.stringify(plan));
   const denied=await rehearseServer(dir,"plan.json",imageDigest,async()=>false);
   assert.equal(denied.result,"BLOCKED");assert.equal(denied.cleanup,"NOT_REQUIRED");
 }finally{await rm(dir,{recursive:true,force:true});}

@@ -1,7 +1,10 @@
+import {execFile} from "node:child_process";
+import {promisify} from "node:util";
+import {recoverRelationalOwnership} from "../dist/packages/adapters/src/relational-ownership.js";
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {mkdtemp,writeFile,rm,readdir,realpath} from "node:fs/promises";
-import {tmpdir} from "node:os";
+import {mkdtemp,writeFile,rm,readdir,realpath,unlink,readFile} from "node:fs/promises";
+import {tmpdir,homedir} from "node:os";
 import {join} from "node:path";
 import {DatabaseSync} from "node:sqlite";
 import {rehearseSqlite} from "../dist/packages/adapters/src/sqlite-runtime.js";
@@ -68,4 +71,36 @@ test("source change after approval blocks mutation, rejected approval never prov
   assert.equal(changed.stages.length,0);
   assert.ok(!(await readdir(dir)).some(n=>n.startsWith(".persistivo-sqlite-")));
  }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+test("real SQLite WAL checkpoints and independent restore",async()=>{
+ const dir=await root();
+ try{
+  const p=plan();p.journalMode="wal";
+  await writeFile(join(dir,"plan.json"),JSON.stringify(p));
+  const report=await rehearseSqlite(dir,"plan.json",async()=>true);
+  assert.equal(report.result,"PASS",JSON.stringify(report));
+  assert.equal(report.backupVerified,true);
+  assert.equal(report.cleanup,"CLEANED");
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
+test("abrupt SQLite termination requires matching host receipt and explicit cleanup", {skip:process.platform==="win32"},async()=>{
+ const dir=await root();let id;
+ try{
+  const path=join(dir,"plan.json"),data=JSON.stringify(plan());await writeFile(path,data);
+  const module=new URL("../dist/packages/adapters/src/sqlite-runtime.js",import.meta.url).href;
+  const child=promisify(execFile);
+  await assert.rejects(child(process.execPath,["--input-type=module","-e",
+   "import {rehearseSqlite} from "+JSON.stringify(module)+"; await rehearseSqlite(process.argv[1],'plan.json',async r=>{if(r.phase==='execute')process.exit(77);return true;});",dir]),e=>e.code===77);
+  const files=await readdir(dir),first=files.find(n=>/^relational-[a-f0-9]{32}-001\.json$/.test(n));assert.ok(first);id=first.split("-")[1];
+  const journal=await reviewRelationalJournal(dir,id);assert.equal(journal.terminal,false);
+  const owned=files.find(n=>n.startsWith(".persistivo-sqlite-"));assert.ok(owned);
+  const opts={root:dir,file:"plan.json",runId:id,current:()=>true,signal:new AbortController().signal,approve:async()=>true};
+  await writeFile(path,data+" ");await assert.rejects(recoverRelationalOwnership(opts),/OWNERSHIP_RECOVERY_BLOCKED/);await writeFile(path,data);
+  const unrelated=join(dir,owned,"foreign.txt");await writeFile(unrelated,"keep");
+  await assert.rejects(recoverRelationalOwnership(opts),/OWNERSHIP_UNVERIFIED_RESIDUAL/);assert.equal(await readFile(unrelated,"utf8"),"keep");await unlink(unrelated);
+  await assert.rejects(recoverRelationalOwnership({...opts,approve:async()=>false}),/OWNERSHIP_RECOVERY_DENIED/);
+  const result=await recoverRelationalOwnership(opts);assert.equal(result.removed,2);assert.equal(result.resumeAuthorized,false);
+  assert.ok(!(await readdir(dir)).includes(owned));
+ }finally{if(id)await unlink(join(homedir(),".persistivo-ownership","relational-"+id+".json")).catch(()=>{});await rm(dir,{recursive:true,force:true});}
 });
