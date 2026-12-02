@@ -41,6 +41,7 @@ Alternatively run `publish` on main, enter `PUBLISH_PERSISTIVO`, the exact manif
 registries. This manual route can finish one registry after a partial release. Neither route rebuilds the VSIX.
 Both verify its checksum; publishing requires an unexpired artifact from the exact successful PR Quality run.
 Marketplace uses pinned VSCE OIDC; Open VSX uses pinned OVSX trusted publishing.
+Every authorized release also creates a stable GitHub Release with changelog notes and the exact verified VSIX, SHA256SUMS, SBOM, inventory, inspection and qualification receipt. The GitHub job uses only `contents: write`, verifies the tag and all uploaded bytes, and never overwrites existing assets. A confirmed manual dispatch may create the missing exact version tag or select `github` to repair that destination alone. Ordinary merges still do not publish.
 
 The preparation session does not create a tag, upload an extension, change publisher permissions or accept terms.
 A failed registry job must remain failed until diagnosed; never replace the tested artifact to retry publication.

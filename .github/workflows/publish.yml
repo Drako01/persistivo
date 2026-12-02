@@ -1,5 +1,5 @@
 # A release tag is the owner's publication authorization. Ordinary PR merges do not publish.
-# Both registries receive the same installed-tested pre-merge artifact; no VSIX is rebuilt here.
+# All three destinations receive the same installed-tested pre-merge artifact; no VSIX is rebuilt here.
 name: publish
 on:
   push:
@@ -15,9 +15,9 @@ on:
         type: string
         required: true
       registries:
-        description: Select one registry only to finish a partial release
+        description: Select a destination for partial-release recovery; GitHub Release is always ensured
         type: choice
-        options: [both, marketplace, open-vsx]
+        options: [both, marketplace, open-vsx, github]
         default: both
 permissions: {}
 concurrency:
@@ -95,7 +95,7 @@ jobs:
           retention-days: 90
   marketplace:
     needs: [authorize, artifact]
-    if: github.event_name != 'workflow_dispatch' || inputs.registries != 'open-vsx'
+    if: github.event_name != 'workflow_dispatch' || (inputs.registries != 'open-vsx' && inputs.registries != 'github')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: marketplace
@@ -125,7 +125,7 @@ jobs:
           pnpm exec vsce publish --oidc --packagePath "dist/approved-release/persistivo-$VERSION.vsix" --skip-duplicate
   open-vsx:
     needs: [authorize, artifact]
-    if: github.event_name != 'workflow_dispatch' || inputs.registries != 'marketplace'
+    if: github.event_name != 'workflow_dispatch' || (inputs.registries != 'marketplace' && inputs.registries != 'github')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: open-vsx
@@ -157,3 +157,23 @@ jobs:
           [ "$status" = 404 ] || { echo "::error::Registry lookup failed: $status"; exit 1; }
           unset OVSX_PAT
           pnpm exec ovsx publish "dist/approved-release/persistivo-$VERSION.vsix" --trusted-publishing
+  github-release:
+    needs: [authorize, artifact]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: persistivo-approved-release
+          path: dist/approved-release
+      - name: Publish verified GitHub Release without replacing existing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.authorize.outputs.version }}
+          EXPECTED_SHA: ${{ needs.artifact.outputs.sha256 }}
+        run: bash tools/release/publish-github-release.sh

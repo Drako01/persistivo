@@ -3,10 +3,12 @@ Updated: 2026-12-02 UTC. Package 3/5 — Complete Product Experience.
 
 ## 0.1.1 — Marketplace README patch (2026-12-02)
 
+- Owner ratified mandatory GitHub Releases alongside Marketplace and Open VSX for every authorized version. The new job reuses the attested VSIX and all six release files, verifies tag/main binding and remote bytes, and publishes a draft only after verification. Existing assets are never overwritten. Live publication remains pending.
+- Quality 46973311987 detected screenshots named PNG containing actual JPEG bytes. All eight were renamed losslessly using the original Git blob IDs. README links now reference immutable JPEG URLs, and qualification checks their actual signatures and remote bytes. New exact-head CI pending.
 - Owner reported broken screenshots in the installed Marketplace README for 0.1.0 and requested 0.1.1 automatic publication.
 - Base PR #31 merged at `09afe26deeb95c3b2fe8a44cb22b4c6662a70ff7`; Quality 46969100488 and 46969089670 passed.
-- All three public README variants now use immutable public HTTPS PNG URLs; documentation links are absolute. UTF-8 BOM removed from the public guides and release acceptance JSON.
-- Offline tests check image references and PNG signatures; installed qualification additionally downloads each public PNG and compares its bytes against the local asset.
+- All three public README variants now use immutable public HTTPS screenshot URLs; documentation links are absolute. UTF-8 BOM removed from the public guides and release acceptance JSON.
+- Offline tests check image references and format signatures; installed qualification additionally downloads each public screenshot and compares its bytes against the local asset.
 - Owner authorized this documentation-only patch for publication, not a new manual UI certification. Exact-head three-platform CI, installed VSIX E2E, final tree and artifact verification remain mandatory. Marketplace rendering and registry OIDC registration/publication are not yet verified.
 
 ## Release preparation — current owner request

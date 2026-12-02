@@ -71,7 +71,7 @@ remain explicit; mutations are never replayed automatically.
 ## Development and releases
 
 Use the frozen pnpm lockfile, `pnpm typecheck`, `pnpm format:check` and `pnpm test:coverage:gate`.
-The release workflow sends the same qualified VSIX to both registries using OIDC after an owner-created
+The release workflow publishes the same qualified VSIX to GitHub Releases and both registries (OIDC) after an owner-created
 version tag or an explicitly confirmed manual run. Ordinary merges do not publish.
 See [release preparation and publisher setup](https://github.com/Drako01/persistivo/blob/main/docs/RELEASING.md).
 

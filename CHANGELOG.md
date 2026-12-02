@@ -2,7 +2,9 @@
 
 ## [0.1.1] — 2026-12-02
 
-- Fix broken Marketplace screenshots in English, Spanish and Portuguese using public HTTPS PNG URLs.
+- Publish GitHub Releases automatically alongside Marketplace and Open VSX using the same verified artifact.
+- Correct the eight screenshot filename extensions to match their actual JPEG bytes, without recompression.
+- Fix broken Marketplace screenshots in English, Spanish and Portuguese using public HTTPS JPEG URLs.
 - Fix public documentation links and remove UTF-8 BOM from the release acceptance JSON.
 - Verify screenshot references and exact remote image bytes during release qualification.
 
