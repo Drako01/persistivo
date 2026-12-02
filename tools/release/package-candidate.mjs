@@ -33,9 +33,18 @@ const run = (args) =>
     timeout: 120000,
     maxBuffer: 1024 * 1024,
   });
+function reportFailure(stage, result) {
+  const detail = [result.error?.message, result.signal, result.stdout, result.stderr]
+    .filter(Boolean)
+    .join("\n")
+    .slice(-16384);
+  console.error(`${stage}: status=${result.status}\n${detail}`);
+}
 const version = run(["--version"]);
-if (version.status !== 0 || version.stdout.trim() !== expectedVersion)
+if (version.status !== 0 || version.stdout.trim() !== expectedVersion) {
+  reportFailure("VSCE_VERSION_DIAGNOSTIC", version);
   throw Error("VSCE_VERSION_MISMATCH");
+}
 const buildBefore = await createBuildInventory(root);
 const out = await mkdtemp(join(root, "dist", "persistivo-release-")),
   artifact = join(out, "persistivo.vsix");
@@ -48,7 +57,10 @@ const result = run([
   "--out",
   artifact,
 ]);
-if (result.status !== 0) throw Error("VSIX_PACKAGE_FAILED");
+if (result.status !== 0) {
+  reportFailure("VSIX_PACKAGE_DIAGNOSTIC", result);
+  throw Error("VSIX_PACKAGE_FAILED");
+}
 const report = await inspectFile(artifact),
   buildAfter = await createBuildInventory(root);
 if (JSON.stringify(buildBefore) !== JSON.stringify(buildAfter))

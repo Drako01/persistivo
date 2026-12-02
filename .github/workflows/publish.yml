@@ -1,9 +1,11 @@
-# A release tag is the owner's publication authorization. Ordinary PR merges do not publish.
+# A qualified version merge into main authorizes automatic publication. Tags and manual recovery remain supported.
 # All three destinations receive the same installed-tested pre-merge artifact; no VSIX is rebuilt here.
 name: publish
 on:
   push:
+    branches: [main]
     tags: ['v*']
+    paths: ['package.json', 'release/acceptance.json']
   workflow_dispatch:
     inputs:
       confirmation:
@@ -32,6 +34,7 @@ jobs:
       actions: read
       pull-requests: read
     outputs:
+      publish: ${{ steps.plan.outputs.publish }}
       version: ${{ steps.plan.outputs.version }}
       run_id: ${{ steps.plan.outputs.run_id }}
       source_sha: ${{ steps.plan.outputs.source_sha }}
@@ -48,9 +51,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CONFIRMATION: ${{ inputs.confirmation }}
           REQUESTED_VERSION: ${{ inputs.version }}
+          PREVIOUS_SHA: ${{ github.event.before }}
         run: node tools/release/release-plan.mjs >> "$GITHUB_OUTPUT"
   artifact:
     needs: authorize
+    if: needs.authorize.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -94,7 +99,7 @@ jobs:
           if-no-files-found: error
           retention-days: 90
   marketplace:
-    needs: [authorize, artifact]
+    needs: [authorize, artifact, github-release]
     if: github.event_name != 'workflow_dispatch' || (inputs.registries != 'open-vsx' && inputs.registries != 'github')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -124,7 +129,7 @@ jobs:
           unset VSCE_PAT AZURE_DEVOPS_EXT_PAT
           pnpm exec vsce publish --oidc --packagePath "dist/approved-release/persistivo-$VERSION.vsix" --skip-duplicate
   open-vsx:
-    needs: [authorize, artifact]
+    needs: [authorize, artifact, github-release]
     if: github.event_name != 'workflow_dispatch' || (inputs.registries != 'marketplace' && inputs.registries != 'github')
     runs-on: ubuntu-24.04
     timeout-minutes: 15

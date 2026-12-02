@@ -28,3 +28,17 @@ test("GitHub publication checks exact version and bytes without clobbering", asy
   assert.match(script, /gh release edit .*--draft=false/);
   assert.doesNotMatch(script, /--clobber|git push --force/);
 });
+
+test("main version merges trigger publication and registry jobs wait for the tag", async () => {
+  const workflow = await readFile(
+    new URL("../.github/workflows/publish.yml", import.meta.url),
+    "utf8",
+  );
+  assert.match(workflow, /branches: \[main\]/);
+  assert.match(workflow, /PREVIOUS_SHA: /);
+  assert.match(workflow, /needs.authorize.outputs.publish == 'true'/);
+  assert.equal(
+    workflow.match(/needs: \[authorize, artifact, github-release\]/g)?.length,
+    2,
+  );
+});
