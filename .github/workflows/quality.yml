@@ -5,6 +5,10 @@ on:
   push:
     branches: [main, feat/postgresql-runtime-completion, feat/multi-engine-architecture-29, feat/complete-product-experience-30]
 
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 

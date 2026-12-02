@@ -85,7 +85,7 @@ export async function relationalCommand(vscode:typeof VSCode,locale:Locale,actio
         const controller=new AbortController(),sub=token.onCancellationRequested(()=>controller.abort());
         const timer=setInterval(()=>{if(!current()||token.isCancellationRequested)controller.abort();},100);
         try{return await recoverRelationalOwnership({root,file,runId:id,current,signal:controller.signal,approve:async phase=>{
-          if(!current()||controller.signal.aborted)return false;progress?.(phase.phase);await show(phase,true);const answer=await ask(t.approve);const approved=current()&&!controller.signal.aborted&&answer===phase.digest;if(approved)progress?.("running");return approved;
+          if(!current()||controller.signal.aborted)return false;progress?.("cleanup");await show(phase,true);const answer=await ask(t.approve);const approved=current()&&!controller.signal.aborted&&answer===phase.digest;if(approved)progress?.("running");return approved;
         }});}finally{clearInterval(timer);sub.dispose();}
       });await show(report);return;
     }

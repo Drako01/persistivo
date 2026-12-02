@@ -17,7 +17,8 @@ export function onboardingConfig(engine:unknown,version:string,directory:string)
 export async function onboard(vscode:typeof VSCode,locale:Locale,root:string,current:()=>boolean){
  const t=copy[locale];
  if(!current())return;
- const engine=await vscode.window.showQuickPick(Object.keys(defaultVersions) as EngineFamily[],{placeHolder:t.engine});
+ const selected=await vscode.window.showQuickPick(Object.keys(defaultVersions),{placeHolder:t.engine});
+ const engine=selected&&Object.hasOwn(defaultVersions,selected)?selected as EngineFamily:undefined;
  if(!engine||!current())return;
  const version=await vscode.window.showInputBox({prompt:t.version,value:defaultVersions[engine]});
  if(!version||!current())return;
