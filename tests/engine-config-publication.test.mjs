@@ -17,7 +17,7 @@ test("engine configuration parser shares bounded offline contract",()=>{
 test("explicit config publication is create-only and immediately usable by the existing analyzer",async()=>{
  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-onboarding-")));
  try{
-  await mkdir(join(root,"migrations"));await writeFile(join(root,"migrations","001-init.sql"),"CREATE TABLE items (id INTEGER PRIMARY KEY);");
+  await mkdir(join(root,"migrations"));await writeFile(join(root,"migrations","001_init.sql"),"CREATE TABLE items (id INTEGER PRIMARY KEY);");
   await assert.rejects(()=>saveNewEngineConfiguration(root,config,()=>false),/CANCELLED/);
   assert.deepEqual(await readdir(root),["migrations"]);
   const saved=await saveNewEngineConfiguration(root,config);

@@ -2,7 +2,7 @@ import type { Locale } from "./i18n.js";
 import type { Action } from "./actions.js";
 
 export type Cell = string | number | boolean;
-export type ProductTable = {title:string;columns:readonly string[];rows:readonly (readonly Cell[])[];truncated:boolean};
+export type ProductTable = {title:string;columns:readonly string[];rows:readonly (readonly Cell[])[];truncated:boolean;sourceLinked?:boolean};
 export type ProductResult = {action:Action|"onboarding";tables:ProductTable[];metrics:readonly (readonly [string,Cell])[]};
 const record=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const list=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
@@ -37,8 +37,9 @@ export function projectProductResult(locale:Locale,action:ProductResult["action"
  const migrations=list(r.migrations);
  table(t.migrations,[t.ordinal,t.source,t.digest,t.status],migrations,m=>[bounded(m.ordinal),path(m.name),hash(m.sha256),allowed(record(m.inspection).status,["partial","unsupported","malformed"])]);
  const findings:Record<string,unknown>[]=[];let truncated=false;
- for(const m of migrations.slice(0,500)){for(const f of list(record(m).findings)){if(findings.length>=201){truncated=true;break;}findings.push(record(f));}if(truncated)break;}
- table(t.findings,[t.rule,t.severity,t.line,t.column],findings,f=>[typeof f.id==="string"&&/^[A-Z0-9-]{1,40}$/.test(f.id)?f.id:"—",allowed(f.severity,riskLevels),bounded(f.line),bounded(f.column)]);
+ for(const m of migrations.slice(0,500)){for(const f of list(record(m).findings)){if(findings.length>=201){truncated=true;break;}findings.push({...record(f),sourceName:record(m).name});}if(truncated)break;}
+ table(t.findings,[t.source,t.rule,t.severity,t.line,t.column],findings,f=>[path(f.sourceName),typeof f.id==="string"&&/^[A-Z0-9-]{1,40}$/.test(f.id)?f.id:"—",allowed(f.severity,riskLevels),bounded(f.line),bounded(f.column)]);
+ if(findings.length)tables[tables.length-1]!.sourceLinked=true;
  table(t.dependencies,[t.from,t.to,t.kind],list(record(r.dependencies).edges),d=>[bounded(d.from),bounded(d.to),allowed(d.kind,["resolved","forward","missing","ambiguous"])]);
  table(t.history,[t.id,t.engine,t.terminal,t.pending,t.evidence,t.residual],list(r.runs),x=>[typeof x.id==="string"&&/^[a-f0-9]{32}$/.test(x.id)?x.id:"—",allowed(x.engine,engines),bounded(x.terminal),bounded(x.pending),bounded(x.evidence),bounded(x.residual)]);
  table(t.stages,[t.stage,t.result,t.elapsed,t.rollback],list(r.stages),x=>[allowed(x.stage,stages),allowed(x.result,outcomes),bounded(x.elapsedMs),bounded(x.rollbackVerified)]);
