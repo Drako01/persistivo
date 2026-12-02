@@ -87,6 +87,23 @@ jobs:
           node-version: '22.16.0'
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
+      - name: Prepare Electron sandbox for both pinned VS Code hosts
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { downloadAndUnzipVSCode } from '@vscode/test-electron';
+          for (const version of ['1.147.0', '1.149.0']) {
+            await downloadAndUnzipVSCode(version);
+          }
+          NODE
+          for version in 1.147.0 1.149.0; do
+            sandbox="$PWD/.vscode-test/vscode-linux-x64-$version/chrome-sandbox"
+            test -f "$sandbox"
+            test ! -L "$sandbox"
+            sudo chown root:root "$sandbox"
+            sudo chmod 4755 "$sandbox"
+            test "$(stat -c '%u:%g:%a' "$sandbox")" = '0:0:4755'
+          done
       - name: Qualify the exact package in VS Code 1.147.0 and 1.149.0
         env:
           PERSISTIVO_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}

@@ -3,6 +3,14 @@ Updated: 2026-12-02 UTC. Package 3/5 — Complete Product Experience.
 
 ## Release preparation — current owner request
 
+- PR #31 exact head `ece11b4211046a942ba843dd539ae36feeb88e78`: both Quality runs
+  [46966937539](https://github.com/Drako01/persistivo/actions/runs/46966937539) and
+  [46966918772](https://github.com/Drako01/persistivo/actions/runs/46966918772) passed the three
+  offline-core jobs but failed Installed VSIX E2E before host startup: Chromium's downloaded
+  SUID helper was not root-owned with mode 4755. The Linux hosted runner now pre-downloads both
+  pinned editors and configures/verifies only their chrome-sandbox helpers before qualification.
+  No sandbox disable flag, test suppression or release authorization. Corrected exact-head CI pending.
+
 - Initial new-branch macOS CI exposed `/var` to `/private/var` canonicality in the new release test.
   Canonicalize its temporary fixture root with realpath; do not relax exact-package path checks.
 - PR #30 is merged at `0ea3ba90bd4983e2c6d3682e5319aeac0e6952da`; corrected Quality
