@@ -3,12 +3,24 @@ import { lstat, open, realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseStrictJson } from "../../core/src/strict-json.js";
 
-export async function readBounded(path: string, maxBytes: number): Promise<Buffer> {
-  if (!Number.isSafeInteger(maxBytes) || maxBytes < 0 || maxBytes > 5 * 1024 * 1024) throw new Error("INVALID_BYTE_LIMIT");
+export async function readBounded(
+  path: string,
+  maxBytes: number,
+): Promise<Buffer> {
+  if (
+    !Number.isSafeInteger(maxBytes) ||
+    maxBytes < 0 ||
+    maxBytes > 5 * 1024 * 1024
+  )
+    throw new Error("INVALID_BYTE_LIMIT");
   const before = await lstat(path, { bigint: true });
-  if (!before.isFile() || before.isSymbolicLink()) throw new Error("UNSAFE_FILE");
+  if (!before.isFile() || before.isSymbolicLink())
+    throw new Error("UNSAFE_FILE");
   if (before.size > BigInt(maxBytes)) throw new Error("BYTE_LIMIT");
-  const file = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  const file = await open(
+    path,
+    constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+  );
   try {
     const initial = await file.stat({ bigint: true });
     // Windows path stat and handle stat may expose different device/file identifiers.
@@ -16,7 +28,8 @@ export async function readBounded(path: string, maxBytes: number): Promise<Buffe
     if (
       !initial.isFile() ||
       initial.size !== before.size ||
-      (process.platform !== "win32" && (initial.dev !== before.dev || initial.ino !== before.ino))
+      (process.platform !== "win32" &&
+        (initial.dev !== before.dev || initial.ino !== before.ino))
     ) {
       throw new Error("SOURCE_CHANGED");
     }
@@ -31,10 +44,17 @@ export async function readBounded(path: string, maxBytes: number): Promise<Buffe
     }
     const after = await file.stat({ bigint: true });
     const current = await lstat(path, { bigint: true });
-    if (!current.isFile() || current.isSymbolicLink() || (await realpath(path)) !== path) {
+    if (
+      !current.isFile() ||
+      current.isSymbolicLink() ||
+      (await realpath(path)) !== path
+    ) {
       throw new Error("SOURCE_CHANGED");
     }
-    const verification = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+    const verification = await open(
+      path,
+      constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+    );
     try {
       const identity = await verification.stat({ bigint: true });
       if (
@@ -57,7 +77,8 @@ export async function readBounded(path: string, maxBytes: number): Promise<Buffe
       initial.mtimeNs !== after.mtimeNs ||
       initial.ctimeNs !== after.ctimeNs ||
       current.size !== after.size ||
-      (process.platform !== "win32" && (current.dev !== after.dev || current.ino !== after.ino))
+      (process.platform !== "win32" &&
+        (current.dev !== after.dev || current.ino !== after.ino))
     ) {
       throw new Error("SOURCE_CHANGED");
     }
@@ -67,15 +88,24 @@ export async function readBounded(path: string, maxBytes: number): Promise<Buffe
   }
 }
 
-
-export async function readLocalJson(root: string, name: string, maxBytes = 1024 * 1024): Promise<{ value: unknown; bytes: Buffer }> {
-  if (!/^[a-zA-Z0-9_-]{1,80}\.json$/.test(name)) throw new Error("INVALID_JSON_NAME");
+export async function readLocalJson(
+  root: string,
+  name: string,
+  maxBytes = 1024 * 1024,
+): Promise<{ value: unknown; bytes: Buffer }> {
+  if (!/^[a-zA-Z0-9_-]{1,80}\.json$/.test(name))
+    throw new Error("INVALID_JSON_NAME");
   const selected = resolve(root);
-  if ((await realpath(selected)) !== selected || !(await lstat(selected)).isDirectory()) throw new Error("UNSAFE_ROOT");
+  if (
+    (await realpath(selected)) !== selected ||
+    !(await lstat(selected)).isDirectory()
+  )
+    throw new Error("UNSAFE_ROOT");
   const path = join(selected, name);
   if ((await realpath(path)) !== path) throw new Error("UNSAFE_FILE");
   const bytes = await readBounded(path, maxBytes);
-  if ((await realpath(selected)) !== selected) throw new Error("SOURCE_CHANGED");
-  const text = new TextDecoder("utf-8", {fatal:true}).decode(bytes);
-  return {value: parseStrictJson(text), bytes};
+  if ((await realpath(selected)) !== selected)
+    throw new Error("SOURCE_CHANGED");
+  const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  return { value: parseStrictJson(text), bytes };
 }

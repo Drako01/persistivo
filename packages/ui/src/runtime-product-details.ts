@@ -1,60 +1,395 @@
-import type {Locale} from "./i18n.js";
-import type {Cell,ProductTable} from "./product-result.js";
-import {runtimePhases} from "../../core/src/runtime-journal.js";
-import {independentPhases} from "../../core/src/independent-recovery-contract.js";
-const obj=(value:unknown):Record<string,unknown>=>value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};
-const arr=(value:unknown):unknown[]=>Array.isArray(value)?value:[];
-const num=(value:unknown):Cell=>typeof value==="number"&&Number.isSafeInteger(value)?value:"—";
-const count=(value:unknown):Cell=>typeof value==="number"&&Number.isSafeInteger(value)&&value>=0?value:"—";
-const bool=(value:unknown):Cell=>typeof value==="boolean"?value:"—";
-const digest=(value:unknown):Cell=>typeof value==="string"&&/^[a-f0-9]{64}$/.test(value)?value:"—";
-const choose=(value:unknown,values:readonly string[]):Cell=>typeof value==="string"&&values.includes(value)?value:"—";
-const outcome=(value:unknown)=>choose(value,["PASS","FAIL","BLOCKED","INCONCLUSIVE","UNSUPPORTED","NOT RUN","NOT_RUN","OK","UNKNOWN"]);
-const cleanup=(value:unknown)=>choose(value,["CLEANED","NOT_REQUIRED","UNKNOWN"]);
-const stage=(value:unknown)=>choose(value,["setup","up","down","forward"]);
-const phaseNames=[...runtimePhases,...independentPhases,"cleanup"] as const;
-export const runtimeDetailCopy={
- en:{provenance:"Evidence origin",unverified:"Local claims, not independent attestation",synthetic:"Synthetic simulation, no database execution",declared:"Declared configuration",phase:"Checkpoint",ordinal:"Ordinal",digest:"SHA-256",sequence:"Persisted checkpoint sequence",lastPhase:"Last checkpoint",entries:"Journal entries",interrupted:"Interrupted",residual:"Possible residual resources",claimed:"Claimed runtime outcome",origin:"Origin",destination:"Destination",side:"Side",cleanup:"Cleanup status",snapshots:"Origin and destination snapshots match",archive:"Archive SHA-256",plan:"Stage plan and source binding",stage:"Stage",step:"Statement ordinal",source:"Source ordinal",compiled:"Compiled statement SHA-256",schedule:"Transaction schedule",result:"Outcome",execution:"Observed statement execution",attempted:"Attempted",completed:"Completed",pending:"Pending",failed:"Failed",unknown:"Unknown",rollback:"Rollback verified",partial:"Potential partial effects",durable:"Durable boundaries",commitUnknown:"Commit uncertain",schema:"Schema matched",data:"Data matched",checks:"Observed invariant comparisons",expected:"Expected",actual:"Observed",check:"Check ID",locks:"Lock observations",samples:"Samples",maxLocks:"Maximum locks",maxWaiting:"Maximum waiting",incomplete:"Observation incomplete",journal:"Journal persisted",evidence:"Evidence persisted"},
- "es-AR":{provenance:"Origen de la evidencia",unverified:"Declaraciones locales, sin acreditación independiente",synthetic:"Simulación sintética, sin ejecución de base de datos",declared:"Configuración declarada",phase:"Checkpoint",ordinal:"Ordinal",digest:"SHA-256",sequence:"Secuencia de checkpoints persistidos",lastPhase:"Último checkpoint",entries:"Entradas del journal",interrupted:"Interrumpido",residual:"Posibles recursos residuales",claimed:"Resultado declarado del runtime",origin:"Origen",destination:"Destino",side:"Lado",cleanup:"Estado de limpieza",snapshots:"Snapshots de origen y destino coinciden",archive:"SHA-256 del backup",plan:"Plan por etapa y vínculo de fuente",stage:"Etapa",step:"Ordinal de sentencia",source:"Ordinal de fuente",compiled:"SHA-256 de sentencia compilada",schedule:"Esquema transaccional",result:"Resultado",execution:"Ejecución observada de sentencias",attempted:"Intentadas",completed:"Completadas",pending:"Pendientes",failed:"Fallidas",unknown:"Desconocidas",rollback:"Rollback verificado",partial:"Posibles efectos parciales",durable:"Límites de durabilidad",commitUnknown:"Commit incierto",schema:"Esquema coincide",data:"Datos coinciden",checks:"Comparaciones observadas de invariantes",expected:"Esperado",actual:"Observado",check:"ID de verificación",locks:"Observaciones de locks",samples:"Muestras",maxLocks:"Máximo de locks",maxWaiting:"Máximo en espera",incomplete:"Observación incompleta",journal:"Journal persistido",evidence:"Evidencia persistida"},
- "pt-BR":{provenance:"Origem da evidência",unverified:"Declarações locais, sem atestação independente",synthetic:"Simulação sintética, sem execução no banco",declared:"Configuração declarada",phase:"Checkpoint",ordinal:"Ordinal",digest:"SHA-256",sequence:"Sequência de checkpoints persistidos",lastPhase:"Último checkpoint",entries:"Entradas do journal",interrupted:"Interrompido",residual:"Possíveis recursos residuais",claimed:"Resultado declarado do runtime",origin:"Origem",destination:"Destino",side:"Lado",cleanup:"Estado da limpeza",snapshots:"Snapshots de origem e destino coincidem",archive:"SHA-256 do backup",plan:"Plano por etapa e vínculo da fonte",stage:"Etapa",step:"Ordinal da instrução",source:"Ordinal da fonte",compiled:"SHA-256 da instrução compilada",schedule:"Esquema transacional",result:"Resultado",execution:"Execução observada de instruções",attempted:"Tentadas",completed:"Concluídas",pending:"Pendentes",failed:"Falhas",unknown:"Desconhecidas",rollback:"Rollback verificado",partial:"Possíveis efeitos parciais",durable:"Limites de durabilidade",commitUnknown:"Commit incerto",schema:"Esquema coincide",data:"Dados coincidem",checks:"Comparações observadas de invariantes",expected:"Esperado",actual:"Observado",check:"ID da verificação",locks:"Observações de locks",samples:"Amostras",maxLocks:"Máximo de locks",maxWaiting:"Máximo em espera",incomplete:"Observação incompleta",journal:"Journal persistido",evidence:"Evidência persistida"}
+import type { Locale } from "./i18n.js";
+import type { Cell, ProductTable } from "./product-result.js";
+import { runtimePhases } from "../../core/src/runtime-journal.js";
+import { independentPhases } from "../../core/src/independent-recovery-contract.js";
+const obj = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+const arr = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+const num = (value: unknown): Cell =>
+  typeof value === "number" && Number.isSafeInteger(value) ? value : "—";
+const count = (value: unknown): Cell =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+    ? value
+    : "—";
+const bool = (value: unknown): Cell =>
+  typeof value === "boolean" ? value : "—";
+const digest = (value: unknown): Cell =>
+  typeof value === "string" && /^[a-f0-9]{64}$/.test(value) ? value : "—";
+const choose = (value: unknown, values: readonly string[]): Cell =>
+  typeof value === "string" && values.includes(value) ? value : "—";
+const outcome = (value: unknown) =>
+  choose(value, [
+    "PASS",
+    "FAIL",
+    "BLOCKED",
+    "INCONCLUSIVE",
+    "UNSUPPORTED",
+    "NOT RUN",
+    "NOT_RUN",
+    "OK",
+    "UNKNOWN",
+  ]);
+const cleanup = (value: unknown) =>
+  choose(value, ["CLEANED", "NOT_REQUIRED", "UNKNOWN"]);
+const stage = (value: unknown) =>
+  choose(value, ["setup", "up", "down", "forward"]);
+const phaseNames = [...runtimePhases, ...independentPhases, "cleanup"] as const;
+export const runtimeDetailCopy = {
+  en: {
+    provenance: "Evidence origin",
+    unverified: "Local claims, not independent attestation",
+    synthetic: "Synthetic simulation, no database execution",
+    declared: "Declared configuration",
+    phase: "Checkpoint",
+    ordinal: "Ordinal",
+    digest: "SHA-256",
+    sequence: "Persisted checkpoint sequence",
+    lastPhase: "Last checkpoint",
+    entries: "Journal entries",
+    interrupted: "Interrupted",
+    residual: "Possible residual resources",
+    claimed: "Claimed runtime outcome",
+    origin: "Origin",
+    destination: "Destination",
+    side: "Side",
+    cleanup: "Cleanup status",
+    snapshots: "Origin and destination snapshots match",
+    archive: "Archive SHA-256",
+    plan: "Stage plan and source binding",
+    stage: "Stage",
+    step: "Statement ordinal",
+    source: "Source ordinal",
+    compiled: "Compiled statement SHA-256",
+    schedule: "Transaction schedule",
+    result: "Outcome",
+    execution: "Observed statement execution",
+    attempted: "Attempted",
+    completed: "Completed",
+    pending: "Pending",
+    failed: "Failed",
+    unknown: "Unknown",
+    rollback: "Rollback verified",
+    partial: "Potential partial effects",
+    durable: "Durable boundaries",
+    commitUnknown: "Commit uncertain",
+    schema: "Schema matched",
+    data: "Data matched",
+    checks: "Observed invariant comparisons",
+    expected: "Expected",
+    actual: "Observed",
+    check: "Check ID",
+    locks: "Lock observations",
+    samples: "Samples",
+    maxLocks: "Maximum locks",
+    maxWaiting: "Maximum waiting",
+    incomplete: "Observation incomplete",
+    journal: "Journal persisted",
+    evidence: "Evidence persisted",
+  },
+  "es-AR": {
+    provenance: "Origen de la evidencia",
+    unverified: "Declaraciones locales, sin acreditación independiente",
+    synthetic: "Simulación sintética, sin ejecución de base de datos",
+    declared: "Configuración declarada",
+    phase: "Checkpoint",
+    ordinal: "Ordinal",
+    digest: "SHA-256",
+    sequence: "Secuencia de checkpoints persistidos",
+    lastPhase: "Último checkpoint",
+    entries: "Entradas del journal",
+    interrupted: "Interrumpido",
+    residual: "Posibles recursos residuales",
+    claimed: "Resultado declarado del runtime",
+    origin: "Origen",
+    destination: "Destino",
+    side: "Lado",
+    cleanup: "Estado de limpieza",
+    snapshots: "Snapshots de origen y destino coinciden",
+    archive: "SHA-256 del backup",
+    plan: "Plan por etapa y vínculo de fuente",
+    stage: "Etapa",
+    step: "Ordinal de sentencia",
+    source: "Ordinal de fuente",
+    compiled: "SHA-256 de sentencia compilada",
+    schedule: "Esquema transaccional",
+    result: "Resultado",
+    execution: "Ejecución observada de sentencias",
+    attempted: "Intentadas",
+    completed: "Completadas",
+    pending: "Pendientes",
+    failed: "Fallidas",
+    unknown: "Desconocidas",
+    rollback: "Rollback verificado",
+    partial: "Posibles efectos parciales",
+    durable: "Límites de durabilidad",
+    commitUnknown: "Commit incierto",
+    schema: "Esquema coincide",
+    data: "Datos coinciden",
+    checks: "Comparaciones observadas de invariantes",
+    expected: "Esperado",
+    actual: "Observado",
+    check: "ID de verificación",
+    locks: "Observaciones de locks",
+    samples: "Muestras",
+    maxLocks: "Máximo de locks",
+    maxWaiting: "Máximo en espera",
+    incomplete: "Observación incompleta",
+    journal: "Journal persistido",
+    evidence: "Evidencia persistida",
+  },
+  "pt-BR": {
+    provenance: "Origem da evidência",
+    unverified: "Declarações locais, sem atestação independente",
+    synthetic: "Simulação sintética, sem execução no banco",
+    declared: "Configuração declarada",
+    phase: "Checkpoint",
+    ordinal: "Ordinal",
+    digest: "SHA-256",
+    sequence: "Sequência de checkpoints persistidos",
+    lastPhase: "Último checkpoint",
+    entries: "Entradas do journal",
+    interrupted: "Interrompido",
+    residual: "Possíveis recursos residuais",
+    claimed: "Resultado declarado do runtime",
+    origin: "Origem",
+    destination: "Destino",
+    side: "Lado",
+    cleanup: "Estado da limpeza",
+    snapshots: "Snapshots de origem e destino coincidem",
+    archive: "SHA-256 do backup",
+    plan: "Plano por etapa e vínculo da fonte",
+    stage: "Etapa",
+    step: "Ordinal da instrução",
+    source: "Ordinal da fonte",
+    compiled: "SHA-256 da instrução compilada",
+    schedule: "Esquema transacional",
+    result: "Resultado",
+    execution: "Execução observada de instruções",
+    attempted: "Tentadas",
+    completed: "Concluídas",
+    pending: "Pendentes",
+    failed: "Falhas",
+    unknown: "Desconhecidas",
+    rollback: "Rollback verificado",
+    partial: "Possíveis efeitos parciais",
+    durable: "Limites de durabilidade",
+    commitUnknown: "Commit incerto",
+    schema: "Esquema coincide",
+    data: "Dados coincidem",
+    checks: "Comparações observadas de invariantes",
+    expected: "Esperado",
+    actual: "Observado",
+    check: "ID da verificação",
+    locks: "Observações de locks",
+    samples: "Amostras",
+    maxLocks: "Máximo de locks",
+    maxWaiting: "Máximo em espera",
+    incomplete: "Observação incompleta",
+    journal: "Journal persistido",
+    evidence: "Evidência persistida",
+  },
 } as const;
-export function runtimeProductDetails(locale:Locale,input:unknown){
- const t=runtimeDetailCopy[locale],outer=obj(input),r=obj(outer.report??outer.evidence??input);
- const tables:ProductTable[]=[],metrics:[string,Cell][]=[];
- const metric=(label:string,value:unknown,format:(v:unknown)=>Cell)=>{if(value!==undefined&&value!==null)metrics.push([label,format(value)]);};
- const table=(title:string,columns:string[],rows:Cell[][])=>{if(rows.length)tables.push({title,columns,rows:rows.slice(0,200),truncated:rows.length>200});};
- if(r.provenance==="local-unverified"||r.kind==="postgres-runtime-qualification"||r.kind==="independent-recovery-qualification"||r.journalPersisted!==undefined)metrics.push([t.provenance,t.unverified]);
- else if(r.provenance==="synthetic-in-memory")metrics.push([t.provenance,t.synthetic]);
- else if(r.provenance==="declared"||r.provenance==="declared-unverified")metrics.push([t.provenance,t.declared]);
- metric(t.claimed,r.claimedResult??r.terminalResult,outcome);
- metric(t.entries,r.entries,count);metric(t.interrupted,r.interrupted,bool);metric(t.residual,r.residual,bool);
- metric(t.lastPhase,r.lastPhase,v=>choose(v,phaseNames));metric(t.journal,r.journalPersisted,bool);metric(t.evidence,r.evidencePersisted,bool);
- metric(t.archive,r.archiveSha256??obj(r.archive).sha256,digest);
- const origin=obj(r.originSnapshot),destination=obj(r.destinationSnapshot);
- if(r.snapshotsMatch!==undefined)metric(t.snapshots,r.snapshotsMatch,bool);
- else if(typeof origin.sha256==="string"&&typeof destination.sha256==="string")metric(t.snapshots,origin.sha256===destination.sha256,bool);
- const persisted=arr(r.phases).slice(0,200);
- table(t.sequence,[t.ordinal,t.phase],persisted.map((p,i)=>[i+1,choose(p,phaseNames)]));
- const cleanupRecord=obj(r.cleanup);
- if(Object.keys(cleanupRecord).length||r.originResidual!==undefined||r.destinationResidual!==undefined){
-  table(t.cleanup,[t.side,t.cleanup,t.residual],[[t.origin,cleanup(cleanupRecord.origin),bool(r.originResidual)],[t.destination,cleanup(cleanupRecord.destination),bool(r.destinationResidual)]]);
- }
- const planStages=arr(outer.planStages);
- table(t.plan,[t.stage,t.step,t.source,t.compiled,t.schedule],planStages.flatMap(raw=>{
-  const p=obj(raw);return arr(p.steps).slice(0,100).map(rawStep=>{const s=obj(rawStep);return [stage(p.stage),count(s.ordinal),count(s.sourceOrdinal),digest(s.compiledSha256),choose(p.transaction,["atomic","segmented"])];});
- }));
- const workspace=obj(r.workspaceResult),executionStages=[...(Object.keys(workspace).length?[workspace,...arr(workspace.recovery)]:[]),...(r.workspaceExecution?[{stage:"up",execution:r.workspaceExecution}]:[])];
- table(t.execution,[t.stage,t.result,t.attempted,t.completed,t.rollback,t.partial,t.durable,t.commitUnknown,t.schema,t.data],executionStages.map(raw=>{
-  const s=obj(raw),e=obj(s.execution);return [stage(s.stage),outcome(s.result??e.result),count(e.attempted),count(e.completed),bool(s.rollbackVerified),bool(e.potentialPartialEffect),count(e.durableBoundaries),bool(e.commitUncertain),bool(obj(s.after).matched),bool(obj(s.data).matched)];
- }));
- const observedStages=arr(r.stages).slice(0,8);
- table(t.checks,[t.stage,t.check,t.expected,t.actual,t.result],observedStages.flatMap(raw=>{
-  const s=obj(raw);return arr(s.checks).slice(0,32).map((rawCheck,i)=>{const check=obj(rawCheck);return [stage(s.stage),i+1,num(check.expected),num(check.actual),outcome(check.result)];});
- }));
- table(t.locks,[t.stage,t.samples,t.maxLocks,t.maxWaiting,t.incomplete],executionStages.filter(raw=>Array.isArray(obj(raw).locks)).map(raw=>{
-  const s=obj(raw),locks=arr(s.locks).slice(0,200).map(obj),max=(key:string)=>locks.length&&locks.every(x=>typeof x[key]==="number"&&Number.isSafeInteger(x[key])&&Number(x[key])>=0)?Math.max(...locks.map(x=>Number(x[key]))):"—";return [stage(s.stage),locks.length,max("total"),max("waiting"),bool(s.lockObservationIncomplete)];
- }));
- for(const [key,label] of [["planned",t.step],["completed",t.completed],["durableBoundaries",t.durable]] as const)metric(label,r[key],count);
- for(const [key,label] of [["commitAcknowledged",t.completed],["commitUncertain",t.commitUnknown],["potentialPartialEffect",t.partial],["parentMatched",t.schema],["parentClean",t.cleanup]] as const)metric(label,r[key],bool);
- return {metrics,tables};
+export function runtimeProductDetails(locale: Locale, input: unknown) {
+  const t = runtimeDetailCopy[locale],
+    outer = obj(input),
+    r = obj(outer.report ?? outer.evidence ?? input);
+  const tables: ProductTable[] = [],
+    metrics: [string, Cell][] = [];
+  const metric = (
+    label: string,
+    value: unknown,
+    format: (v: unknown) => Cell,
+  ) => {
+    if (value !== undefined && value !== null)
+      metrics.push([label, format(value)]);
+  };
+  const table = (title: string, columns: string[], rows: Cell[][]) => {
+    if (rows.length)
+      tables.push({
+        title,
+        columns,
+        rows: rows.slice(0, 200),
+        truncated: rows.length > 200,
+      });
+  };
+  if (
+    r.provenance === "local-unverified" ||
+    r.kind === "postgres-runtime-qualification" ||
+    r.kind === "independent-recovery-qualification" ||
+    r.journalPersisted !== undefined
+  )
+    metrics.push([t.provenance, t.unverified]);
+  else if (r.provenance === "synthetic-in-memory")
+    metrics.push([t.provenance, t.synthetic]);
+  else if (
+    r.provenance === "declared" ||
+    r.provenance === "declared-unverified"
+  )
+    metrics.push([t.provenance, t.declared]);
+  metric(t.claimed, r.claimedResult ?? r.terminalResult, outcome);
+  metric(t.entries, r.entries, count);
+  metric(t.interrupted, r.interrupted, bool);
+  metric(t.residual, r.residual, bool);
+  metric(t.lastPhase, r.lastPhase, (v) => choose(v, phaseNames));
+  metric(t.journal, r.journalPersisted, bool);
+  metric(t.evidence, r.evidencePersisted, bool);
+  metric(t.archive, r.archiveSha256 ?? obj(r.archive).sha256, digest);
+  const origin = obj(r.originSnapshot),
+    destination = obj(r.destinationSnapshot);
+  if (r.snapshotsMatch !== undefined)
+    metric(t.snapshots, r.snapshotsMatch, bool);
+  else if (
+    typeof origin.sha256 === "string" &&
+    typeof destination.sha256 === "string"
+  )
+    metric(t.snapshots, origin.sha256 === destination.sha256, bool);
+  const persisted = arr(r.phases).slice(0, 200);
+  table(
+    t.sequence,
+    [t.ordinal, t.phase],
+    persisted.map((p, i) => [i + 1, choose(p, phaseNames)]),
+  );
+  const cleanupRecord = obj(r.cleanup);
+  if (
+    Object.keys(cleanupRecord).length ||
+    r.originResidual !== undefined ||
+    r.destinationResidual !== undefined
+  ) {
+    table(
+      t.cleanup,
+      [t.side, t.cleanup, t.residual],
+      [
+        [t.origin, cleanup(cleanupRecord.origin), bool(r.originResidual)],
+        [
+          t.destination,
+          cleanup(cleanupRecord.destination),
+          bool(r.destinationResidual),
+        ],
+      ],
+    );
+  }
+  const planStages = arr(outer.planStages);
+  table(
+    t.plan,
+    [t.stage, t.step, t.source, t.compiled, t.schedule],
+    planStages.flatMap((raw) => {
+      const p = obj(raw);
+      return arr(p.steps)
+        .slice(0, 100)
+        .map((rawStep) => {
+          const s = obj(rawStep);
+          return [
+            stage(p.stage),
+            count(s.ordinal),
+            count(s.sourceOrdinal),
+            digest(s.compiledSha256),
+            choose(p.transaction, ["atomic", "segmented"]),
+          ];
+        });
+    }),
+  );
+  const workspace = obj(r.workspaceResult),
+    executionStages = [
+      ...(Object.keys(workspace).length
+        ? [workspace, ...arr(workspace.recovery)]
+        : []),
+      ...(r.workspaceExecution
+        ? [{ stage: "up", execution: r.workspaceExecution }]
+        : []),
+    ];
+  table(
+    t.execution,
+    [
+      t.stage,
+      t.result,
+      t.attempted,
+      t.completed,
+      t.rollback,
+      t.partial,
+      t.durable,
+      t.commitUnknown,
+      t.schema,
+      t.data,
+    ],
+    executionStages.map((raw) => {
+      const s = obj(raw),
+        e = obj(s.execution);
+      return [
+        stage(s.stage),
+        outcome(s.result ?? e.result),
+        count(e.attempted),
+        count(e.completed),
+        bool(s.rollbackVerified),
+        bool(e.potentialPartialEffect),
+        count(e.durableBoundaries),
+        bool(e.commitUncertain),
+        bool(obj(s.after).matched),
+        bool(obj(s.data).matched),
+      ];
+    }),
+  );
+  const observedStages = arr(r.stages).slice(0, 8);
+  table(
+    t.checks,
+    [t.stage, t.check, t.expected, t.actual, t.result],
+    observedStages.flatMap((raw) => {
+      const s = obj(raw);
+      return arr(s.checks)
+        .slice(0, 32)
+        .map((rawCheck, i) => {
+          const check = obj(rawCheck);
+          return [
+            stage(s.stage),
+            i + 1,
+            num(check.expected),
+            num(check.actual),
+            outcome(check.result),
+          ];
+        });
+    }),
+  );
+  table(
+    t.locks,
+    [t.stage, t.samples, t.maxLocks, t.maxWaiting, t.incomplete],
+    executionStages
+      .filter((raw) => Array.isArray(obj(raw).locks))
+      .map((raw) => {
+        const s = obj(raw),
+          locks = arr(s.locks).slice(0, 200).map(obj),
+          max = (key: string) =>
+            locks.length &&
+            locks.every(
+              (x) =>
+                typeof x[key] === "number" &&
+                Number.isSafeInteger(x[key]) &&
+                Number(x[key]) >= 0,
+            )
+              ? Math.max(...locks.map((x) => Number(x[key])))
+              : "—";
+        return [
+          stage(s.stage),
+          locks.length,
+          max("total"),
+          max("waiting"),
+          bool(s.lockObservationIncomplete),
+        ];
+      }),
+  );
+  for (const [key, label] of [
+    ["planned", t.step],
+    ["completed", t.completed],
+    ["durableBoundaries", t.durable],
+  ] as const)
+    metric(label, r[key], count);
+  for (const [key, label] of [
+    ["commitAcknowledged", t.completed],
+    ["commitUncertain", t.commitUnknown],
+    ["potentialPartialEffect", t.partial],
+    ["parentMatched", t.schema],
+    ["parentClean", t.cleanup],
+  ] as const)
+    metric(label, r[key], bool);
+  return { metrics, tables };
 }

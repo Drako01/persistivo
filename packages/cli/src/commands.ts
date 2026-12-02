@@ -1,29 +1,70 @@
 import { analyzeEngineDirectory } from "../../adapters/src/engine-analysis.js";
 import { resolveEngine } from "../../core/src/engine-registry.js";
-import {reviewRecoveryWorkspace,reviewIndependentWorkspace} from "../../adapters/src/workspace-runtime-store.js";
-import {workspaceRecoverySummary} from "../../adapters/src/workspace-plan.js";
-import {reviewBoundWorkspace} from "../../adapters/src/workspace-runtime-store.js";
-import {buildWorkspacePlan} from "../../adapters/src/workspace-plan.js";
-import {reviewWorkspaceRun} from "../../adapters/src/workspace-recovery-review.js";
-import {workspacePlanSummary} from "../../adapters/src/workspace-plan.js";
-import {reviewReleaseDossier,prepareReleaseDossier} from "../../adapters/src/release-dossier.js";
-import {readinessMarkdown,readinessJUnit} from "../../core/src/release-readiness.js";
-import {qualificationHistory} from "../../adapters/src/qualification-history.js";
-import {compareStatementRuns,statementMarkdown,statementJUnit} from "../../core/src/statement-evidence.js";
-import {readBoundStatementJournal} from "../../adapters/src/statement-binding.js";
-import {reviewProjectPolicy} from "../../adapters/src/policy-analysis.js";
-import {reviewQualificationSuiteFile} from "../../adapters/src/qualification-suite.js";
-import {exportExchangeBundle,importExchangeBundle} from "../../adapters/src/ecosystem-bundle-analysis.js";
-import {previewArchiveRemoval} from "../../adapters/src/archive-retention.js";
-import {reviewGoose} from "../../adapters/src/goose-analysis.js";
-import {nativeStateReview} from "../../adapters/src/native-framework-analysis.js";
-import {readStatementJournal} from "../../adapters/src/statement-store.js";
-import { reviewIndexedProject, compareIndexedProjects, retentionReview,reviewProjectPortfolio } from "../../adapters/src/project-index-analysis.js";
-import { generateNativeManifest, nativeVersionReview, nativeLedgerReview } from "../../adapters/src/native-framework-analysis.js";
-import { analyzeFramework,frameworkLedgerReview } from "../../adapters/src/framework-analysis.js";
-import { buildExchange,importExchange,compareExchanges } from "../../adapters/src/ecosystem-exchange.js";
-import { analyzeProject, catalogSummary, ledgerSummary, loadProject, schemaSummary } from "../../adapters/src/metadata-analysis.js";
-import { evidenceSummary, baselineSummary } from "../../adapters/src/evidence-analysis.js";
+import {
+  reviewRecoveryWorkspace,
+  reviewIndependentWorkspace,
+} from "../../adapters/src/workspace-runtime-store.js";
+import { workspaceRecoverySummary } from "../../adapters/src/workspace-plan.js";
+import { reviewBoundWorkspace } from "../../adapters/src/workspace-runtime-store.js";
+import { buildWorkspacePlan } from "../../adapters/src/workspace-plan.js";
+import { reviewWorkspaceRun } from "../../adapters/src/workspace-recovery-review.js";
+import { workspacePlanSummary } from "../../adapters/src/workspace-plan.js";
+import {
+  reviewReleaseDossier,
+  prepareReleaseDossier,
+} from "../../adapters/src/release-dossier.js";
+import {
+  readinessMarkdown,
+  readinessJUnit,
+} from "../../core/src/release-readiness.js";
+import { qualificationHistory } from "../../adapters/src/qualification-history.js";
+import {
+  compareStatementRuns,
+  statementMarkdown,
+  statementJUnit,
+} from "../../core/src/statement-evidence.js";
+import { readBoundStatementJournal } from "../../adapters/src/statement-binding.js";
+import { reviewProjectPolicy } from "../../adapters/src/policy-analysis.js";
+import { reviewQualificationSuiteFile } from "../../adapters/src/qualification-suite.js";
+import {
+  exportExchangeBundle,
+  importExchangeBundle,
+} from "../../adapters/src/ecosystem-bundle-analysis.js";
+import { previewArchiveRemoval } from "../../adapters/src/archive-retention.js";
+import { reviewGoose } from "../../adapters/src/goose-analysis.js";
+import { nativeStateReview } from "../../adapters/src/native-framework-analysis.js";
+import { readStatementJournal } from "../../adapters/src/statement-store.js";
+import {
+  reviewIndexedProject,
+  compareIndexedProjects,
+  retentionReview,
+  reviewProjectPortfolio,
+} from "../../adapters/src/project-index-analysis.js";
+import {
+  generateNativeManifest,
+  nativeVersionReview,
+  nativeLedgerReview,
+} from "../../adapters/src/native-framework-analysis.js";
+import {
+  analyzeFramework,
+  frameworkLedgerReview,
+} from "../../adapters/src/framework-analysis.js";
+import {
+  buildExchange,
+  importExchange,
+  compareExchanges,
+} from "../../adapters/src/ecosystem-exchange.js";
+import {
+  analyzeProject,
+  catalogSummary,
+  ledgerSummary,
+  loadProject,
+  schemaSummary,
+} from "../../adapters/src/metadata-analysis.js";
+import {
+  evidenceSummary,
+  baselineSummary,
+} from "../../adapters/src/evidence-analysis.js";
 import { captureSummary } from "../../adapters/src/catalog-capture-analysis.js";
 import { createOfflinePlan } from "../../adapters/src/rehearsal-analysis.js";
 import { journalSummary } from "../../adapters/src/journal-analysis.js";
@@ -33,137 +74,516 @@ import { readTypedExecutionJournal } from "../../adapters/src/typed-execution-st
 import { typedMigrationAnalysis } from "../../adapters/src/typed-migration-analysis.js";
 import { independentPlan } from "../../adapters/src/independent-plan.js";
 import { readIndependentJournal } from "../../adapters/src/independent-journal-store.js";
-import { readRuntimeEvidence, compareRuntimeRuns, runtimeHistory } from "../../adapters/src/runtime-evidence-store.js";
-import { runtimeMarkdown, runtimeJUnit } from "../../core/src/runtime-evidence.js";
+import {
+  readRuntimeEvidence,
+  compareRuntimeRuns,
+  runtimeHistory,
+} from "../../adapters/src/runtime-evidence-store.js";
+import {
+  runtimeMarkdown,
+  runtimeJUnit,
+} from "../../core/src/runtime-evidence.js";
 import { readRuntimeJournal } from "../../adapters/src/runtime-journal-store.js";
 import { runtimePreflight } from "../../adapters/src/runtime-preflight.js";
 import { recoverySummary } from "../../adapters/src/recovery-analysis.js";
 import { integritySummary } from "../../adapters/src/integrity-analysis.js";
 import { buildOfflineEvidence } from "../../core/src/offline-evidence.js";
-import { evidenceJUnit, evidenceMarkdown } from "../../core/src/evidence-formats.js";
-export type CliResult={code:number;stdout:string;stderr:string};
-const json=(value:unknown)=>JSON.stringify(value,null,2)+"\n";
-const success=(stdout:string,code=3):CliResult=>({code,stdout,stderr:""});
-const invalid=():CliResult=>({code:2,stdout:"",stderr:"Usage: persistivo engine-capabilities ENGINE VERSION | engine-analyze ROOT ENGINE VERSION DIRECTORY | sqlite-catalog ROOT FILE | sqlite-snapshot ROOT FILE | relational-catalog ROOT FILE | relational-drift ROOT BEFORE AFTER | engine-ledger ROOT ENGINE VERSION DIRECTORY LEDGER | relational-evidence ROOT RUNID [json|markdown|junit] | relational-compare ROOT LEFT_RUN RIGHT_RUN | relational-history ROOT all | relational-gate ROOT RUNID | relational-source ROOT PROFILE CLIENT | relational-cleanup ROOT PLAN RUNID | engine-project ROOT CONFIG | engine-policy ROOT CONFIG WAIVERS | engine-framework ROOT MANIFEST [LEDGER] | relational-plan ROOT FILE | relational-journal ROOT RUNID | relational-rehearse ROOT FILE [IMAGE_DIGEST] | validate ROOT CONFIG | analyze ROOT CONFIG | report ROOT CONFIG json|markdown|junit | gate ROOT CONFIG | policy-review ROOT CONFIG WAIVERS | catalog ROOT FILE | compare ROOT BEFORE AFTER | ledger ROOT CONFIG FILE | evidence ROOT FILE [SHA256] | baseline ROOT BEFORE AFTER | capture ROOT FILE [SHA256] | plan ROOT CONFIG DRAFT | journal ROOT FILE [SHA256] | journal-archive ROOT FILE | archive-removal-preview ROOT FILE | integrity ROOT FILE [SHA256] | recovery ROOT FILE [SHA256] | runtime-preflight ROOT DRAFT | execution-manifest ROOT CONFIG DRAFT | workspace-plan ROOT CONFIG | workspace-recovery-plan ROOT CONFIG SELECTION | workspace-recovery-review ROOT CONFIG SELECTION RUNID | workspace-independent-review ROOT CONFIG RUNID | workspace-review ROOT CONFIG RUNID | workspace-bound-review ROOT CONFIG RUNID | runtime-journal ROOT RUNID | runtime-evidence ROOT RUNID [json|markdown|junit] | runtime-compare ROOT BEFORE AFTER | runtime-history ROOT all | independent-plan ROOT DRAFT | independent-review ROOT RUNID | typed-migration ROOT FILE | typed-review ROOT RUNID | release-prepare ROOT SELECTION | release-review ROOT DOSSIER [json|markdown|junit] | qualification-history ROOT all | statement-compare ROOT BEFORE AFTER | statement-review ROOT RUNID [json|markdown|junit] | bound-statement-review ROOT RUNID | qualification-suite-review ROOT FILE | framework-analyze ROOT MANIFEST | framework-ledger ROOT MANIFEST LEDGER | exchange-export ROOT MANIFEST CONSUMER | exchange-import ROOT FILE [SHA256] | exchange-compare ROOT BEFORE AFTER | exchange-bundle ROOT MANIFEST TARGETS | exchange-bundle-review ROOT FILE | liquibase-manifest ROOT CHANGELOG VERSION | native-manifest ROOT SELECTION | native-compare ROOT BEFORE AFTER | native-ledger ROOT MANIFEST PROJECTION | native-state ROOT MANIFEST PROJECTION | goose-review ROOT SELECTION | project-portfolio ROOT INDEX | project-review ROOT INDEX ID | project-compare ROOT INDEX BEFORE:AFTER | retention ROOT POLICY\n"});
-export async function dispatch(args:readonly string[]):Promise<CliResult>{
-  const [command,root,file,extra,runId]=args;
-  if(command==="engine-project"||command==="engine-policy"||command==="engine-framework"){
-    if(!root||!file||args.length>4||command==="engine-project"&&args.length!==3||command==="engine-policy"&&!extra)return invalid();
-    try{
-      if(command==="engine-framework"){const {analyzeEngineFramework}=await import("../../adapters/src/engine-framework.js");return success(json(await analyzeEngineFramework(root,file,extra)),3);}
-      const {analyzeEngineProject}=await import("../../adapters/src/engine-project.js");return success(json(await analyzeEngineProject(root,file,extra)),3);
-    }catch{return {code:4,stdout:"",stderr:"ENGINE_OPERATION_BLOCKED\n"};}
-  }
-  if(command==="relational-catalog"||command==="relational-drift"||command==="sqlite-snapshot"||command==="engine-ledger"||command==="relational-evidence"||command==="relational-history"||command==="relational-compare"||command==="relational-gate"){
-    try{
-      if(command==="engine-ledger"){if(args.length!==6||!root||!file||!extra||!runId||!args[5])return invalid();const {reviewEngineLedger}=await import("../../adapters/src/relational-ledger.js");return success(json(await reviewEngineLedger(root,file,extra,runId,args[5])),3);}
-      if(!root||!file)return invalid();
-      if(command==="sqlite-snapshot"&&args.length===3){const {captureLocalSqliteCatalog}=await import("../../adapters/src/relational-catalog-service.js");return success(json(await captureLocalSqliteCatalog(root,file)),3);}
-      if(command==="relational-catalog"&&args.length===3||command==="relational-drift"&&args.length===4&&extra){const {reviewCatalogFiles}=await import("../../adapters/src/relational-catalog-service.js");return success(json(await reviewCatalogFiles(root,file,extra)),3);}
-      const e=await import("../../adapters/src/relational-evidence.js");
-      if(command==="relational-compare"&&args.length===4&&extra)return success(json(await e.compareRelationalEvidence(root,file,extra)),4);
-      if(command==="relational-history"&&args.length===3&&file==="all")return success(json(await e.relationalHistory(root)),4);
-      if(command==="relational-gate"&&args.length===3)return success(json(await e.relationalGate(root,file)),4);
-      if(command==="relational-evidence"&&(args.length===3||args.length===4&&["json","markdown","junit"].includes(extra!)))return success(e.formatRelationalEvidence(await e.readRelationalEvidence(root,file),(extra??"json") as "json"|"markdown"|"junit"),4);
+import {
+  evidenceJUnit,
+  evidenceMarkdown,
+} from "../../core/src/evidence-formats.js";
+export type CliResult = { code: number; stdout: string; stderr: string };
+const json = (value: unknown) => JSON.stringify(value, null, 2) + "\n";
+const success = (stdout: string, code = 3): CliResult => ({
+  code,
+  stdout,
+  stderr: "",
+});
+const invalid = (): CliResult => ({
+  code: 2,
+  stdout: "",
+  stderr:
+    "Usage: persistivo engine-capabilities ENGINE VERSION | engine-analyze ROOT ENGINE VERSION DIRECTORY | sqlite-catalog ROOT FILE | sqlite-snapshot ROOT FILE | relational-catalog ROOT FILE | relational-drift ROOT BEFORE AFTER | engine-ledger ROOT ENGINE VERSION DIRECTORY LEDGER | relational-evidence ROOT RUNID [json|markdown|junit] | relational-compare ROOT LEFT_RUN RIGHT_RUN | relational-history ROOT all | relational-gate ROOT RUNID | relational-source ROOT PROFILE CLIENT | relational-cleanup ROOT PLAN RUNID | engine-project ROOT CONFIG | engine-policy ROOT CONFIG WAIVERS | engine-framework ROOT MANIFEST [LEDGER] | relational-plan ROOT FILE | relational-journal ROOT RUNID | relational-rehearse ROOT FILE [IMAGE_DIGEST] | validate ROOT CONFIG | analyze ROOT CONFIG | report ROOT CONFIG json|markdown|junit | gate ROOT CONFIG | policy-review ROOT CONFIG WAIVERS | catalog ROOT FILE | compare ROOT BEFORE AFTER | ledger ROOT CONFIG FILE | evidence ROOT FILE [SHA256] | baseline ROOT BEFORE AFTER | capture ROOT FILE [SHA256] | plan ROOT CONFIG DRAFT | journal ROOT FILE [SHA256] | journal-archive ROOT FILE | archive-removal-preview ROOT FILE | integrity ROOT FILE [SHA256] | recovery ROOT FILE [SHA256] | runtime-preflight ROOT DRAFT | execution-manifest ROOT CONFIG DRAFT | workspace-plan ROOT CONFIG | workspace-recovery-plan ROOT CONFIG SELECTION | workspace-recovery-review ROOT CONFIG SELECTION RUNID | workspace-independent-review ROOT CONFIG RUNID | workspace-review ROOT CONFIG RUNID | workspace-bound-review ROOT CONFIG RUNID | runtime-journal ROOT RUNID | runtime-evidence ROOT RUNID [json|markdown|junit] | runtime-compare ROOT BEFORE AFTER | runtime-history ROOT all | independent-plan ROOT DRAFT | independent-review ROOT RUNID | typed-migration ROOT FILE | typed-review ROOT RUNID | release-prepare ROOT SELECTION | release-review ROOT DOSSIER [json|markdown|junit] | qualification-history ROOT all | statement-compare ROOT BEFORE AFTER | statement-review ROOT RUNID [json|markdown|junit] | bound-statement-review ROOT RUNID | qualification-suite-review ROOT FILE | framework-analyze ROOT MANIFEST | framework-ledger ROOT MANIFEST LEDGER | exchange-export ROOT MANIFEST CONSUMER | exchange-import ROOT FILE [SHA256] | exchange-compare ROOT BEFORE AFTER | exchange-bundle ROOT MANIFEST TARGETS | exchange-bundle-review ROOT FILE | liquibase-manifest ROOT CHANGELOG VERSION | native-manifest ROOT SELECTION | native-compare ROOT BEFORE AFTER | native-ledger ROOT MANIFEST PROJECTION | native-state ROOT MANIFEST PROJECTION | goose-review ROOT SELECTION | project-portfolio ROOT INDEX | project-review ROOT INDEX ID | project-compare ROOT INDEX BEFORE:AFTER | retention ROOT POLICY\n",
+});
+export async function dispatch(args: readonly string[]): Promise<CliResult> {
+  const [command, root, file, extra, runId] = args;
+  if (
+    command === "engine-project" ||
+    command === "engine-policy" ||
+    command === "engine-framework"
+  ) {
+    if (
+      !root ||
+      !file ||
+      args.length > 4 ||
+      (command === "engine-project" && args.length !== 3) ||
+      (command === "engine-policy" && !extra)
+    )
       return invalid();
-    }catch{return {code:4,stdout:"",stderr:"RELATIONAL_OPERATION_BLOCKED\n"};}
+    try {
+      if (command === "engine-framework") {
+        const { analyzeEngineFramework } = await import(
+          "../../adapters/src/engine-framework.js"
+        );
+        return success(
+          json(await analyzeEngineFramework(root, file, extra)),
+          3,
+        );
+      }
+      const { analyzeEngineProject } = await import(
+        "../../adapters/src/engine-project.js"
+      );
+      return success(json(await analyzeEngineProject(root, file, extra)), 3);
+    } catch {
+      return { code: 4, stdout: "", stderr: "ENGINE_OPERATION_BLOCKED\n" };
+    }
   }
-  if(command==="relational-plan"||command==="relational-journal"){
-    if(args.length!==3||!root||!file)return invalid();
-    try{
-      if(command==="relational-plan"){const {inspectRelationalPlan}=await import("../../adapters/src/relational-service.js");return success(json(await inspectRelationalPlan(root,file)),4);}
-      const {reviewRelationalJournal}=await import("../../adapters/src/relational-journal.js");return success(json(await reviewRelationalJournal(root,file)),4);
-    }catch{return {code:4,stdout:"",stderr:"RELATIONAL_OPERATION_BLOCKED\n"};}
-  }
-  if(command==="engine-capabilities"||command==="engine-analyze"||command==="sqlite-catalog"){
-    try{
-      if(command==="engine-capabilities"&&args.length===3&&root&&file)return success(json(resolveEngine(root).describe(file)),3);
-      if(command==="engine-analyze"&&args.length===5&&root&&file&&extra&&runId)return success(json(await analyzeEngineDirectory(root,file,extra,runId)),3);
-      if(command==="sqlite-catalog"&&args.length===3&&root&&file){const {inspectSqliteSource,summarizeSqliteCatalog}=await import("../../adapters/src/sqlite-catalog.js");return success(json(summarizeSqliteCatalog(inspectSqliteSource(root,file))),3);}
+  if (
+    command === "relational-catalog" ||
+    command === "relational-drift" ||
+    command === "sqlite-snapshot" ||
+    command === "engine-ledger" ||
+    command === "relational-evidence" ||
+    command === "relational-history" ||
+    command === "relational-compare" ||
+    command === "relational-gate"
+  ) {
+    try {
+      if (command === "engine-ledger") {
+        if (args.length !== 6 || !root || !file || !extra || !runId || !args[5])
+          return invalid();
+        const { reviewEngineLedger } = await import(
+          "../../adapters/src/relational-ledger.js"
+        );
+        return success(
+          json(await reviewEngineLedger(root, file, extra, runId, args[5])),
+          3,
+        );
+      }
+      if (!root || !file) return invalid();
+      if (command === "sqlite-snapshot" && args.length === 3) {
+        const { captureLocalSqliteCatalog } = await import(
+          "../../adapters/src/relational-catalog-service.js"
+        );
+        return success(json(await captureLocalSqliteCatalog(root, file)), 3);
+      }
+      if (
+        (command === "relational-catalog" && args.length === 3) ||
+        (command === "relational-drift" && args.length === 4 && extra)
+      ) {
+        const { reviewCatalogFiles } = await import(
+          "../../adapters/src/relational-catalog-service.js"
+        );
+        return success(json(await reviewCatalogFiles(root, file, extra)), 3);
+      }
+      const e = await import("../../adapters/src/relational-evidence.js");
+      if (command === "relational-compare" && args.length === 4 && extra)
+        return success(
+          json(await e.compareRelationalEvidence(root, file, extra)),
+          4,
+        );
+      if (
+        command === "relational-history" &&
+        args.length === 3 &&
+        file === "all"
+      )
+        return success(json(await e.relationalHistory(root)), 4);
+      if (command === "relational-gate" && args.length === 3)
+        return success(json(await e.relationalGate(root, file)), 4);
+      if (
+        command === "relational-evidence" &&
+        (args.length === 3 ||
+          (args.length === 4 && ["json", "markdown", "junit"].includes(extra!)))
+      )
+        return success(
+          e.formatRelationalEvidence(
+            await e.readRelationalEvidence(root, file),
+            (extra ?? "json") as "json" | "markdown" | "junit",
+          ),
+          4,
+        );
       return invalid();
-    }catch{return {code:4,stdout:"",stderr:"ENGINE_OPERATION_BLOCKED\n"};}
-  }
-  if(command==="workspace-recovery-review"){
-    if(args.length!==5||!root||!file||!extra||!runId)return invalid();
-    try{return success(json(await reviewRecoveryWorkspace(root,file,extra,runId)),4);}catch{return {code:4,stdout:"",stderr:"OFFLINE_OPERATION_BLOCKED\n"};}
-  }
-  if(!command||!root||!file||args.length>4)return invalid();
-  if(!["validate","analyze","report","gate","policy-review","catalog","compare","ledger","evidence","baseline","capture","plan","journal","journal-archive","archive-removal-preview","integrity","recovery","runtime-preflight","execution-manifest","workspace-plan","workspace-recovery-plan","workspace-independent-review","workspace-review","workspace-bound-review","runtime-journal","runtime-evidence","runtime-compare","runtime-history","independent-plan","independent-review","typed-migration","typed-review","release-prepare","release-review","qualification-history","statement-compare","statement-review","bound-statement-review","qualification-suite-review","framework-analyze","framework-ledger","exchange-export","exchange-import","exchange-compare","exchange-bundle","exchange-bundle-review","liquibase-manifest","native-manifest","native-compare","native-ledger","native-state","goose-review","project-portfolio","project-review","project-compare","retention"].includes(command))return invalid();
-  if(command==="evidence"||command==="capture"||command==="journal"||command==="integrity"||command==="recovery"||command==="exchange-import"){
-    if(args.length!==3&&args.length!==4)return invalid();
-    if(extra!==undefined&&!/^[a-f0-9]{64}$/.test(extra))return invalid();
-  }else if(command==="runtime-evidence"||command==="release-review"||command==="statement-review"){
-    if(extra!==undefined&&!["json","markdown","junit"].includes(extra))return invalid();
-  }else if(["workspace-recovery-plan","workspace-independent-review","workspace-review","workspace-bound-review","liquibase-manifest","project-review","project-compare","native-compare","native-ledger","native-state","framework-ledger","exchange-export","exchange-compare","exchange-bundle","runtime-compare","statement-compare","compare","ledger","report","policy-review","baseline","plan","execution-manifest"].includes(command)?!extra:args.length!==3)return invalid();
-  if((command==="runtime-history"||command==="qualification-history")&&file!=="all")return invalid();
-  if(command==="report"&&!["json","markdown","junit"].includes(extra!))return invalid();
-  try{
-    if(command==="validate"){
-      const p=await loadProject(root,file);
-      return success(json({kind:"config-validation",configSha256:p.configSha256,mode:p.config.mode,version:p.config.version,valid:true,release:"INCONCLUSIVE"}),0);
+    } catch {
+      return { code: 4, stdout: "", stderr: "RELATIONAL_OPERATION_BLOCKED\n" };
     }
-    if(command==="policy-review")return success(json(await reviewProjectPolicy(root,file,extra!)),4);
-    if(command==="evidence")return success(json(await evidenceSummary(root,file,extra)));
-    if(command==="baseline")return success(json(await baselineSummary(root,file,extra!)));
-    if(command==="workspace-independent-review")return success(json(await reviewIndependentWorkspace(root,file,extra!)),4);
-    if(command==="workspace-bound-review")return success(json(await reviewBoundWorkspace(root,await buildWorkspacePlan(root,file),extra!)),4);
-    if(command==="workspace-review")return success(json(await reviewWorkspaceRun(root,file,extra!)),4);
-    if(command==="workspace-recovery-plan")return success(json(await workspaceRecoverySummary(root,file,extra!)),4);
-    if(command==="workspace-plan")return success(json(await workspacePlanSummary(root,file)),4);
-    if(command==="execution-manifest")return success(json(await executionManifest(root,file,extra!)),4);
-    if(command==="runtime-evidence"){
-      const e=await readRuntimeEvidence(root,file);return success(extra==="markdown"?runtimeMarkdown(e):extra==="junit"?runtimeJUnit(e):json(e),4);
+  }
+  if (command === "relational-plan" || command === "relational-journal") {
+    if (args.length !== 3 || !root || !file) return invalid();
+    try {
+      if (command === "relational-plan") {
+        const { inspectRelationalPlan } = await import(
+          "../../adapters/src/relational-service.js"
+        );
+        return success(json(await inspectRelationalPlan(root, file)), 4);
+      }
+      const { reviewRelationalJournal } = await import(
+        "../../adapters/src/relational-journal.js"
+      );
+      return success(json(await reviewRelationalJournal(root, file)), 4);
+    } catch {
+      return { code: 4, stdout: "", stderr: "RELATIONAL_OPERATION_BLOCKED\n" };
     }
-    if(command==="runtime-compare")return success(json(await compareRuntimeRuns(root,file,extra!)),4);
-    if(command==="project-portfolio")return success(json(await reviewProjectPortfolio(root,file)),4);
-    if(command==="project-review")return success(json(await reviewIndexedProject(root,file,extra!)),4);
-    if(command==="project-compare")return success(json(await compareIndexedProjects(root,file,extra!)),4);
-    if(command==="retention")return success(json(await retentionReview(root,file)),4);
-    if(command==="liquibase-manifest")return success(json(await generateNativeManifest(root,file,extra!)),4);
-    if(command==="native-manifest")return success(json(await generateNativeManifest(root,file)),4);
-    if(command==="native-compare")return success(json(await nativeVersionReview(root,file,extra!)),4);
-    if(command==="goose-review")return success(json(await reviewGoose(root,file)),4);
-    if(command==="native-state")return success(json(await nativeStateReview(root,file,extra!)),4);
-    if(command==="native-ledger")return success(json(await nativeLedgerReview(root,file,extra!)),4);
-    if(command==="framework-analyze")return success(json(await analyzeFramework(root,file)),4);
-    if(command==="framework-ledger")return success(json(await frameworkLedgerReview(root,file,extra!)),4);
-    if(command==="exchange-bundle")return success(json((await exportExchangeBundle(root,file,extra!)).bundle),4);
-    if(command==="exchange-bundle-review")return success(json(await importExchangeBundle(root,file)),4);
-    if(command==="exchange-export")return success(json((await buildExchange(root,file,extra!)).evidence),4);
-    if(command==="exchange-import")return success(json(await importExchange(root,file,extra)),4);
-    if(command==="exchange-compare")return success(json(await compareExchanges(root,file,extra!)),4);
-    if(command==="qualification-suite-review")return success(json(await reviewQualificationSuiteFile(root,file)),4);
-    if(command==="bound-statement-review")return success(json(await readBoundStatementJournal(root,file)),4);
-    if(command==="release-prepare")return success(json(await prepareReleaseDossier(root,file)),4);
-    if(command==="release-review"){const r=await reviewReleaseDossier(root,file);return success(extra==="markdown"?readinessMarkdown(r):extra==="junit"?readinessJUnit(r):json(r),4);}
-    if(command==="qualification-history")return success(json(await qualificationHistory(root)),4);
-    if(command==="statement-compare")return success(json(compareStatementRuns(await readStatementJournal(root,file),await readStatementJournal(root,extra!))),4);
-    if(command==="statement-review"){const r=await readStatementJournal(root,file);return success(extra==="markdown"?statementMarkdown(r):extra==="junit"?statementJUnit(r):json(r),4);}
-    if(command==="typed-review")return success(json(await readTypedExecutionJournal(root,file)),4);
-    if(command==="typed-migration")return success(json(await typedMigrationAnalysis(root,file)),4);
-    if(command==="independent-plan")return success(json(await independentPlan(root,file)),4);
-    if(command==="independent-review")return success(json(await readIndependentJournal(root,file)),4);
-    if(command==="runtime-history")return success(json(await runtimeHistory(root)),4);
-    if(command==="runtime-journal")return success(json(await readRuntimeJournal(root,file)),4);
-    if(command==="runtime-preflight")return success(json(await runtimePreflight(root,file)),4);
-    if(command==="recovery")return success(json(await recoverySummary(root,file,extra)));
-    if(command==="integrity")return success(json(await integritySummary(root,file,extra)));
-    if(command==="journal")return success(json(await journalSummary(root,file,extra)),4);
-    if(command==="archive-removal-preview")return success(json(await previewArchiveRemoval(root,file)),4);
-    if(command==="journal-archive")return success(json(await archiveJournal(root,file)),4);
-    if(command==="plan")return success(json(await createOfflinePlan(root,file,extra!)),4);
-    if(command==="capture")return success(json(await captureSummary(root,file,extra)));
-    if(command==="catalog")return success(json(await catalogSummary(root,file)));
-    if(command==="compare")return success(json(await schemaSummary(root,file,extra!)));
-    if(command==="ledger")return success(json(await ledgerSummary(root,file,extra!)));
-    const {report}=await analyzeProject(root,file);
-    const evidence=buildOfflineEvidence(report);
-    if(command==="report"&&extra==="markdown")return success(evidenceMarkdown(evidence));
-    if(command==="report"&&extra==="junit")return success(evidenceJUnit(evidence));
-    if(command==="gate")return success(json({kind:"release-gate",verdict:"INCONCLUSIVE",reason:"RUNTIME_EVIDENCE_REQUIRED",summary:evidence.summary}));
+  }
+  if (
+    command === "engine-capabilities" ||
+    command === "engine-analyze" ||
+    command === "sqlite-catalog"
+  ) {
+    try {
+      if (
+        command === "engine-capabilities" &&
+        args.length === 3 &&
+        root &&
+        file
+      )
+        return success(json(resolveEngine(root).describe(file)), 3);
+      if (
+        command === "engine-analyze" &&
+        args.length === 5 &&
+        root &&
+        file &&
+        extra &&
+        runId
+      )
+        return success(
+          json(await analyzeEngineDirectory(root, file, extra, runId)),
+          3,
+        );
+      if (command === "sqlite-catalog" && args.length === 3 && root && file) {
+        const { inspectSqliteSource, summarizeSqliteCatalog } = await import(
+          "../../adapters/src/sqlite-catalog.js"
+        );
+        return success(
+          json(summarizeSqliteCatalog(inspectSqliteSource(root, file))),
+          3,
+        );
+      }
+      return invalid();
+    } catch {
+      return { code: 4, stdout: "", stderr: "ENGINE_OPERATION_BLOCKED\n" };
+    }
+  }
+  if (command === "workspace-recovery-review") {
+    if (args.length !== 5 || !root || !file || !extra || !runId)
+      return invalid();
+    try {
+      return success(
+        json(await reviewRecoveryWorkspace(root, file, extra, runId)),
+        4,
+      );
+    } catch {
+      return { code: 4, stdout: "", stderr: "OFFLINE_OPERATION_BLOCKED\n" };
+    }
+  }
+  if (!command || !root || !file || args.length > 4) return invalid();
+  if (
+    ![
+      "validate",
+      "analyze",
+      "report",
+      "gate",
+      "policy-review",
+      "catalog",
+      "compare",
+      "ledger",
+      "evidence",
+      "baseline",
+      "capture",
+      "plan",
+      "journal",
+      "journal-archive",
+      "archive-removal-preview",
+      "integrity",
+      "recovery",
+      "runtime-preflight",
+      "execution-manifest",
+      "workspace-plan",
+      "workspace-recovery-plan",
+      "workspace-independent-review",
+      "workspace-review",
+      "workspace-bound-review",
+      "runtime-journal",
+      "runtime-evidence",
+      "runtime-compare",
+      "runtime-history",
+      "independent-plan",
+      "independent-review",
+      "typed-migration",
+      "typed-review",
+      "release-prepare",
+      "release-review",
+      "qualification-history",
+      "statement-compare",
+      "statement-review",
+      "bound-statement-review",
+      "qualification-suite-review",
+      "framework-analyze",
+      "framework-ledger",
+      "exchange-export",
+      "exchange-import",
+      "exchange-compare",
+      "exchange-bundle",
+      "exchange-bundle-review",
+      "liquibase-manifest",
+      "native-manifest",
+      "native-compare",
+      "native-ledger",
+      "native-state",
+      "goose-review",
+      "project-portfolio",
+      "project-review",
+      "project-compare",
+      "retention",
+    ].includes(command)
+  )
+    return invalid();
+  if (
+    command === "evidence" ||
+    command === "capture" ||
+    command === "journal" ||
+    command === "integrity" ||
+    command === "recovery" ||
+    command === "exchange-import"
+  ) {
+    if (args.length !== 3 && args.length !== 4) return invalid();
+    if (extra !== undefined && !/^[a-f0-9]{64}$/.test(extra)) return invalid();
+  } else if (
+    command === "runtime-evidence" ||
+    command === "release-review" ||
+    command === "statement-review"
+  ) {
+    if (extra !== undefined && !["json", "markdown", "junit"].includes(extra))
+      return invalid();
+  } else if (
+    [
+      "workspace-recovery-plan",
+      "workspace-independent-review",
+      "workspace-review",
+      "workspace-bound-review",
+      "liquibase-manifest",
+      "project-review",
+      "project-compare",
+      "native-compare",
+      "native-ledger",
+      "native-state",
+      "framework-ledger",
+      "exchange-export",
+      "exchange-compare",
+      "exchange-bundle",
+      "runtime-compare",
+      "statement-compare",
+      "compare",
+      "ledger",
+      "report",
+      "policy-review",
+      "baseline",
+      "plan",
+      "execution-manifest",
+    ].includes(command)
+      ? !extra
+      : args.length !== 3
+  )
+    return invalid();
+  if (
+    (command === "runtime-history" || command === "qualification-history") &&
+    file !== "all"
+  )
+    return invalid();
+  if (command === "report" && !["json", "markdown", "junit"].includes(extra!))
+    return invalid();
+  try {
+    if (command === "validate") {
+      const p = await loadProject(root, file);
+      return success(
+        json({
+          kind: "config-validation",
+          configSha256: p.configSha256,
+          mode: p.config.mode,
+          version: p.config.version,
+          valid: true,
+          release: "INCONCLUSIVE",
+        }),
+        0,
+      );
+    }
+    if (command === "policy-review")
+      return success(json(await reviewProjectPolicy(root, file, extra!)), 4);
+    if (command === "evidence")
+      return success(json(await evidenceSummary(root, file, extra)));
+    if (command === "baseline")
+      return success(json(await baselineSummary(root, file, extra!)));
+    if (command === "workspace-independent-review")
+      return success(
+        json(await reviewIndependentWorkspace(root, file, extra!)),
+        4,
+      );
+    if (command === "workspace-bound-review")
+      return success(
+        json(
+          await reviewBoundWorkspace(
+            root,
+            await buildWorkspacePlan(root, file),
+            extra!,
+          ),
+        ),
+        4,
+      );
+    if (command === "workspace-review")
+      return success(json(await reviewWorkspaceRun(root, file, extra!)), 4);
+    if (command === "workspace-recovery-plan")
+      return success(
+        json(await workspaceRecoverySummary(root, file, extra!)),
+        4,
+      );
+    if (command === "workspace-plan")
+      return success(json(await workspacePlanSummary(root, file)), 4);
+    if (command === "execution-manifest")
+      return success(json(await executionManifest(root, file, extra!)), 4);
+    if (command === "runtime-evidence") {
+      const e = await readRuntimeEvidence(root, file);
+      return success(
+        extra === "markdown"
+          ? runtimeMarkdown(e)
+          : extra === "junit"
+            ? runtimeJUnit(e)
+            : json(e),
+        4,
+      );
+    }
+    if (command === "runtime-compare")
+      return success(json(await compareRuntimeRuns(root, file, extra!)), 4);
+    if (command === "project-portfolio")
+      return success(json(await reviewProjectPortfolio(root, file)), 4);
+    if (command === "project-review")
+      return success(json(await reviewIndexedProject(root, file, extra!)), 4);
+    if (command === "project-compare")
+      return success(json(await compareIndexedProjects(root, file, extra!)), 4);
+    if (command === "retention")
+      return success(json(await retentionReview(root, file)), 4);
+    if (command === "liquibase-manifest")
+      return success(json(await generateNativeManifest(root, file, extra!)), 4);
+    if (command === "native-manifest")
+      return success(json(await generateNativeManifest(root, file)), 4);
+    if (command === "native-compare")
+      return success(json(await nativeVersionReview(root, file, extra!)), 4);
+    if (command === "goose-review")
+      return success(json(await reviewGoose(root, file)), 4);
+    if (command === "native-state")
+      return success(json(await nativeStateReview(root, file, extra!)), 4);
+    if (command === "native-ledger")
+      return success(json(await nativeLedgerReview(root, file, extra!)), 4);
+    if (command === "framework-analyze")
+      return success(json(await analyzeFramework(root, file)), 4);
+    if (command === "framework-ledger")
+      return success(json(await frameworkLedgerReview(root, file, extra!)), 4);
+    if (command === "exchange-bundle")
+      return success(
+        json((await exportExchangeBundle(root, file, extra!)).bundle),
+        4,
+      );
+    if (command === "exchange-bundle-review")
+      return success(json(await importExchangeBundle(root, file)), 4);
+    if (command === "exchange-export")
+      return success(
+        json((await buildExchange(root, file, extra!)).evidence),
+        4,
+      );
+    if (command === "exchange-import")
+      return success(json(await importExchange(root, file, extra)), 4);
+    if (command === "exchange-compare")
+      return success(json(await compareExchanges(root, file, extra!)), 4);
+    if (command === "qualification-suite-review")
+      return success(json(await reviewQualificationSuiteFile(root, file)), 4);
+    if (command === "bound-statement-review")
+      return success(json(await readBoundStatementJournal(root, file)), 4);
+    if (command === "release-prepare")
+      return success(json(await prepareReleaseDossier(root, file)), 4);
+    if (command === "release-review") {
+      const r = await reviewReleaseDossier(root, file);
+      return success(
+        extra === "markdown"
+          ? readinessMarkdown(r)
+          : extra === "junit"
+            ? readinessJUnit(r)
+            : json(r),
+        4,
+      );
+    }
+    if (command === "qualification-history")
+      return success(json(await qualificationHistory(root)), 4);
+    if (command === "statement-compare")
+      return success(
+        json(
+          compareStatementRuns(
+            await readStatementJournal(root, file),
+            await readStatementJournal(root, extra!),
+          ),
+        ),
+        4,
+      );
+    if (command === "statement-review") {
+      const r = await readStatementJournal(root, file);
+      return success(
+        extra === "markdown"
+          ? statementMarkdown(r)
+          : extra === "junit"
+            ? statementJUnit(r)
+            : json(r),
+        4,
+      );
+    }
+    if (command === "typed-review")
+      return success(json(await readTypedExecutionJournal(root, file)), 4);
+    if (command === "typed-migration")
+      return success(json(await typedMigrationAnalysis(root, file)), 4);
+    if (command === "independent-plan")
+      return success(json(await independentPlan(root, file)), 4);
+    if (command === "independent-review")
+      return success(json(await readIndependentJournal(root, file)), 4);
+    if (command === "runtime-history")
+      return success(json(await runtimeHistory(root)), 4);
+    if (command === "runtime-journal")
+      return success(json(await readRuntimeJournal(root, file)), 4);
+    if (command === "runtime-preflight")
+      return success(json(await runtimePreflight(root, file)), 4);
+    if (command === "recovery")
+      return success(json(await recoverySummary(root, file, extra)));
+    if (command === "integrity")
+      return success(json(await integritySummary(root, file, extra)));
+    if (command === "journal")
+      return success(json(await journalSummary(root, file, extra)), 4);
+    if (command === "archive-removal-preview")
+      return success(json(await previewArchiveRemoval(root, file)), 4);
+    if (command === "journal-archive")
+      return success(json(await archiveJournal(root, file)), 4);
+    if (command === "plan")
+      return success(json(await createOfflinePlan(root, file, extra!)), 4);
+    if (command === "capture")
+      return success(json(await captureSummary(root, file, extra)));
+    if (command === "catalog")
+      return success(json(await catalogSummary(root, file)));
+    if (command === "compare")
+      return success(json(await schemaSummary(root, file, extra!)));
+    if (command === "ledger")
+      return success(json(await ledgerSummary(root, file, extra!)));
+    const { report } = await analyzeProject(root, file);
+    const evidence = buildOfflineEvidence(report);
+    if (command === "report" && extra === "markdown")
+      return success(evidenceMarkdown(evidence));
+    if (command === "report" && extra === "junit")
+      return success(evidenceJUnit(evidence));
+    if (command === "gate")
+      return success(
+        json({
+          kind: "release-gate",
+          verdict: "INCONCLUSIVE",
+          reason: "RUNTIME_EVIDENCE_REQUIRED",
+          summary: evidence.summary,
+        }),
+      );
     return success(json(evidence));
-  }catch{
+  } catch {
     // Do not expose paths, user input, filesystem messages or SQL.
-    return {code:4,stdout:"",stderr:"OFFLINE_OPERATION_BLOCKED\n"};
+    return { code: 4, stdout: "", stderr: "OFFLINE_OPERATION_BLOCKED\n" };
   }
 }

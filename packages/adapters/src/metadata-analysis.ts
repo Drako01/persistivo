@@ -8,41 +8,104 @@ import { parseProjectConfig } from "../../core/src/project-config.js";
 import { readLocalJson } from "./local-file.js";
 import { discover } from "./discovery.js";
 
-const digest=(value:string|Buffer)=>createHash("sha256").update(value).digest("hex");
-export async function loadProject(root:string,config:string){
-  const raw=await readLocalJson(root,config,16384);
-  return {config:parseProjectConfig(raw.value),configSha256:digest(raw.bytes)};
+const digest = (value: string | Buffer) =>
+  createHash("sha256").update(value).digest("hex");
+export async function loadProject(root: string, config: string) {
+  const raw = await readLocalJson(root, config, 16384);
+  return {
+    config: parseProjectConfig(raw.value),
+    configSha256: digest(raw.bytes),
+  };
 }
-export async function analyzeProject(root:string,config:string){
-  const project=await loadProject(root,config);
-  const report=await discover(root,project.config.directory,project.config.version);
-  const current=await loadProject(root,config);
-  if(current.configSha256!==project.configSha256)throw new Error("CONFIG_CHANGED");
-  return {project,report};
+export async function analyzeProject(root: string, config: string) {
+  const project = await loadProject(root, config);
+  const report = await discover(
+    root,
+    project.config.directory,
+    project.config.version,
+  );
+  const current = await loadProject(root, config);
+  if (current.configSha256 !== project.configSha256)
+    throw new Error("CONFIG_CHANGED");
+  return { project, report };
 }
-export async function loadCatalog(root:string,file:string){
-  const raw=await readLocalJson(root,file);
-  const snapshot=normalizeCatalog(raw.value);
-  return {snapshot,inputSha256:digest(raw.bytes),normalizedSha256:digest(JSON.stringify(snapshot))};
+export async function loadCatalog(root: string, file: string) {
+  const raw = await readLocalJson(root, file);
+  const snapshot = normalizeCatalog(raw.value);
+  return {
+    snapshot,
+    inputSha256: digest(raw.bytes),
+    normalizedSha256: digest(JSON.stringify(snapshot)),
+  };
 }
 // Redacted summaries deliberately omit identifiers, paths, metadata values and raw input.
-export async function catalogSummary(root:string,file:string){
-  const c=await loadCatalog(root,file);
-  const graph=catalogDependencies(c.snapshot);
-  return {kind:"declared-catalog",inputSha256:c.inputSha256,normalizedSha256:c.normalizedSha256,version:c.snapshot.engine.version,tables:c.snapshot.tables.length,
-    columns:c.snapshot.tables.reduce((n,t)=>n+t.columns.length,0),constraints:c.snapshot.tables.reduce((n,t)=>n+t.constraints.length,0),indexes:c.snapshot.tables.reduce((n,t)=>n+t.indexes.length,0),
-    dependencies:graph.edges.length,unresolved:graph.unresolved,cycleOrBlocked:graph.cycleOrBlocked.length,cycleGroups:graph.cycles.length,cycleDependents:graph.cycleDependents.length,unresolvedDependents:graph.unresolvedDependents.length,verdict:"INCONCLUSIVE",limitations:c.snapshot.omissions};
+export async function catalogSummary(root: string, file: string) {
+  const c = await loadCatalog(root, file);
+  const graph = catalogDependencies(c.snapshot);
+  return {
+    kind: "declared-catalog",
+    inputSha256: c.inputSha256,
+    normalizedSha256: c.normalizedSha256,
+    version: c.snapshot.engine.version,
+    tables: c.snapshot.tables.length,
+    columns: c.snapshot.tables.reduce((n, t) => n + t.columns.length, 0),
+    constraints: c.snapshot.tables.reduce(
+      (n, t) => n + t.constraints.length,
+      0,
+    ),
+    indexes: c.snapshot.tables.reduce((n, t) => n + t.indexes.length, 0),
+    dependencies: graph.edges.length,
+    unresolved: graph.unresolved,
+    cycleOrBlocked: graph.cycleOrBlocked.length,
+    cycleGroups: graph.cycles.length,
+    cycleDependents: graph.cycleDependents.length,
+    unresolvedDependents: graph.unresolvedDependents.length,
+    verdict: "INCONCLUSIVE",
+    limitations: c.snapshot.omissions,
+  };
 }
-export async function schemaSummary(root:string,before:string,after:string){
-  const a=await loadCatalog(root,before),b=await loadCatalog(root,after),diff=compareSchemas(a.snapshot,b.snapshot);
-  return {kind:"declared-schema-comparison",beforeSha256:a.normalizedSha256,afterSha256:b.normalizedSha256,comparable:diff.comparable,
-    counts:{"metadata-changed":diff.differences.filter(d=>d.kind==="metadata-changed").length,"only-before":diff.differences.filter(d=>d.kind==="only-before").length,"only-after":diff.differences.filter(d=>d.kind==="only-after").length},verdict:diff.verdict,limitations:diff.limitations};
+export async function schemaSummary(
+  root: string,
+  before: string,
+  after: string,
+) {
+  const a = await loadCatalog(root, before),
+    b = await loadCatalog(root, after),
+    diff = compareSchemas(a.snapshot, b.snapshot);
+  return {
+    kind: "declared-schema-comparison",
+    beforeSha256: a.normalizedSha256,
+    afterSha256: b.normalizedSha256,
+    comparable: diff.comparable,
+    counts: {
+      "metadata-changed": diff.differences.filter(
+        (d) => d.kind === "metadata-changed",
+      ).length,
+      "only-before": diff.differences.filter((d) => d.kind === "only-before")
+        .length,
+      "only-after": diff.differences.filter((d) => d.kind === "only-after")
+        .length,
+    },
+    verdict: diff.verdict,
+    limitations: diff.limitations,
+  };
 }
-export async function ledgerSummary(root:string,config:string,file:string){
-  const {report}=await analyzeProject(root,config);
-  const raw=await readLocalJson(root,file);
-  const result=compareLedger(report.migrations,parseLedger(raw.value));
-  const counts:Record<string,number>={};
-  for(const finding of result.findings)counts[finding.code]=(counts[finding.code]??0)+1;
-  return {kind:"declared-ledger-comparison",ledgerSha256:digest(raw.bytes),counts,verdict:result.verdict,writes:result.writes};
+export async function ledgerSummary(
+  root: string,
+  config: string,
+  file: string,
+) {
+  const { report } = await analyzeProject(root, config);
+  const raw = await readLocalJson(root, file);
+  const result = compareLedger(report.migrations, parseLedger(raw.value));
+  const counts: Record<string, number> = {};
+  for (const finding of result.findings)
+    counts[finding.code] = (counts[finding.code] ?? 0) + 1;
+  return {
+    kind: "declared-ledger-comparison",
+    ledgerSha256: digest(raw.bytes),
+    counts,
+    verdict: result.verdict,
+    writes: result.writes,
+  };
 }

@@ -1,138 +1,970 @@
-import {runtimeProductDetails,runtimeDetailCopy} from "./runtime-product-details.js";
-import {sourceProfileCopy} from "./source-profile-copy.js";
-import {credentialCopy} from "./credential-copy.js";
-import {controlCopy} from "./product-controls.js";
-import {historyCopy} from "./history-controls.js";
-import {dependencyView,type DependencyView} from "./dependency-view.js";
-import {messages,type Locale} from "./i18n.js";
+import {
+  runtimeProductDetails,
+  runtimeDetailCopy,
+} from "./runtime-product-details.js";
+import { sourceProfileCopy } from "./source-profile-copy.js";
+import { credentialCopy } from "./credential-copy.js";
+import { controlCopy } from "./product-controls.js";
+import { historyCopy } from "./history-controls.js";
+import { dependencyView, type DependencyView } from "./dependency-view.js";
+import { messages, type Locale } from "./i18n.js";
 import type { Action } from "./actions.js";
 
 export type Cell = string | number | boolean;
-export type ProductTable = {title:string;columns:readonly string[];rows:readonly (readonly Cell[])[];truncated:boolean;sourceLinked?:boolean;historyLinked?:boolean};
-export type ProductResult = {locale?:Locale;graph?:DependencyView;action:Action|"onboarding"|"manageCredential"|"removeReviewArchive"|"configureSource";tables:ProductTable[];metrics:readonly (readonly [string,Cell])[]};
-const record=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
-const list=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
-const bounded=(v:unknown):Cell=>typeof v==="boolean"?v:typeof v==="number"&&Number.isSafeInteger(v)&&v>=0?v:"—";
-const signed=(v:unknown):Cell=>typeof v==="number"&&Number.isSafeInteger(v)?v:"—";
-const safeId=(v:unknown):string=>typeof v==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(v)?v:"—";
-const hash=(v:unknown):string=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v)?v:"—";
-const path=(v:unknown):string=>typeof v==="string"&&v.length<=240&&/^[a-zA-Z0-9_.-]+\.sql$/i.test(v)?v:"—";
-const allowed=(v:unknown,values:readonly string[]):string=>typeof v==="string"&&values.includes(v)?v:"—";
-const outcomes=["PASS","FAIL","BLOCKED","INCONCLUSIVE","UNSUPPORTED","NOT RUN","OK","UNKNOWN","CLEANED","NOT_REQUIRED"] as const;
-const engines=["postgresql","mysql","mariadb","sqlite"] as const;
-const stages=["provision","setup","up","down","forward","backup","cleanup"] as const;
-const riskLevels=["critical","high","medium","low","info"] as const;
+export type ProductTable = {
+  title: string;
+  columns: readonly string[];
+  rows: readonly (readonly Cell[])[];
+  truncated: boolean;
+  sourceLinked?: boolean;
+  historyLinked?: boolean;
+};
+export type ProductResult = {
+  locale?: Locale;
+  graph?: DependencyView;
+  action:
+    | Action
+    | "onboarding"
+    | "manageCredential"
+    | "removeReviewArchive"
+    | "configureSource";
+  tables: ProductTable[];
+  metrics: readonly (readonly [string, Cell])[];
+};
+const record = (v: unknown): Record<string, unknown> =>
+  v && typeof v === "object" && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : {};
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const bounded = (v: unknown): Cell =>
+  typeof v === "boolean"
+    ? v
+    : typeof v === "number" && Number.isSafeInteger(v) && v >= 0
+      ? v
+      : "—";
+const signed = (v: unknown): Cell =>
+  typeof v === "number" && Number.isSafeInteger(v) ? v : "—";
+const safeId = (v: unknown): string =>
+  typeof v === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(v) ? v : "—";
+const hash = (v: unknown): string =>
+  typeof v === "string" && /^[a-f0-9]{64}$/.test(v) ? v : "—";
+const path = (v: unknown): string =>
+  typeof v === "string" && v.length <= 240 && /^[a-zA-Z0-9_.-]+\.sql$/i.test(v)
+    ? v
+    : "—";
+const allowed = (v: unknown, values: readonly string[]): string =>
+  typeof v === "string" && values.includes(v) ? v : "—";
+const outcomes = [
+  "PASS",
+  "FAIL",
+  "BLOCKED",
+  "INCONCLUSIVE",
+  "UNSUPPORTED",
+  "NOT RUN",
+  "OK",
+  "UNKNOWN",
+  "CLEANED",
+  "NOT_REQUIRED",
+] as const;
+const engines = ["postgresql", "mysql", "mariadb", "sqlite"] as const;
+const stages = [
+  "provision",
+  "setup",
+  "up",
+  "down",
+  "forward",
+  "backup",
+  "cleanup",
+] as const;
+const riskLevels = ["critical", "high", "medium", "low", "info"] as const;
 export const tableCopy = {
- en:{migrations:"Migrations",findings:"Static findings",dependencies:"Dependencies",history:"Run history",stages:"Observed stages",catalog:"Catalog objects",drift:"Catalog changes",components:"Component changes",capabilities:"Engine capabilities",truncated:"First 200 rows shown. Review the complete local evidence separately.",notice:"Local evidence only. Release qualification remains independent.",engine:"Engine",version:"Version",result:"Outcome",cleanup:"Cleanup",release:"Release",source:"Source",digest:"Digest",ordinal:"Ordinal",status:"Status",rule:"Rule",severity:"Severity",line:"Line",column:"Column",from:"From",to:"To",kind:"Kind",id:"ID",terminal:"Terminal",pending:"Pending",evidence:"Evidence",residual:"Residual risk",stage:"Stage",elapsed:"Elapsed (ms)",rollback:"Rollback verified",count:"Count",object:"Object",component:"Component",support:"Support",bytes:"Bytes",statements:"Statements",records:"Records",observed:"Observed",failed:"Failed",unknown:"Unknown",backup:"Backup verified"},
- "es-AR":{migrations:"Migraciones",findings:"Hallazgos estáticos",dependencies:"Dependencias",history:"Historial de ejecuciones",stages:"Etapas observadas",catalog:"Objetos del catálogo",drift:"Cambios del catálogo",components:"Cambios de componentes",capabilities:"Capacidades del motor",truncated:"Primeras 200 filas. Revisá la evidencia local completa por separado.",notice:"Solo evidencia local. La cualificación de release es independiente.",engine:"Motor",version:"Versión",result:"Resultado",cleanup:"Limpieza",release:"Release",source:"Origen",digest:"Digest",ordinal:"Ordinal",status:"Estado",rule:"Regla",severity:"Severidad",line:"Línea",column:"Columna",from:"Desde",to:"Hasta",kind:"Tipo",id:"ID",terminal:"Terminal",pending:"Pendiente",evidence:"Evidencia",residual:"Riesgo residual",stage:"Etapa",elapsed:"Duración (ms)",rollback:"Rollback verificado",count:"Cantidad",object:"Objeto",component:"Componente",support:"Soporte",bytes:"Bytes",statements:"Statements",records:"Registros",observed:"Observados",failed:"Fallidos",unknown:"Desconocidos",backup:"Backup verificado"},
- "pt-BR":{migrations:"Migrações",findings:"Achados estáticos",dependencies:"Dependências",history:"Histórico de execuções",stages:"Etapas observadas",catalog:"Objetos do catálogo",drift:"Alterações do catálogo",components:"Alterações de componentes",capabilities:"Capacidades do motor",truncated:"Primeiras 200 linhas. Revise a evidência local completa separadamente.",notice:"Somente evidência local. A qualificação de release é independente.",engine:"Motor",version:"Versão",result:"Resultado",cleanup:"Limpeza",release:"Release",source:"Origem",digest:"Digest",ordinal:"Ordinal",status:"Estado",rule:"Regra",severity:"Severidade",line:"Linha",column:"Coluna",from:"De",to:"Para",kind:"Tipo",id:"ID",terminal:"Terminal",pending:"Pendente",evidence:"Evidência",residual:"Risco residual",stage:"Etapa",elapsed:"Duração (ms)",rollback:"Rollback verificado",count:"Quantidade",object:"Objeto",component:"Componente",support:"Suporte",bytes:"Bytes",statements:"Statements",records:"Registros",observed:"Observados",failed:"Falhas",unknown:"Desconhecidos",backup:"Backup verificado"}
+  en: {
+    migrations: "Migrations",
+    findings: "Static findings",
+    dependencies: "Dependencies",
+    history: "Run history",
+    stages: "Observed stages",
+    catalog: "Catalog objects",
+    drift: "Catalog changes",
+    components: "Component changes",
+    capabilities: "Engine capabilities",
+    truncated:
+      "First 200 rows shown. Review the complete local evidence separately.",
+    notice: "Local evidence only. Release qualification remains independent.",
+    engine: "Engine",
+    version: "Version",
+    result: "Outcome",
+    cleanup: "Cleanup",
+    release: "Release",
+    source: "Source",
+    digest: "Digest",
+    ordinal: "Ordinal",
+    status: "Status",
+    rule: "Rule",
+    severity: "Severity",
+    line: "Line",
+    column: "Column",
+    from: "From",
+    to: "To",
+    kind: "Kind",
+    id: "ID",
+    terminal: "Terminal",
+    pending: "Pending",
+    evidence: "Evidence",
+    residual: "Residual risk",
+    stage: "Stage",
+    elapsed: "Elapsed (ms)",
+    rollback: "Rollback verified",
+    count: "Count",
+    object: "Object",
+    component: "Component",
+    support: "Support",
+    bytes: "Bytes",
+    statements: "Statements",
+    records: "Records",
+    observed: "Observed",
+    failed: "Failed",
+    unknown: "Unknown",
+    backup: "Backup verified",
+  },
+  "es-AR": {
+    migrations: "Migraciones",
+    findings: "Hallazgos estáticos",
+    dependencies: "Dependencias",
+    history: "Historial de ejecuciones",
+    stages: "Etapas observadas",
+    catalog: "Objetos del catálogo",
+    drift: "Cambios del catálogo",
+    components: "Cambios de componentes",
+    capabilities: "Capacidades del motor",
+    truncated:
+      "Primeras 200 filas. Revisá la evidencia local completa por separado.",
+    notice:
+      "Solo evidencia local. La cualificación de release es independiente.",
+    engine: "Motor",
+    version: "Versión",
+    result: "Resultado",
+    cleanup: "Limpieza",
+    release: "Release",
+    source: "Origen",
+    digest: "Digest",
+    ordinal: "Ordinal",
+    status: "Estado",
+    rule: "Regla",
+    severity: "Severidad",
+    line: "Línea",
+    column: "Columna",
+    from: "Desde",
+    to: "Hasta",
+    kind: "Tipo",
+    id: "ID",
+    terminal: "Terminal",
+    pending: "Pendiente",
+    evidence: "Evidencia",
+    residual: "Riesgo residual",
+    stage: "Etapa",
+    elapsed: "Duración (ms)",
+    rollback: "Rollback verificado",
+    count: "Cantidad",
+    object: "Objeto",
+    component: "Componente",
+    support: "Soporte",
+    bytes: "Bytes",
+    statements: "Statements",
+    records: "Registros",
+    observed: "Observados",
+    failed: "Fallidos",
+    unknown: "Desconocidos",
+    backup: "Backup verificado",
+  },
+  "pt-BR": {
+    migrations: "Migrações",
+    findings: "Achados estáticos",
+    dependencies: "Dependências",
+    history: "Histórico de execuções",
+    stages: "Etapas observadas",
+    catalog: "Objetos do catálogo",
+    drift: "Alterações do catálogo",
+    components: "Alterações de componentes",
+    capabilities: "Capacidades do motor",
+    truncated:
+      "Primeiras 200 linhas. Revise a evidência local completa separadamente.",
+    notice:
+      "Somente evidência local. A qualificação de release é independente.",
+    engine: "Motor",
+    version: "Versão",
+    result: "Resultado",
+    cleanup: "Limpeza",
+    release: "Release",
+    source: "Origem",
+    digest: "Digest",
+    ordinal: "Ordinal",
+    status: "Estado",
+    rule: "Regra",
+    severity: "Severidade",
+    line: "Linha",
+    column: "Coluna",
+    from: "De",
+    to: "Para",
+    kind: "Tipo",
+    id: "ID",
+    terminal: "Terminal",
+    pending: "Pendente",
+    evidence: "Evidência",
+    residual: "Risco residual",
+    stage: "Etapa",
+    elapsed: "Duração (ms)",
+    rollback: "Rollback verificado",
+    count: "Quantidade",
+    object: "Objeto",
+    component: "Componente",
+    support: "Suporte",
+    bytes: "Bytes",
+    statements: "Statements",
+    records: "Registros",
+    observed: "Observados",
+    failed: "Falhas",
+    unknown: "Desconhecidos",
+    backup: "Backup verificado",
+  },
 } as const;
-export function projectProductResult(locale:Locale,action:ProductResult["action"],value:unknown):ProductResult{
- const t=tableCopy[locale],outer=record(value),r=record(outer.report??outer.evidence??outer.plan??value),p=record(r.profile),snapshot=record(r.snapshot??r);
- const metrics: [string,Cell][]=[];
- const tables:ProductTable[]=[];
- const metric=(label:string,v:unknown)=>{if(v!==undefined)metrics.push([label,bounded(v)]);};
- const table=(title:string,columns:string[],items:unknown[],row:(v:Record<string,unknown>)=>Cell[])=>{if(items.length)tables.push({title,columns,rows:items.slice(0,200).map(x=>row(record(x))),truncated:items.length>200});};
- const family=record(r.engine).family??r.engine??r.family??p.family??snapshot.family??(r.kind==="live-postgresql-metadata"?"postgresql":undefined);
- if(family!==undefined)metrics.push([t.engine,allowed(family,engines)]);
- const version=r.version??record(r.engine).version??p.version??snapshot.version;
- if(version!==undefined)metrics.push([t.version,typeof version==="string"&&/^\d{1,2}(\.\d{1,3}){0,2}$/.test(version)?version:"—"]);
- if(r.result!==undefined||r.verdict!==undefined)metrics.push([t.result,allowed(r.result??r.verdict,outcomes)]);
- if(r.cleanup!==undefined)metrics.push([t.cleanup,allowed(r.cleanup,outcomes)]);
- for(const [label,key] of [[t.bytes,"totalBytes"],[t.statements,"totalStatements"],[t.records,"records"],[t.observed,"observed"],[t.failed,"failed"],[t.unknown,"unknown"],[t.pending,"pending"],[t.terminal,"terminal"],[t.backup,"backupVerified"],[t.catalog,"tables"],[t.statements,"statements"],[t.migrations,"files"],[t.count,"objects"]] as const)metric(label,r[key]);
- for(const key of ["planSha256","normalizedSha256","chainSha256","configSha256","sourceSha256","beforeSha256","afterSha256"] as const){if((r[key]??outer[key])!==undefined)metrics.push([t.digest+" ("+key+")",hash(r[key]??outer[key])]);}
- metrics.push([t.release,"INCONCLUSIVE"]);
- const migrations=list(r.migrations??r.files);
- table(t.migrations,[t.ordinal,t.source,t.digest,t.status],migrations,m=>[bounded(m.ordinal),path(m.name),hash(m.sha256),allowed(record(m.inspection).status??m.status,["partial","unsupported","malformed"])]);
- const findings:Record<string,unknown>[]=[];let truncated=false;
- for(const m of migrations.slice(0,500)){for(const f of list(record(m).findings)){if(findings.length>=201){truncated=true;break;}findings.push({...record(f),sourceName:record(m).name});}if(truncated)break;}
- table(t.findings,[t.source,t.rule,t.severity,t.line,t.column],findings,f=>[path(f.sourceName),typeof f.id==="string"&&/^[A-Z0-9-]{1,40}$/.test(f.id)?f.id:"—",allowed(f.severity,riskLevels),bounded(f.line),bounded(f.column)]);
- if(findings.length)tables[tables.length-1]!.sourceLinked=true;
- table(t.dependencies,[t.from,t.to,t.kind],list(record(r.dependencies).edges),d=>[bounded(d.from),bounded(d.to),allowed(d.kind??d.status,["resolved","forward","out-of-order","missing","ambiguous"])]);
- const runs=list(r.runs);
- const hc=historyCopy[locale];
- table(t.history,[t.id,t.engine,hc.state,hc.outcome,t.evidence,t.residual],runs,x=>[
-  typeof (x.id??x.runId)==="string"&&/^[a-f0-9]{32}$/.test(String(x.id??x.runId))?String(x.id??x.runId):"—",
-  allowed(x.engine??(action==="runtimeHistory"?"postgresql":undefined),engines),
-  allowed(x.status??(x.terminal===true?"TERMINAL":x.pending===true?"INTERRUPTED":"UNKNOWN"),["TERMINAL","INTERRUPTED","CORRUPT","UNKNOWN"]),
-  allowed(x.result??x.claimedResult,outcomes),bounded(x.evidence),bounded(x.residual)]);
- if(runs.length&&(action==="relationalHistory"||action==="runtimeHistory"))tables[tables.length-1]!.historyLinked=true;
- table(t.stages,[t.stage,t.result,t.elapsed,t.rollback],list(r.stages),x=>[allowed(x.stage,stages),allowed(x.result,outcomes),bounded(x.elapsedMs),bounded(x.rollbackVerified)]);
- const checks=list(r.stages).slice(0,8).flatMap(stage=>list(record(stage).checks).slice(0,200).map(check=>({stage:record(stage).stage,...record(check)})));
- table(t.findings,[t.stage,t.id,t.result,t.count],checks,x=>[allowed(x.stage,stages),typeof x.id==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(x.id)?x.id:"—",allowed(x.result,outcomes),signed(x.actual)]);
- table(t.catalog,[t.object,t.digest,t.dependencies,t.count],list(snapshot.objects),x=>[hash(x.key),hash(x.digest),list(x.dependencies).length,list(x.components).length]);
- table(t.drift,[t.object,t.kind],list(r.changes),x=>[hash(x.key),allowed(x.kind,["added","removed","changed"])]);
- table(t.components,[t.object,t.component,t.kind],list(r.componentChanges),x=>[hash(x.object),allowed(x.component,["table","column","constraint","index","foreign-key","rule","definition"]),allowed(x.kind,["added","removed","changed"])]);
- const caps=record(p.capabilities??r.capabilities);
- const known=["metadataOnly","catalog","execution","journal","backupRestore","cancellation","recovery","sqlInspection","ledger","drift","typedSyntheticCompiler","transactionalDdl","implicitCommitDdl","transactionalDml","truncate","concurrentIndex","sqlModes","charsetCollation","foreignKeys","wal","tableRebuild","attach","alterType","alterNullability","returning","sequences","systemVersioning"];
- table(t.capabilities,[t.kind,t.support],known.filter(k=>Object.hasOwn(caps,k)).map(k=>({key:k,support:record(caps[k]).support})),x=>[allowed(x.key,known),allowed(x.support,["supported","partial","unknown","unsupported"])]);
- const extra=extraCopy[locale];
- const detail=detailCopy[locale];
- const riskCounts=Object.fromEntries(riskLevels.map(level=>[level,0])) as Record<typeof riskLevels[number],number>;
- let unknownRisk=0;
- for(const migration of migrations.slice(0,500))for(const raw of list(record(migration).findings).slice(0,20000)){
-  const severity=riskLevels.find(x=>x===record(raw).severity);if(severity)riskCounts[severity]++;else unknownRisk++;
- }
- if(migrations.length){for(const level of riskLevels)metrics.push([extra[level],riskCounts[level]]);if(unknownRisk)metric(t.unknown,unknownRisk);}
- table(extra.catalogIssues,[t.from,t.to,t.status],list(snapshot.dependencyIssues??r.dependencyIssues),x=>[hash(x.from),hash(x.to),allowed(x.status,["missing-table","missing-column","unvalidated-target"])]);
- table(extra.catalogComponents,[t.object,t.component,t.digest],list(snapshot.objects).slice(0,200).flatMap(o=>list(record(o).components).slice(0,200).map(c=>({object:record(o).key,...record(c)}))),x=>[hash(x.object),allowed(x.kind,["table","column","constraint","index","foreign-key","rule","definition"]),hash(x.digest)]);
- metric(extra.cycleGroups,r.cycleGroups);metric(t.unknown,r.unresolved);
+export function projectProductResult(
+  locale: Locale,
+  action: ProductResult["action"],
+  value: unknown,
+): ProductResult {
+  const t = tableCopy[locale],
+    outer = record(value),
+    r = record(outer.report ?? outer.evidence ?? outer.plan ?? value),
+    p = record(r.profile),
+    snapshot = record(r.snapshot ?? r);
+  const metrics: [string, Cell][] = [];
+  const tables: ProductTable[] = [];
+  const metric = (label: string, v: unknown) => {
+    if (v !== undefined) metrics.push([label, bounded(v)]);
+  };
+  const table = (
+    title: string,
+    columns: string[],
+    items: unknown[],
+    row: (v: Record<string, unknown>) => Cell[],
+  ) => {
+    if (items.length)
+      tables.push({
+        title,
+        columns,
+        rows: items.slice(0, 200).map((x) => row(record(x))),
+        truncated: items.length > 200,
+      });
+  };
+  const family =
+    record(r.engine).family ??
+    r.engine ??
+    r.family ??
+    p.family ??
+    snapshot.family ??
+    (r.kind === "live-postgresql-metadata" ? "postgresql" : undefined);
+  if (family !== undefined) metrics.push([t.engine, allowed(family, engines)]);
+  const version =
+    r.version ?? record(r.engine).version ?? p.version ?? snapshot.version;
+  if (version !== undefined)
+    metrics.push([
+      t.version,
+      typeof version === "string" && /^\d{1,2}(\.\d{1,3}){0,2}$/.test(version)
+        ? version
+        : "—",
+    ]);
+  if (r.result !== undefined || r.verdict !== undefined)
+    metrics.push([t.result, allowed(r.result ?? r.verdict, outcomes)]);
+  if (r.cleanup !== undefined)
+    metrics.push([t.cleanup, allowed(r.cleanup, outcomes)]);
+  for (const [label, key] of [
+    [t.bytes, "totalBytes"],
+    [t.statements, "totalStatements"],
+    [t.records, "records"],
+    [t.observed, "observed"],
+    [t.failed, "failed"],
+    [t.unknown, "unknown"],
+    [t.pending, "pending"],
+    [t.terminal, "terminal"],
+    [t.backup, "backupVerified"],
+    [t.catalog, "tables"],
+    [t.statements, "statements"],
+    [t.migrations, "files"],
+    [t.count, "objects"],
+  ] as const)
+    metric(label, r[key]);
+  for (const key of [
+    "planSha256",
+    "normalizedSha256",
+    "chainSha256",
+    "configSha256",
+    "sourceSha256",
+    "beforeSha256",
+    "afterSha256",
+  ] as const) {
+    if ((r[key] ?? outer[key]) !== undefined)
+      metrics.push([t.digest + " (" + key + ")", hash(r[key] ?? outer[key])]);
+  }
+  metrics.push([t.release, "INCONCLUSIVE"]);
+  const migrations = list(r.migrations ?? r.files);
+  table(
+    t.migrations,
+    [t.ordinal, t.source, t.digest, t.status],
+    migrations,
+    (m) => [
+      bounded(m.ordinal),
+      path(m.name),
+      hash(m.sha256),
+      allowed(record(m.inspection).status ?? m.status, [
+        "partial",
+        "unsupported",
+        "malformed",
+      ]),
+    ],
+  );
+  const findings: Record<string, unknown>[] = [];
+  let truncated = false;
+  for (const m of migrations.slice(0, 500)) {
+    for (const f of list(record(m).findings)) {
+      if (findings.length >= 201) {
+        truncated = true;
+        break;
+      }
+      findings.push({ ...record(f), sourceName: record(m).name });
+    }
+    if (truncated) break;
+  }
+  table(
+    t.findings,
+    [t.source, t.rule, t.severity, t.line, t.column],
+    findings,
+    (f) => [
+      path(f.sourceName),
+      typeof f.id === "string" && /^[A-Z0-9-]{1,40}$/.test(f.id) ? f.id : "—",
+      allowed(f.severity, riskLevels),
+      bounded(f.line),
+      bounded(f.column),
+    ],
+  );
+  if (findings.length) tables[tables.length - 1]!.sourceLinked = true;
+  table(
+    t.dependencies,
+    [t.from, t.to, t.kind],
+    list(record(r.dependencies).edges),
+    (d) => [
+      bounded(d.from),
+      bounded(d.to),
+      allowed(d.kind ?? d.status, [
+        "resolved",
+        "forward",
+        "out-of-order",
+        "missing",
+        "ambiguous",
+      ]),
+    ],
+  );
+  const runs = list(r.runs);
+  const hc = historyCopy[locale];
+  table(
+    t.history,
+    [t.id, t.engine, hc.state, hc.outcome, t.evidence, t.residual],
+    runs,
+    (x) => [
+      typeof (x.id ?? x.runId) === "string" &&
+      /^[a-f0-9]{32}$/.test(String(x.id ?? x.runId))
+        ? String(x.id ?? x.runId)
+        : "—",
+      allowed(
+        x.engine ?? (action === "runtimeHistory" ? "postgresql" : undefined),
+        engines,
+      ),
+      allowed(
+        x.status ??
+          (x.terminal === true
+            ? "TERMINAL"
+            : x.pending === true
+              ? "INTERRUPTED"
+              : "UNKNOWN"),
+        ["TERMINAL", "INTERRUPTED", "CORRUPT", "UNKNOWN"],
+      ),
+      allowed(x.result ?? x.claimedResult, outcomes),
+      bounded(x.evidence),
+      bounded(x.residual),
+    ],
+  );
+  if (
+    runs.length &&
+    (action === "relationalHistory" || action === "runtimeHistory")
+  )
+    tables[tables.length - 1]!.historyLinked = true;
+  table(
+    t.stages,
+    [t.stage, t.result, t.elapsed, t.rollback],
+    list(r.stages),
+    (x) => [
+      allowed(x.stage, stages),
+      allowed(x.result, outcomes),
+      bounded(x.elapsedMs),
+      bounded(x.rollbackVerified),
+    ],
+  );
+  const checks = list(r.stages)
+    .slice(0, 8)
+    .flatMap((stage) =>
+      list(record(stage).checks)
+        .slice(0, 200)
+        .map((check) => ({ stage: record(stage).stage, ...record(check) })),
+    );
+  table(t.findings, [t.stage, t.id, t.result, t.count], checks, (x) => [
+    allowed(x.stage, stages),
+    typeof x.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(x.id) ? x.id : "—",
+    allowed(x.result, outcomes),
+    signed(x.actual),
+  ]);
+  table(
+    t.catalog,
+    [t.object, t.digest, t.dependencies, t.count],
+    list(snapshot.objects),
+    (x) => [
+      hash(x.key),
+      hash(x.digest),
+      list(x.dependencies).length,
+      list(x.components).length,
+    ],
+  );
+  table(t.drift, [t.object, t.kind], list(r.changes), (x) => [
+    hash(x.key),
+    allowed(x.kind, ["added", "removed", "changed"]),
+  ]);
+  table(
+    t.components,
+    [t.object, t.component, t.kind],
+    list(r.componentChanges),
+    (x) => [
+      hash(x.object),
+      allowed(x.component, [
+        "table",
+        "column",
+        "constraint",
+        "index",
+        "foreign-key",
+        "rule",
+        "definition",
+      ]),
+      allowed(x.kind, ["added", "removed", "changed"]),
+    ],
+  );
+  const caps = record(p.capabilities ?? r.capabilities);
+  const known = [
+    "metadataOnly",
+    "catalog",
+    "execution",
+    "journal",
+    "backupRestore",
+    "cancellation",
+    "recovery",
+    "sqlInspection",
+    "ledger",
+    "drift",
+    "typedSyntheticCompiler",
+    "transactionalDdl",
+    "implicitCommitDdl",
+    "transactionalDml",
+    "truncate",
+    "concurrentIndex",
+    "sqlModes",
+    "charsetCollation",
+    "foreignKeys",
+    "wal",
+    "tableRebuild",
+    "attach",
+    "alterType",
+    "alterNullability",
+    "returning",
+    "sequences",
+    "systemVersioning",
+  ];
+  table(
+    t.capabilities,
+    [t.kind, t.support],
+    known
+      .filter((k) => Object.hasOwn(caps, k))
+      .map((k) => ({ key: k, support: record(caps[k]).support })),
+    (x) => [
+      allowed(x.key, known),
+      allowed(x.support, ["supported", "partial", "unknown", "unsupported"]),
+    ],
+  );
+  const extra = extraCopy[locale];
+  const detail = detailCopy[locale];
+  const riskCounts = Object.fromEntries(
+    riskLevels.map((level) => [level, 0]),
+  ) as Record<(typeof riskLevels)[number], number>;
+  let unknownRisk = 0;
+  for (const migration of migrations.slice(0, 500))
+    for (const raw of list(record(migration).findings).slice(0, 20000)) {
+      const severity = riskLevels.find((x) => x === record(raw).severity);
+      if (severity) riskCounts[severity]++;
+      else unknownRisk++;
+    }
+  if (migrations.length) {
+    for (const level of riskLevels)
+      metrics.push([extra[level], riskCounts[level]]);
+    if (unknownRisk) metric(t.unknown, unknownRisk);
+  }
+  table(
+    extra.catalogIssues,
+    [t.from, t.to, t.status],
+    list(snapshot.dependencyIssues ?? r.dependencyIssues),
+    (x) => [
+      hash(x.from),
+      hash(x.to),
+      allowed(x.status, [
+        "missing-table",
+        "missing-column",
+        "unvalidated-target",
+      ]),
+    ],
+  );
+  table(
+    extra.catalogComponents,
+    [t.object, t.component, t.digest],
+    list(snapshot.objects)
+      .slice(0, 200)
+      .flatMap((o) =>
+        list(record(o).components)
+          .slice(0, 200)
+          .map((c) => ({ object: record(o).key, ...record(c) })),
+      ),
+    (x) => [
+      hash(x.object),
+      allowed(x.kind, [
+        "table",
+        "column",
+        "constraint",
+        "index",
+        "foreign-key",
+        "rule",
+        "definition",
+      ]),
+      hash(x.digest),
+    ],
+  );
+  metric(extra.cycleGroups, r.cycleGroups);
+  metric(t.unknown, r.unresolved);
 
- const planRows=["setup","up","down","forward"].flatMap(stage=>list(r[stage]).slice(0,200).map((step,index)=>({stage,index:index+1,durability:record(step).durability})));
- table(extra.plan,[t.stage,t.ordinal,extra.durability],planRows,x=>[allowed(x.stage,stages),bounded(x.index),allowed(x.durability,["transactional","implicit-commit"])]);
- const plannedChecks=["beforeChecks","afterChecks"].flatMap(phase=>list(r[phase]).slice(0,200).map(check=>({phase,...record(check)})));
- table(extra.checks,[extra.phase,t.ordinal,extra.expected],plannedChecks.map((check,index)=>({...check,index:index+1})),x=>[allowed(x.phase,["beforeChecks","afterChecks"]),bounded(x.index),signed(x.expected)]);
- const comparison=list(r.stages).filter(x=>Object.hasOwn(record(x),"comparable"));
- table(extra.comparison,[t.stage,extra.comparable,extra.schemaEqual,extra.dataEqual,extra.left,extra.right],comparison,x=>[allowed(x.stage,stages),bounded(x.comparable),bounded(x.schemaEqual),bounded(x.dataEqual),allowed(x.leftResult,outcomes),allowed(x.rightResult,outcomes)]);
- table(extra.ledger,[t.rule,t.digest],list(r.findings).filter(x=>Object.hasOwn(record(x),"migrationSha256")),x=>[allowed(x.code,["DUPLICATE_LOCAL","DUPLICATE_LEDGER","CHECKSUM_CHANGED","MISSING_LOCAL","NOT_LISTED_AS_APPLIED","REORDERED"]),hash(x.migrationSha256)]);
- const workspace=record(r.workspaceResult);
- for(const [label,key] of [[extra.partial,"partialEffects"],[extra.comparable,"comparable"],[extra.complete,"complete"]] as const)metric(label,r[key]);
- if(Object.keys(workspace).length){metric(t.rollback,workspace.rollbackVerified);metrics.push([extra.workspace,allowed(workspace.result,outcomes)]);}
- const standaloneChecks=list(r.checks);
- table(detail.assertions,[t.id,t.kind,extra.expected,detail.observed,t.result],standaloneChecks.filter(x=>Object.hasOwn(record(x),"result")),x=>[safeId(x.id),allowed(x.kind,["row-count-unchanged","null-count","empty-count","backfill-complete","duplicate-count","foreign-key-violations","range-violations","aggregate-unchanged","identity-preserved","selected-values-unchanged","status-transition"]),signed(x.expected),signed(x.observed),allowed(x.result,outcomes)]);
- table(extra.comparison,[t.id,extra.left,extra.right,t.status],standaloneChecks.filter(x=>Object.hasOwn(record(x),"change")),x=>[safeId(x.id),allowed(x.before,[...outcomes,"NOT_RUN"]),allowed(x.after,[...outcomes,"NOT_RUN"]),allowed(x.change,["UNKNOWN","UNCHANGED","REGRESSION","RESOLVED"])]);
- table(detail.baseline,[t.ordinal,t.status,detail.beforeFindings,detail.afterFindings],list(r.sources),x=>[bounded(x.ordinal),allowed(x.status,["unchanged","added","removed","modified","ambiguous","conflicting"]),bounded(x.beforeFindings),bounded(x.afterFindings)]);
- const counts=record(r.counts),ledgerCodes=["DUPLICATE_LOCAL","DUPLICATE_LEDGER","CHECKSUM_CHANGED","MISSING_LOCAL","NOT_LISTED_AS_APPLIED","REORDERED"];
- table(extra.ledger,[t.rule,t.count],ledgerCodes.filter(code=>Object.hasOwn(counts,code)).map(code=>({code,count:counts[code]})),x=>[allowed(x.code,ledgerCodes),bounded(x.count)]);
- const frameworkLedger=record(r.ledger);
- table(extra.ledger,[t.ordinal,t.rule],list(frameworkLedger.findings),x=>[bounded(x.ordinal),allowed(x.code,["DUPLICATE","MISSING_LOCAL","NOT_APPLIED","CHECKSUM_CHANGED","CHECKSUM_UNCOMPARABLE","FAILED","UNKNOWN_STATE","REORDERED"])]);
- if(r.simulationResult!==undefined)metrics.push([detail.simulation,allowed(r.simulationResult,outcomes)]);
- if(r.executionStatus!==undefined)metrics.push([detail.execution,allowed(r.executionStatus,[...outcomes,"NOT_RUN"])]);
- if(r.recoveryStatus!==undefined)metrics.push([detail.recovery,allowed(r.recoveryStatus,["NOT_RUN","COMPLETED","FAILED","BLOCKED"])]);
- const snapshots=record(r.snapshots),measures=["customers","orders","duplicateOrders","duplicateCustomers","orphans","remainingReferences","invalidAmounts","amountCents"] as const;
- table(detail.snapshots,[t.stage,...measures],["before","afterMigration","afterRecovery"].filter(phase=>Object.hasOwn(snapshots,phase)).map(phase=>({phase,...record(snapshots[phase])})),x=>[allowed(x.phase,["before","afterMigration","afterRecovery"]),...measures.map(k=>signed(x[k]))]);
- const runtime=runtimeProductDetails(locale,value);
- return {locale,action,tables:[...tables,...runtime.tables],metrics:[...metrics,...runtime.metrics],graph:dependencyView(value)};
+  const planRows = ["setup", "up", "down", "forward"].flatMap((stage) =>
+    list(r[stage])
+      .slice(0, 200)
+      .map((step, index) => ({
+        stage,
+        index: index + 1,
+        durability: record(step).durability,
+      })),
+  );
+  table(extra.plan, [t.stage, t.ordinal, extra.durability], planRows, (x) => [
+    allowed(x.stage, stages),
+    bounded(x.index),
+    allowed(x.durability, ["transactional", "implicit-commit"]),
+  ]);
+  const plannedChecks = ["beforeChecks", "afterChecks"].flatMap((phase) =>
+    list(r[phase])
+      .slice(0, 200)
+      .map((check) => ({ phase, ...record(check) })),
+  );
+  table(
+    extra.checks,
+    [extra.phase, t.ordinal, extra.expected],
+    plannedChecks.map((check, index) => ({ ...check, index: index + 1 })),
+    (x) => [
+      allowed(x.phase, ["beforeChecks", "afterChecks"]),
+      bounded(x.index),
+      signed(x.expected),
+    ],
+  );
+  const comparison = list(r.stages).filter((x) =>
+    Object.hasOwn(record(x), "comparable"),
+  );
+  table(
+    extra.comparison,
+    [
+      t.stage,
+      extra.comparable,
+      extra.schemaEqual,
+      extra.dataEqual,
+      extra.left,
+      extra.right,
+    ],
+    comparison,
+    (x) => [
+      allowed(x.stage, stages),
+      bounded(x.comparable),
+      bounded(x.schemaEqual),
+      bounded(x.dataEqual),
+      allowed(x.leftResult, outcomes),
+      allowed(x.rightResult, outcomes),
+    ],
+  );
+  table(
+    extra.ledger,
+    [t.rule, t.digest],
+    list(r.findings).filter((x) => Object.hasOwn(record(x), "migrationSha256")),
+    (x) => [
+      allowed(x.code, [
+        "DUPLICATE_LOCAL",
+        "DUPLICATE_LEDGER",
+        "CHECKSUM_CHANGED",
+        "MISSING_LOCAL",
+        "NOT_LISTED_AS_APPLIED",
+        "REORDERED",
+      ]),
+      hash(x.migrationSha256),
+    ],
+  );
+  const workspace = record(r.workspaceResult);
+  for (const [label, key] of [
+    [extra.partial, "partialEffects"],
+    [extra.comparable, "comparable"],
+    [extra.complete, "complete"],
+  ] as const)
+    metric(label, r[key]);
+  if (Object.keys(workspace).length) {
+    metric(t.rollback, workspace.rollbackVerified);
+    metrics.push([extra.workspace, allowed(workspace.result, outcomes)]);
+  }
+  const standaloneChecks = list(r.checks);
+  table(
+    detail.assertions,
+    [t.id, t.kind, extra.expected, detail.observed, t.result],
+    standaloneChecks.filter((x) => Object.hasOwn(record(x), "result")),
+    (x) => [
+      safeId(x.id),
+      allowed(x.kind, [
+        "row-count-unchanged",
+        "null-count",
+        "empty-count",
+        "backfill-complete",
+        "duplicate-count",
+        "foreign-key-violations",
+        "range-violations",
+        "aggregate-unchanged",
+        "identity-preserved",
+        "selected-values-unchanged",
+        "status-transition",
+      ]),
+      signed(x.expected),
+      signed(x.observed),
+      allowed(x.result, outcomes),
+    ],
+  );
+  table(
+    extra.comparison,
+    [t.id, extra.left, extra.right, t.status],
+    standaloneChecks.filter((x) => Object.hasOwn(record(x), "change")),
+    (x) => [
+      safeId(x.id),
+      allowed(x.before, [...outcomes, "NOT_RUN"]),
+      allowed(x.after, [...outcomes, "NOT_RUN"]),
+      allowed(x.change, ["UNKNOWN", "UNCHANGED", "REGRESSION", "RESOLVED"]),
+    ],
+  );
+  table(
+    detail.baseline,
+    [t.ordinal, t.status, detail.beforeFindings, detail.afterFindings],
+    list(r.sources),
+    (x) => [
+      bounded(x.ordinal),
+      allowed(x.status, [
+        "unchanged",
+        "added",
+        "removed",
+        "modified",
+        "ambiguous",
+        "conflicting",
+      ]),
+      bounded(x.beforeFindings),
+      bounded(x.afterFindings),
+    ],
+  );
+  const counts = record(r.counts),
+    ledgerCodes = [
+      "DUPLICATE_LOCAL",
+      "DUPLICATE_LEDGER",
+      "CHECKSUM_CHANGED",
+      "MISSING_LOCAL",
+      "NOT_LISTED_AS_APPLIED",
+      "REORDERED",
+    ];
+  table(
+    extra.ledger,
+    [t.rule, t.count],
+    ledgerCodes
+      .filter((code) => Object.hasOwn(counts, code))
+      .map((code) => ({ code, count: counts[code] })),
+    (x) => [allowed(x.code, ledgerCodes), bounded(x.count)],
+  );
+  const frameworkLedger = record(r.ledger);
+  table(
+    extra.ledger,
+    [t.ordinal, t.rule],
+    list(frameworkLedger.findings),
+    (x) => [
+      bounded(x.ordinal),
+      allowed(x.code, [
+        "DUPLICATE",
+        "MISSING_LOCAL",
+        "NOT_APPLIED",
+        "CHECKSUM_CHANGED",
+        "CHECKSUM_UNCOMPARABLE",
+        "FAILED",
+        "UNKNOWN_STATE",
+        "REORDERED",
+      ]),
+    ],
+  );
+  if (r.simulationResult !== undefined)
+    metrics.push([detail.simulation, allowed(r.simulationResult, outcomes)]);
+  if (r.executionStatus !== undefined)
+    metrics.push([
+      detail.execution,
+      allowed(r.executionStatus, [...outcomes, "NOT_RUN"]),
+    ]);
+  if (r.recoveryStatus !== undefined)
+    metrics.push([
+      detail.recovery,
+      allowed(r.recoveryStatus, ["NOT_RUN", "COMPLETED", "FAILED", "BLOCKED"]),
+    ]);
+  const snapshots = record(r.snapshots),
+    measures = [
+      "customers",
+      "orders",
+      "duplicateOrders",
+      "duplicateCustomers",
+      "orphans",
+      "remainingReferences",
+      "invalidAmounts",
+      "amountCents",
+    ] as const;
+  table(
+    detail.snapshots,
+    [t.stage, ...measures],
+    ["before", "afterMigration", "afterRecovery"]
+      .filter((phase) => Object.hasOwn(snapshots, phase))
+      .map((phase) => ({ phase, ...record(snapshots[phase]) })),
+    (x) => [
+      allowed(x.phase, ["before", "afterMigration", "afterRecovery"]),
+      ...measures.map((k) => signed(x[k])),
+    ],
+  );
+  const runtime = runtimeProductDetails(locale, value);
+  return {
+    locale,
+    action,
+    tables: [...tables, ...runtime.tables],
+    metrics: [...metrics, ...runtime.metrics],
+    graph: dependencyView(value),
+  };
 }
 
-const extraCopy={
- en:{critical:"Critical risks",high:"High risks",medium:"Medium risks",low:"Low risks",info:"Informational findings",catalogIssues:"Unresolved catalog references",catalogComponents:"Catalog components",cycleGroups:"Dependency cycle groups",plan:"Planned operations",durability:"Durability",checks:"Planned invariant checks",phase:"Phase",expected:"Expected",comparison:"Run comparison",comparable:"Comparable",schemaEqual:"Schema equal",dataEqual:"Data equal",left:"Previous",right:"Current",ledger:"Ledger findings",partial:"Partial effects",complete:"Complete",workspace:"Workspace result"},
- "es-AR":{critical:"Riesgos críticos",high:"Riesgos altos",medium:"Riesgos medios",low:"Riesgos bajos",info:"Hallazgos informativos",catalogIssues:"Referencias de catálogo no resueltas",catalogComponents:"Componentes del catálogo",cycleGroups:"Grupos de ciclos de dependencias",plan:"Operaciones planificadas",durability:"Durabilidad",checks:"Invariantes planificadas",phase:"Fase",expected:"Esperado",comparison:"Comparación de ejecuciones",comparable:"Comparable",schemaEqual:"Esquema igual",dataEqual:"Datos iguales",left:"Anterior",right:"Actual",ledger:"Hallazgos del registro",partial:"Efectos parciales",complete:"Completo",workspace:"Resultado del proyecto"},
- "pt-BR":{critical:"Riscos críticos",high:"Riscos altos",medium:"Riscos médios",low:"Riscos baixos",info:"Achados informativos",catalogIssues:"Referências de catálogo não resolvidas",catalogComponents:"Componentes do catálogo",cycleGroups:"Grupos de ciclos de dependências",plan:"Operações planejadas",durability:"Durabilidade",checks:"Invariantes planejadas",phase:"Fase",expected:"Esperado",comparison:"Comparação de execuções",comparable:"Comparável",schemaEqual:"Esquema igual",dataEqual:"Dados iguais",left:"Anterior",right:"Atual",ledger:"Achados do registro",partial:"Efeitos parciais",complete:"Completo",workspace:"Resultado do projeto"}
+const extraCopy = {
+  en: {
+    critical: "Critical risks",
+    high: "High risks",
+    medium: "Medium risks",
+    low: "Low risks",
+    info: "Informational findings",
+    catalogIssues: "Unresolved catalog references",
+    catalogComponents: "Catalog components",
+    cycleGroups: "Dependency cycle groups",
+    plan: "Planned operations",
+    durability: "Durability",
+    checks: "Planned invariant checks",
+    phase: "Phase",
+    expected: "Expected",
+    comparison: "Run comparison",
+    comparable: "Comparable",
+    schemaEqual: "Schema equal",
+    dataEqual: "Data equal",
+    left: "Previous",
+    right: "Current",
+    ledger: "Ledger findings",
+    partial: "Partial effects",
+    complete: "Complete",
+    workspace: "Workspace result",
+  },
+  "es-AR": {
+    critical: "Riesgos críticos",
+    high: "Riesgos altos",
+    medium: "Riesgos medios",
+    low: "Riesgos bajos",
+    info: "Hallazgos informativos",
+    catalogIssues: "Referencias de catálogo no resueltas",
+    catalogComponents: "Componentes del catálogo",
+    cycleGroups: "Grupos de ciclos de dependencias",
+    plan: "Operaciones planificadas",
+    durability: "Durabilidad",
+    checks: "Invariantes planificadas",
+    phase: "Fase",
+    expected: "Esperado",
+    comparison: "Comparación de ejecuciones",
+    comparable: "Comparable",
+    schemaEqual: "Esquema igual",
+    dataEqual: "Datos iguales",
+    left: "Anterior",
+    right: "Actual",
+    ledger: "Hallazgos del registro",
+    partial: "Efectos parciales",
+    complete: "Completo",
+    workspace: "Resultado del proyecto",
+  },
+  "pt-BR": {
+    critical: "Riscos críticos",
+    high: "Riscos altos",
+    medium: "Riscos médios",
+    low: "Riscos baixos",
+    info: "Achados informativos",
+    catalogIssues: "Referências de catálogo não resolvidas",
+    catalogComponents: "Componentes do catálogo",
+    cycleGroups: "Grupos de ciclos de dependências",
+    plan: "Operações planejadas",
+    durability: "Durabilidade",
+    checks: "Invariantes planejadas",
+    phase: "Fase",
+    expected: "Esperado",
+    comparison: "Comparação de execuções",
+    comparable: "Comparável",
+    schemaEqual: "Esquema igual",
+    dataEqual: "Dados iguais",
+    left: "Anterior",
+    right: "Atual",
+    ledger: "Achados do registro",
+    partial: "Efeitos parciais",
+    complete: "Completo",
+    workspace: "Resultado do projeto",
+  },
 } as const;
-const detailCopy={
- en:{assertions:"Invariant checks",observed:"Observed",baseline:"Migration baseline differences",beforeFindings:"Previous findings",afterFindings:"Current findings",simulation:"Synthetic simulation result",execution:"Database execution status",recovery:"Recovery status",snapshots:"Synthetic recovery snapshots"},
- "es-AR":{assertions:"Verificaciones de invariantes",observed:"Observado",baseline:"Diferencias de línea base de migraciones",beforeFindings:"Hallazgos anteriores",afterFindings:"Hallazgos actuales",simulation:"Resultado de simulación sintética",execution:"Estado de ejecución de base de datos",recovery:"Estado de recuperación",snapshots:"Snapshots sintéticos de recuperación"},
- "pt-BR":{assertions:"Verificações de invariantes",observed:"Observado",baseline:"Diferenças da linha de base de migrações",beforeFindings:"Achados anteriores",afterFindings:"Achados atuais",simulation:"Resultado da simulação sintética",execution:"Estado da execução do banco",recovery:"Estado da recuperação",snapshots:"Snapshots sintéticos de recuperação"}
+const detailCopy = {
+  en: {
+    assertions: "Invariant checks",
+    observed: "Observed",
+    baseline: "Migration baseline differences",
+    beforeFindings: "Previous findings",
+    afterFindings: "Current findings",
+    simulation: "Synthetic simulation result",
+    execution: "Database execution status",
+    recovery: "Recovery status",
+    snapshots: "Synthetic recovery snapshots",
+  },
+  "es-AR": {
+    assertions: "Verificaciones de invariantes",
+    observed: "Observado",
+    baseline: "Diferencias de línea base de migraciones",
+    beforeFindings: "Hallazgos anteriores",
+    afterFindings: "Hallazgos actuales",
+    simulation: "Resultado de simulación sintética",
+    execution: "Estado de ejecución de base de datos",
+    recovery: "Estado de recuperación",
+    snapshots: "Snapshots sintéticos de recuperación",
+  },
+  "pt-BR": {
+    assertions: "Verificações de invariantes",
+    observed: "Observado",
+    baseline: "Diferenças da linha de base de migrações",
+    beforeFindings: "Achados anteriores",
+    afterFindings: "Achados atuais",
+    simulation: "Resultado da simulação sintética",
+    execution: "Estado da execução do banco",
+    recovery: "Estado da recuperação",
+    snapshots: "Snapshots sintéticos de recuperação",
+  },
 } as const;
-export function localizeProductResult(result:ProductResult,locale:Locale):ProductResult{
- if(!result.locale||result.locale===locale)return result;
- if(result.action==="configureSource"){
-  const from=sourceProfileCopy[result.locale],to=sourceProfileCopy[locale];
-  return {...result,locale,metrics:result.metrics.map(([label,value])=>{const key=(["digest","created","review","notice"] as const).find(k=>from[k]===label);return [key?to[key]:label,value];})};
- }
- if(result.action==="manageCredential"||result.action==="removeReviewArchive"){
-  const keys=result.action==="manageCredential"?["existing","stored","removed"] as const:["removed","preserved"] as const;
-  const from=result.action==="manageCredential"?credentialCopy[result.locale]:controlCopy[result.locale],to=result.action==="manageCredential"?credentialCopy[locale]:controlCopy[locale];
-  const lookup=(copy:object,key:string)=>(copy as Record<string,string>)[key];
-  return {...result,locale,metrics:result.metrics.map(([label,value])=>{const key=keys.find(k=>lookup(from,k)===label);return [key?lookup(to,key)??label:label,value];})};
- }
- const catalogs=[tableCopy,extraCopy,historyCopy,detailCopy,runtimeDetailCopy] as const;
- const pairs:readonly (readonly [Readonly<Record<string,string>>,Readonly<Record<string,string>>])[]=[
-  ...catalogs.map(c=>[c[result.locale!],c[locale]] as const),
-  [messages(result.locale),messages(locale)]
- ];
- const translate=(value:string)=>{for(const [from,to] of pairs)for(const key of Object.keys(from)){const original=from[key],target=to[key];if(!original||!target)continue;if(value===original)return target;if(value.startsWith(original+" ("))return target+value.slice(original.length);}return value;};
- const originLabel=runtimeDetailCopy[result.locale].provenance;
- return {...result,locale,metrics:result.metrics.map(([label,value])=>[translate(label),label===originLabel&&typeof value==="string"?translate(value):value]),tables:result.tables.map(table=>({...table,title:translate(table.title),columns:table.columns.map(translate)}))};
+export function localizeProductResult(
+  result: ProductResult,
+  locale: Locale,
+): ProductResult {
+  if (!result.locale || result.locale === locale) return result;
+  if (result.action === "configureSource") {
+    const from = sourceProfileCopy[result.locale],
+      to = sourceProfileCopy[locale];
+    return {
+      ...result,
+      locale,
+      metrics: result.metrics.map(([label, value]) => {
+        const key = (["digest", "created", "review", "notice"] as const).find(
+          (k) => from[k] === label,
+        );
+        return [key ? to[key] : label, value];
+      }),
+    };
+  }
+  if (
+    result.action === "manageCredential" ||
+    result.action === "removeReviewArchive"
+  ) {
+    const keys =
+      result.action === "manageCredential"
+        ? (["existing", "stored", "removed"] as const)
+        : (["removed", "preserved"] as const);
+    const from =
+        result.action === "manageCredential"
+          ? credentialCopy[result.locale]
+          : controlCopy[result.locale],
+      to =
+        result.action === "manageCredential"
+          ? credentialCopy[locale]
+          : controlCopy[locale];
+    const lookup = (copy: object, key: string) =>
+      (copy as Record<string, string>)[key];
+    return {
+      ...result,
+      locale,
+      metrics: result.metrics.map(([label, value]) => {
+        const key = keys.find((k) => lookup(from, k) === label);
+        return [key ? (lookup(to, key) ?? label) : label, value];
+      }),
+    };
+  }
+  const catalogs = [
+    tableCopy,
+    extraCopy,
+    historyCopy,
+    detailCopy,
+    runtimeDetailCopy,
+  ] as const;
+  const pairs: readonly (readonly [
+    Readonly<Record<string, string>>,
+    Readonly<Record<string, string>>,
+  ])[] = [
+    ...catalogs.map((c) => [c[result.locale!], c[locale]] as const),
+    [messages(result.locale), messages(locale)],
+  ];
+  const translate = (value: string) => {
+    for (const [from, to] of pairs)
+      for (const key of Object.keys(from)) {
+        const original = from[key],
+          target = to[key];
+        if (!original || !target) continue;
+        if (value === original) return target;
+        if (value.startsWith(original + " ("))
+          return target + value.slice(original.length);
+      }
+    return value;
+  };
+  const originLabel = runtimeDetailCopy[result.locale].provenance;
+  return {
+    ...result,
+    locale,
+    metrics: result.metrics.map(([label, value]) => [
+      translate(label),
+      label === originLabel && typeof value === "string"
+        ? translate(value)
+        : value,
+    ]),
+    tables: result.tables.map((table) => ({
+      ...table,
+      title: translate(table.title),
+      columns: table.columns.map(translate),
+    })),
+  };
 }

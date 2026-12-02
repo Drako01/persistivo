@@ -1,5 +1,65 @@
-export const sourceProfileCopy={
- en:{title:"Configure read-only source",engine:"Source engine",version:"Exact source version",host:"Approved DNS hostname or numeric IP",ip:"Pinned numeric IP",port:"Source TCP port",database:"PostgreSQL database",scope:"Single schema (PostgreSQL) or database (MySQL/MariaDB)",role:"Least-privilege metadata role",ca:"CA certificate bundle filename in workspace (.pem)",client:"SHA-256 of the trusted, independently verified client executable",create:"Create profile",confirm:"Create this new metadata-only profile? No network connection or credential is requested.",digest:"Profile digest",created:"Profile created",review:"Profile previewed; not saved",notice:"Source capture still requires explicit DNS, TLS, client and read-only verification."},
- "es-AR":{title:"Configurar origen de solo lectura",engine:"Motor de origen",version:"Versión exacta del origen",host:"Hostname DNS autorizado o IP numérica",ip:"IP numérica fijada",port:"Puerto TCP de origen",database:"Base PostgreSQL",scope:"Un esquema (PostgreSQL) o base (MySQL/MariaDB)",role:"Rol de metadatos con privilegios mínimos",ca:"Archivo del bundle CA en el workspace (.pem)",client:"SHA-256 del cliente confiable verificado independientemente",create:"Crear perfil",confirm:"¿Crear este perfil nuevo de solo metadatos? No se solicita conexión ni credencial.",digest:"Digest del perfil",created:"Perfil creado",review:"Perfil previsualizado; no guardado",notice:"La captura sigue requiriendo aprobación DNS, TLS, cliente y verificación de solo lectura."},
- "pt-BR":{title:"Configurar origem somente leitura",engine:"Motor de origem",version:"Versão exata da origem",host:"Hostname DNS autorizado ou IP numérico",ip:"IP numérico fixado",port:"Porta TCP da origem",database:"Banco PostgreSQL",scope:"Um esquema (PostgreSQL) ou banco (MySQL/MariaDB)",role:"Função de metadados com privilégio mínimo",ca:"Arquivo do bundle CA no workspace (.pem)",client:"SHA-256 do cliente confiável verificado independentemente",create:"Criar perfil",confirm:"Criar este novo perfil somente metadados? Nenhuma conexão ou credencial é solicitada.",digest:"Digest do perfil",created:"Perfil criado",review:"Perfil visualizado; não salvo",notice:"A captura ainda exige aprovação DNS, TLS, cliente e verificação somente leitura."}
+export const sourceProfileCopy = {
+  en: {
+    title: "Configure read-only source",
+    engine: "Source engine",
+    version: "Exact source version",
+    host: "Approved DNS hostname or numeric IP",
+    ip: "Pinned numeric IP",
+    port: "Source TCP port",
+    database: "PostgreSQL database",
+    scope: "Single schema (PostgreSQL) or database (MySQL/MariaDB)",
+    role: "Least-privilege metadata role",
+    ca: "CA certificate bundle filename in workspace (.pem)",
+    client: "SHA-256 of the trusted, independently verified client executable",
+    create: "Create profile",
+    confirm:
+      "Create this new metadata-only profile? No network connection or credential is requested.",
+    digest: "Profile digest",
+    created: "Profile created",
+    review: "Profile previewed; not saved",
+    notice:
+      "Source capture still requires explicit DNS, TLS, client and read-only verification.",
+  },
+  "es-AR": {
+    title: "Configurar origen de solo lectura",
+    engine: "Motor de origen",
+    version: "Versión exacta del origen",
+    host: "Hostname DNS autorizado o IP numérica",
+    ip: "IP numérica fijada",
+    port: "Puerto TCP de origen",
+    database: "Base PostgreSQL",
+    scope: "Un esquema (PostgreSQL) o base (MySQL/MariaDB)",
+    role: "Rol de metadatos con privilegios mínimos",
+    ca: "Archivo del bundle CA en el workspace (.pem)",
+    client: "SHA-256 del cliente confiable verificado independientemente",
+    create: "Crear perfil",
+    confirm:
+      "¿Crear este perfil nuevo de solo metadatos? No se solicita conexión ni credencial.",
+    digest: "Digest del perfil",
+    created: "Perfil creado",
+    review: "Perfil previsualizado; no guardado",
+    notice:
+      "La captura sigue requiriendo aprobación DNS, TLS, cliente y verificación de solo lectura.",
+  },
+  "pt-BR": {
+    title: "Configurar origem somente leitura",
+    engine: "Motor de origem",
+    version: "Versão exata da origem",
+    host: "Hostname DNS autorizado ou IP numérico",
+    ip: "IP numérico fixado",
+    port: "Porta TCP da origem",
+    database: "Banco PostgreSQL",
+    scope: "Um esquema (PostgreSQL) ou banco (MySQL/MariaDB)",
+    role: "Função de metadados com privilégio mínimo",
+    ca: "Arquivo do bundle CA no workspace (.pem)",
+    client: "SHA-256 do cliente confiável verificado independentemente",
+    create: "Criar perfil",
+    confirm:
+      "Criar este novo perfil somente metadados? Nenhuma conexão ou credencial é solicitada.",
+    digest: "Digest do perfil",
+    created: "Perfil criado",
+    review: "Perfil visualizado; não salvo",
+    notice:
+      "A captura ainda exige aprovação DNS, TLS, cliente e verificação somente leitura.",
+  },
 } as const;

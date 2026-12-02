@@ -1,5 +1,38 @@
-export const credentialCopy={
- en:{title:"Manage source credentials",profile:"Metadata-only profile JSON filename",replace:"Store or replace credential",forget:"Forget stored credential",password:"New metadata-only password",confirm:"Confirm credential change for this exact profile",yes:"Confirm",stored:"Credential stored",removed:"Credential removed",existing:"Credential previously stored"},
- "es-AR":{title:"Gestionar credenciales de origen",profile:"Archivo JSON de perfil de solo metadatos",replace:"Guardar o reemplazar credencial",forget:"Olvidar credencial almacenada",password:"Nueva contraseña de solo metadatos",confirm:"Confirmá el cambio de credencial para este perfil exacto",yes:"Confirmar",stored:"Credencial guardada",removed:"Credencial eliminada",existing:"Credencial previamente guardada"},
- "pt-BR":{title:"Gerenciar credenciais de origem",profile:"Arquivo JSON do perfil somente metadados",replace:"Armazenar ou substituir credencial",forget:"Esquecer credencial armazenada",password:"Nova senha somente metadados",confirm:"Confirme a alteração de credencial para este perfil exato",yes:"Confirmar",stored:"Credencial armazenada",removed:"Credencial removida",existing:"Credencial previamente armazenada"}
+export const credentialCopy = {
+  en: {
+    title: "Manage source credentials",
+    profile: "Metadata-only profile JSON filename",
+    replace: "Store or replace credential",
+    forget: "Forget stored credential",
+    password: "New metadata-only password",
+    confirm: "Confirm credential change for this exact profile",
+    yes: "Confirm",
+    stored: "Credential stored",
+    removed: "Credential removed",
+    existing: "Credential previously stored",
+  },
+  "es-AR": {
+    title: "Gestionar credenciales de origen",
+    profile: "Archivo JSON de perfil de solo metadatos",
+    replace: "Guardar o reemplazar credencial",
+    forget: "Olvidar credencial almacenada",
+    password: "Nueva contraseña de solo metadatos",
+    confirm: "Confirmá el cambio de credencial para este perfil exacto",
+    yes: "Confirmar",
+    stored: "Credencial guardada",
+    removed: "Credencial eliminada",
+    existing: "Credencial previamente guardada",
+  },
+  "pt-BR": {
+    title: "Gerenciar credenciais de origem",
+    profile: "Arquivo JSON do perfil somente metadados",
+    replace: "Armazenar ou substituir credencial",
+    forget: "Esquecer credencial armazenada",
+    password: "Nova senha somente metadados",
+    confirm: "Confirme a alteração de credencial para este perfil exato",
+    yes: "Confirmar",
+    stored: "Credencial armazenada",
+    removed: "Credencial removida",
+    existing: "Credencial previamente armazenada",
+  },
 } as const;

@@ -15,6 +15,14 @@ This branch extends the already merged Multi-Engine Architecture. All four engin
 
 ## Qualification boundary
 
+2026-12-02 local verification: real Extension Host and exact installed VSIX smokes PASS on Windows.
+The real run exposed a Windows URI drive-letter mismatch that blocked configured analysis; the host
+now normalizes only that spelling before the unchanged filesystem guards. The installed candidate
+matched all 254 files before and after loading its installed bytes. Exact SHA-256, commands and the
+distinction between remote-base CI and uncommitted corrections are in [continuity](CONTINUITY_STATE.md).
+The installed smoke uses Extension Development Host; normal-mode installed usage is still pending.
+No physical pointer, visual, accessibility, Docker or production claim follows from this result.
+
 Run `pnpm test:host` with the existing documented executable argument, then verify actual Activity Bar pointer click, repeat navigation, full synthetic rehearsal, cancellation and residual handling, source navigation, all three locales, keyboard/focus, 200% zoom, light/dark/high-contrast themes, and actual screenshots against Vivativo. A Node contract test or conceptual screenshot cannot replace the real Extension Host or installed VSIX. Manual visual acceptance and owner-host Docker remain outstanding. The new code is not a production qualification claim. PRODUCTION_GO=NO.
 
 See [continuity](CONTINUITY_STATE.md) for the exact current code checkpoint and actual CI state.

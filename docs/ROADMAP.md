@@ -1,5 +1,47 @@
 # Roadmap — Persistivo
 
+## Current delivery verification — 2026-12-02
+
+Resumed `feat/complete-product-experience-30` without discarding local changes. Live remote main remains
+`6e0f467a25b2b136d0f1a52064f3efaf5fb425df`, following merged PR #29. The product-experience implementation
+is retained, including Windows path and project-bound filter corrections.
+
+The Control Center now loads scoped brand styles: forest header, canonical symbol, mint primary action
+and navigation, light-theme accents and editor-controlled high-contrast/focus states. The former blue
+appearance came from explicit editor button tokens, rather than an external stylesheet replacing the brand.
+No new locale text or runtime authority is introduced.
+
+Windows x64 / Node 24.22.3: typecheck and format PASS; full coverage gate before the style correction
+834 tests / 832 PASS / 0 FAIL / 2 platform skips, core branches 90.22%. The affected UI suite then passed
+27 tests, including brand contrast/token/CSP checks. Real Extension Host smoke PASS after clearing
+inherited Electron Node mode; an additional process-boundary regression PASS. Benchmark: 100 files,
+5 MiB, 2000 statements, median 394.22 ms, maximum 394.58 ms against a 5000 ms target.
+
+Current code must pass the protected three-platform CI matrix before integration. Physical click,
+screen-reader/theme/zoom acceptance, normal installed operation, eligible owner-host Docker and signed
+release evidence remain separate gates. No stable-release claim; `PRODUCTION_GO=NO`.
+
+## Current local gate — 2026-12-02
+
+Resumed verification fixed the Windows URI drive-case defect and passed the real Extension Host smoke.
+The pinned local VSCE tool produced an exact 254-file candidate; its installed bytes passed the isolated
+Extension Development Host and before/after inventory checks. Remote base Quality `46900574312` is
+SUCCESS on all three platforms. The consolidated working-tree suite passed 824 tests, with 0 failures
+and 2 platform-specific omissions; three additional CLI resolver tests passed separately.
+Physical click, manual visual/accessibility acceptance, normal installed use, owner-host Docker,
+signed provenance and production release remain pending. [Continuity](CONTINUITY_STATE.md) records
+the exact tested artifact and commands; the following earlier credential/ACL blockers are historical.
+
+The Complete Product Experience branch at `29772a3f90ca7fcb6d9e229b0681626e3a27d1c2` plus the current
+uncommitted corrections passed local typecheck, format check and the full coverage gate
+(821 passed, 0 failed, 2 platform-specific skipped; core branches 90.19%) on Windows / Node 24.22.1.
+Two additional smoke-cleanup regression tests passed. Quality now includes the configured format gate.
+GitHub authentication and the installed VS Code ACL block remote CI inspection and real host acceptance.
+See [continuity](CONTINUITY_STATE.md) and [acceptance](ACCEPTANCE_CHECKLIST.md); no milestone is closed,
+no production readiness claimed and no later package started without its prerequisites.
+
+## Roadmap and historical evidence
+
 Fuente de verdad: [PRODUCT_SCOPE](PRODUCT_SCOPE.md) y [ACCEPTANCE_CHECKLIST](ACCEPTANCE_CHECKLIST.md). Todos los hitos de código pendientes. Versiones son objetivos, no releases.
 
 | Hito | Versión objetivo | Entrega | Gate de salida |

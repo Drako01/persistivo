@@ -1,20 +1,59 @@
-import type {RuntimeObserver} from "./operation-progress.js";
-import {createHash} from "node:crypto";
-import {readLocalJson} from "./local-file.js";
-import {compileRelationalPlan} from "../../core/src/relational-plan.js";
-import {persistRelationalEvidence} from "./relational-evidence.js";
-import {resolveOperationalEngine} from "./engine-operational-adapter.js";
-import {resolveEngine} from "../../core/src/engine-registry.js";
-import type {Approve} from "./runtime-qualification.js";
-export async function inspectRelationalPlan(root:string,file:string){
-  const raw=await readLocalJson(root,file,262144),plan=compileRelationalPlan(raw.value),sourceSha256=createHash("sha256").update(raw.bytes).digest("hex");
-  if(resolveEngine(plan.engine).describe(plan.version).versionStatus!=="candidate")throw Error("RELATIONAL_VERSION_UNSUPPORTED");
-  return {sourceSha256,plan,executable:false as const,release:"INCONCLUSIVE" as const};
+import type { RuntimeObserver } from "./operation-progress.js";
+import { createHash } from "node:crypto";
+import { readLocalJson } from "./local-file.js";
+import { compileRelationalPlan } from "../../core/src/relational-plan.js";
+import { persistRelationalEvidence } from "./relational-evidence.js";
+import { resolveOperationalEngine } from "./engine-operational-adapter.js";
+import { resolveEngine } from "../../core/src/engine-registry.js";
+import type { Approve } from "./runtime-qualification.js";
+export async function inspectRelationalPlan(root: string, file: string) {
+  const raw = await readLocalJson(root, file, 262144),
+    plan = compileRelationalPlan(raw.value),
+    sourceSha256 = createHash("sha256").update(raw.bytes).digest("hex");
+  if (
+    resolveEngine(plan.engine).describe(plan.version).versionStatus !==
+    "candidate"
+  )
+    throw Error("RELATIONAL_VERSION_UNSUPPORTED");
+  return {
+    sourceSha256,
+    plan,
+    executable: false as const,
+    release: "INCONCLUSIVE" as const,
+  };
 }
-export async function rehearseRelational(root:string,file:string,imageDigest:string|undefined,approve:Approve,signal?:AbortSignal,observer?:RuntimeObserver){
-  const {plan,sourceSha256}=await inspectRelationalPlan(root,file);
-  const report=await resolveOperationalEngine(plan.engine).rehearse({root,file,imageDigest,approve,signal,plan,sourceSha256,observer});
-  let evidencePersisted=false;
-  if(report.journalPersisted){try{await persistRelationalEvidence(root,report);evidencePersisted=true;}catch{}}
-  return {...report,evidencePersisted,result:report.result==="PASS"&&!evidencePersisted?"INCONCLUSIVE" as const:report.result};
+export async function rehearseRelational(
+  root: string,
+  file: string,
+  imageDigest: string | undefined,
+  approve: Approve,
+  signal?: AbortSignal,
+  observer?: RuntimeObserver,
+) {
+  const { plan, sourceSha256 } = await inspectRelationalPlan(root, file);
+  const report = await resolveOperationalEngine(plan.engine).rehearse({
+    root,
+    file,
+    imageDigest,
+    approve,
+    signal,
+    plan,
+    sourceSha256,
+    observer,
+  });
+  let evidencePersisted = false;
+  if (report.journalPersisted) {
+    try {
+      await persistRelationalEvidence(root, report);
+      evidencePersisted = true;
+    } catch {}
+  }
+  return {
+    ...report,
+    evidencePersisted,
+    result:
+      report.result === "PASS" && !evidencePersisted
+        ? ("INCONCLUSIVE" as const)
+        : report.result,
+  };
 }

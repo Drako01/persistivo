@@ -1,5 +1,70 @@
 # Checklist de aceptación
 
+## Current continuation — 2026-12-02
+
+- Base verified live: merged PR #29, main `6e0f467a25b2b136d0f1a52064f3efaf5fb425df`; active branch
+  `feat/complete-product-experience-30`, existing HEAD `29772a3f90ca7fcb6d9e229b0681626e3a27d1c2`
+  plus accumulated local corrections. No pre-existing work discarded.
+- `pnpm.cmd typecheck`, `pnpm.cmd format:check`: PASS on Windows x64 / Node 24.22.3.
+- `pnpm.cmd test:coverage:gate`: PASS, 834 tests / 832 passed / 0 failed / 2 platform skips;
+  core lines 96.98%, branches 90.22%, functions 97.40%. This precedes the scoped brand CSS addition.
+- After brand integration, 27 focused UI tests PASS; canonical action/text color pairs meet 4.5:1,
+  all three locales preserve nonce-protected CSS, and high-contrast/focus hooks remain present.
+  These automated checks do not certify rendered contrast in every editor theme.
+- Real host command `node tools/vscode/run-host-smoke.mjs CODE_EXE`: PASS, central editor, singleton,
+  close/reopen, public Activity Bar container command, actual SQLite analysis and three locale changes.
+  The inherited `ELECTRON_RUN_AS_NODE` defect was reproduced and fixed; process-boundary regression PASS.
+- `pnpm.cmd test:benchmark`: PASS, synthetic 100-file / 5 MiB / 2000-statement fixture;
+  median 394.22 ms, maximum 394.58 ms, target 5000 ms, Windows x64 / 16 logical CPUs / 32687 MiB RAM.
+- Ruleset verified: squash PR, resolved review threads, strict required Ubuntu/Windows/macOS checks.
+  Current-tree CI and corrected VSIX qualification must be recorded separately after execution.
+- Normal-mode installed panel was observed via Computer Use. The subsequent keyboard action was blocked
+  by the automatic approval review usage limit and did not execute. Physical click, keyboard/screen reader,
+  zoom/theme comparison and corrected-style visual acceptance remain pending; no RF/RNF promoted.
+- Corrected-code VSIX packaging and isolated installed smoke PASS; 256 exact files and manifest match.
+  Artifact and hash in [continuity](CONTINUITY_STATE.md); subsequent documentation is recorded separately.
+  Frozen offline install and nineteen focused tooling/brand tests PASS. Markdown fallback was executed;
+  pre-existing historical formatting warnings remain, with no new continuation-section warnings.
+
+## Local verification — 2026-12-02 IDE session
+
+### Resumed host and package verification
+
+- Remote base `29772a3f90ca7fcb6d9e229b0681626e3a27d1c2`:
+  [Quality 46900574312](https://github.com/Drako01/persistivo/actions/runs/46900574312) SUCCESS on all
+  three platforms; authenticated inspection works through the visible IDE terminal.
+- Working-tree Windows URI correction: failing regression reproduced, fixed, ten related tests PASS.
+- Real Extension Host smoke PASS: central editor, singleton, close/reopen, Activity Bar container
+  command, actual isolated SQLite offline analysis and EN/es-AR/pt-BR changes.
+- `pnpm package:candidate node_modules/@vscode/vsce/vsce 4.1.1` PASS; exact inventory 254 files,
+  checksum, inspection and packaged-file SBOM generated.
+- Exact VSIX `c55e9d7e903dbc3481a32057f726df36a8ac6055c1a2c5ba7e0e37b1bc15dcdb` installed smoke PASS,
+  with 254 files and manifest verified before and after Extension Development Host execution.
+- Consolidated local coverage gate: 826 tests, 824 PASS, 0 FAIL, 2 platform-specific SKIP;
+  core branches 90.25%. Three additional CLI path/guard regression tests PASS.
+- No full RF/RNF closure: physical click, visual/accessibility acceptance, normal installed usage,
+  owner-host Docker and release evidence remain separate. The tested VSIX predates these documentation
+  edits. Commands, artifact location and limitations: [continuity](CONTINUITY_STATE.md).
+
+### Prior local verification
+
+Branch `feat/complete-product-experience-30`, base HEAD
+`29772a3f90ca7fcb6d9e229b0681626e3a27d1c2` plus uncommitted format and smoke-cleanup corrections.
+Windows x64 / Node `v24.22.1` / pnpm `10.11.0`:
+
+- PASS: frozen dependency install, `pnpm typecheck`, build through `pnpm test:coverage:gate`,
+  and `pnpm format:check` after correcting the formatting failure.
+- PASS: coverage gate, 823 tests / 821 passed / 0 failed / 2 platform-specific skipped;
+  core lines 96.98%, branches 90.19%, functions 97.40%.
+- PASS: `node --test tests/smoke-cleanup.test.mjs`, 2 additional regression tests.
+- BLOCKED: live PR/CI inspection (GitHub HTTP 401) and real Extension Host startup
+  (VS Code installation ACL failure before extension activation). Installed VSIX and visual
+  acceptance remain pending. No RF/RNF acceptance is promoted from these local results.
+
+Exact failure, command and next action: [continuity](CONTINUITY_STATE.md).
+
+## Historical acceptance and requirements
+
 Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, SHA, comando, entorno, resultado, enlace y limitación. Documentación, mockups y pruebas sintéticas aisladas no sustituyen E2E real.
 
 | ID | Estado | Gate mínimo | Hito |

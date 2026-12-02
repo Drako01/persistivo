@@ -1,11 +1,36 @@
 import { dispatch } from "./commands.js";
-const args=process.argv.slice(2);
-if(args[0]==="relational-source"){
-  void import("./server-source-command.js").then(m=>m.interactiveServerSource(args)).then(code=>{process.exitCode=code;}).catch(()=>{process.stderr.write("SERVER_METADATA_BLOCKED\n");process.exitCode=4;});
-}else if(args[0]==="relational-rehearse"||args[0]==="relational-cleanup"){
-  void import("./relational-command.js").then(m=>m.interactiveRelational(args)).then(code=>{process.exitCode=code;}).catch(()=>{process.stderr.write("RELATIONAL_OPERATION_BLOCKED\n");process.exitCode=4;});
-}else void dispatch(args).then(result=>{
-  if(result.stdout)process.stdout.write(result.stdout);
-  if(result.stderr)process.stderr.write(result.stderr);
-  process.exitCode=result.code;
-}).catch(()=>{process.stderr.write("OFFLINE_OPERATION_BLOCKED\n");process.exitCode=4;});
+const args = process.argv.slice(2);
+if (args[0] === "relational-source") {
+  void import("./server-source-command.js")
+    .then((m) => m.interactiveServerSource(args))
+    .then((code) => {
+      process.exitCode = code;
+    })
+    .catch(() => {
+      process.stderr.write("SERVER_METADATA_BLOCKED\n");
+      process.exitCode = 4;
+    });
+} else if (
+  args[0] === "relational-rehearse" ||
+  args[0] === "relational-cleanup"
+) {
+  void import("./relational-command.js")
+    .then((m) => m.interactiveRelational(args))
+    .then((code) => {
+      process.exitCode = code;
+    })
+    .catch(() => {
+      process.stderr.write("RELATIONAL_OPERATION_BLOCKED\n");
+      process.exitCode = 4;
+    });
+} else
+  void dispatch(args)
+    .then((result) => {
+      if (result.stdout) process.stdout.write(result.stdout);
+      if (result.stderr) process.stderr.write(result.stderr);
+      process.exitCode = result.code;
+    })
+    .catch(() => {
+      process.stderr.write("OFFLINE_OPERATION_BLOCKED\n");
+      process.exitCode = 4;
+    });

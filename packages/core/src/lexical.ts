@@ -11,7 +11,10 @@ export type Inspection = {
 // UTF-16 offsets, end exclusive. Lexical boundaries are NOT a SQL grammar or execution plan.
 export function inspectPostgres(sql: string): Inspection {
   const spans: Span[] = [];
-  const result = (status: Inspection["status"], reason: string): Inspection => ({
+  const result = (
+    status: Inspection["status"],
+    reason: string,
+  ): Inspection => ({
     status,
     spans: status === "partial" ? spans : [],
     reason,
@@ -86,7 +89,9 @@ export function inspectPostgres(sql: string): Inspection {
       continue;
     }
     if (c === "$") {
-      const tag = /^\$(?:[a-zA-Z_][a-zA-Z0-9_]{0,127})?\$/.exec(sql.slice(i, i + 130))?.[0];
+      const tag = /^\$(?:[a-zA-Z_][a-zA-Z0-9_]{0,127})?\$/.exec(
+        sql.slice(i, i + 130),
+      )?.[0];
       if (!tag) return result("unsupported", "DOLLAR_SYNTAX");
       const end = sql.indexOf(tag, i + tag.length);
       if (end < 0) return result("malformed", "OPEN_DOLLAR_QUOTE");
@@ -98,7 +103,9 @@ export function inspectPostgres(sql: string): Inspection {
       while (i < sql.length && /[a-zA-Z0-9_$]/.test(sql[i]!)) i++;
       const word = sql.slice(from, i).toUpperCase();
       // Conservative exclusions: client data blocks, procedural bodies and session-dependent syntax.
-      if (["COPY", "ATOMIC", "STANDARD_CONFORMING_STRINGS", "DO"].includes(word)) {
+      if (
+        ["COPY", "ATOMIC", "STANDARD_CONFORMING_STRINGS", "DO"].includes(word)
+      ) {
         return result("unsupported", "COMPLEX_CONSTRUCT");
       }
       tokens++;
