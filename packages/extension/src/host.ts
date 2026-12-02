@@ -1,3 +1,4 @@
+import {exportCopy,exportProductResult} from "../../ui/src/result-export.js";
 import {findingTargets,readFindingSource,type FindingTarget} from "../../adapters/src/finding-source.js";
 import { parseProductControl, parseFindingMessage, parseNavigationMessage, type NavigationState, normalizePhase, parseRuntimeProgress, controlCopy, type ProductControl, type OperationPhase } from "../../ui/src/product-controls.js";
 import { setLanguagePreference, reviewAndRemoveArchive } from "./product-settings.js";
@@ -52,7 +53,8 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     const owner=panel;
     const prior=state;
     const rootBefore=session.project();
-    if(action!=="onboarding"&&action!=="selectProject"&&action!=="languagePreference"&&action!=="removeReviewArchive"&&isPreview(action)&&(prior.kind!=="result"||!rootBefore||!localFolders().some(f=>f.uri.toString()===rootBefore)))return;
+    if(action!=="onboarding"&&action!=="selectProject"&&action!=="languagePreference"&&action!=="removeReviewArchive"&&action!=="exportProduct"&&isPreview(action)&&(prior.kind!=="result"||!rootBefore||!localFolders().some(f=>f.uri.toString()===rootBefore)))return;
+    if(action==="exportProduct"&&(prior.kind!=="product"||!selectedRoot||!localFolders().some(f=>f.uri.toString()===selectedRoot)))return;
     const ticket=session.begin();if(!ticket)return;
     inFlight=true;
     cancelled=false;
@@ -70,6 +72,16 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     };
     state={kind:"busy"};draw();
     try{
+      if(action==="exportProduct"){
+        if(prior.kind!=="product")return;
+        const root=selectedRoot,format=await vscode.window.showQuickPick(["json","markdown"],{placeHolder:exportCopy[locale()].format});
+        if((format!=="json"&&format!=="markdown")||!valid()||selectedRoot!==root)return;
+        const doc=await vscode.workspace.openTextDocument(exportProductResult(prior.result,locale(),format));
+        if(!valid()||selectedRoot!==root)return;
+        await vscode.window.showTextDocument(doc,{viewColumn:vscode.ViewColumn.Beside,preview:true});
+        if(valid())state=prior;
+        return;
+      }
       if(action==="languagePreference"){await setLanguagePreference(vscode,locale(),valid);if(valid())state=prior;return;}
       if(action!=="onboarding"&&action!=="selectProject"&&action!=="removeReviewArchive"&&isPreview(action)){
         if(prior.kind!=="result")return;
