@@ -1,3 +1,4 @@
+import {credentialCopy} from "./credential-copy.js";
 import {projectCopy,projectRecommendation} from "./project-context.js";
 import type {ProjectSelection} from "../../adapters/src/selected-project.js";
 import {relationalFailureMessage} from "./relational-failure.js";
@@ -81,7 +82,7 @@ export function render(locale: Locale, state: State, nonce: string, context: {pr
   const operations=operationGroups.map(g=>'<section class="operation-group"><h2>'+e(t[g.label])+'</h2><div class="actions">'+g.actions.map(a=>button(a,actionLabels[a])).join(" ")+'</div></section>').join("");
   const navigation = '<nav aria-label="' + e(nav.nav) + '"><button type="button" data-filter="all" aria-pressed="true">' + e(nav.all) + '</button>' + views.map(v=>'<button type="button" data-filter="'+v+'" aria-pressed="false">'+e(viewLabel(locale,v))+'</button>').join("") + '</nav><label for="operation-search">'+e(nav.search)+'</label><input id="operation-search" type="search" maxlength="120"><p id="no-operations" role="status" hidden>'+e(nav.empty)+'</p>';
   const viewIntro='<section class="view-intro" aria-live="polite">'+views.map(v=>'<div data-intro="'+v+'"><h2>'+e(viewLabel(locale,v))+'</h2><p>'+e(viewDescription(locale,v))+'</p></div>').join("")+'</section>';
-  const settingsControls = '<section class="settings-group"><h2>'+e(viewLabel(locale,"settings"))+'</h2><div class="actions"><button type="button" data-view="settings" data-action="languagePreference"'+(disabled?' disabled':'')+'>'+e(ctl.language)+'</button><button type="button" data-view="settings" data-action="removeReviewArchive"'+(disabled?' disabled':'')+'>'+e(ctl.remove)+'</button></div></section>';
+  const settingsControls = '<section class="settings-group"><h2>'+e(viewLabel(locale,"settings"))+'</h2><div class="actions"><button type="button" data-view="settings" data-action="languagePreference"'+(disabled?' disabled':'')+'>'+e(ctl.language)+'</button><button type="button" data-view="settings" data-action="removeReviewArchive"'+(disabled?' disabled':'')+'>'+e(ctl.remove)+'</button><button type="button" data-view="settings" data-action="manageCredential"'+(disabled?' disabled':'')+'>'+e(credentialCopy[locale].title)+'</button></div></section>';
   const phaseInfo=state.kind==="busy"?'<p role="status"><strong>'+e(ctl.progress)+':</strong> '+e(ctl[context.phase??"preparing"])+(context.operation?' · '+e(context.operation):"")+(context.observed?' · '+e(ctl.checkpoints)+': '+context.observed.records.toLocaleString(locale)+' · '+e(context.observed.checkpoint):"")+'</p>':"";
   const cancellationInfo=context.cancelling||context.cancelled?'<p role="status">'+e(ctl.residual)+'</p>':"";
   const selection=context.selection, next=projectRecommendation(context.project,selection);

@@ -1,3 +1,5 @@
+import {manageSourceCredential} from "./credential-settings.js";
+import {credentialCopy} from "../../ui/src/credential-copy.js";
 import {postgresCatalogView,postgresDriftView} from "../../adapters/src/postgres-catalog-view.js";
 import {inspectSelectedProject,type ProjectSelection} from "../../adapters/src/selected-project.js";
 import {analyzeEngineProject} from "../../adapters/src/engine-project.js";
@@ -58,7 +60,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     const owner=panel;
     const prior=state;
     const rootBefore=session.project();
-    if(action!=="onboarding"&&action!=="selectProject"&&action!=="languagePreference"&&action!=="removeReviewArchive"&&action!=="exportProduct"&&action!=="analyzeSelected"&&isPreview(action)&&(prior.kind!=="result"||!rootBefore||!localFolders().some(f=>f.uri.toString()===rootBefore)))return;
+    if(action!=="onboarding"&&action!=="selectProject"&&action!=="languagePreference"&&action!=="removeReviewArchive"&&action!=="exportProduct"&&action!=="analyzeSelected"&&action!=="manageCredential"&&isPreview(action)&&(prior.kind!=="result"||!rootBefore||!localFolders().some(f=>f.uri.toString()===rootBefore)))return;
     if(action==="exportProduct"&&(prior.kind!=="product"||!selectedRoot||!localFolders().some(f=>f.uri.toString()===selectedRoot)))return;
     const ticket=session.begin();if(!ticket)return;
     inFlight=true;
@@ -88,7 +90,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
         return;
       }
       if(action==="languagePreference"){await setLanguagePreference(vscode,locale(),valid);if(valid())state=prior;return;}
-      if(action!=="onboarding"&&action!=="selectProject"&&action!=="removeReviewArchive"&&action!=="analyzeSelected"&&isPreview(action)){
+      if(action!=="onboarding"&&action!=="selectProject"&&action!=="removeReviewArchive"&&action!=="analyzeSelected"&&action!=="manageCredential"&&isPreview(action)){
         if(prior.kind!=="result")return;
         const doc=await vscode.workspace.openTextDocument(previewEvidence(action,prior.report));
         if(valid()&&localFolders().some(f=>f.uri.toString()===rootBefore)){
@@ -121,6 +123,10 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
         if(!projectValid())return;
         if(result.configSha256!==expected||latest.status!=="configured"||latest.sha256!==expected){selection=latest;state={kind:"changed"};return;}
         rememberSources(result,root);state={kind:"product",result:projectProductResult(locale(),"engineProject",result)};return;
+      }
+      if(action==="manageCredential"){
+        const result=await manageSourceCredential(vscode,context,locale(),picked.uri.fsPath,projectValid);
+        if(result&&projectValid()){const t=credentialCopy[locale()];state={kind:"product",result:{action:"sourceCapture",tables:[],metrics:[[t.existing,result.existing],[result.stored?t.stored:t.removed,true]]}};}return;
       }
       if(action==="removeReviewArchive"){const result=await reviewAndRemoveArchive(vscode,locale(),picked.uri.fsPath,projectValid,()=>progress("cleanup"));if(result&&projectValid())state={kind:"product",result:{action:"archiveRemoval",tables:[],metrics:[[controlCopy[locale()].removed,result.deleted],[controlCopy[locale()].preserved,result.originalPreserved]]}};return;}
       if(action==="onboarding"){const result=await onboard(vscode,locale(),picked.uri.fsPath,projectValid);if(result&&projectValid()){const latest=await inspectSelectedProject(picked.uri.fsPath);if(projectValid()){selection=latest;rememberSources(result,root);state={kind:"product",result:projectProductResult(locale(),action,result)};}}return;}

@@ -24,6 +24,7 @@ export function parseServerSource(input:unknown){
   return {engine:p.engine,version:p.version,host,ip,port:boundedInteger(p.port,1,65535),scope,role,caFile:p.caFile,caSha256:sha256(p.caSha256),clientSha256:sha256(p.clientSha256)} as const;
 }
 export type ServerSource=ReturnType<typeof parseServerSource>;
+export function serverCredentialKey(root:string,p:ServerSource){return "persistivo.relational."+hash(JSON.stringify([root,p.engine,p.ip,p.port,p.scope,p.role,p.caSha256]));}
 type Review={phase:"dns"|"connect";digest:string;details:unknown;expiresAt:number};
 async function resolveSource(p:ServerSource){
   if(isIP(p.host))return [p.ip];
@@ -145,7 +146,7 @@ export async function captureServerSource(o:Options){
   await review("dns",{host:p.host,ip:p.ip,profileSha256:initial.profileSha256,deadline});
   const addresses=await resolveSource(p);
   await review("connect",{engine:p.engine,version:p.version,host:p.host,ip:p.ip,port:p.port,scope:p.scope,role:p.role,addresses,caSha256:p.caSha256,clientSha256:p.clientSha256,profileSha256:initial.profileSha256,programSha256:hash(program),tls:"numeric-ip-certificate-identity",deadline});
-  let password=await o.password("persistivo.relational."+hash(JSON.stringify([guard.selected,p.engine,p.ip,p.port,p.scope,p.role,p.caSha256])));
+  let password=await o.password(serverCredentialKey(guard.selected,p));
   if(!current()||!password)return fail();
   let dir:string|undefined;
   try{

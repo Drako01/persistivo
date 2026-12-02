@@ -40,6 +40,7 @@ export function parseSourceProfile(input:unknown){
  return {host,ip,port:boundedInteger(p.port,1,65535),database:name(p.database),role:name(p.role),scope:captureScope(p.scope),version:p.version,versionNumber:160000+Number(p.version.split(".")[1]),caFile:leaf(p.caFile),caSha256:sha256(p.caSha256),clientSha256:sha256(p.clientSha256)};
 }
 export type SourceProfile=ReturnType<typeof parseSourceProfile>;
+export function postgresCredentialKey(root:string,p:SourceProfile){return "persistivo.source."+hash(JSON.stringify({root,host:p.host,ip:p.ip,port:p.port,database:p.database,role:p.role,caSha256:p.caSha256}));}
 export type SourceDns=(host:string)=>Promise<readonly string[]>;
 const dns:SourceDns=async host=>(await lookup(host,{all:true,verbatim:true})).map(x=>x.address);
 export async function resolveSource(profile:SourceProfile,resolveDns:SourceDns=dns){
@@ -96,7 +97,7 @@ export async function capturePostgresSource(options:SourceOptions){
  await review("dns",{host:p.host,ip:p.ip,profileSha256:start.profileSha256,expiresAt:deadline});
  const addresses=await resolveSource(p);
  await review("connect",{host:p.host,ip:p.ip,port:p.port,database:p.database,role:p.role,scope:p.scope,version:p.version,addresses,caSha256:p.caSha256,clientSha256:p.clientSha256,profileSha256:start.profileSha256,programSha256,tls:"verify-full",expiresAt:deadline});
- const key="persistivo.source."+hash(JSON.stringify({root:selected,host:p.host,ip:p.ip,port:p.port,database:p.database,role:p.role,caSha256:p.caSha256}));
+ const key=postgresCredentialKey(selected,p);
  let password=await options.password(key);
  if(!current()||!password)return fail();
  let dir:string|undefined;
