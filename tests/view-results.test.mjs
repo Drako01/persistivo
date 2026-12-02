@@ -16,3 +16,7 @@ test("failed, busy and cancelled review states cannot enter cache",()=>{
  for(const kind of ["idle","busy","blocked","failed","changed","noFolder"])cache.remember("p",{kind},[]);
  assert.equal(cache.get("p","all"),undefined);
 });
+
+test("credential and retention operations retain their settings view",()=>{
+ assert.equal(reviewView(state("manageCredential")),"settings");assert.equal(reviewView(state("removeReviewArchive")),"settings");
+});

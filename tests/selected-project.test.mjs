@@ -4,7 +4,7 @@ import {mkdtemp,realpath,writeFile,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {inspectSelectedProject} from "../dist/packages/adapters/src/selected-project.js";
-import {projectRecommendation,projectCopy} from "../dist/packages/ui/src/project-context.js";
+import {projectRecommendation,projectCopy,environmentKind} from "../dist/packages/ui/src/project-context.js";
 import {render} from "../dist/packages/ui/src/panel.js";
 test("selected configuration resolves both compatible schemas and fails closed on conflicting inputs",async()=>{
  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-selected-")));
@@ -29,4 +29,9 @@ test("recommendations never trigger execution, select source or remove resources
  assert.equal(projectRecommendation("local",{status:"missing"}),"onboarding");
  assert.equal(projectRecommendation("local",{status:"invalid"}),"engineProject");
  assert.equal(projectRecommendation("local",{status:"conflict"}),"engineProject");
+});
+
+test("environment labels never conflate source and owned rehearsals",()=>{
+ assert.equal(environmentKind("sourceCapture"),"source");assert.equal(environmentKind("workspaceIndependent"),"owned");assert.equal(environmentKind("manageCredential"),"offline");
+ assert.equal(projectRecommendation("local",undefined),"selectProject");
 });

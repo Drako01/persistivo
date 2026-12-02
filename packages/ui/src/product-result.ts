@@ -1,3 +1,5 @@
+import {credentialCopy} from "./credential-copy.js";
+import {controlCopy} from "./product-controls.js";
 import {historyCopy} from "./history-controls.js";
 import {dependencyView,type DependencyView} from "./dependency-view.js";
 import type { Locale } from "./i18n.js";
@@ -5,7 +7,7 @@ import type { Action } from "./actions.js";
 
 export type Cell = string | number | boolean;
 export type ProductTable = {title:string;columns:readonly string[];rows:readonly (readonly Cell[])[];truncated:boolean;sourceLinked?:boolean;historyLinked?:boolean};
-export type ProductResult = {locale?:Locale;graph?:DependencyView;action:Action|"onboarding";tables:ProductTable[];metrics:readonly (readonly [string,Cell])[]};
+export type ProductResult = {locale?:Locale;graph?:DependencyView;action:Action|"onboarding"|"manageCredential"|"removeReviewArchive";tables:ProductTable[];metrics:readonly (readonly [string,Cell])[]};
 const record=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const list=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
 const bounded=(v:unknown):Cell=>typeof v==="boolean"?v:typeof v==="number"&&Number.isSafeInteger(v)&&v>=0?v:"—";
@@ -112,6 +114,12 @@ const detailCopy={
 } as const;
 export function localizeProductResult(result:ProductResult,locale:Locale):ProductResult{
  if(!result.locale||result.locale===locale)return result;
+ if(result.action==="manageCredential"||result.action==="removeReviewArchive"){
+  const keys=result.action==="manageCredential"?["existing","stored","removed"] as const:["removed","preserved"] as const;
+  const from=result.action==="manageCredential"?credentialCopy[result.locale]:controlCopy[result.locale],to=result.action==="manageCredential"?credentialCopy[locale]:controlCopy[locale];
+  const lookup=(copy:object,key:string)=>(copy as Record<string,string>)[key];
+  return {...result,locale,metrics:result.metrics.map(([label,value])=>{const key=keys.find(k=>lookup(from,k)===label);return [key?lookup(to,key)??label:label,value];})};
+ }
  const from={...tableCopy[result.locale],...extraCopy[result.locale],...historyCopy[result.locale],...detailCopy[result.locale]},to={...tableCopy[locale],...extraCopy[locale],...historyCopy[locale],...detailCopy[locale]};
  const translate=(value:string)=>{for(const key of Object.keys(from) as (keyof typeof from)[]){if(value===from[key])return to[key];if(value.startsWith(from[key]+" ("))return to[key]+value.slice(from[key].length);}return value;};
  return {...result,locale,metrics:result.metrics.map(([label,value])=>[translate(label),value]),tables:result.tables.map(table=>({...table,title:translate(table.title),columns:table.columns.map(translate)}))};

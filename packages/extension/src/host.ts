@@ -56,10 +56,14 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     if(!panel)return;
     if(!preserveNonce||!nonce)nonce=randomBytes(16).toString("hex");
     panel.title="Persistivo — "+messages(locale()).title;
-    panel.webview.html=render(locale(),state,nonce,{project:localFolders().find(f=>f.uri.toString()===selectedRoot)?.name,cancelling:cancelled,phase,operation:operation&&Object.hasOwn(messages(locale()),operation)?messages(locale())[operation as Action]:undefined,cancelled:cancelledNotice,observed,navigation,selection,sources:sources.map(Boolean)});
+    panel.webview.html=render(locale(),state,nonce,{project:localFolders().find(f=>f.uri.toString()===selectedRoot)?.name,cancelling:cancelled,phase,operation:operation&&Object.hasOwn(messages(locale()),operation)?messages(locale())[operation as Action]:undefined,cancelled:cancelledNotice,observed,navigation,selection,operationId:operation,sources:sources.map(Boolean)});
   };
   const invalidate=()=>{
     session.invalidate();reviewCache.clear();resetSources();selectedRoot=undefined;selection=undefined;cancelled=inFlight;state=inFlight?{kind:"busy"}:resting();draw();
+  };
+  const invalidateEditedReview=(document:VSCode.TextDocument)=>{
+    if(!selectedRoot||document.uri.scheme!=="file"||! /\.(sql|json)$/i.test(document.uri.fsPath)||vscode.workspace.getWorkspaceFolder(document.uri)?.uri.toString()!==selectedRoot)return;
+    session.invalidate();reviewCache.clear();resetSources();selection=undefined;cancelled=inFlight;state=inFlight?{kind:"busy"}:{kind:"changed"};draw();
   };
   const run=async(action:Action|Exclude<ProductControl,"cancelOperation">,selectedRun?:string)=>{
     if(!panel||!vscode.workspace.isTrusted||inFlight)return;
@@ -133,9 +137,9 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       }
       if(action==="manageCredential"){
         const result=await manageSourceCredential(vscode,context,locale(),picked.uri.fsPath,projectValid);
-        if(result&&projectValid()){const t=credentialCopy[locale()];state={kind:"product",result:{action:"sourceCapture",tables:[],metrics:[[t.existing,result.existing],[result.stored?t.stored:t.removed,true]]}};}return;
+        if(result&&projectValid()){const t=credentialCopy[locale()];state={kind:"product",result:{locale:locale(),action:"manageCredential",tables:[],metrics:[[t.existing,result.existing],[result.stored?t.stored:t.removed,true]]}};}return;
       }
-      if(action==="removeReviewArchive"){const result=await reviewAndRemoveArchive(vscode,locale(),picked.uri.fsPath,projectValid,()=>progress("cleanup"));if(result&&projectValid())state={kind:"product",result:{action:"archiveRemoval",tables:[],metrics:[[controlCopy[locale()].removed,result.deleted],[controlCopy[locale()].preserved,result.originalPreserved]]}};return;}
+      if(action==="removeReviewArchive"){const result=await reviewAndRemoveArchive(vscode,locale(),picked.uri.fsPath,projectValid,()=>progress("cleanup"));if(result&&projectValid())state={kind:"product",result:{locale:locale(),action:"removeReviewArchive",tables:[],metrics:[[controlCopy[locale()].removed,result.deleted],[controlCopy[locale()].preserved,result.originalPreserved]]}};return;}
       if(action==="onboarding"){const result=await onboard(vscode,locale(),picked.uri.fsPath,projectValid);if(result&&projectValid()){const latest=await inspectSelectedProject(picked.uri.fsPath);if(projectValid()){selection=latest;reviewCache.bind(root,selectionBinding(latest));rememberSources(result,root);state={kind:"product",result:projectProductResult(locale(),action,result)};}}return;}
       const publish=(value:unknown,targets?:readonly (FindingTarget|null)[])=>{if(scopeCurrent()&&localFolders().some(f=>f.uri.toString()===root)){if(targets){sources=targets;sourceRoot=root;}else rememberSources(value,root);state={kind:"product",result:projectProductResult(locale(),action,value)};}};
       const fail=(reason:RelationalFailure)=>{if(projectValid())state={kind:"failed",reason};};
@@ -265,5 +269,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     vscode.workspace.onDidChangeWorkspaceFolders(invalidate),vscode.workspace.onDidGrantWorkspaceTrust(invalidate),
     vscode.workspace.onDidChangeConfiguration(event=>{if(event.affectsConfiguration("persistivo.language"))draw();}),
     {dispose:()=>panel?.dispose()});
+  if(vscode.workspace.onDidChangeTextDocument)context.subscriptions.push(vscode.workspace.onDidChangeTextDocument(event=>{if(event.contentChanges.length&&event.document.isDirty)invalidateEditedReview(event.document);}));
+  if(vscode.workspace.onDidSaveTextDocument)context.subscriptions.push(vscode.workspace.onDidSaveTextDocument(invalidateEditedReview));
   if(launcher.visible)show();
 }
