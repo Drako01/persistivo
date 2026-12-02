@@ -44,6 +44,9 @@ test("screenshot packaging globs match actual files", async () => {
   for (const pattern of patterns) {
     assert.match(pattern, /^assets\/screenshots\/\*\.(?:jpg|png)$/);
     const extension = pattern.slice(pattern.lastIndexOf("."));
-    assert.ok(files.some((file) => file.endsWith(extension)), pattern);
+    assert.ok(
+      files.some((file) => file.endsWith(extension)),
+      pattern,
+    );
   }
 });
