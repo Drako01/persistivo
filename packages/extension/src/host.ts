@@ -1,4 +1,5 @@
-import { parseProductControl, normalizePhase, parseRuntimeProgress, controlCopy, type ProductControl, type OperationPhase } from "../../ui/src/product-controls.js";
+import {findingTargets,readFindingSource,type FindingTarget} from "../../adapters/src/finding-source.js";
+import { parseProductControl, parseFindingMessage, normalizePhase, parseRuntimeProgress, controlCopy, type ProductControl, type OperationPhase } from "../../ui/src/product-controls.js";
 import { setLanguagePreference, reviewAndRemoveArchive } from "./product-settings.js";
 import { projectProductResult } from "../../ui/src/product-result.js";
 import {onboard} from "./onboarding.js";
@@ -26,6 +27,10 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
   let operation:Action|ProductControl|undefined;
   let cancelledNotice=false;
   let observed:ReturnType<typeof parseRuntimeProgress>;
+  let sources:readonly (FindingTarget|null)[]=[];
+  let sourceRoot:string|undefined;
+  const resetSources=()=>{sources=[];sourceRoot=undefined;};
+  const rememberSources=(value:unknown,root:string)=>{sources=findingTargets(value);sourceRoot=root;};
   let lastProgressDraw=0;
   let state:State={kind:"idle"};
   const session=new Session();
@@ -36,10 +41,10 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     if(!panel)return;
     if(!preserveNonce||!nonce)nonce=randomBytes(16).toString("hex");
     panel.title="Persistivo — "+messages(locale()).title;
-    panel.webview.html=render(locale(),state,nonce,{project:localFolders().find(f=>f.uri.toString()===selectedRoot)?.name,cancelling:cancelled,phase,operation:operation&&Object.hasOwn(messages(locale()),operation)?messages(locale())[operation as Action]:undefined,cancelled:cancelledNotice,observed});
+    panel.webview.html=render(locale(),state,nonce,{project:localFolders().find(f=>f.uri.toString()===selectedRoot)?.name,cancelling:cancelled,phase,operation:operation&&Object.hasOwn(messages(locale()),operation)?messages(locale())[operation as Action]:undefined,cancelled:cancelledNotice,observed,sources:sources.map(Boolean)});
   };
   const invalidate=()=>{
-    session.invalidate();selectedRoot=undefined;cancelled=inFlight;state=inFlight?{kind:"busy"}:resting();draw();
+    session.invalidate();resetSources();selectedRoot=undefined;cancelled=inFlight;state=inFlight?{kind:"busy"}:resting();draw();
   };
   const run=async(action:Action|Exclude<ProductControl,"cancelOperation">)=>{
     if(!panel||!vscode.workspace.isTrusted||inFlight)return;
@@ -85,11 +90,11 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       const root=picked.uri.toString();
       const projectValid=()=>valid()&&localFolders().some(f=>f.uri.toString()===root);
       if(!projectValid()||!session.bind(ticket,root))return;
-      selectedRoot=root;
+      selectedRoot=root;resetSources();
       if(action==="selectProject"){state=resting();return;}
       if(action==="removeReviewArchive"){const result=await reviewAndRemoveArchive(vscode,locale(),picked.uri.fsPath,projectValid,()=>progress("cleanup"));if(result&&projectValid())state={kind:"product",result:{action:"archiveRemoval",tables:[],metrics:[[controlCopy[locale()].removed,result.deleted],[controlCopy[locale()].preserved,result.originalPreserved]]}};return;}
-      if(action==="onboarding"){const result=await onboard(vscode,locale(),picked.uri.fsPath,projectValid);if(result&&projectValid())state={kind:"product",result:projectProductResult(locale(),action,result)};return;}
-      const publish=(value:unknown)=>{if(scopeCurrent()&&localFolders().some(f=>f.uri.toString()===root))state={kind:"product",result:projectProductResult(locale(),action,value)};};
+      if(action==="onboarding"){const result=await onboard(vscode,locale(),picked.uri.fsPath,projectValid);if(result&&projectValid()){rememberSources(result,root);state={kind:"product",result:projectProductResult(locale(),action,result)};}return;}
+      const publish=(value:unknown)=>{if(scopeCurrent()&&localFolders().some(f=>f.uri.toString()===root)){rememberSources(value,root);state={kind:"product",result:projectProductResult(locale(),action,value)};}};
       if(isRelationalAction(action)){await relationalCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,context,publish,progress);return;}
       if(isPostgresAction(action)){
         if(action==="sourceCapture")await postgresSourceCommand(vscode,context,locale(),picked,projectValid,publish,progress);
@@ -117,7 +122,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
         return;
       }
       const result=await runWorkflow(picked.uri.fsPath,request);
-      if(projectValid())state=result;
+      if(projectValid()){state=result;if(result.kind==="result")rememberSources(result.report,root);}
     }catch{
       if(valid())state={kind:"failed"};
     }finally{
@@ -129,6 +134,32 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       draw();
     }
   };
+  const openFinding=async(index:number)=>{
+    const target=sources[index],folder=localFolders().find(f=>f.uri.toString()===sourceRoot);
+    if(!panel||!target||!folder||sourceRoot!==selectedRoot||!vscode.workspace.isTrusted||inFlight)return;
+    const ticket=session.begin();if(!ticket||!session.bind(ticket,folder.uri.toString()))return;
+    const owner=panel,prior=state,root=folder.uri.toString();
+    inFlight=true;cancelled=false;cancelledNotice=false;phase="preparing";operation=undefined;observed=undefined;state={kind:"busy"};draw();
+    const valid=()=>session.isCurrent(ticket)&&panel===owner&&vscode.workspace.isTrusted&&!cancelled&&localFolders().some(f=>f.uri.toString()===root);
+    try{
+      const checked=await readFindingSource(folder.uri.fsPath,target);
+      if(!valid())return;
+      const doc=await vscode.workspace.openTextDocument(vscode.Uri.file(checked.path));
+      const normalize=(text:string)=>text.replace(/^\uFEFF/,"").replace(/\r\n|\r/g,"\n");
+      if(!valid())return;
+      if(doc.isDirty||normalize(doc.getText())!==normalize(checked.text)||checked.line>doc.lineCount)throw Error("FINDING_SOURCE_CHANGED");
+      const line=checked.line-1,column=Math.max(0,checked.column-1-(line===0&&checked.text.startsWith("\uFEFF")?1:0));
+      if(column>doc.lineAt(line).text.length)throw Error("FINDING_LOCATION_CHANGED");
+      if(!valid())return;
+      await vscode.window.showTextDocument(doc,{viewColumn:vscode.ViewColumn.Beside,preview:true,selection:new vscode.Range(line,column,line,column)});
+      if(valid())state=prior;
+    }catch{if(valid()){resetSources();state={kind:"changed"};}}
+    finally{
+      const current=session.finish(ticket);inFlight=false;
+      if(!current||panel!==owner)state=resting();else if(state.kind==="busy")state=prior;
+      cancelledNotice=cancelled&&current&&panel===owner;cancelled=false;draw();
+    }
+  };
   const show=()=>{
     if(panel){panel.reveal(vscode.ViewColumn.One);return;}
     state=inFlight?{kind:"busy"}:resting();
@@ -136,6 +167,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     panel=opened;
     const listener=opened.webview.onDidReceiveMessage((message:unknown)=>{
       if(opened!==panel)return;
+      const index=parseFindingMessage(message,nonce);if(index!==undefined)return openFinding(index);
       const control=parseProductControl(message,nonce);
       if(control==="cancelOperation"){if(inFlight&&state.kind==="busy"){cancelled=true;draw();}return;}
       if(control)return run(control);
@@ -144,7 +176,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     });
     opened.onDidDispose(()=>{
       listener.dispose();
-      if(panel===opened){panel=undefined;session.invalidate();cancelled=inFlight;state=inFlight?{kind:"busy"}:resting();}
+      if(panel===opened){panel=undefined;session.invalidate();resetSources();cancelled=inFlight;state=inFlight?{kind:"busy"}:resting();}
     });
     draw();
   };
