@@ -1,37 +1,29 @@
 # Persistivo — continuidad operativa
-Updated: 2026-12-01. Package 1/5: PostgreSQL Productive Runtime.
+Updated: 2026-12-02 UTC. Package 2/5: Multi-Engine Architecture (PR #29).
 
-## Git
-- Last merged PR: #27; main observed `b2168dd8ae2fbac48bef732192cee982ffb6509e`.
-- Active branch: `feat/postgresql-runtime-completion`; verified code checkpoint: `d2456874c45ca0f6c6888e08b7351b4ade040029`.
-- Owner gate: package implementation must be complete before opening #28; no AutoMerge before qualification checks. No publication or Multi-Engine work. Scheduled automation disabled.
-- Resolve branch HEAD and PR state directly from GitHub on continuation.
+## Git and owner gate
+- Branch: `feat/multi-engine-architecture-29`. Code checkpoint before this documentation update: `4dc1cbcf7b12fb691de8700edd59441558d73344`. Resolve current HEAD from GitHub; do not treat this checkpoint as a mutable branch reference.
+- Base PR #28 merged; preserve all PostgreSQL functionality. No PR #29 opened yet. Open only when A–J implementation and required CI are complete. AutoMerge only with protected integration and owner conditions; no bypass. Do not begin packages 3–5, publish, or schedule automation.
+- No claim of production readiness. `PRODUCTION_GO=NO`.
 
-## Functional inventory
-- Restricted PostgreSQL 16 workspace compiler, typed synthetic integer/boolean/null DML, PK/unique, bounded backfills and exact row multiset + catalog verification. No general-purpose SQL execution.
-- Immutable approval-bound source/target/config journal; grouped transactions and standalone CREATE/DROP INDEX CONCURRENTLY; stop on failure, identify committed boundaries and ambiguous effects. No automatic replay.
-- Authored down/forward stages compare exact schema and rows to the prior/final states. Separate child journals.
-- Two-owned-container logical backup/restore, exact digest and snapshot comparison, restricted roles and ownership verification.
-- Cancellation during psql execution, bounded timings/lock sampling, automatic exact target cleanup; explicit interrupted cleanup requires a private host receipt, dead creating process, matching journal, original config, exact daemon/container/owner verification and a fresh approval. If identity is ambiguous, block; no volume removal.
-- Live metadata-only PostgreSQL TLS connector: separate DNS/connection approvals, pinned IP and CA/client digests, role permissions and read-only transaction, opt-in SecretStorage and redacted output.
-- Control Center actions and CLI operator harnesses for the above. Private-cluster smoke fixtures for actual down/forward, concurrent partial DDL, independent backup/restore and TLS denial scenarios.
+## Implemented
+- Separate MySQL 8.4, MariaDB 11.4, SQLite 3.x restricted dialect inspectors and capability profiles; PostgreSQL original runtime unchanged. Common adapter registry and typed operational registry. Source span, destructive/implicit-commit risks, dependency and engine-bound policy/ledger/framework review.
+- MySQL and MariaDB: real InnoDB isolated disposable two-target containers, pinned image digest and exact version check, strict SQL modes, charset/collations, restricted runtime user, identity/daemon/network/resource verification, DDL implicit commits, persistent DML groups with savepoints and verified rollback, explicit down/forward, logical backup and independent restore, per-statement durable journal.
+- SQLite: canonical read-only source inspection, owned synthetic origin/destination identities, transactional DDL/DML, bounded PRAGMA, foreign keys, WAL/checkpoint and native independent backup, rollback, table rebuild primitives, exact data/schema hashes.
+- Metadata-only server TLS connector: numeric IP pinned, DNS and connection approvals separate, CA/client digest, read-only transaction, restricted grants, catalog/constraints/indices/FKs and redacted normalized snapshots. SQLite source WAL/sidecars are fail-closed (owned WAL is supported).
+- Per-project engine-scoped configuration, metadata schema drift, FK graph, framework SQL export/ledger, risk waivers, journals, evidence JSON/Markdown/JUnit, history, comparison and local fail-closed release gate.
+- Private host ownership receipts and fresh cleanup approval; never use imported journal alone or replay uncertain SQL. Linux server and POSIX SQLite recovery; Windows immediate cleanup, interrupted cleanup blocked until host ownership can be verified.
+- CLI and central panel actions in EN/es-AR/pt-BR without changing PostgreSQL actions. SecretStorage opt-in for external metadata source credentials.
 
-## Boundaries
-- Workspace runtime supports only the explicitly compiled subset. Arbitrary SQL, external writes, implicit production connections, arbitrary backup imports and automatic resume blocked.
-- Docker workspace runtime and interrupted cleanup: trusted local Linux daemon; other platforms blocked rather than simulated.
-- Receipts outside workspace in private user ownership store; creating process must be gone for interrupted cleanup. Crash before identity persisted remains manual and unverified.
-- No RF/RNF closure claimed. PRODUCTION_GO=NO until actual evidence; qualification of Windows/macOS/Linux offline, real Docker, Extension Host and installed VSIX remains required.
+## Evidence and remaining gates
+- [PR #28 CI](https://github.com/Drako01/persistivo/actions/runs/46775512653), PostgreSQL prior validation retained.
+- [Quality 46792168721](https://github.com/Drako01/persistivo/actions/runs/46792168721), code `725390b373c5f6533a33e671b927e053a3d1d2c5`: SUCCESS all three required jobs, real MySQL 8.4.4, MariaDB 11.4.5 and SQLite via Node 22.16.0 plus PostgreSQL 16.
+- [Quality 46792514918](https://github.com/Drako01/persistivo/actions/runs/46792514918): new WAL test exposed residual files after restore; no PASS falsely recorded. Correction `271bd33cfbc776a503aae375c61d7508d4dc267d` uses native mode transition/checkpoint on verified owned databases, not blind sidecar deletion.
+- [Quality 46792801165](https://github.com/Drako01/persistivo/actions/runs/46792801165) and [Quality 46792937319](https://github.com/Drako01/persistivo/actions/runs/46792937319): final expanded validation not completed at this checkpoint. Inspect exact current SHA and all three outcomes.
+- New real TLS fixture runs host native client against loopback-only owned server with generated CA and IP certificate; tests positive metadata capture and excessive privilege/approval/digest rejection. Do not claim PASS before actual CI evidence.
+- New tests exercise abrupt SQLite child termination/private receipt/foreign-file protection, WAL checkpoint/restore and real MySQL/MariaDB DML rollback vs partial DDL. Fix any failures and confirm actual engine integrations.
+- See [MULTI_ENGINE_QUALIFICATION](MULTI_ENGINE_QUALIFICATION.md) for capability/test matrix. Remaining functional verification includes complete integration, negative cases, concurrency/cancellation and evidence manipulation on exact HEAD; no premature A–J closure.
+- Owner-only local validation (separate from implementation): actual user-host Docker, real Extension Host interaction and installed VSIX. No local results fabricated.
 
-## Validation and next action
-- Direct Git DNS and Docker/PostgreSQL unavailable in this session; implementation and tests committed via GitHub. Branch-push CI initially found TS7053 in panel labels and cross-family BlockList address rejection; both corrected. See verified evidence below. Required matrix unchanged.
-- Required checks offline-core (ubuntu-latest), (windows-latest), (macos-latest). Validate exact HEAD with `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, `pnpm test:coverage:gate`, `pnpm test:benchmark`; private PostgreSQL 16 harness on Linux `node tools/postgres/test-fixed-sql.mjs`.
-- Local real Docker: `pnpm build`; `node tools/postgres/rehearse-workspace-docker.mjs ROOT CONFIG DRAFT [RECOVERY_SELECTION]`; `node tools/postgres/qualify-independent.mjs ROOT DRAFT CONFIG`; interrupted cleanup `node tools/postgres/recover-workspace.mjs ROOT DRAFT PARENT_RUN_ID runtime|origin|destination`.
-- Open the complete implementation PR; require green checks on its exact merge candidate, preserve local qualification gates, and do not begin another engine or publish.
-
-### PostgreSQL completion — verified branch CI, 2026-12-02 UTC (2026-12-01 Argentina)
-
-- Exact tested code SHA: `d2456874c45ca0f6c6888e08b7351b4ade040029`; [Quality run 46775161678](https://github.com/Drako01/persistivo/actions/runs/46775161678), Node 22.16.0, frozen pnpm install and typecheck PASS on Ubuntu, Windows and macOS.
-- Tests: Ubuntu 747 PASS / 0 FAIL; Windows and macOS 746 PASS / 0 FAIL / 1 Linux-only ownership receipt test skipped per platform. Core coverage: lines 98.53%, branches 91.56%, functions 98.39%.
-- Real private PostgreSQL 16.16 on Ubuntu: rollback on disconnect, per-statement journal, down/forward exact catalog and data, partial concurrent index failure, restricted role, independent cluster restore and actual loopback TLS metadata-only/denial tests PASS.
-- This qualifies the tested code and private-cluster integration, not Docker isolation/provisioning end-to-end, real Extension Host / installed VSIX, or production release. Those remain NOT RUN; PRODUCTION_GO=NO. RF/RNF statuses are not promoted without their complete evidence.
-- Branch-specific Quality push trigger allows pre-PR testing; original required check names and protections unchanged. No next engine until owner-approved qualification boundary.
+## Exact next action
+Inspect newest branch Quality run (Linux logs include PostgreSQL, MySQL, MariaDB and TLS harnesses). Fix failed tests without lowering gates; add missing runtime/concurrency/security cases and validate final diff. Update matrix with exact SHA and links. Only open PR #29 when every package is complete and required checks pass.

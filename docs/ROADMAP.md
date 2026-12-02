@@ -297,3 +297,8 @@ Implemented bounded DML, atomic/segmented concurrent index execution, partial du
 - Real private PostgreSQL 16.16 on Ubuntu: rollback on disconnect, per-statement journal, down/forward exact catalog and data, partial concurrent index failure, restricted role, independent cluster restore and actual loopback TLS metadata-only/denial tests PASS.
 - This qualifies the tested code and private-cluster integration, not Docker isolation/provisioning end-to-end, real Extension Host / installed VSIX, or production release. Those remain NOT RUN; PRODUCTION_GO=NO. RF/RNF statuses are not promoted without their complete evidence.
 - Branch-specific Quality push trigger allows pre-PR testing; original required check names and protections unchanged. No next engine until owner-approved qualification boundary.
+
+
+### PR #29 — Multi-Engine Architecture (package 2/5)
+
+Implementation is accumulating on `feat/multi-engine-architecture-29`. See [MULTI_ENGINE_QUALIFICATION](MULTI_ENGINE_QUALIFICATION.md) and [CONTINUITY_STATE](CONTINUITY_STATE.md) for functional inventory, actual validation and remaining gates. RF-44 is partial, not closed; PostgreSQL behavior and prior required tests retained. No package #30 or publication initiated.

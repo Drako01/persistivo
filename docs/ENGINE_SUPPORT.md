@@ -1,6 +1,6 @@
 # Motor de bases de datos — alcance por capacidad
 
-Todo soporte es objetivo, no implementación. El adapter publica una matriz de capacidades por motor, versión exacta, plataforma y operación. No inferir compatibilidad por similitud de SQL ni ejecutar para detectar dialecto sin permiso.
+El soporte es específico de cada capacidad y versión. Consultar [la matriz de implementación y acreditación](MULTI_ENGINE_QUALIFICATION.md). El adapter publica una matriz de capacidades por motor, versión exacta, plataforma y operación. No inferir compatibilidad por similitud de SQL ni ejecutar para detectar dialecto sin permiso.
 
 | Familia | Prioridad | Fuente | Rehearsal | Particularidades a validar |
 | --- | --- | --- | --- | --- |
@@ -27,4 +27,4 @@ Versiones concretas se seleccionan al implementar usando documentación oficial 
 
 ## PostgreSQL metadata capture candidate
 
-See [POSTGRES_CATALOG_CAPTURE](POSTGRES_CATALOG_CAPTURE.md). A manually reviewed SQL extractor and strict offline import are available. Import version range 14–18 is a format guard only; no server version or source permission is qualified. The product never invokes psql or connects to a database in this increment.
+See [POSTGRES_CATALOG_CAPTURE](POSTGRES_CATALOG_CAPTURE.md). A manually reviewed SQL extractor and strict offline import are available. Import version range 14–18 is a format guard only; no server version or source permission is qualified. The original offline increment is historical; subsequent PostgreSQL runtime and TLS source implementation is recorded in CONTINUITY_STATE and the multi-engine matrix.

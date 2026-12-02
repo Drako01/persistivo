@@ -47,7 +47,7 @@ Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, S
 | RF-41 Framework adapters | Parcial / NOT RUN | Support explicit SQL outputs/manifests from Flyway, Liquibase, Prisma, TypeORM, Alembic and Go migration tools incrementally; unsupported formats clear. | M6 |
 | RF-42 Ecosystem adapters | Parcial / NOT RUN | Optional evidence exchanges with Noditrivo, Probato PR, Orquestivo, Vinculivo, Contractivo and Vivativo. | M6 |
 | RF-43 Localization and onboarding | Parcial / NOT RUN | Complete EN/es-AR/pt-BR, synthetic demo, actionable setup and real screenshots. | M6 |
-| RF-44 Multi-engine parity | Pendiente | Qualify PostgreSQL, MySQL, MariaDB and SQLite separately with capability matrix and real fixtures. | M6 |
+| RF-44 Multi-engine parity | Parcial / final qualification pending | Qualify PostgreSQL, MySQL, MariaDB and SQLite separately with capability matrix and real fixtures. | M6 |
 | RF-45 SQL Server expansion | Pendiente | Versioned adapter, separate dialect/runtime/permission tests and acceptance. | M9 |
 | RF-46 Document databases | Pendiente | MongoDB schema/data evolution and validators as separate capability model; no fake SQL equivalence. | M9 |
 
@@ -277,3 +277,8 @@ Implemented bounded DML, atomic/segmented concurrent index execution, partial du
 - Real private PostgreSQL 16.16 on Ubuntu: rollback on disconnect, per-statement journal, down/forward exact catalog and data, partial concurrent index failure, restricted role, independent cluster restore and actual loopback TLS metadata-only/denial tests PASS.
 - This qualifies the tested code and private-cluster integration, not Docker isolation/provisioning end-to-end, real Extension Host / installed VSIX, or production release. Those remain NOT RUN; PRODUCTION_GO=NO. RF/RNF statuses are not promoted without their complete evidence.
 - Branch-specific Quality push trigger allows pre-PR testing; original required check names and protections unchanged. No next engine until owner-approved qualification boundary.
+
+
+### PR #29 — multi-engine acceptance evidence
+
+[Capability-by-engine matrix](MULTI_ENGINE_QUALIFICATION.md) maps code, tests, limitations and evidence. Checkpoint 725390b373c5f6533a33e671b927e053a3d1d2c5 / [Quality 46792168721](https://github.com/Drako01/persistivo/actions/runs/46792168721) passed required jobs and positive real-engine integrations. Expanded WAL test initially failed; fix and subsequent new real TLS/negative qualification are not declared PASS until exact HEAD results. See [continuity](CONTINUITY_STATE.md). RF/RNF gates remain open until complete acceptance; no changed thresholds or owner-only local accreditation claim.
