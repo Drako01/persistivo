@@ -1,3 +1,4 @@
+import {onboard} from "./onboarding.js";
 import {relationalCommand} from "./relational-command.js";
 import {postgresWorkspaceCommand} from "./postgres-workspace-command.js";
 import {postgresSourceCommand} from "./postgres-source-command.js";
@@ -15,6 +16,8 @@ import { previewEvidence } from "./preview.js";
 export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext): void {
   let panel: VSCode.WebviewPanel | undefined;
   let nonce="";
+  let selectedRoot:string|undefined;
+  let cancelled=false;
   let state:State={kind:"idle"};
   const session=new Session();
   const localFolders=()=> (vscode.workspace.workspaceFolders??[]).filter(f=>f.uri.scheme==="file");
@@ -24,22 +27,23 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     if(!panel)return;
     nonce=randomBytes(16).toString("hex");
     panel.title="Persistivo — "+messages(locale()).title;
-    panel.webview.html=render(locale(),state,nonce);
+    panel.webview.html=render(locale(),state,nonce,{project:localFolders().find(f=>f.uri.toString()===selectedRoot)?.name,cancelling:cancelled});
   };
   const invalidate=()=>{
-    session.invalidate();state=resting();draw();
+    session.invalidate();selectedRoot=undefined;state=resting();draw();
   };
-  const run=async(action:Action)=>{
+  const run=async(action:Action|"onboarding"|"selectProject")=>{
     if(!panel||!vscode.workspace.isTrusted)return;
     const owner=panel;
     const prior=state;
     const rootBefore=session.project();
-    if(isPreview(action)&&(prior.kind!=="result"||!rootBefore||!localFolders().some(f=>f.uri.toString()===rootBefore)))return;
+    if(action!=="onboarding"&&action!=="selectProject"&&isPreview(action)&&(prior.kind!=="result"||!rootBefore||!localFolders().some(f=>f.uri.toString()===rootBefore)))return;
     const ticket=session.begin();if(!ticket)return;
-    const valid=()=>session.isCurrent(ticket)&&panel===owner&&vscode.workspace.isTrusted;
+    cancelled=false;
+    const valid=()=>session.isCurrent(ticket)&&panel===owner&&vscode.workspace.isTrusted&&!cancelled;
     state={kind:"busy"};draw();
     try{
-      if(isPreview(action)){
+      if(action!=="onboarding"&&action!=="selectProject"&&isPreview(action)){
         if(prior.kind!=="result")return;
         const doc=await vscode.workspace.openTextDocument(previewEvidence(action,prior.report));
         if(valid()&&localFolders().some(f=>f.uri.toString()===rootBefore)){
@@ -51,13 +55,17 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       const folders=localFolders();
       if(!folders.length){state={kind:"noFolder"};return;}
       const t=messages(locale());
-      const picked=folders.length===1?folders[0]:await vscode.window.showQuickPick(
+      const remembered=action==="selectProject"?undefined:folders.find(f=>f.uri.toString()===selectedRoot);
+      const picked=remembered??(folders.length===1?folders[0]:await vscode.window.showQuickPick(
         folders.map(folder=>({label:folder.name,description:folder.uri.fsPath,folder})),{placeHolder:t.select}
-      ).then(item=>item?.folder);
+      ).then(item=>item?.folder));
       if(!picked||!valid())return;
       const root=picked.uri.toString();
       const projectValid=()=>valid()&&localFolders().some(f=>f.uri.toString()===root);
       if(!projectValid()||!session.bind(ticket,root))return;
+      selectedRoot=root;
+      if(action==="selectProject"){state=resting();return;}
+      if(action==="onboarding"){await onboard(vscode,locale(),picked.uri.fsPath,projectValid);return;}
       if(isRelationalAction(action)){await relationalCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,context);return;}
       if(isPostgresAction(action)){
         if(action==="sourceCapture")await postgresSourceCommand(vscode,context,locale(),picked,projectValid);
@@ -92,6 +100,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       const current=session.finish(ticket);
       if(current&&panel===owner){
         if(state.kind==="busy")state=resting();
+        cancelled=false;
         draw();
       }
     }
@@ -103,6 +112,13 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     panel=opened;
     const listener=opened.webview.onDidReceiveMessage((message:unknown)=>{
       if(opened!==panel)return;
+      if(message&&typeof message==="object"&&!Array.isArray(message)&&Object.keys(message).length===2&&Object.hasOwn(message,"nonce")&&Object.hasOwn(message,"action")){
+        const m=message as {nonce:unknown;action:unknown};
+        if(m.nonce===nonce){
+          if(m.action==="cancelOperation"&&state.kind==="busy"){cancelled=true;draw();return;}
+          if(m.action==="onboarding"||m.action==="selectProject")return run(m.action);
+        }
+      }
       const action=parseAction(message,nonce);
       if(action)return run(action);
     });
