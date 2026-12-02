@@ -1,0 +1,165 @@
+import {createHash} from "node:crypto";
+import {mkdtemp,lstat,open,unlink,rmdir,realpath} from "node:fs/promises";
+import {join} from "node:path";
+import {DatabaseSync,backup} from "node:sqlite";
+import {compileRelationalPlan,type RelationalPlan,type CompiledCheck,type CompiledStatement} from "../../core/src/relational-plan.js";
+import {rootGuard} from "./runtime-journal-store.js";
+import {createRelationalJournal,type RelationalEvent} from "./relational-journal.js";
+import {readSqliteCatalog} from "./sqlite-catalog.js";
+import {readLocalJson} from "./local-file.js";
+import type {Approve} from "./runtime-qualification.js";
+
+const hash=(v:string|Buffer)=>createHash("sha256").update(v).digest("hex");
+const digest=(v:unknown)=>hash(JSON.stringify(v));
+type Outcome="PASS"|"FAIL"|"BLOCKED"|"INCONCLUSIVE";
+type Stage="setup"|"up"|"down"|"forward";
+type FileIdentity={path:string;dev:bigint;ino:bigint};
+async function ownFile(path:string):Promise<FileIdentity>{
+  const file=await open(path,"wx",0o600);
+  try{const s=await file.stat({bigint:true});if(!s.isFile()||!s.ino)throw Error("SQLITE_TARGET_IDENTITY");return {path,dev:s.dev,ino:s.ino};}
+  finally{await file.close();}
+}
+async function verifyFile(file:FileIdentity){
+  const s=await lstat(file.path,{bigint:true});
+  if(!s.isFile()||s.isSymbolicLink()||s.dev!==file.dev||s.ino!==file.ino||s.nlink!==1n||await realpath(file.path)!==file.path||s.size>67108864n)throw Error("SQLITE_TARGET_CHANGED");
+}
+function metric(db:DatabaseSync,check:CompiledCheck){
+  const actual=db.prepare(check.sql).get()?.metric;
+  if(typeof actual!=="number"||!Number.isSafeInteger(actual))throw Error("SQLITE_METRIC_INVALID");
+  return {id:check.id,expected:check.expected,actual,result:actual===check.expected?"PASS" as const:"FAIL" as const};
+}
+function snapshot(db:DatabaseSync){
+  const catalog=readSqliteCatalog(db);
+  const rows=catalog.tables.map(t=>{
+    if(!/^[a-z][a-z0-9_]{0,47}$/.test(t.name)||t.name.startsWith("sqlite_")||t.columns.some(c=>!/^[a-z][a-z0-9_]{0,47}$/.test(c.name)))throw Error("SQLITE_TARGET_SCHEMA");
+    const pk=t.columns.filter(c=>c.primaryOrdinal>0).sort((a,b)=>a.primaryOrdinal-b.primaryOrdinal);
+    if(pk.length!==1)throw Error("SQLITE_TARGET_PRIMARY");
+    const quote=(v:string)=>'"'+v+'"';
+    const data=db.prepare("SELECT "+t.columns.map(c=>quote(c.name)).join(",")+" FROM "+quote(t.name)+" ORDER BY "+quote(pk[0]!.name)+" LIMIT 1025").all();
+    if(data.length>1024)throw Error("SQLITE_TARGET_ROWS");
+    return {table:t.name,count:data.length,digest:digest(data)};
+  });
+  // The compiler never creates triggers, virtual tables, CHECK expressions or expression indexes.
+  // Compare semantic typed schema rather than raw CREATE text after ALTER/DROP COLUMN.
+  return {schemaSha256:digest(catalog.tables),dataSha256:digest(rows),tables:catalog.tables.length,rows:rows.reduce((n,t)=>n+t.count,0)};
+}
+function integrity(db:DatabaseSync){
+  const result=db.prepare("PRAGMA integrity_check").all();
+  return result.length===1&&Object.values(result[0]!)[0]==="ok"&&db.prepare("PRAGMA foreign_key_check").all().length===0;
+}
+function checkPlan(plan:RelationalPlan){
+  if(plan.engine!=="sqlite"||!/^3\.(?:4[5-9]|5[0-9])\./.test(plan.version))throw Error("SQLITE_VERSION_UNSUPPORTED");
+}
+export async function rehearseSqlite(root:string,file:string,approve:Approve,signal?:AbortSignal){
+  const source=await readLocalJson(root,file,262144),plan=compileRelationalPlan(source.value);
+  checkPlan(plan);
+  const sourceSha256=hash(source.bytes),planSha256=digest({sourceSha256,plan}),guard=await rootGuard(root);
+  const journal=await createRelationalJournal(guard.selected,"sqlite",planSha256);
+  const deadline=Date.now()+60000;
+  let targetSha256:string|null=null,db:DatabaseSync|undefined,dir:string|undefined,dirGuard:Awaited<ReturnType<typeof rootGuard>>|undefined;
+  const owned:FileIdentity[]=[];
+  const stages:{stage:Stage;result:Outcome;rollbackVerified:boolean;checks:ReturnType<typeof metric>[];snapshot:ReturnType<typeof snapshot>|null}[]=[];
+  let result:Outcome="BLOCKED",cleanup:"NOT_REQUIRED"|"CLEANED"|"UNKNOWN"="NOT_REQUIRED",backupVerified=false,persisted=true,executionSha256:string|null=null;
+  const append=async(event:RelationalEvent)=>{try{await journal.append(event);}catch(e){persisted=false;throw e;}};
+  const active=async()=>{
+    if(signal?.aborted||Date.now()>=deadline)throw Error("SQLITE_RUN_INTERRUPTED");
+    await guard.verify();
+    if(hash((await readLocalJson(guard.selected,file,262144)).bytes)!==sourceSha256)throw Error("SQLITE_PLAN_CHANGED");
+    await dirGuard?.verify();
+    for(const f of owned)await verifyFile(f);
+    if(signal?.aborted||Date.now()>=deadline)throw Error("SQLITE_RUN_INTERRUPTED");
+  };
+  const review=async(phase:"provision"|"execute",details:unknown)=>{
+    const sha256=digest(details);
+    await active();
+    if(!await approve({phase,digest:sha256,details,expiresAt:deadline}))throw Error("SQLITE_APPROVAL_DENIED");
+    await active();return sha256;
+  };
+  const statement=async(stage:Stage,sql:string,requireActive=true)=>{
+    const statementSha256=hash(sql),base={stage,targetSha256,statementSha256};
+    if(requireActive)await active();
+    await append({...base,phase:"intent",result:null});
+    let outcome:"OK"|"FAIL"|"UNKNOWN"="UNKNOWN";
+    try{if(requireActive)await active();db!.exec(sql);outcome="OK";}
+    catch(e){if((e as NodeJS.ErrnoException).code==="ERR_SQLITE_ERROR")outcome="FAIL";}
+    await append({...base,phase:"observed",result:outcome});
+    if(outcome!=="OK")throw Error(outcome==="FAIL"?"SQLITE_STATEMENT_FAILED":"SQLITE_STATEMENT_UNKNOWN");
+  };
+  const stage=async(stageName:Stage,steps:CompiledStatement[],checks:CompiledCheck[],expected?:ReturnType<typeof snapshot>)=>{
+    const before=snapshot(db!),observations:ReturnType<typeof metric>[]=[];
+    let stageResult:Outcome="INCONCLUSIVE",rollbackVerified=false,transaction=false,after:ReturnType<typeof snapshot>|null=null;
+    try{
+      await statement(stageName,"BEGIN IMMEDIATE;");transaction=true;
+      for(const s of steps)await statement(stageName,s.sql);
+      await active();
+      for(const c of checks)observations.push(metric(db!,c));
+      after=snapshot(db!);
+      if(observations.some(c=>c.result==="FAIL")||!integrity(db!)||expected&&digest(after)!==digest(expected)){
+        stageResult="FAIL";throw Error("SQLITE_STAGE_MISMATCH");
+      }
+      await statement(stageName,"COMMIT;");transaction=false;
+      stageResult="PASS";
+    }catch(e){
+      if((e as Error).message==="SQLITE_STATEMENT_FAILED")stageResult="FAIL";
+      try{
+        // Rollback on the existing handle only; no automatic replay or reconnection.
+        if(transaction){
+          if(persisted)await statement(stageName,"ROLLBACK;",false);
+          else db!.exec("ROLLBACK;");
+          rollbackVerified=digest(snapshot(db!))===digest(before)&&integrity(db!);
+        }
+      }catch{}
+      after=null;
+    }
+    stages.push({stage:stageName,result:stageResult,rollbackVerified,checks:observations,snapshot:after});
+    if(stageResult!=="PASS"){result=stageResult;throw Error("SQLITE_STAGE_STOPPED");}
+    return after!;
+  };
+  try{
+    await append({stage:"provision",phase:"start",targetSha256:null,statementSha256:null,result:null});
+    await review("provision",{planSha256,sourceSha256,engine:plan.engine,version:plan.version,policy:plan.policy,program:plan,limits:{seconds:60,diskBytes:67108864},source:"synthetic-only"});
+    dir=await mkdtemp(join(guard.selected,".persistivo-sqlite-"));cleanup="UNKNOWN";
+    dirGuard=await rootGuard(dir);
+    const origin=await ownFile(join(dir,"origin.db"));owned.push(origin);
+    const destination=await ownFile(join(dir,"restored.db"));owned.push(destination);
+    targetSha256=digest(owned.map(o=>({name:o.path,dev:String(o.dev),ino:String(o.ino)})));
+    await append({stage:"provision",phase:"target",targetSha256,statementSha256:null,result:null});
+    executionSha256=await review("execute",{planSha256,targetSha256,program:plan,cleanup:"exact-owned-files-only",deadline});
+    db=new DatabaseSync(origin.path,{allowExtension:false,enableForeignKeyConstraints:true});
+    db.exec("PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=1000; PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA max_page_count=16384;");
+    const version=db.prepare("SELECT sqlite_version() AS version").get()?.version;
+    if(version!==plan.version||db.prepare("PRAGMA foreign_keys").get()?.foreign_keys!==1)throw Error("SQLITE_TARGET_PROFILE");
+    const baseline=await stage("setup",plan.setup,plan.beforeChecks);
+    const up=await stage("up",plan.up,plan.afterChecks);
+    if(plan.down.length){
+      await stage("down",plan.down,plan.beforeChecks,baseline);
+      await stage("forward",plan.forward,plan.afterChecks,up);
+    }
+    await active();
+    const backupSha=hash("sqlite-native-backup-v1");
+    await append({stage:"backup",phase:"intent",targetSha256,statementSha256:backupSha,result:null});
+    try{
+      await backup(db,destination.path);
+      await active();
+      const restored=new DatabaseSync(destination.path,{readOnly:true,allowExtension:false,enableForeignKeyConstraints:true});
+      try{restored.exec("PRAGMA query_only=ON; PRAGMA trusted_schema=OFF;");backupVerified=integrity(restored)&&digest(snapshot(restored))===digest(up);}
+      finally{restored.close();}
+      await append({stage:"backup",phase:"observed",targetSha256,statementSha256:backupSha,result:backupVerified?"OK":"FAIL"});
+      result=backupVerified?"PASS":"FAIL";
+    }catch{result="INCONCLUSIVE";try{await append({stage:"backup",phase:"observed",targetSha256,statementSha256:backupSha,result:"UNKNOWN"});}catch{}}
+  }catch{if(result==="BLOCKED"&&executionSha256)result="INCONCLUSIVE";}
+  finally{
+    try{db?.close();}catch{result="INCONCLUSIVE";}
+    if(dir&&dirGuard){
+      try{
+        await guard.verify();await dirGuard.verify();
+        for(const f of owned){await verifyFile(f);await unlink(f.path);}
+        await dirGuard.verify();await rmdir(dir);cleanup="CLEANED";
+      }catch{cleanup="UNKNOWN";}
+    }
+    if(result==="PASS"&&(cleanup!=="CLEANED"||!persisted||signal?.aborted))result="INCONCLUSIVE";
+    try{await append({stage:"cleanup",phase:"terminal",targetSha256,statementSha256:null,result:result==="PASS"?"OK":result==="FAIL"?"FAIL":result==="BLOCKED"?"BLOCKED":"UNKNOWN"});}
+    catch{result="INCONCLUSIVE";}
+  }
+  return {schemaVersion:1,kind:"sqlite-owned-rehearsal",runId:journal.runId,planSha256,executionSha256,engine:plan.engine,version:plan.version,stages,backupVerified,cleanup,journalPersisted:persisted,result,release:"INCONCLUSIVE" as const};
+}
