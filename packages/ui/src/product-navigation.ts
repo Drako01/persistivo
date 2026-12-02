@@ -30,8 +30,8 @@ export function actionView(action:OperationAction):View {
 }
 export function navigationCopy(locale:Locale){
  return ({
- en:{nav:"Control Center sections",all:"All operations",search:"Filter operations",empty:"No matching operations",cancel:"Cancel operation",cancelling:"Cancellation requested; awaiting safe completion.",project:"Active project",unselected:"Not selected"},
- "es-AR":{nav:"Secciones del Control Center",all:"Todas las operaciones",search:"Filtrar operaciones",empty:"Sin operaciones coincidentes",cancel:"Cancelar operación",cancelling:"Cancelación solicitada; esperando finalización segura.",project:"Proyecto activo",unselected:"Sin seleccionar"},
- "pt-BR":{nav:"Seções da central de controle",all:"Todas as operações",search:"Filtrar operações",empty:"Nenhuma operação correspondente",cancel:"Cancelar operação",cancelling:"Cancelamento solicitado; aguardando conclusão segura.",project:"Projeto ativo",unselected:"Não selecionado"}
+ en:{onboarding:"Configure a project",nav:"Control Center sections",all:"All operations",search:"Filter operations",empty:"No matching operations",cancel:"Cancel operation",cancelling:"Cancellation requested; awaiting safe completion.",project:"Active project",unselected:"Not selected"},
+ "es-AR":{onboarding:"Configurar un proyecto",nav:"Secciones del Control Center",all:"Todas las operaciones",search:"Filtrar operaciones",empty:"Sin operaciones coincidentes",cancel:"Cancelar operación",cancelling:"Cancelación solicitada; esperando finalización segura.",project:"Proyecto activo",unselected:"Sin seleccionar"},
+ "pt-BR":{onboarding:"Configurar um projeto",nav:"Seções da central de controle",all:"Todas as operações",search:"Filtrar operações",empty:"Nenhuma operação correspondente",cancel:"Cancelar operação",cancelling:"Cancelamento solicitado; aguardando conclusão segura.",project:"Projeto ativo",unselected:"Não selecionado"}
  } as const)[locale];
 }
