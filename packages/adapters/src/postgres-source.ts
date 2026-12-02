@@ -12,18 +12,18 @@ import {rootGuard} from "./runtime-journal-store.js";
 import {readBounded,readLocalJson} from "./local-file.js";
 import {postgresSourceProgram} from "./postgres-source-program.js";
 const hash=(s:string|Buffer)=>createHash("sha256").update(s).digest("hex");
-const blocked=new BlockList();
-for(const [a,n] of [["0.0.0.0",8],["169.254.0.0",16],["224.0.0.0",4],["240.0.0.0",4]] as const)blocked.addSubnet(a,n,"ipv4");
-for(const a of ["100.100.100.200","168.63.129.16"])blocked.addAddress(a,"ipv4");
-for(const [a,n] of [["fe80::",10],["ff00::",8],["::ffff:0:0",96],["64:ff9b::",96],["64:ff9b:1::",48],["2002::",16],["::",96]] as const)blocked.addSubnet(a,n,"ipv6");
-blocked.addAddress("fd00:ec2::254","ipv6");
+const blocked4=new BlockList(),blocked6=new BlockList();
+for(const [a,n] of [["0.0.0.0",8],["169.254.0.0",16],["224.0.0.0",4],["240.0.0.0",4]] as const)blocked4.addSubnet(a,n,"ipv4");
+for(const a of ["100.100.100.200","168.63.129.16"])blocked4.addAddress(a,"ipv4");
+for(const [a,n] of [["fe80::",10],["ff00::",8],["::ffff:0:0",96],["64:ff9b::",96],["64:ff9b:1::",48],["2002::",16],["::",96]] as const)blocked6.addSubnet(a,n,"ipv6");
+blocked6.addAddress("fd00:ec2::254","ipv6");
 function fail():never{throw Error("POSTGRES_SOURCE_BLOCKED");}
 function name(v:unknown){if(typeof v!=="string"||!/^[a-zA-Z_][a-zA-Z0-9_]{0,62}$/.test(v))return fail();return v;}
 export function sourceIp(v:unknown){
  if(typeof v!=="string"||v.includes("%"))return fail();
  const family=isIP(v);if(!family)return fail();
  if(family===6&&v==="::1")return v;
- if(blocked.check(v,family===4?"ipv4":"ipv6"))return fail();
+ if(family===4?blocked4.check(v,"ipv4"):blocked6.check(v,"ipv6"))return fail();
  return v;
 }
 function hostname(v:unknown){
