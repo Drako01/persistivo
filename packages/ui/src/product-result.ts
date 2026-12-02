@@ -6,7 +6,7 @@ export type ProductTable = {title:string;columns:readonly string[];rows:readonly
 export type ProductResult = {action:Action|"onboarding";tables:ProductTable[];metrics:readonly (readonly [string,Cell])[]};
 const record=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const list=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
-const bounded=(v:unknown):Cell=>typeof v==="boolean"?v:typeof v==="number"&&Number.isSafeInteger(v)&&v>=0?v:typeof v==="string"&&/^[a-zA-Z0-9_.:-]{1,100}$/.test(v)?v:"—";
+const bounded=(v:unknown):Cell=>typeof v==="boolean"?v:typeof v==="number"&&Number.isSafeInteger(v)&&v>=0?v:"—";
 const hash=(v:unknown):string=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v)?v:"—";
 const path=(v:unknown):string=>typeof v==="string"&&v.length<=240&&/^[a-zA-Z0-9_.-]+\.sql$/i.test(v)?v:"—";
 const allowed=(v:unknown,values:readonly string[]):string=>typeof v==="string"&&values.includes(v)?v:"—";
@@ -25,13 +25,14 @@ export function projectProductResult(locale:Locale,action:ProductResult["action"
  const tables:ProductTable[]=[];
  const metric=(label:string,v:unknown)=>{if(v!==undefined)metrics.push([label,bounded(v)]);};
  const table=(title:string,columns:string[],items:unknown[],row:(v:Record<string,unknown>)=>Cell[])=>{if(items.length)tables.push({title,columns,rows:items.slice(0,200).map(x=>row(record(x))),truncated:items.length>200});};
- const family=r.engine??r.family??p.family??snapshot.family;
+ const family=r.engine??r.family??p.family??snapshot.family??(r.kind==="live-postgresql-metadata"?"postgresql":undefined);
  if(family!==undefined)metrics.push([t.engine,allowed(family,engines)]);
  const version=r.version??p.version??snapshot.version;
  if(version!==undefined)metrics.push([t.version,typeof version==="string"&&/^\d{1,2}(\.\d{1,3}){0,2}$/.test(version)?version:"—"]);
  if(r.result!==undefined||r.verdict!==undefined)metrics.push([t.result,allowed(r.result??r.verdict,outcomes)]);
  if(r.cleanup!==undefined)metrics.push([t.cleanup,allowed(r.cleanup,outcomes)]);
- for(const [label,key] of [[t.bytes,"totalBytes"],[t.statements,"totalStatements"],[t.records,"records"],[t.observed,"observed"],[t.failed,"failed"],[t.unknown,"unknown"],[t.pending,"pending"],[t.terminal,"terminal"],[t.backup,"backupVerified"]] as const)metric(label,r[key]);
+ for(const [label,key] of [[t.bytes,"totalBytes"],[t.statements,"totalStatements"],[t.records,"records"],[t.observed,"observed"],[t.failed,"failed"],[t.unknown,"unknown"],[t.pending,"pending"],[t.terminal,"terminal"],[t.backup,"backupVerified"],[t.catalog,"tables"],[t.statements,"statements"],[t.migrations,"files"],[t.count,"objects"]] as const)metric(label,r[key]);
+ for(const key of ["planSha256","normalizedSha256","chainSha256","configSha256","sourceSha256"] as const){if(r[key]!==undefined)metrics.push([t.digest+" ("+key+")",hash(r[key])]);}
  metrics.push([t.release,"INCONCLUSIVE"]);
  const migrations=list(r.migrations);
  table(t.migrations,[t.ordinal,t.source,t.digest,t.status],migrations,m=>[bounded(m.ordinal),path(m.name),hash(m.sha256),allowed(record(m.inspection).status,["partial","unsupported","malformed"])]);
@@ -41,11 +42,13 @@ export function projectProductResult(locale:Locale,action:ProductResult["action"
  table(t.dependencies,[t.from,t.to,t.kind],list(record(r.dependencies).edges),d=>[bounded(d.from),bounded(d.to),allowed(d.kind,["resolved","forward","missing","ambiguous"])]);
  table(t.history,[t.id,t.engine,t.terminal,t.pending,t.evidence,t.residual],list(r.runs),x=>[typeof x.id==="string"&&/^[a-f0-9]{32}$/.test(x.id)?x.id:"—",allowed(x.engine,engines),bounded(x.terminal),bounded(x.pending),bounded(x.evidence),bounded(x.residual)]);
  table(t.stages,[t.stage,t.result,t.elapsed,t.rollback],list(r.stages),x=>[allowed(x.stage,stages),allowed(x.result,outcomes),bounded(x.elapsedMs),bounded(x.rollbackVerified)]);
+ const checks=list(r.stages).slice(0,8).flatMap(stage=>list(record(stage).checks).slice(0,200).map(check=>({stage:record(stage).stage,...record(check)})));
+ table(t.findings,[t.stage,t.id,t.result,t.count],checks,x=>[allowed(x.stage,stages),typeof x.id==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(x.id)?x.id:"—",allowed(x.result,outcomes),bounded(x.actual)]);
  table(t.catalog,[t.object,t.digest,t.dependencies,t.count],list(snapshot.objects),x=>[hash(x.key),hash(x.digest),list(x.dependencies).length,list(x.components).length]);
  table(t.drift,[t.object,t.kind],list(r.changes),x=>[hash(x.key),allowed(x.kind,["added","removed","changed"])]);
  table(t.components,[t.object,t.component,t.kind],list(r.componentChanges),x=>[hash(x.object),allowed(x.component,["table","column","constraint","index","foreign-key","rule","definition"]),allowed(x.kind,["added","removed","changed"])]);
  const caps=record(p.capabilities??r.capabilities);
  const known=["metadataOnly","catalog","execution","journal","backupRestore","cancellation","recovery","sqlInspection","ledger","drift","typedSyntheticCompiler","transactionalDdl","implicitCommitDdl","transactionalDml","truncate","concurrentIndex","sqlModes","charsetCollation","foreignKeys","wal","tableRebuild","attach","alterType","alterNullability","returning","sequences","systemVersioning"];
- table(t.capabilities,[t.kind,t.support],known.filter(k=>Object.hasOwn(caps,k)).map(k=>({key:k,support:record(caps[k]).support})),x=>[bounded(x.key),allowed(x.support,["supported","partial","unknown","unsupported"])]);
+ table(t.capabilities,[t.kind,t.support],known.filter(k=>Object.hasOwn(caps,k)).map(k=>({key:k,support:record(caps[k]).support})),x=>[allowed(x.key,known),allowed(x.support,["supported","partial","unknown","unsupported"])]);
  return {action,tables,metrics};
 }
