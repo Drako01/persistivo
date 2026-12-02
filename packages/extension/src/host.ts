@@ -1,3 +1,5 @@
+import { parseProductControl, normalizePhase, controlCopy, type ProductControl, type OperationPhase } from "../../ui/src/product-controls.js";
+import { setLanguagePreference, reviewAndRemoveArchive } from "./product-settings.js";
 import { projectProductResult } from "../../ui/src/product-result.js";
 import {onboard} from "./onboarding.js";
 import {relationalCommand} from "./relational-command.js";
@@ -20,6 +22,9 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
   let selectedRoot:string|undefined;
   let cancelled=false;
   let inFlight=false;
+  let phase:OperationPhase="preparing";
+  let operation:Action|ProductControl|undefined;
+  let cancelledNotice=false;
   let state:State={kind:"idle"};
   const session=new Session();
   const localFolders=()=> (vscode.workspace.workspaceFolders??[]).filter(f=>f.uri.scheme==="file");
@@ -29,23 +34,28 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     if(!panel)return;
     nonce=randomBytes(16).toString("hex");
     panel.title="Persistivo — "+messages(locale()).title;
-    panel.webview.html=render(locale(),state,nonce,{project:localFolders().find(f=>f.uri.toString()===selectedRoot)?.name,cancelling:cancelled});
+    panel.webview.html=render(locale(),state,nonce,{project:localFolders().find(f=>f.uri.toString()===selectedRoot)?.name,cancelling:cancelled,phase,operation:operation&&Object.hasOwn(messages(locale()),operation)?messages(locale())[operation as Action]:undefined,cancelled:cancelledNotice});
   };
   const invalidate=()=>{
     session.invalidate();selectedRoot=undefined;cancelled=inFlight;state=inFlight?{kind:"busy"}:resting();draw();
   };
-  const run=async(action:Action|"onboarding"|"selectProject")=>{
+  const run=async(action:Action|Exclude<ProductControl,"cancelOperation">)=>{
     if(!panel||!vscode.workspace.isTrusted||inFlight)return;
     const owner=panel;
     const prior=state;
     const rootBefore=session.project();
-    if(action!=="onboarding"&&action!=="selectProject"&&isPreview(action)&&(prior.kind!=="result"||!rootBefore||!localFolders().some(f=>f.uri.toString()===rootBefore)))return;
+    if(action!=="onboarding"&&action!=="selectProject"&&action!=="languagePreference"&&action!=="removeReviewArchive"&&isPreview(action)&&(prior.kind!=="result"||!rootBefore||!localFolders().some(f=>f.uri.toString()===rootBefore)))return;
     const ticket=session.begin();if(!ticket)return;
     inFlight=true;
     cancelled=false;
-    const valid=()=>session.isCurrent(ticket)&&panel===owner&&vscode.workspace.isTrusted&&!cancelled;
+    cancelledNotice=false;
+    phase="preparing";operation=action;
+    const scopeCurrent=()=>session.isCurrent(ticket)&&panel===owner&&vscode.workspace.isTrusted;
+    const valid=()=>scopeCurrent()&&!cancelled;
+    const progress=(value:unknown)=>{if(valid()){phase=normalizePhase(value);draw();}};
     state={kind:"busy"};draw();
     try{
+      if(action==="languagePreference"){await setLanguagePreference(vscode,locale(),valid);return;}
       if(action!=="onboarding"&&action!=="selectProject"&&isPreview(action)){
         if(prior.kind!=="result")return;
         const doc=await vscode.workspace.openTextDocument(previewEvidence(action,prior.report));
@@ -68,12 +78,13 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       if(!projectValid()||!session.bind(ticket,root))return;
       selectedRoot=root;
       if(action==="selectProject"){state=resting();return;}
+      if(action==="removeReviewArchive"){const result=await reviewAndRemoveArchive(vscode,locale(),picked.uri.fsPath,projectValid,()=>progress("cleanup"));if(result&&projectValid())state={kind:"product",result:{action:"archiveRemoval",tables:[],metrics:[[controlCopy[locale()].removed,result.deleted],[controlCopy[locale()].preserved,result.originalPreserved]]}};return;}
       if(action==="onboarding"){const result=await onboard(vscode,locale(),picked.uri.fsPath,projectValid);if(result&&projectValid())state={kind:"product",result:projectProductResult(locale(),action,result)};return;}
-      const publish=(value:unknown)=>{if(projectValid())state={kind:"product",result:projectProductResult(locale(),action,value)};};
-      if(isRelationalAction(action)){await relationalCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,context,publish);return;}
+      const publish=(value:unknown)=>{if(scopeCurrent()&&localFolders().some(f=>f.uri.toString()===root))state={kind:"product",result:projectProductResult(locale(),action,value)};};
+      if(isRelationalAction(action)){await relationalCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,context,publish,progress);return;}
       if(isPostgresAction(action)){
-        if(action==="sourceCapture")await postgresSourceCommand(vscode,context,locale(),picked,projectValid,publish);
-        else await postgresWorkspaceCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,publish);
+        if(action==="sourceCapture")await postgresSourceCommand(vscode,context,locale(),picked,projectValid,publish,progress);
+        else await postgresWorkspaceCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,publish,progress);
         return;
       }
       const request=await collectRequest(action,(key,initial)=>vscode.window.showInputBox({prompt:t[key],value:initial}),projectValid);
@@ -103,8 +114,9 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     }finally{
       const current=session.finish(ticket);
       inFlight=false;
-      if(!current||panel!==owner||state.kind==="busy"||cancelled)state=resting();
-      cancelled=false;
+      if(!current||panel!==owner||state.kind==="busy")state=resting();
+      cancelledNotice=cancelled&&current&&panel===owner;
+      cancelled=false;operation=undefined;
       draw();
     }
   };
@@ -115,13 +127,9 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     panel=opened;
     const listener=opened.webview.onDidReceiveMessage((message:unknown)=>{
       if(opened!==panel)return;
-      if(message&&typeof message==="object"&&!Array.isArray(message)&&Object.keys(message).length===2&&Object.hasOwn(message,"nonce")&&Object.hasOwn(message,"action")){
-        const m=message as {nonce:unknown;action:unknown};
-        if(m.nonce===nonce){
-          if(m.action==="cancelOperation"&&state.kind==="busy"){cancelled=true;draw();return;}
-          if(m.action==="onboarding"||m.action==="selectProject")return run(m.action);
-        }
-      }
+      const control=parseProductControl(message,nonce);
+      if(control==="cancelOperation"){if(inFlight&&state.kind==="busy"){cancelled=true;draw();}return;}
+      if(control)return run(control);
       const action=parseAction(message,nonce);
       if(action)return run(action);
     });
