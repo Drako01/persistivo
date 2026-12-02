@@ -109,7 +109,9 @@ export async function rehearseServer(root:string,file:string,imageDigest:string,
       }
     });
   }catch{if(result==="BLOCKED"&&executionSha256)result="INCONCLUSIVE";}
-  if(result==="PASS"&&(cleanup!=="CLEANED"||!persisted||signal?.aborted))result="INCONCLUSIVE";
-  try{await append({stage:"cleanup",phase:"terminal",targetSha256,statementSha256:null,result:result==="PASS"?"OK":result==="FAIL"?"FAIL":result==="BLOCKED"?"BLOCKED":"UNKNOWN"});}catch{result="INCONCLUSIVE";}
-  return {schemaVersion:1,kind:"server-owned-rehearsal",runId:journal.runId,engine:p.family,version:p.version,image:p.image,planSha256,executionSha256,stages,backupVerified,cleanup,journalPersisted:persisted,result,release:"INCONCLUSIVE" as const};
+  const outcome=():Result=>result;
+  const cleanupOutcome=():"NOT_REQUIRED"|"CLEANED"|"UNKNOWN"=>cleanup;
+  if(outcome()==="PASS"&&(cleanupOutcome()!=="CLEANED"||!persisted||signal?.aborted))result="INCONCLUSIVE";
+  try{await append({stage:"cleanup",phase:"terminal",targetSha256,statementSha256:null,result:outcome()==="PASS"?"OK":outcome()==="FAIL"?"FAIL":outcome()==="BLOCKED"?"BLOCKED":"UNKNOWN"});}catch{result="INCONCLUSIVE";}
+  return {schemaVersion:1,kind:"server-owned-rehearsal",runId:journal.runId,engine:p.family,version:p.version,image:p.image,planSha256,executionSha256,stages,backupVerified,cleanup:cleanupOutcome(),journalPersisted:persisted,result:outcome(),release:"INCONCLUSIVE" as const};
 }

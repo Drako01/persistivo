@@ -1,5 +1,8 @@
 import { dispatch } from "./commands.js";
-void dispatch(process.argv.slice(2)).then(result=>{
+const args=process.argv.slice(2);
+if(args[0]==="relational-rehearse"){
+  void import("./relational-command.js").then(m=>m.interactiveRelational(args)).then(code=>{process.exitCode=code;}).catch(()=>{process.stderr.write("RELATIONAL_OPERATION_BLOCKED\n");process.exitCode=4;});
+}else void dispatch(args).then(result=>{
   if(result.stdout)process.stdout.write(result.stdout);
   if(result.stderr)process.stderr.write(result.stderr);
   process.exitCode=result.code;
