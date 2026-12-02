@@ -87,7 +87,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
         return;
       }
       if(action==="languagePreference"){await setLanguagePreference(vscode,locale(),valid);if(valid())state=prior;return;}
-      if(action!=="onboarding"&&action!=="selectProject"&&action!=="removeReviewArchive"&&isPreview(action)){
+      if(action!=="onboarding"&&action!=="selectProject"&&action!=="removeReviewArchive"&&action!=="analyzeSelected"&&isPreview(action)){
         if(prior.kind!=="result")return;
         const doc=await vscode.workspace.openTextDocument(previewEvidence(action,prior.report));
         if(valid()&&localFolders().some(f=>f.uri.toString()===rootBefore)){
