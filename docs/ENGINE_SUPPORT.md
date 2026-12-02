@@ -28,3 +28,11 @@ Versiones concretas se seleccionan al implementar usando documentación oficial 
 ## PostgreSQL metadata capture candidate
 
 See [POSTGRES_CATALOG_CAPTURE](POSTGRES_CATALOG_CAPTURE.md). A manually reviewed SQL extractor and strict offline import are available. Import version range 14–18 is a format guard only; no server version or source permission is qualified. The original offline increment is historical; subsequent PostgreSQL runtime and TLS source implementation is recorded in CONTINUITY_STATE and the multi-engine matrix.
+
+## Implemented version-bound qualification
+
+[Quality 46794700686](https://github.com/Drako01/persistivo/actions/runs/46794700686), exact code SHA `16403671f69c4f9c096d01e8e9c94f8045b27d75`: SUCCESS on Ubuntu, macOS, Windows. Ubuntu 776 passed, 0 failed, 0 skipped; Core lines 97.65%, branches 90.03%, functions 97.39%. Frozen install, typecheck, build, tests, coverage gate, benchmark and real PostgreSQL/MySQL/MariaDB harnesses passed. Native SQLite tests ran in the matrix. Real MySQL 8.4.4 and MariaDB 11.4.5 TLS metadata-only tests passed with pinned IP/CA/client, least privilege and denial checks. [Quality 46794300093](https://github.com/Drako01/persistivo/actions/runs/46794300093) also succeeded with real server disconnection, no replay and owned cleanup.
+
+Code checkpoint `6ce9c220d3c9b9cab593516fbe8412a62f981aed`: [Quality 46795096928](https://github.com/Drako01/persistivo/actions/runs/46795096928). This is the final expanded code qualification (including native lock contention and localized failure taxonomy). Consult the actual run conclusion; do not infer PASS from its existence. The documentation-only successor must also satisfy the required matrix before integration.
+
+Owner-only gates remain NOT RUN: actual owner-host Docker configuration, actual VS Code Extension Host interaction and installed VSIX. No production readiness or release certification follows from CI; PRODUCTION_GO=NO.
