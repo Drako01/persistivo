@@ -1,9 +1,10 @@
+import {dependencyView,type DependencyView} from "./dependency-view.js";
 import type { Locale } from "./i18n.js";
 import type { Action } from "./actions.js";
 
 export type Cell = string | number | boolean;
 export type ProductTable = {title:string;columns:readonly string[];rows:readonly (readonly Cell[])[];truncated:boolean;sourceLinked?:boolean};
-export type ProductResult = {locale?:Locale;action:Action|"onboarding";tables:ProductTable[];metrics:readonly (readonly [string,Cell])[]};
+export type ProductResult = {locale?:Locale;graph?:DependencyView;action:Action|"onboarding";tables:ProductTable[];metrics:readonly (readonly [string,Cell])[]};
 const record=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const list=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
 const bounded=(v:unknown):Cell=>typeof v==="boolean"?v:typeof v==="number"&&Number.isSafeInteger(v)&&v>=0?v:"—";
@@ -41,7 +42,7 @@ export function projectProductResult(locale:Locale,action:ProductResult["action"
  for(const m of migrations.slice(0,500)){for(const f of list(record(m).findings)){if(findings.length>=201){truncated=true;break;}findings.push({...record(f),sourceName:record(m).name});}if(truncated)break;}
  table(t.findings,[t.source,t.rule,t.severity,t.line,t.column],findings,f=>[path(f.sourceName),typeof f.id==="string"&&/^[A-Z0-9-]{1,40}$/.test(f.id)?f.id:"—",allowed(f.severity,riskLevels),bounded(f.line),bounded(f.column)]);
  if(findings.length)tables[tables.length-1]!.sourceLinked=true;
- table(t.dependencies,[t.from,t.to,t.kind],list(record(r.dependencies).edges),d=>[bounded(d.from),bounded(d.to),allowed(d.kind,["resolved","forward","missing","ambiguous"])]);
+ table(t.dependencies,[t.from,t.to,t.kind],list(record(r.dependencies).edges),d=>[bounded(d.from),bounded(d.to),allowed(d.kind??d.status,["resolved","forward","out-of-order","missing","ambiguous"])]);
  table(t.history,[t.id,t.engine,t.terminal,t.pending,t.evidence,t.residual],list(r.runs),x=>[typeof x.id==="string"&&/^[a-f0-9]{32}$/.test(x.id)?x.id:"—",allowed(x.engine,engines),bounded(x.terminal),bounded(x.pending),bounded(x.evidence),bounded(x.residual)]);
  table(t.stages,[t.stage,t.result,t.elapsed,t.rollback],list(r.stages),x=>[allowed(x.stage,stages),allowed(x.result,outcomes),bounded(x.elapsedMs),bounded(x.rollbackVerified)]);
  const checks=list(r.stages).slice(0,8).flatMap(stage=>list(record(stage).checks).slice(0,200).map(check=>({stage:record(stage).stage,...record(check)})));
@@ -63,7 +64,7 @@ export function projectProductResult(locale:Locale,action:ProductResult["action"
  const workspace=record(r.workspaceResult);
  for(const [label,key] of [[extra.partial,"partialEffects"],[extra.comparable,"comparable"],[extra.complete,"complete"]] as const)metric(label,r[key]);
  if(Object.keys(workspace).length){metric(t.rollback,workspace.rollbackVerified);metrics.push([extra.workspace,allowed(workspace.result,outcomes)]);}
- return {locale,action,tables,metrics};
+ return {locale,action,tables,metrics,graph:dependencyView(value)};
 }
 
 const extraCopy={
