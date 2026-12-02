@@ -29,10 +29,10 @@ const pending = capability("unknown", "PRODUCT_IMPLEMENTATION_NOT_YET_AVAILABLE"
 const common = {
   metadataOnly: pending, catalog: pending, execution: pending, journal: pending,
   backupRestore: pending, cancellation: pending, recovery: pending,
-  sqlInspection: partial, ledger: unknown, drift: unknown,
+  sqlInspection: partial, ledger: unknown, drift: unknown, typedSyntheticCompiler: partial,
 };
 function profile(family: EngineFamily, version: string, candidate: boolean, specific: Record<string, Capability>): EngineProfile {
-  if (!/^[0-9]{1,2}(?:\.[0-9]{1,3}){2}$/.test(version)) throw Error("INVALID_ENGINE_VERSION");
+  if (!(family === "postgresql" ? /^[0-9]{1,2}(?:\.[0-9]{1,3}){1,2}$/ : /^[0-9]{1,2}(?:\.[0-9]{1,3}){2}$/).test(version)) throw Error("INVALID_ENGINE_VERSION");
   return { schemaVersion: 1, family, version, versionStatus: candidate ? "candidate" : "unknown",
     provenance: "declared", capabilities: { ...common, ...specific } };
 }
@@ -84,6 +84,7 @@ const sqlite: EngineAdapter = {
     implicitCommitDdl: unsupported, transactionalDml: capability("supported", "SQLITE_TRANSACTION_SEMANTICS"),
     truncate: unsupported, concurrentIndex: unsupported, attach: unsupported,
     foreignKeys: capability("partial", "CONNECTION_PRAGMA_REQUIRED"), wal: unknown,
+    metadataOnly: partial, catalog: partial, drift: partial,
     alterType: unsupported, alterNullability: unsupported, tableRebuild: unknown,
   }),
   inspect: inspectSqlite,
