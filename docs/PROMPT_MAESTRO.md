@@ -17,3 +17,7 @@ Siguiente bloque M1: scaffold, core, descubrimiento, parser PostgreSQL, fixtures
 ## Continuidad operativa
 
 Leer [CONTINUITY_STATE.md](CONTINUITY_STATE.md) al iniciar cada sesión (main y rama activa); contrastar su checkpoint con refs, PRs y CI reales antes de escribir. Actualizarlo con cada incremento significativo, antes de abrir PR y al finalizar sesión. No sustituye el roadmap, checklist ni evidencia. El SHA de checkpoint identifica el commit de código observado; resolver el HEAD vigente mediante Git, no intentar autorreferenciar el SHA del propio commit documental.
+
+## Full-package delivery gate — owner 2026-12-01
+
+Do not open or enable AutoMerge on a package PR until 100% of its agreed functional implementation scope is complete, including integrations and tests. Preserve intermediate code on the active branch; do not present partial work as delivery. Do not confuse code completion with qualification: unexecuted checks remain pending, never bypass protections or claim production readiness without evidence. No next package until prerequisites are satisfied. Scheduled automation disabled; continue only in requested sessions.

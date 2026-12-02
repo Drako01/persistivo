@@ -8,7 +8,7 @@ test("workspace snapshot matches exact types, constraints and ordered unique ind
  assert.equal(wanted.tables[0].columns[1].type,"character varying(40)");
  assert.equal(wanted.indexes[0].unique,true);
  assert.equal(observeWorkspaceSnapshot(JSON.stringify(wanted),m).matched,true);
- for(const mutate of [x=>x.indexes[0].unique=false,x=>x.indexes[0].columns.reverse(),x=>x.tables[0].columns[0].primary=false,x=>x.tables[0].columns[1].type="text"]){
+ for(const mutate of [x=>x.indexes[0].unique=false,x=>x.indexes[0].valid=false,x=>x.indexes[0].columns.reverse(),x=>x.tables[0].columns[0].primary=false,x=>x.tables[0].columns[1].type="text"]){
   const changed=structuredClone(wanted);mutate(changed);
   assert.equal(observeWorkspaceSnapshot(JSON.stringify(changed),m).matched,false);
  }

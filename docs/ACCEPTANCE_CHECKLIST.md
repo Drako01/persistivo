@@ -241,3 +241,39 @@ Partial / NOT RUN: source-bound offline recovery review via `workspace-review RO
 ## PostgreSQL workspace Docker candidate — 2026-12-01
 
 Introduces interactive owned-container rehearsal for the restricted workspace DDL subset. Both provisioning and execution approvals include the exact source-bound manifest, compiled statements, fixed setup, role probe, snapshot and recovery policy. Reuses the qualified-candidate isolation/ownership/budget checks. Dedicated LOGIN role, no inherited memberships, public/temp/database CREATE denied, fixed search_path; rechecks role and source before statements. Immutable child journal bound to parent execution/target/config and offline bound review. Empty baseline and final catalog snapshot compare exact columns, types, nullability, single-column primary/unique constraints and explicit ordered indexes; evidence exports hashes only. Partial/unknown results stop; no automatic resume. Existing fixed rollback/backfill/backup/restore fixtures retained. Workspace-specific DML/backfills, down/forward recovery, independent workspace restore, live external metadata connector/SecretStorage and full UI wiring remain open. Docker/CI evidence not yet run in this session; no qualification promotion.
+
+## PostgreSQL completion branch — 2026-12-01
+
+PR #27 merged at `b2168dd8ae2fbac48bef732192cee982ffb6509e`. New branch `feat/postgresql-runtime-completion` remains unsubmitted until the entire package scope is implemented. This increment adds bounded synthetic integer/boolean/null INSERT and NULL-only backfill, deterministic state simulation, nullability/unique constraints and exact redacted row multiset verification, source-bound data hashes, runtime integration and tests. No tests executed in this session; no RF/RNF promotion. Pending transactional/down/forward recovery, independent workspace backup/restore, lock observations and live metadata-only connector with credential/TLS/DNS security. No Multi-Engine work.
+
+## Atomic workspace increment (2026-12-01)
+
+Source-bound plan v3 includes fixed BEGIN/COMMIT steps and journals both boundaries. A missing commit acknowledgement cannot pass. Bounded per-statement timings, aggregate owned-role lock observations and post-close empty-baseline rollback verification are included; cancelled or unreachable targets remain unverified. Real private-cluster smoke extended with disconnect rollback and schema/data checks. Tests added but not executed here (GitHub DNS, no Docker/psql). No new RF/RNF closed. Pending explicit down/forward rehearsal, independent backup/restore and external metadata-only credential/TLS/DNS integration. No PR until package complete.
+
+## Explicit recovery stage increment — 2026-12-01
+
+Added bounded primary-key update/delete and empty-table drop, explicit down/forward files with hash-bound stage plans, exact prior migration schema/data comparison and final restoration comparison. Docker runtime approvals include all stage plans; separate atomic child journals, verified baseline and post-stage evidence; stop on any failure without replay. CLI workspace-recovery-plan and optional recovery selection in Docker harness. Tests added; not executed. No RF/RNF closed. Independent workspace backup/restore and external metadata-only credentials/TLS/DNS still pending. Do not open PR yet.
+
+## Independent workspace recovery increment — 2026-12-01
+
+Extended existing two-container approved recovery runtime with source-bound workspace transaction, restricted origin role, schema-only scope for pg_dump (schema and data), bounded archive transfer/digest, destination-only pg_restore under restricted role with temporary CREATE privilege revoked, exact schema and row verification, parent and child artifacts and optional WORKSPACE_CONFIG in qualify-independent harness. Tests added, not executed; independent Docker accreditation remains pending. External metadata-only connector and credential/TLS/DNS controls still pending. No PR yet.
+
+## Live metadata source candidate — 2026-12-01
+
+Added an explicit PostgreSQL 16 metadata-only psql connector: exact profile, separately approved DNS and connection, pinned address and CA/client hashes, verify-full TLS, bounded program, effective role/catalog privilege checks in the same read-only transaction, ephemeral private passfile, no business rows or arbitrary SQL, redacted summary and opt-in local raw preview. VS Code command uses workspace trust, native prompts, cancellation and SecretStorage with opt-in store/replace/forget. Tests added; external TLS/permissions and host execution not run. Linux/macOS client must be root-owned and not group/world writable; Windows requires explicit hash and canonical executable path. No RF/RNF promotion. No publication.
+
+## Cancellation and durable recovery review increment — 2026-12-01
+
+Added in-flight cancellation to owned psql sessions, bounded abort watcher and explicit uncertain outcomes; never continue to COMMIT after cancellation. Offline recovery review includes commit acknowledgement/uncertainty, stage-bound journal review and independent origin/approval/config binding with archive and cleanup checks. CLI exposes workspace-recovery-review and workspace-independent-review. Tests added and old host mock adjusted for new command. No tests executed yet; no RF/RNF promotion.
+
+### PostgreSQL Productive Runtime completion candidate — 2026-12-01
+
+Implemented bounded DML, atomic/segmented concurrent index execution, partial durability evidence, authored down/forward plans, independent workspace backup/restore, bounded in-flight cancellation and lock observations, live TLS metadata-only source with SecretStorage, private-receipt ownership recovery, Control Center integration and private PostgreSQL 16 smoke fixtures. Exact candidate qualification remains NOT RUN: direct Git/Docker/PostgreSQL unavailable in authoring environment. No RF/RNF marked complete; unsupported SQL and platforms remain blocked. See CONTINUITY_STATE.md and PRODUCT_QUALIFICATION.md. No next engine or publication.
+
+### PostgreSQL completion — verified branch CI, 2026-12-02 UTC (2026-12-01 Argentina)
+
+- Exact tested code SHA: `d2456874c45ca0f6c6888e08b7351b4ade040029`; [Quality run 46775161678](https://github.com/Drako01/persistivo/actions/runs/46775161678), Node 22.16.0, frozen pnpm install and typecheck PASS on Ubuntu, Windows and macOS.
+- Tests: Ubuntu 747 PASS / 0 FAIL; Windows and macOS 746 PASS / 0 FAIL / 1 Linux-only ownership receipt test skipped per platform. Core coverage: lines 98.53%, branches 91.56%, functions 98.39%.
+- Real private PostgreSQL 16.16 on Ubuntu: rollback on disconnect, per-statement journal, down/forward exact catalog and data, partial concurrent index failure, restricted role, independent cluster restore and actual loopback TLS metadata-only/denial tests PASS.
+- This qualifies the tested code and private-cluster integration, not Docker isolation/provisioning end-to-end, real Extension Host / installed VSIX, or production release. Those remain NOT RUN; PRODUCTION_GO=NO. RF/RNF statuses are not promoted without their complete evidence.
+- Branch-specific Quality push trigger allows pre-PR testing; original required check names and protections unchanged. No next engine until owner-approved qualification boundary.

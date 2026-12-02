@@ -1,15 +1,33 @@
 import {join} from "node:path";
 import {realpath} from "node:fs/promises";
 import {analyzeProject} from "./metadata-analysis.js";
-import {readBounded} from "./local-file.js";
+import {exactRecord} from "../../core/src/rehearsal-contract.js";
+import {readLocalJson,readBounded} from "./local-file.js";
 import {hash} from "./runtime-preflight.js";
 import {rootGuard} from "./runtime-journal-store.js";
-import {parseWorkspaceStatement,compileWorkspaceOperation,validateWorkspaceSequence,workspacePolicy,workspaceSchema,workspaceLimits,type WorkspaceOperation} from "../../core/src/workspace-sql.js";
+import {parseWorkspaceStatement,compileWorkspaceOperation,validateWorkspaceState,workspacePolicy,workspaceSchema,workspaceLimits,workspaceNontransactional,workspaceSchedule,type WorkspaceOperation} from "../../core/src/workspace-sql.js";
 import {inspectPostgres} from "../../core/src/lexical.js";
+type State=ReturnType<typeof validateWorkspaceState>;
+type Step={ordinal:number;sourceOrdinal:number;sourceSha256:string;statementSha256:string;compiledSha256:string;sql:string};
+type Source={ordinal:number;sha256:string;bytes:number};
+const empty=():State=>({schema:{tables:[],indexes:[]},data:[]});
+function stagePlan(version:string,projectSha256:string,sources:Source[],steps:Step[],state:State,baseline:State,stage:"up"|"down"|"forward",parentPlanSha256:string|null,operations:WorkspaceOperation[]){
+ if(!steps.length||steps.length>workspaceLimits.statements-2)throw Error("WORKSPACE_STATEMENT_LIMIT");
+ const boundary=(sql:"BEGIN"|"COMMIT")=>({ordinal:0,sourceOrdinal:0,sourceSha256:hash(workspacePolicy),statementSha256:hash("transaction:"+sql),compiledSha256:hash(sql),sql});
+ const ordered:Step[]=[];let open=false;
+ for(const step of steps){
+  if(workspaceNontransactional(step.sql)){if(open){ordered.push(boundary("COMMIT"));open=false;}ordered.push(step);}
+  else{if(!open){ordered.push(boundary("BEGIN"));open=true;}ordered.push(step);}
+ }
+ if(open)ordered.push(boundary("COMMIT"));
+ const transactional=ordered.map((s,i)=>({...s,ordinal:i+1})),transaction=workspaceSchedule(transactional.map(s=>s.sql));
+ const manifest={schemaVersion:1,transaction,stage,parentPlanSha256,kind:"workspace-rehearsal-plan",policy:workspacePolicy,engine:"postgresql",version,schema:workspaceSchema,projectSha256,sources,steps:transactional.map(({sql,...s})=>s),baselineSha256:hash(JSON.stringify(baseline)),modelSha256:hash(JSON.stringify(state.schema)),dataSha256:hash(JSON.stringify(state.data))};
+ return {manifest,planSha256:hash(JSON.stringify(manifest)),steps:transactional,model:state.schema,data:state.data,baseline,operations};
+}
 export async function buildWorkspacePlan(root:string,projectFile:string){
  const {selected,verify}=await rootGuard(root),{project,report}=await analyzeProject(selected,projectFile);
  if(report.duplicates.length||report.gaps.length||!report.migrations.length||report.migrations.length>workspaceLimits.files)throw Error("WORKSPACE_ORDER_BLOCKED");
- const operations:WorkspaceOperation[]=[],steps:{ordinal:number;sourceOrdinal:number;sourceSha256:string;statementSha256:string;compiledSha256:string;sql:string}[]=[];
+ const operations:WorkspaceOperation[]=[],steps:Step[]=[];
  const sources=report.migrations.map(m=>({ordinal:m.ordinal,sha256:m.sha256,bytes:m.bytes}));
  for(const m of report.migrations){
   await verify();const path=join(selected,m.relativePath);if(await realpath(path)!==path)throw Error("SOURCE_CHANGED");
@@ -17,20 +35,54 @@ export async function buildWorkspacePlan(root:string,projectFile:string){
   const sql=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes),lexical=inspectPostgres(sql);
   if(lexical.status!=="partial"||!lexical.spans.length)throw Error("WORKSPACE_SOURCE_BLOCKED");
   for(const span of lexical.spans){
-   if(steps.length>=workspaceLimits.statements)throw Error("WORKSPACE_STATEMENT_LIMIT");
+   if(steps.length>=workspaceLimits.statements-2)throw Error("WORKSPACE_STATEMENT_LIMIT");
    const raw=sql.slice(span.start,span.end),op=parseWorkspaceStatement(raw),compiled=compileWorkspaceOperation(op);
    if(compiled.length>workspaceLimits.statementBytes)throw Error("WORKSPACE_STATEMENT_LIMIT");
    operations.push(op);steps.push({ordinal:steps.length+1,sourceOrdinal:m.ordinal,sourceSha256:m.sha256,statementSha256:hash(raw),compiledSha256:hash(compiled),sql:compiled});
   }
  }
- const model=validateWorkspaceSequence(operations);
+ const state=validateWorkspaceState(operations);
  const current=await analyzeProject(selected,projectFile);
  if(current.project.configSha256!==project.configSha256||JSON.stringify(current.report.migrations.map(m=>({ordinal:m.ordinal,sha256:m.sha256,bytes:m.bytes})))!==JSON.stringify(sources))throw Error("WORKSPACE_PLAN_CHANGED");
  await verify();
- const manifest={schemaVersion:1,kind:"workspace-rehearsal-plan",policy:workspacePolicy,engine:"postgresql",version:project.config.version,schema:workspaceSchema,projectSha256:project.configSha256,sources,steps:steps.map(({sql,...s})=>s),modelSha256:hash(JSON.stringify(model))};
- return {manifest,planSha256:hash(JSON.stringify(manifest)),steps,model};
+ return stagePlan(project.config.version,project.configSha256,sources,steps,state,empty(),"up",null,operations);
 }
 export async function workspacePlanSummary(root:string,projectFile:string){
  const p=await buildWorkspacePlan(root,projectFile);
  return {kind:"workspace-plan-review" as const,planSha256:p.planSha256,projectSha256:p.manifest.projectSha256,modelSha256:p.manifest.modelSha256,files:p.manifest.sources.length,statements:p.steps.length,tables:p.model.tables.length,indexes:p.model.indexes.length,verdict:"BLOCKED" as const,release:"INCONCLUSIVE" as const,executable:false as const};
+}
+
+async function readRecoveryScript(root:string,name:unknown,ordinal:number){
+ if(typeof name!=="string"||!/^[a-zA-Z0-9_-]{1,80}\.sql$/.test(name))throw Error("WORKSPACE_RECOVERY_FILE_INVALID");
+ const path=join(root,name);if(await realpath(path)!==path)throw Error("SOURCE_CHANGED");
+ const bytes=await readBounded(path,102400),sourceSha256=hash(bytes),sql=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes);
+ const lexical=inspectPostgres(sql);if(lexical.status!=="partial"||!lexical.spans.length||lexical.spans.length>workspaceLimits.statements-2)throw Error("WORKSPACE_RECOVERY_SQL_BLOCKED");
+ const operations=lexical.spans.map(span=>parseWorkspaceStatement(sql.slice(span.start,span.end)));
+ const steps=operations.map((op,i)=>{const compiled=compileWorkspaceOperation(op),span=lexical.spans[i]!;if(compiled.length>workspaceLimits.statementBytes)throw Error("WORKSPACE_STATEMENT_LIMIT");return {ordinal:i+1,sourceOrdinal:ordinal,sourceSha256,statementSha256:hash(sql.slice(span.start,span.end)),compiledSha256:hash(compiled),sql:compiled};});
+ return {source:{ordinal,sha256:sourceSha256,bytes:bytes.length},operations,steps};
+}
+// Explicit down/forward scripts are only eligible when their complete schema AND data
+// model restores the previous migration boundary, then the original final state.
+export async function buildWorkspaceRecovery(root:string,projectFile:string,selection:string){
+ const {selected,verify}=await rootGuard(root),up=await buildWorkspacePlan(selected,projectFile);
+ const config=await readLocalJson(selected,selection,4096),r=exactRecord(config.value,["schemaVersion","kind","down","forward"]);
+ if(r.schemaVersion!==1||r.kind!=="workspace-recovery-selection"||r.down===r.forward)throw Error("WORKSPACE_RECOVERY_SELECTION_INVALID");
+ const down=await readRecoveryScript(selected,r.down,1),forward=await readRecoveryScript(selected,r.forward,1);
+ const last=up.manifest.sources.at(-1)!.ordinal,prefixCount=up.steps.filter(s=>s.sourceOrdinal!==0&&s.sourceOrdinal!==last).length;
+ const prefix=prefixCount?validateWorkspaceState(up.operations.slice(0,prefixCount)):empty();
+ const downState=validateWorkspaceState([...up.operations,...down.operations]);
+ if(hash(JSON.stringify(downState))!==hash(JSON.stringify(prefix)))throw Error("WORKSPACE_DOWN_STATE_MISMATCH");
+ const final=validateWorkspaceState([...up.operations,...down.operations,...forward.operations]),upState={schema:up.model,data:up.data};
+ if(hash(JSON.stringify(final))!==hash(JSON.stringify(upState)))throw Error("WORKSPACE_FORWARD_STATE_MISMATCH");
+ const d=stagePlan(up.manifest.version,up.manifest.projectSha256,[down.source],down.steps,downState,upState,"down",up.planSha256,down.operations);
+ const v=stagePlan(up.manifest.version,up.manifest.projectSha256,[forward.source],forward.steps,final,downState,"forward",d.planSha256,forward.operations);
+ await verify();
+ const current=await buildWorkspacePlan(selected,projectFile);
+ const selectionAgain=await readLocalJson(selected,selection,4096);
+ if(current.planSha256!==up.planSha256||hash(selectionAgain.bytes)!==hash(config.bytes)||(await readRecoveryScript(selected,r.down,1)).source.sha256!==down.source.sha256||(await readRecoveryScript(selected,r.forward,1)).source.sha256!==forward.source.sha256)throw Error("WORKSPACE_RECOVERY_CHANGED");
+ await verify();return {up,down:d,forward:v,selectionSha256:hash(config.bytes)};
+}
+export async function workspaceRecoverySummary(root:string,project:string,selection:string){
+ const p=await buildWorkspaceRecovery(root,project,selection);
+ return {kind:"workspace-recovery-review",selectionSha256:p.selectionSha256,stages:[p.up,p.down,p.forward].map(x=>({stage:x.manifest.stage,planSha256:x.planSha256,baselineSha256:x.manifest.baselineSha256,modelSha256:x.manifest.modelSha256,dataSha256:x.manifest.dataSha256,statements:x.steps.length})),executable:false,release:"INCONCLUSIVE"};
 }

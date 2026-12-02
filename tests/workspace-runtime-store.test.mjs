@@ -33,6 +33,7 @@ test("workspace binding persists exact parent target, approval and plan; termina
   let review=await reviewBoundWorkspace(root,plan,j.runId);
   assert.equal(review.parentMatched,true);assert.equal(review.parentClean,false);assert.equal(review.pending,true);
   await j.append({...base,phase:"observed",result:"OK",sqlState:null});
+  for(const step of plan.steps.slice(1)){const b={ordinal:step.ordinal,compiledSha256:step.compiledSha256};await j.append({...b,phase:"intent",result:null,sqlState:null});await j.append({...b,phase:"observed",result:"OK",sqlState:null});}
   for(const phase of phases.slice(phases.indexOf("completed")))await append(phase);
   review=await reviewBoundWorkspace(root,plan,j.runId);
   assert.equal(review.parentClean,true);assert.equal(review.claimedResult,"PASS");assert.equal(review.executable,false);

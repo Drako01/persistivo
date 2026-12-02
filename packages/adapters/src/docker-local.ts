@@ -45,6 +45,7 @@ export async function withLocalDocker<T>(fn:(run:DockerCommand,openStatements:Do
       const session=fixedPsqlSession(child,allowed);
       const wrapped:BoundedPsqlSession={
         execute:async(sql,timeoutMs)=>{await assertLocal();return session.execute(sql,timeoutMs);},
+        abort:()=>session.abort?.(),
         close:async()=>{try{return await session.close();}finally{openSessions.delete(wrapped);sessionOpen=false;}}
       };
       openSessions.add(wrapped);return wrapped;

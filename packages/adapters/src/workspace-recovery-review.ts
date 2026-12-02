@@ -1,3 +1,4 @@
+import {workspaceDurability} from "../../core/src/workspace-sql.js";
 import { buildWorkspacePlan } from "./workspace-plan.js";
 import { readWorkspaceJournal } from "./workspace-journal-store.js";
 import { runtimeRunId } from "../../core/src/runtime-journal.js";
@@ -19,6 +20,8 @@ export async function reviewWorkspaceRun(root: string, config: string, run: stri
   return {
     ...journal,
     recovery,
+    commitAcknowledged:journal.completed===plan.steps.length,
+    ...workspaceDurability(plan.steps.map(s=>s.sql),journal.completed,journal.pending||journal.unknown,journal.failed),
     targetVerified: false,
     resumeAuthorized: false as const,
     executable: false as const,

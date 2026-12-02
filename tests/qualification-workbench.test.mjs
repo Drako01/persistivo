@@ -40,3 +40,9 @@ test("release preparation and review use exact redacted metadata and no publicat
   }
  }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test("all PostgreSQL controls have localized guarded host dispatch",async()=>{
+ const {postgresActions,isPostgresAction}=await import("../dist/packages/ui/src/actions.js");
+ assert.equal(postgresActions.length,9);assertOperationCoverage();
+ for(const locale of ["en","es-AR","pt-BR"]){const blocked=render(locale,{kind:"blocked"},nonce);for(const a of postgresActions){assert.ok(isPostgresAction(a));assert.ok(messages(locale)[a]);assert.match(blocked,new RegExp('disabled data-action="'+a+'"'));assert.equal(parseAction({action:a,nonce,sql:"CANARY"},nonce),undefined);assert.equal(await collectRequest(a,()=>{throw Error("unexpected prompt");},()=>true),undefined);}}
+});

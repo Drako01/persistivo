@@ -20,8 +20,8 @@ function mock(options={}){
 }
 test("every reviewed mutation has persisted intent and observation, private identifiers excluded",async()=>fixture(async(root,p)=>{
  const m=mock(),j=await createWorkspaceJournal(root,p.planSha256,p.steps),r=await runWorkspaceStatements(p,m,j.append);
- assert.equal(r.result,"PASS");assert.equal(r.completed,2);assert.equal(m.closed,1);
- const review=await readWorkspaceJournal(root,j.runId,p.planSha256,p.steps);assert.equal(review.claimedResult,"PASS");assert.equal(review.entries,4);
+ assert.equal(r.result,"PASS");assert.equal(r.completed,4);assert.equal(r.commitAcknowledged,true);assert.equal(m.closed,1);
+ const review=await readWorkspaceJournal(root,j.runId,p.planSha256,p.steps);assert.equal(review.claimedResult,"PASS");assert.equal(review.entries,8);
  for(const f of (await readdir(root)).filter(s=>s.startsWith("workspace-")))assert.doesNotMatch(await readFile(join(root,f),"utf8"),/private_canary|CREATE TABLE/);
 }));
 for(const [options,result] of [[{failAt:1},"FAIL"],[{unknownAt:1},"INCONCLUSIVE"],[{staleAt:1},"INCONCLUSIVE"],[{cancelAt:1},"INCONCLUSIVE"],[{closeFailure:true},"INCONCLUSIVE"]])test("workspace runner stops or blocks "+JSON.stringify(options),async()=>fixture(async(root,p)=>{
@@ -57,4 +57,30 @@ test("workspace recovery distinguishes failure, incomplete and complete journals
   const report=await reviewWorkspaceRun(root,"persistivo.json",j.runId);
   assert.equal(report.recovery,expected);assert.equal(report.resumeAuthorized,false);
  }
+}));
+
+test("commit intent without acknowledgement cannot produce PASS",async()=>fixture(async(root,p)=>{
+ const j=await createWorkspaceJournal(root,p.planSha256,p.steps),m=mock({unknownAt:p.steps.length}),r=await runWorkspaceStatements(p,m,j.append);
+ assert.equal(r.result,"INCONCLUSIVE");assert.equal(r.commitAcknowledged,false);assert.equal(r.completed,p.steps.length-1);
+ const review=await readWorkspaceJournal(root,j.runId,p.planSha256,p.steps);assert.equal(review.claimedResult,"INCONCLUSIVE");assert.equal(review.unknown,true);
+}));
+
+test("cancel in flight aborts session, records uncertainty and never sends COMMIT",async()=>fixture(async(root,p)=>{
+ let cancelled=false,abort,seen=[];
+ const j=await createWorkspaceJournal(root,p.planSha256,p.steps);
+ const r=await runWorkspaceStatements(p,{current:async()=>true,cancelled:()=>cancelled,remaining:()=>10000,statementTimeoutMs:1000,open:async()=>({execute:async(sql)=>{seen.push(sql);if(sql==="BEGIN")return {kind:"success"};return new Promise(resolve=>{abort=()=>resolve({kind:"unknown"});setTimeout(()=>{cancelled=true;},10);});},abort:()=>abort?.(),close:async()=>false})},j.append);
+ assert.equal(r.result,"INCONCLUSIVE");assert.equal(r.cancellationObserved,true);assert.equal(r.commitAcknowledged,false);assert.ok(!seen.includes("COMMIT"));
+ const review=await readWorkspaceJournal(root,j.runId,p.planSha256,p.steps);assert.equal(review.unknown,true);
+}));
+
+test("nontransactional DDL has separate durable boundaries and stops with partial outcome",async()=>fixture(async(root)=>{
+ await writeFile(join(root,"migrations","1_a.sql"),"CREATE TABLE orders (id integer PRIMARY KEY); CREATE INDEX CONCURRENTLY ix ON orders (id); ALTER TABLE orders ADD COLUMN active boolean;");
+ const p=await buildWorkspacePlan(root,"persistivo.json");assert.equal(p.manifest.transaction,"segmented");assert.equal(p.steps.length,7);
+ assert.equal(p.steps[0].sql,"BEGIN");assert.equal(p.steps[2].sql,"COMMIT");assert.match(p.steps[3].sql,/CONCURRENTLY/);assert.equal(p.steps[4].sql,"BEGIN");
+ for(const options of [{failAt:4},{unknownAt:4},{failAt:6}]){
+  const j=await createWorkspaceJournal(root,p.planSha256,p.steps),run=await runWorkspaceStatements(p,mock(options),j.append);
+  assert.notEqual(run.result,"PASS");assert.ok(run.durableBoundaries>=1);assert.equal(run.potentialPartialEffect,true);assert.equal(run.commitAcknowledged,false);
+  const {reviewWorkspaceRun}=await import("../dist/packages/adapters/src/workspace-recovery-review.js");const review=await reviewWorkspaceRun(root,"persistivo.json",j.runId);assert.equal(review.potentialPartialEffect,true);assert.equal(review.resumeAuthorized,false);
+ }
+ const j=await createWorkspaceJournal(root,p.planSha256,p.steps),run=await runWorkspaceStatements(p,mock(),j.append);assert.equal(run.result,"PASS");assert.equal(run.durableBoundaries,3);assert.equal(run.potentialPartialEffect,false);
 }));
