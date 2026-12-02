@@ -10,6 +10,7 @@ const record=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.
 const list=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
 const bounded=(v:unknown):Cell=>typeof v==="boolean"?v:typeof v==="number"&&Number.isSafeInteger(v)&&v>=0?v:"—";
 const signed=(v:unknown):Cell=>typeof v==="number"&&Number.isSafeInteger(v)?v:"—";
+const safeId=(v:unknown):string=>typeof v==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(v)?v:"—";
 const hash=(v:unknown):string=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v)?v:"—";
 const path=(v:unknown):string=>typeof v==="string"&&v.length<=240&&/^[a-zA-Z0-9_.-]+\.sql$/i.test(v)?v:"—";
 const allowed=(v:unknown,values:readonly string[]):string=>typeof v==="string"&&values.includes(v)?v:"—";
@@ -38,7 +39,7 @@ export function projectProductResult(locale:Locale,action:ProductResult["action"
  for(const key of ["planSha256","normalizedSha256","chainSha256","configSha256","sourceSha256","beforeSha256","afterSha256"] as const){if((r[key]??outer[key])!==undefined)metrics.push([t.digest+" ("+key+")",hash(r[key]??outer[key])]);}
  metrics.push([t.release,"INCONCLUSIVE"]);
  const migrations=list(r.migrations??r.files);
- table(t.migrations,[t.ordinal,t.source,t.digest,t.status],migrations,m=>[bounded(m.ordinal),path(m.name),hash(m.sha256),allowed(record(m.inspection).status,["partial","unsupported","malformed"])]);
+ table(t.migrations,[t.ordinal,t.source,t.digest,t.status],migrations,m=>[bounded(m.ordinal),path(m.name),hash(m.sha256),allowed(record(m.inspection).status??m.status,["partial","unsupported","malformed"])]);
  const findings:Record<string,unknown>[]=[];let truncated=false;
  for(const m of migrations.slice(0,500)){for(const f of list(record(m).findings)){if(findings.length>=201){truncated=true;break;}findings.push({...record(f),sourceName:record(m).name});}if(truncated)break;}
  table(t.findings,[t.source,t.rule,t.severity,t.line,t.column],findings,f=>[path(f.sourceName),typeof f.id==="string"&&/^[A-Z0-9-]{1,40}$/.test(f.id)?f.id:"—",allowed(f.severity,riskLevels),bounded(f.line),bounded(f.column)]);
@@ -62,13 +63,14 @@ export function projectProductResult(locale:Locale,action:ProductResult["action"
  const known=["metadataOnly","catalog","execution","journal","backupRestore","cancellation","recovery","sqlInspection","ledger","drift","typedSyntheticCompiler","transactionalDdl","implicitCommitDdl","transactionalDml","truncate","concurrentIndex","sqlModes","charsetCollation","foreignKeys","wal","tableRebuild","attach","alterType","alterNullability","returning","sequences","systemVersioning"];
  table(t.capabilities,[t.kind,t.support],known.filter(k=>Object.hasOwn(caps,k)).map(k=>({key:k,support:record(caps[k]).support})),x=>[allowed(x.key,known),allowed(x.support,["supported","partial","unknown","unsupported"])]);
  const extra=extraCopy[locale];
+ const detail=detailCopy[locale];
  const riskCounts=Object.fromEntries(riskLevels.map(level=>[level,0])) as Record<typeof riskLevels[number],number>;
  let unknownRisk=0;
  for(const migration of migrations.slice(0,500))for(const raw of list(record(migration).findings).slice(0,20000)){
   const severity=riskLevels.find(x=>x===record(raw).severity);if(severity)riskCounts[severity]++;else unknownRisk++;
  }
  if(migrations.length){for(const level of riskLevels)metrics.push([extra[level],riskCounts[level]]);if(unknownRisk)metric(t.unknown,unknownRisk);}
- table(extra.catalogIssues,[t.from,t.to,t.status],list(r.dependencyIssues),x=>[hash(x.from),hash(x.to),allowed(x.status,["missing-table","missing-column","unvalidated-target"])]);
+ table(extra.catalogIssues,[t.from,t.to,t.status],list(snapshot.dependencyIssues??r.dependencyIssues),x=>[hash(x.from),hash(x.to),allowed(x.status,["missing-table","missing-column","unvalidated-target"])]);
  table(extra.catalogComponents,[t.object,t.component,t.digest],list(snapshot.objects).slice(0,200).flatMap(o=>list(record(o).components).slice(0,200).map(c=>({object:record(o).key,...record(c)}))),x=>[hash(x.object),allowed(x.kind,["table","column","constraint","index","foreign-key","rule","definition"]),hash(x.digest)]);
  metric(extra.cycleGroups,r.cycleGroups);metric(t.unknown,r.unresolved);
 
@@ -82,6 +84,19 @@ export function projectProductResult(locale:Locale,action:ProductResult["action"
  const workspace=record(r.workspaceResult);
  for(const [label,key] of [[extra.partial,"partialEffects"],[extra.comparable,"comparable"],[extra.complete,"complete"]] as const)metric(label,r[key]);
  if(Object.keys(workspace).length){metric(t.rollback,workspace.rollbackVerified);metrics.push([extra.workspace,allowed(workspace.result,outcomes)]);}
+ const standaloneChecks=list(r.checks);
+ table(detail.assertions,[t.id,t.kind,extra.expected,detail.observed,t.result],standaloneChecks.filter(x=>Object.hasOwn(record(x),"result")),x=>[safeId(x.id),allowed(x.kind,["row-count-unchanged","null-count","empty-count","backfill-complete","duplicate-count","foreign-key-violations","range-violations","aggregate-unchanged","identity-preserved","selected-values-unchanged","status-transition"]),signed(x.expected),signed(x.observed),allowed(x.result,outcomes)]);
+ table(extra.comparison,[t.id,extra.left,extra.right,t.status],standaloneChecks.filter(x=>Object.hasOwn(record(x),"change")),x=>[safeId(x.id),allowed(x.before,[...outcomes,"NOT_RUN"]),allowed(x.after,[...outcomes,"NOT_RUN"]),allowed(x.change,["UNKNOWN","UNCHANGED","REGRESSION","RESOLVED"])]);
+ table(detail.baseline,[t.ordinal,t.status,detail.beforeFindings,detail.afterFindings],list(r.sources),x=>[bounded(x.ordinal),allowed(x.status,["unchanged","added","removed","modified","ambiguous","conflicting"]),bounded(x.beforeFindings),bounded(x.afterFindings)]);
+ const counts=record(r.counts),ledgerCodes=["DUPLICATE_LOCAL","DUPLICATE_LEDGER","CHECKSUM_CHANGED","MISSING_LOCAL","NOT_LISTED_AS_APPLIED","REORDERED"];
+ table(extra.ledger,[t.rule,t.count],ledgerCodes.filter(code=>Object.hasOwn(counts,code)).map(code=>({code,count:counts[code]})),x=>[allowed(x.code,ledgerCodes),bounded(x.count)]);
+ const frameworkLedger=record(r.ledger);
+ table(extra.ledger,[t.ordinal,t.rule],list(frameworkLedger.findings),x=>[bounded(x.ordinal),allowed(x.code,["DUPLICATE","MISSING_LOCAL","NOT_APPLIED","CHECKSUM_CHANGED","CHECKSUM_UNCOMPARABLE","FAILED","UNKNOWN_STATE","REORDERED"])]);
+ if(r.simulationResult!==undefined)metrics.push([detail.simulation,allowed(r.simulationResult,outcomes)]);
+ if(r.executionStatus!==undefined)metrics.push([detail.execution,allowed(r.executionStatus,[...outcomes,"NOT_RUN"])]);
+ if(r.recoveryStatus!==undefined)metrics.push([detail.recovery,allowed(r.recoveryStatus,["NOT_RUN","COMPLETED","FAILED","BLOCKED"])]);
+ const snapshots=record(r.snapshots),measures=["customers","orders","duplicateOrders","duplicateCustomers","orphans","remainingReferences","invalidAmounts","amountCents"] as const;
+ table(detail.snapshots,[t.stage,...measures],["before","afterMigration","afterRecovery"].filter(phase=>Object.hasOwn(snapshots,phase)).map(phase=>({phase,...record(snapshots[phase])})),x=>[allowed(x.phase,["before","afterMigration","afterRecovery"]),...measures.map(k=>signed(x[k]))]);
  return {locale,action,tables,metrics,graph:dependencyView(value)};
 }
 
@@ -90,9 +105,14 @@ const extraCopy={
  "es-AR":{critical:"Riesgos críticos",high:"Riesgos altos",medium:"Riesgos medios",low:"Riesgos bajos",info:"Hallazgos informativos",catalogIssues:"Referencias de catálogo no resueltas",catalogComponents:"Componentes del catálogo",cycleGroups:"Grupos de ciclos de dependencias",plan:"Operaciones planificadas",durability:"Durabilidad",checks:"Invariantes planificadas",phase:"Fase",expected:"Esperado",comparison:"Comparación de ejecuciones",comparable:"Comparable",schemaEqual:"Esquema igual",dataEqual:"Datos iguales",left:"Anterior",right:"Actual",ledger:"Hallazgos del registro",partial:"Efectos parciales",complete:"Completo",workspace:"Resultado del proyecto"},
  "pt-BR":{critical:"Riscos críticos",high:"Riscos altos",medium:"Riscos médios",low:"Riscos baixos",info:"Achados informativos",catalogIssues:"Referências de catálogo não resolvidas",catalogComponents:"Componentes do catálogo",cycleGroups:"Grupos de ciclos de dependências",plan:"Operações planejadas",durability:"Durabilidade",checks:"Invariantes planejadas",phase:"Fase",expected:"Esperado",comparison:"Comparação de execuções",comparable:"Comparável",schemaEqual:"Esquema igual",dataEqual:"Dados iguais",left:"Anterior",right:"Atual",ledger:"Achados do registro",partial:"Efeitos parciais",complete:"Completo",workspace:"Resultado do projeto"}
 } as const;
+const detailCopy={
+ en:{assertions:"Invariant checks",observed:"Observed",baseline:"Migration baseline differences",beforeFindings:"Previous findings",afterFindings:"Current findings",simulation:"Synthetic simulation result",execution:"Database execution status",recovery:"Recovery status",snapshots:"Synthetic recovery snapshots"},
+ "es-AR":{assertions:"Verificaciones de invariantes",observed:"Observado",baseline:"Diferencias de línea base de migraciones",beforeFindings:"Hallazgos anteriores",afterFindings:"Hallazgos actuales",simulation:"Resultado de simulación sintética",execution:"Estado de ejecución de base de datos",recovery:"Estado de recuperación",snapshots:"Snapshots sintéticos de recuperación"},
+ "pt-BR":{assertions:"Verificações de invariantes",observed:"Observado",baseline:"Diferenças da linha de base de migrações",beforeFindings:"Achados anteriores",afterFindings:"Achados atuais",simulation:"Resultado da simulação sintética",execution:"Estado da execução do banco",recovery:"Estado da recuperação",snapshots:"Snapshots sintéticos de recuperação"}
+} as const;
 export function localizeProductResult(result:ProductResult,locale:Locale):ProductResult{
  if(!result.locale||result.locale===locale)return result;
- const from={...tableCopy[result.locale],...extraCopy[result.locale],...historyCopy[result.locale]},to={...tableCopy[locale],...extraCopy[locale],...historyCopy[locale]};
+ const from={...tableCopy[result.locale],...extraCopy[result.locale],...historyCopy[result.locale],...detailCopy[result.locale]},to={...tableCopy[locale],...extraCopy[locale],...historyCopy[locale],...detailCopy[locale]};
  const translate=(value:string)=>{for(const key of Object.keys(from) as (keyof typeof from)[]){if(value===from[key])return to[key];if(value.startsWith(from[key]+" ("))return to[key]+value.slice(from[key].length);}return value;};
  return {...result,locale,metrics:result.metrics.map(([label,value])=>[translate(label),value]),tables:result.tables.map(table=>({...table,title:translate(table.title),columns:table.columns.map(translate)}))};
 }

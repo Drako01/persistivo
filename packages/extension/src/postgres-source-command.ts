@@ -1,3 +1,5 @@
+import {projectPostgresCatalog} from "../../adapters/src/postgres-catalog-view.js";
+import {importCatalogCapture} from "../../core/src/catalog-capture.js";
 import {relationalFailure,type RelationalFailure} from "../../core/src/relational-failure.js";
 import type * as VSCode from "vscode";
 import {resolveOperationalEngine} from "../../adapters/src/engine-operational-adapter.js";
@@ -38,7 +40,7 @@ export async function postgresSourceCommand(vscode:typeof VSCode,context:VSCode.
    }});}finally{cancel.dispose();}
   });
   if(!current()||controller.signal.aborted)return;
-  publish?.(result.summary);
+  publish?.({...result.summary,snapshot:projectPostgresCatalog(importCatalogCapture(result.capture).snapshot)});
   const doc=await vscode.workspace.openTextDocument({language:"json",content:JSON.stringify(result.summary,null,2)+"\n"});
   if(!current())return;await vscode.window.showTextDocument(doc,{preview:true,viewColumn:vscode.ViewColumn.Beside});
   if(current()&&await vscode.window.showInformationMessage(t.preview,{modal:true},t.open)===t.open){

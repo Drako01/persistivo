@@ -1,10 +1,11 @@
+import {analyzeFramework} from "../../adapters/src/framework-analysis.js";
 import {actionView} from "../../ui/src/product-navigation.js";
 import {operationActions} from "../../ui/src/actions.js";
 import {historyTarget,parseHistoryMessage} from "../../ui/src/history-controls.js";
 import {runtimeHistory} from "../../adapters/src/runtime-evidence-store.js";
 import {manageSourceCredential} from "./credential-settings.js";
 import {credentialCopy} from "../../ui/src/credential-copy.js";
-import {postgresCatalogView,postgresDriftView} from "../../adapters/src/postgres-catalog-view.js";
+import {postgresCatalogView,postgresDriftView,postgresCaptureView} from "../../adapters/src/postgres-catalog-view.js";
 import {inspectSelectedProject,type ProjectSelection} from "../../adapters/src/selected-project.js";
 import {analyzeEngineProject} from "../../adapters/src/engine-project.js";
 import {relationalFailure,type RelationalFailure} from "../../core/src/relational-failure.js";
@@ -145,6 +146,10 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       const request=selectedRun&&(action==="runtimeJournal"||action==="runtimeEvidence")?{action,runId:selectedRun}:await collectRequest(action,(key,initial)=>vscode.window.showInputBox({prompt:t[key],value:initial}),projectValid);
       if(!request||!projectValid())return;
       if(request.action==="runtimeHistory"){const result=await runtimeHistory(picked.uri.fsPath);if(projectValid())state={kind:"product",result:projectProductResult(locale(),request.action,result)};return;}
+      if(request.action==="capture"||request.action==="frameworkAnalyze"){
+        const value=request.action==="capture"?await postgresCaptureView(picked.uri.fsPath,request.file):await analyzeFramework(picked.uri.fsPath,request.file);
+        if(projectValid())state={kind:"product",result:projectProductResult(locale(),request.action,value)};return;
+      }
       if(request.action==="catalog"||request.action==="compare"){
         const value=request.action==="catalog"?await postgresCatalogView(picked.uri.fsPath,request.file):await postgresDriftView(picked.uri.fsPath,request.before,request.after);
         if(projectValid())state={kind:"product",result:projectProductResult(locale(),request.action,value)};
@@ -169,7 +174,10 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
         return;
       }
       const result=await runWorkflow(picked.uri.fsPath,request);
-      if(projectValid()){state=result;if(result.kind==="result")rememberSources(result.report,root);}
+      if(projectValid()){
+        if(result.kind==="metadata"&&["integrity","recovery","baseline","ledger","runtimeEvidence","runtimeCompare"].includes(result.metadata.kind))state={kind:"product",result:projectProductResult(locale(),result.metadata.kind,result.metadata.data),metadata:result.metadata};
+        else{state=result;if(result.kind==="result")rememberSources(result.report,root);}
+      }
     }catch(error){
       if(valid())state={kind:"failed",reason:relationalFailure(error)};
     }finally{
