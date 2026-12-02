@@ -1,3 +1,4 @@
+import {writeProductSmokeFixture} from "./product-smoke-fixture.mjs";
 // Operator supplies trusted existing VS Code executable and expected exact VSIX hash.
 // Isolated profile only, no marketplace downloads or publication.
 import {spawn} from "node:child_process";
@@ -14,7 +15,7 @@ if(!(await lstat(exe)).isFile()||/\.(cmd|bat)$/i.test(exe))throw Error("VS_CODE_
 const bytes=await readExactLocal(artifact,20*1024*1024),report=inspectVsix(bytes);
 if(report.artifactSha256!==expected)throw Error("VSIX_DIGEST_MISMATCH");
 const root=await mkdtemp(join(await realpath(tmpdir()),"persistivo-installed-")),user=join(root,"user"),extensions=join(root,"extensions"),workspace=join(root,"workspace"),copy=join(root,"candidate.vsix");
-await Promise.all([mkdir(user),mkdir(extensions),mkdir(workspace)]);await writeFile(copy,bytes,{flag:"wx",mode:0o600});
+await Promise.all([mkdir(user),mkdir(extensions),mkdir(workspace)]);await writeProductSmokeFixture(workspace);await writeFile(copy,bytes,{flag:"wx",mode:0o600});
 const common=["--user-data-dir",user,"--extensions-dir",extensions,"--disable-telemetry","--skip-welcome","--skip-release-notes"];
 let safe=true;
 function command(args,extraEnv={}){
@@ -38,7 +39,7 @@ try{
  if(candidates.length!==1)throw Error("INSTALLED_EXTENSION_AMBIGUOUS");
  const installed=join(extensions,candidates[0].name),before=await verifyInstalledPackage(installed,report);
  const tests=fileURLToPath(new URL("./host-smoke.cjs",import.meta.url));
- const output=await command(["--disable-extensions","--extensionDevelopmentPath="+installed,"--extensionTestsPath="+tests,workspace],{PERSISTIVO_EXPECTED_EXTENSION_PATH:installed,PERSISTIVO_EXPECTED_EXTENSION_VERSION:report.version});
+ const output=await command(["--disable-extensions","--disable-workspace-trust","--extensionDevelopmentPath="+installed,"--extensionTestsPath="+tests,workspace],{PERSISTIVO_EXPECTED_EXTENSION_PATH:installed,PERSISTIVO_EXPECTED_EXTENSION_VERSION:report.version});
  if(!output.includes("PASS real Extension Host"))throw Error("HOST_SMOKE_RESULT_MISSING");
  const after=await verifyInstalledPackage(installed,report);
  if(JSON.stringify(before)!==JSON.stringify(after))throw Error("INSTALLED_PACKAGE_CHANGED");

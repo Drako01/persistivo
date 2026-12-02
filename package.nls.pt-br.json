@@ -4,5 +4,6 @@
   "command.open": "Abrir central de controle",
   "view.launcher": "Inicializador da central de controle",
   "setting.language": "Idioma da central de controle.",
-  "command.source": "Capturar metadados da fonte PostgreSQL"
+  "command.source": "Capturar metadados da fonte PostgreSQL",
+  "command.analyzeSelected": "Analisar projeto selecionado offline"
 }

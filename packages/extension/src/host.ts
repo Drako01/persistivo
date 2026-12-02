@@ -26,7 +26,7 @@ import { messages, resolveLocale } from "../../ui/src/i18n.js";
 import { render, type State } from "../../ui/src/panel.js";
 import { parseAction,isPreview,isPostgresAction,isRelationalAction,type Action } from "../../ui/src/actions.js";
 import { Session } from "./session.js";
-import { collectRequest,runWorkflow } from "./workflows.js";
+import { collectRequest,runWorkflow,type Request } from "./workflows.js";
 import { previewEvidence } from "./preview.js";
 
 export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext): void {
@@ -127,7 +127,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
         const latest=await inspectSelectedProject(picked.uri.fsPath);
         if(!projectValid())return;
         if(result.configSha256!==expected||latest.status!=="configured"||latest.sha256!==expected){selection=latest;state={kind:"changed"};return;}
-        rememberSources(result,root);state={kind:"product",result:projectProductResult(locale(),"engineProject",result)};return;
+        rememberSources(result,root);state={kind:"product",result:projectProductResult(locale(),"engineProject",result)};return {kind:"offline-project-review" as const,engine:result.report.profile.family,version:result.report.profile.version,migrations:result.report.migrations.length,findings:result.report.totalFindings,release:"INCONCLUSIVE" as const,executable:false as const};
       }
       if(action==="manageCredential"){
         const result=await manageSourceCredential(vscode,context,locale(),picked.uri.fsPath,projectValid);
@@ -143,7 +143,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
         else await postgresWorkspaceCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,publish,progress,fail);
         return;
       }
-      const request=selectedRun&&(action==="runtimeJournal"||action==="runtimeEvidence")?{action,runId:selectedRun}:await collectRequest(action,(key,initial)=>vscode.window.showInputBox({prompt:t[key],value:initial}),projectValid);
+      const request:Request|undefined=selectedRun&&(action==="runtimeJournal"||action==="runtimeEvidence")?{action,runId:selectedRun}:await collectRequest(action,(key,initial)=>vscode.window.showInputBox({prompt:t[key],value:initial}),projectValid);
       if(!request||!projectValid())return;
       if(request.action==="runtimeHistory"){const result=await runtimeHistory(picked.uri.fsPath);if(projectValid())state={kind:"product",result:projectProductResult(locale(),request.action,result)};return;}
       if(request.action==="capture"||request.action==="frameworkAnalyze"){
@@ -247,6 +247,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
   const launcher=vscode.window.createTreeView("persistivo.launcher",{treeDataProvider:{getTreeItem:(item:VSCode.TreeItem)=>item,getChildren:()=>[]},showCollapseAll:false});
   context.subscriptions.push(launcher,vscode.commands.registerCommand("persistivo.openControlCenter",show),
     vscode.commands.registerCommand("persistivo.capturePostgresSource",()=>{show();return run("sourceCapture");}),
+    vscode.commands.registerCommand("persistivo.analyzeSelectedProject",()=>{show();return run("analyzeSelected");}),
     launcher.onDidChangeVisibility(({visible})=>{if(visible)show();}),
     vscode.workspace.onDidChangeWorkspaceFolders(invalidate),vscode.workspace.onDidGrantWorkspaceTrust(invalidate),
     vscode.workspace.onDidChangeConfiguration(event=>{if(event.affectsConfiguration("persistivo.language"))draw();}),

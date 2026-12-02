@@ -4,5 +4,6 @@
   "command.open": "Abrir centro de control",
   "view.launcher": "Lanzador del centro de control",
   "setting.language": "Idioma del centro de control.",
-  "command.source": "Capturar metadatos de fuente PostgreSQL"
+  "command.source": "Capturar metadatos de fuente PostgreSQL",
+  "command.analyzeSelected": "Analizar proyecto seleccionado sin conexión"
 }

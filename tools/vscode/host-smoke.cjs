@@ -21,6 +21,8 @@ exports.run=async()=>{
  await vscode.commands.executeCommand("workbench.view.explorer");
  await vscode.commands.executeCommand("workbench.view.extension.persistivo");await wait(()=>panels().length===1);
  assert.equal(vscode.window.tabGroups.activeTabGroup.viewColumn,vscode.ViewColumn.One);
+ const review=await vscode.commands.executeCommand("persistivo.analyzeSelectedProject");
+ assert.equal(review.kind,"offline-project-review");assert.equal(review.engine,"sqlite");assert.equal(review.version,"3.49.1");assert.equal(review.migrations,2);assert.ok(review.findings>0);assert.equal(review.release,"INCONCLUSIVE");assert.equal(review.executable,false);
  const cfg=vscode.workspace.getConfiguration("persistivo");const original=cfg.inspect("language")?.globalValue;
  try{
   for(const [locale,title] of [["en","Control Center"],["es-AR","Centro de control"],["pt-BR","Central de controle"]]){
@@ -29,5 +31,5 @@ exports.run=async()=>{
   }
  }finally{await cfg.update("language",original,vscode.ConfigurationTarget.Global);}
  await vscode.window.tabGroups.close(panels()[0]);
- console.log("PASS real Extension Host: activation, command, central editor, singleton, close/reopen and Activity Bar container command. Physical pointer click/visual/trust UX NOT RUN.");
+ console.log("PASS real Extension Host: activation, command, central editor, singleton, close/reopen and Activity Bar container command and real offline fixture analysis. Physical pointer click/visual/trust UX and runtime NOT RUN.");
 };
