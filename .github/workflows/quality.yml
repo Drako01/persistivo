@@ -3,7 +3,7 @@ name: Quality
 on:
   pull_request:
   push:
-    branches: [main, feat/postgresql-runtime-completion, feat/multi-engine-architecture-29]
+    branches: [main, feat/postgresql-runtime-completion, feat/multi-engine-architecture-29, feat/complete-product-experience-30]
 
 permissions:
   contents: read
