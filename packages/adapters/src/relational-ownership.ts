@@ -109,7 +109,7 @@ export async function recoverRelationalOwnership(o:Options){
  if(r.ownership.kind==="server"&&policy){
   const ownership=r.ownership;
   const result=await withLocalDocker(async run=>{
-   const call=async(args:string[])=>{if(o.signal.aborted||Date.now()>=expiresAt)throw Error("OWNERSHIP_RECOVERY_STALE");return run(args,Math.max(1,Math.min(10000,expiresAt-Date.now())),undefined,o.signal);};
+   const call=async(args:readonly string[],timeout=10000)=>{if(o.signal.aborted||Date.now()>=expiresAt)throw Error("OWNERSHIP_RECOVERY_STALE");return run(args,Math.max(1,Math.min(timeout,expiresAt-Date.now())),undefined,o.signal);};
    const daemon=async()=>{const d=await daemonObservation(call);if(!d.ready||hash(d.id)!==ownership.daemonSha256)throw Error("OWNERSHIP_DAEMON_CHANGED");};
    const present=async(t:ServerIdentity)=>{
     await daemon();const out=(await call(["container","ls","-aq","--no-trunc","--filter","id="+t.id])).trim();
