@@ -65,7 +65,7 @@ export async function relationalCommand(vscode:typeof VSCode,locale:Locale,actio
         const controller=new AbortController(),sub=token.onCancellationRequested(()=>controller.abort());
         const timer=setInterval(()=>{if(!current()||token.isCancellationRequested)controller.abort();},100);
         try{return await captureServerSource({root,profileFile,client,current,signal:controller.signal,approve:async phase=>{
-          if(!current()||controller.signal.aborted)return false;progress?.(phase.phase);await show(phase,true);
+          if(!current()||controller.signal.aborted)return false;progress?.(phase);await show(phase,true);
           const response=await ask(t.approve);const approved=current()&&!controller.signal.aborted&&response===phase.digest;if(approved)progress?.("running");return approved;
         },password:async key=>{
           const existing=await context?.secrets.get(key);
@@ -87,7 +87,7 @@ export async function relationalCommand(vscode:typeof VSCode,locale:Locale,actio
         const controller=new AbortController(),sub=token.onCancellationRequested(()=>controller.abort());
         const timer=setInterval(()=>{if(!current()||token.isCancellationRequested)controller.abort();},100);
         try{return await recoverRelationalOwnership({root,file,runId:id,current,signal:controller.signal,approve:async phase=>{
-          if(!current()||controller.signal.aborted)return false;progress?.("cleanup");await show(phase,true);const answer=await ask(t.approve);const approved=current()&&!controller.signal.aborted&&answer===phase.digest;if(approved)progress?.("running");return approved;
+          if(!current()||controller.signal.aborted)return false;progress?.({...phase,phase:"cleanup"});await show(phase,true);const answer=await ask(t.approve);const approved=current()&&!controller.signal.aborted&&answer===phase.digest;if(approved)progress?.("running");return approved;
         }});}finally{clearInterval(timer);sub.dispose();}
       });await show(report);return;
     }
@@ -98,7 +98,7 @@ export async function relationalCommand(vscode:typeof VSCode,locale:Locale,actio
       const timer=setInterval(()=>{if(!current()||token.isCancellationRequested)controller.abort();},100);
       try{return await rehearseRelational(root,file,digest,async phase=>{
         if(!current()||controller.signal.aborted||Date.now()>=phase.expiresAt)return false;
-        progress?.(phase.phase);await show(phase,true);const response=await ask(t.approve);
+        progress?.(phase);await show(phase,true);const response=await ask(t.approve);
         const approved=current()&&!controller.signal.aborted&&Date.now()<phase.expiresAt&&response===phase.digest;if(approved)progress?.("running");return approved;
       },controller.signal,progress);}finally{clearInterval(timer);sub.dispose();}
     });

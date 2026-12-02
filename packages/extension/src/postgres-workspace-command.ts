@@ -23,7 +23,7 @@ export async function postgresWorkspaceCommand(vscode:typeof VSCode,locale:Local
    const side=await vscode.window.showQuickPick(["runtime","origin","destination"] as const,{placeHolder:t.side});if(!side||!current())return;
    const result=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:t.title,cancellable:true},async(_progress,token)=>{
     const cancelled=()=>token.isCancellationRequested||!current();
-    return recoverOwnedWorkspace({root,draft,runId,side:side as OwnedSide,current,cancelled,approve:async review=>{if(cancelled()||Date.now()>=review.expiresAt)return false;progress?.("cleanup");await show(review,true);if(cancelled())return false;const answer=await ask(t.approve);const approved=!cancelled()&&Date.now()<review.expiresAt&&answer===review.digest;if(approved)progress?.("running");return approved;}});
+    return recoverOwnedWorkspace({root,draft,runId,side:side as OwnedSide,current,cancelled,approve:async review=>{if(cancelled()||Date.now()>=review.expiresAt)return false;progress?.({...review,phase:"cleanup"});await show(review,true);if(cancelled())return false;const answer=await ask(t.approve);const approved=!cancelled()&&Date.now()<review.expiresAt&&answer===review.digest;if(approved)progress?.("running");return approved;}});
    });await show(result);return;
   }
   const selected=await inspectSelectedProject(root);
@@ -44,7 +44,7 @@ export async function postgresWorkspaceCommand(vscode:typeof VSCode,locale:Local
   if(selection===undefined||!current())return;
   const result=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:t.title,cancellable:true},async(_progress,token)=>{
    const cancelled=()=>token.isCancellationRequested||!current();
-   const approve:Approve=async review=>{if(cancelled()||Date.now()>=review.expiresAt)return false;progress?.(review.phase);await show(review,true);if(cancelled())return false;const answer=await ask(t.approve);const approved=!cancelled()&&Date.now()<review.expiresAt&&answer===review.digest;if(approved)progress?.("running");return approved;};
+   const approve:Approve=async review=>{if(cancelled()||Date.now()>=review.expiresAt)return false;progress?.(review);await show(review,true);if(cancelled())return false;const answer=await ask(t.approve);const approved=!cancelled()&&Date.now()<review.expiresAt&&answer===review.digest;if(approved)progress?.("running");return approved;};
    const options={root,project,draft,selection:selection||undefined,approve,current,cancelled,observer:progress};
    return resolveOperationalEngine("postgresql").rehearse(options,action==="workspaceIndependent");
   });

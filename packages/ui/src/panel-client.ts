@@ -30,6 +30,7 @@ export function panelClient(nonce:string){
   'for(const button of document.querySelectorAll("button[data-run-index]"))button.addEventListener("click",()=>post({action:"reviewHistory",index:Number(button.dataset.runIndex),kind:button.dataset.runKind}));'+
   'for(const button of document.querySelectorAll("button[data-source-index]"))button.addEventListener("click",()=>post({action:"openFinding",index:Number(button.dataset.sourceIndex)}));'+
   'for(const button of document.querySelectorAll("button[data-action]"))button.addEventListener("click",()=>post({action:button.dataset.action}));'+
+  'const expiry=document.querySelector("[data-approval-expiry]");if(expiry){const update=()=>{const expired=Date.now()>=Number(expiry.dataset.approvalExpiry);const label=expired?expiry.dataset.expiredLabel:expiry.dataset.activeLabel;if(expiry.textContent!==label)expiry.textContent=label;if(expired)clearInterval(timer);};const timer=setInterval(update,1000);update();window.addEventListener("pagehide",()=>clearInterval(timer),{once:true});}'+
   'refresh();filterResults();'+
   'const target=keys.get(lastFocus),visible=element=>element&&!element.disabled&&!element.closest("[hidden]");'+
   'if(lastFocus){restoring=true;try{const fallback=document.querySelector("button[data-action=cancelOperation]");(visible(target)?target:visible(fallback)?fallback:document.getElementById("operation-status"))?.focus({preventScroll:true});}finally{restoring=false;}}';

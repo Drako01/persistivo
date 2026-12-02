@@ -1,3 +1,4 @@
+import {projectApproval,type ApprovalView} from "../../ui/src/approval-review.js";
 import {ViewResults,reviewView} from "./view-results.js";
 import {analyzeFramework} from "../../adapters/src/framework-analysis.js";
 import {historyTarget,parseHistoryMessage} from "../../ui/src/history-controls.js";
@@ -40,6 +41,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
   let operation:Action|ProductControl|undefined;
   let cancelledNotice=false;
   let observed:ReturnType<typeof parseRuntimeProgress>;
+  let pendingApproval:ApprovalView|undefined;
   let sources:readonly (FindingTarget|null)[]=[];
   let sourceRoot:string|undefined;
   const resetSources=()=>{sources=[];sourceRoot=undefined;};
@@ -56,7 +58,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     if(!panel)return;
     if(!preserveNonce||!nonce)nonce=randomBytes(16).toString("hex");
     panel.title="Persistivo — "+messages(locale()).title;
-    panel.webview.html=render(locale(),state,nonce,{project:localFolders().find(f=>f.uri.toString()===selectedRoot)?.name,cancelling:cancelled,phase,operation:operation&&Object.hasOwn(messages(locale()),operation)?messages(locale())[operation as Action]:undefined,cancelled:cancelledNotice,observed,navigation,selection,operationId:operation,sources:sources.map(Boolean)});
+    panel.webview.html=render(locale(),state,nonce,{project:localFolders().find(f=>f.uri.toString()===selectedRoot)?.name,cancelling:cancelled,phase,operation:operation&&Object.hasOwn(messages(locale()),operation)?messages(locale())[operation as Action]:undefined,cancelled:cancelledNotice,observed,pendingApproval,navigation,selection,operationId:operation,sources:sources.map(Boolean)});
   };
   const invalidate=()=>{
     session.invalidate();reviewCache.clear();resetSources();selectedRoot=undefined;selection=undefined;cancelled=inFlight;state=inFlight?{kind:"busy"}:resting();draw();
@@ -76,16 +78,17 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     inFlight=true;
     cancelled=false;
     cancelledNotice=false;
-    phase="preparing";operation=action;observed=undefined;lastProgressDraw=0;
+    phase="preparing";operation=action;observed=undefined;pendingApproval=undefined;lastProgressDraw=0;
     const scopeCurrent=()=>session.isCurrent(ticket)&&panel===owner&&vscode.workspace.isTrusted;
     const valid=()=>scopeCurrent()&&!cancelled;
     const progress=(value:unknown)=>{
       if(!scopeCurrent())return;
-      const event=parseRuntimeProgress(value);
+      const event=parseRuntimeProgress(value),approval=projectApproval(value);
       if(cancelled&&!event)return;
-      const next=event?.phase??normalizePhase(value),changed=phase!==next;
+      if(approval)pendingApproval=approval;else if(value==="running"||event)pendingApproval=undefined;
+      const next=approval?.phase??event?.phase??normalizePhase(value),changed=phase!==next;
       phase=next;if(event)observed=event;
-      const now=Date.now();if(changed||!event||now-lastProgressDraw>=200){lastProgressDraw=now;draw(true);}
+      const now=Date.now();if(changed||approval||!event||now-lastProgressDraw>=200){lastProgressDraw=now;draw(true);}
     };
     state={kind:"busy"};draw();
     try{
@@ -199,7 +202,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       }
       if(!current||panel!==owner||state.kind==="busy")state=resting();
       cancelledNotice=cancelled&&current&&panel===owner;
-      cancelled=false;operation=undefined;observed=undefined;
+      cancelled=false;operation=undefined;observed=undefined;pendingApproval=undefined;
       draw();
     }
   };

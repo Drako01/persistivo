@@ -25,7 +25,7 @@ export async function postgresSourceCommand(vscode:typeof VSCode,context:VSCode.
    const cancel=token.onCancellationRequested(()=>controller.abort());if(token.isCancellationRequested)controller.abort();
    try{return await resolveOperationalEngine("postgresql").capture({root:folder.uri.fsPath,profileFile,client,current,signal:controller.signal,approve:async r=>{
     if(!current()||controller.signal.aborted)return false;
-    progress?.(r.phase);
+    progress?.(r);
     const review=await vscode.workspace.openTextDocument({language:"json",content:JSON.stringify(r,null,2)+"\n"});
     if(!current())return false;
     await vscode.window.showTextDocument(review,{viewColumn:vscode.ViewColumn.Beside,preview:true});
