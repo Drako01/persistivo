@@ -54,4 +54,12 @@ jobs:
             [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
             printf 'Real engine %s version %s image %s\n' "$engine" "$version" "$digest"
             node tools/relational/test-server-real.mjs "$engine" "$version" "$digest"
+            if [[ "$engine" == mysql ]]; then
+              sudo apt-get install -y --no-install-recommends mysql-client-core-8.0
+              client="$(command -v mysql)"
+            else
+              sudo apt-get install -y --no-install-recommends mariadb-client-core
+              client="$(command -v mariadb)"
+            fi
+            node tools/relational/test-server-source-real.mjs "$engine" "$version" "$digest" "$client"
           done

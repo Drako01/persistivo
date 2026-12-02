@@ -2,7 +2,7 @@ import {createHash,X509Certificate} from "node:crypto";
 import {execFile} from "node:child_process";
 import {lookup} from "node:dns/promises";
 import {isIP} from "node:net";
-import {lstat,realpath,mkdtemp,writeFile,rm} from "node:fs/promises";
+import {lstat,realpath,mkdtemp,writeFile,rm,open} from "node:fs/promises";
 import {join,resolve,isAbsolute,relative} from "node:path";
 import {tmpdir} from "node:os";
 import {exactRecord,boundedInteger,sha256} from "../../core/src/rehearsal-contract.js";
@@ -99,6 +99,20 @@ export function parseServerSourceResult(raw:string,p:ServerSource){
   return {snapshot:normalizeServerCatalog(p.engine,p.version,p.scope,JSON.stringify([p.ip,p.port,p.scope,p.role,p.caSha256]),values),readOnlyVerified:true,tls:"ip-identity-verified",release:"INCONCLUSIVE" as const};
 }
 type Options={root:string;profileFile:string;client:string;current:()=>boolean;signal:AbortSignal;approve:(r:Review)=>Promise<boolean>;password:(key:string)=>Promise<string|undefined>};
+async function trustedClientDigest(path:string){
+  const before=await lstat(path,{bigint:true});
+  if(!before.isFile()||before.isSymbolicLink()||before.nlink<1n||before.size>67108864n||before.size===0n||(process.platform!=="win32"&&(before.uid!==0n||(before.mode&0o022n)!==0n)))return fail();
+  const h=await open(path,"r");
+  try{
+    const stat=await h.stat({bigint:true});
+    if(stat.dev!==before.dev||stat.ino!==before.ino||stat.size!==before.size||stat.mtimeNs!==before.mtimeNs)return fail();
+    const sha=createHash("sha256"),buf=Buffer.alloc(65536);let size=0;
+    for(;;){const n=await h.read(buf,0,buf.length,null);if(!n.bytesRead)break;size+=n.bytesRead;if(size>67108864)return fail();sha.update(buf.subarray(0,n.bytesRead));}
+    const after=await h.stat({bigint:true}),named=await lstat(path,{bigint:true});
+    if(BigInt(size)!==before.size||after.size!==before.size||after.mtimeNs!==before.mtimeNs||named.dev!==before.dev||named.ino!==before.ino||named.mtimeNs!==before.mtimeNs||named.mode!==before.mode||named.uid!==before.uid||await realpath(path)!==path)return fail();
+    return sha.digest("hex");
+  }finally{await h.close();}
+}
 export async function captureServerSource(o:Options){
   const guard=await rootGuard(o.root),deadline=Date.now()+60000;
   const current=()=>o.current()&&!o.signal.aborted&&Date.now()<deadline;
@@ -110,7 +124,7 @@ export async function captureServerSource(o:Options){
     if(!certs?.length||certs.length>16||pem.replace(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g,"").trim()||certs.some(c=>!new X509Certificate(c).ca))return fail();
     if(!isAbsolute(o.client)||resolve(o.client)!==o.client||await realpath(o.client)!==o.client)return fail();
     const rel=relative(guard.selected,o.client),st=await lstat(o.client);
-    if((!rel.startsWith("..")&&!isAbsolute(rel))||!st.isFile()||st.isSymbolicLink()||(process.platform!=="win32"&&(st.uid!==0||(st.mode&0o022)!==0))||hash(await readBounded(o.client,5*1024*1024))!==p.clientSha256)return fail();
+    if((!rel.startsWith("..")&&!isAbsolute(rel))||!st.isFile()||st.isSymbolicLink()||(process.platform!=="win32"&&(st.uid!==0||(st.mode&0o022)!==0))||await trustedClientDigest(o.client)!==p.clientSha256)return fail();
     return {p,ca,profileSha256:hash(raw.bytes)};
   };
   const initial=await checked(),p=initial.p,program=serverSourceProgram(p);
