@@ -1,0 +1,41 @@
+// Explicit integration entry point. Requires an already installed official, digest-addressed image.
+// Never accepts a remote endpoint, existing database, container or non-synthetic data.
+import assert from "node:assert/strict";
+import {mkdtemp,writeFile,rm,realpath} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {rehearseServer} from "../../dist/packages/adapters/src/server-runtime.js";
+import {reviewRelationalJournal} from "../../dist/packages/adapters/src/relational-journal.js";
+const [engine,version,imageDigest]=process.argv.slice(2);
+assert.ok(engine==="mysql"||engine==="mariadb","Expected mysql or mariadb");
+assert.match(version??"",/^\d+\.\d+\.\d+$/);
+assert.match(imageDigest??"",/^sha256:[a-f0-9]{64}$/);
+const dir=await mkdtemp(join(await realpath(tmpdir()),"persistivo-server-test-"));
+const col=(name,type="integer",nullable=false,primary=false)=>({name,type,nullable,primary});
+const add={kind:"add-column",table:"orders",column:col("currency","text",true)};
+const fill={kind:"backfill-null",table:"orders",column:"currency",value:"ARS"};
+const plan={schemaVersion:1,engine,version,
+  setup:[{kind:"create-table",table:"orders",columns:[col("id","integer",false,true),col("amount")]},{kind:"insert",table:"orders",columns:["id","amount"],values:[1,10]}],
+  up:[add,fill],down:[{kind:"drop-column",table:"orders",column:"currency"}],forward:[add,fill],
+  beforeChecks:[{id:"rows",kind:"count",table:"orders",expected:1},{id:"sum",kind:"sum",table:"orders",column:"amount",expected:10}],
+  afterChecks:[{id:"rows",kind:"count",table:"orders",expected:1},{id:"sum",kind:"sum",table:"orders",column:"amount",expected:10},{id:"filled",kind:"null-count",table:"orders",column:"currency",expected:0}]};
+try{
+  await writeFile(join(dir,"plan.json"),JSON.stringify(plan));
+  const phases=[];
+  const report=await rehearseServer(dir,"plan.json",imageDigest,async r=>{phases.push(r.phase);assert.match(r.digest,/^[a-f0-9]{64}$/);return true;});
+  console.log(JSON.stringify(report));
+  assert.equal(report.result,"PASS");
+  assert.equal(report.backupVerified,true);
+  assert.equal(report.cleanup,"CLEANED");
+  assert.equal(report.journalPersisted,true);
+  assert.deepEqual(phases,["provision","execute"]);
+  assert.deepEqual(report.stages.map(s=>s.stage),["setup","up","down","forward"]);
+  assert.equal(report.stages[1].implicitCommits,1);
+  assert.equal(report.stages[1].rollbackVerified,false);
+  assert.equal(report.stages[0].snapshot.schemaSha256,report.stages[2].snapshot.schemaSha256);
+  assert.equal(report.stages[1].snapshot.dataSha256,report.stages[3].snapshot.dataSha256);
+  const journal=await reviewRelationalJournal(dir,report.runId);
+  assert.equal(journal.terminal,true);assert.equal(journal.pending,false);assert.equal(journal.resumeAllowed,false);
+  const denied=await rehearseServer(dir,"plan.json",imageDigest,async()=>false);
+  assert.equal(denied.result,"BLOCKED");assert.equal(denied.cleanup,"NOT_REQUIRED");
+}finally{await rm(dir,{recursive:true,force:true});}
