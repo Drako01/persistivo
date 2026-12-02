@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, writeFile, rm, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { zip, fixture, manifest } from "./vsix-fixture.mjs";
@@ -8,7 +8,9 @@ import { inspectVsix } from "../tools/release/inspect-vsix.mjs";
 import { verifyRelease } from "../tools/release/verify-release.mjs";
 
 test("release verification binds VSIX bytes, both tested editors and source revision", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "persistivo-release-test-"));
+  const directory = await realpath(
+    await mkdtemp(join(tmpdir(), "persistivo-release-test-")),
+  );
   try {
     const version = "0.1.0",
       sourceSha = "a".repeat(40);

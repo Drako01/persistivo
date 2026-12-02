@@ -3,6 +3,8 @@ Updated: 2026-12-02 UTC. Package 3/5 — Complete Product Experience.
 
 ## Release preparation — current owner request
 
+- Initial new-branch macOS CI exposed `/var` to `/private/var` canonicality in the new release test.
+  Canonicalize its temporary fixture root with realpath; do not relax exact-package path checks.
 - PR #30 is merged at `0ea3ba90bd4983e2c6d3682e5319aeac0e6952da`; corrected Quality
   `46957079685` passed all three platforms. The older AutoMerge/CI blockers below are historical.
 - Branch `feat/production-release-readiness`: owner requested production E2E, real README screenshots,
