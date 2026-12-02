@@ -1,3 +1,5 @@
+import {actionView} from "../../ui/src/product-navigation.js";
+import {operationActions} from "../../ui/src/actions.js";
 import {historyTarget,parseHistoryMessage} from "../../ui/src/history-controls.js";
 import {runtimeHistory} from "../../adapters/src/runtime-evidence-store.js";
 import {manageSourceCredential} from "./credential-settings.js";
@@ -173,6 +175,11 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     }finally{
       const current=session.finish(ticket);
       inFlight=false;
+      if(current&&panel===owner&&!cancelled&&(state.kind==="product"||state.kind==="result"||state.kind==="metadata")){
+        const resultAction=state.kind==="product"?state.result.action:state.kind==="metadata"?state.metadata.kind:"configured";
+        const view=operationActions.find(a=>a===resultAction);
+        if(view&&action!=="exportProduct"&&action!=="languagePreference"&&!action.startsWith("preview"))navigation={filter:actionView(view),search:""};
+      }
       if(!current||panel!==owner||state.kind==="busy")state=resting();
       cancelledNotice=cancelled&&current&&panel===owner;
       cancelled=false;operation=undefined;observed=undefined;
