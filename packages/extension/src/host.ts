@@ -1,3 +1,5 @@
+import {inspectSelectedProject,type ProjectSelection} from "../../adapters/src/selected-project.js";
+import {analyzeEngineProject} from "../../adapters/src/engine-project.js";
 import {relationalFailure,type RelationalFailure} from "../../core/src/relational-failure.js";
 import {exportCopy,exportProductResult} from "../../ui/src/result-export.js";
 import {findingTargets,readFindingSource,type FindingTarget} from "../../adapters/src/finding-source.js";
@@ -23,6 +25,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
   let panel: VSCode.WebviewPanel | undefined;
   let nonce="";
   let selectedRoot:string|undefined;
+  let selection:ProjectSelection|undefined;
   let navigation:NavigationState={filter:"overview",search:""};
   let cancelled=false;
   let inFlight=false;
@@ -44,17 +47,17 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     if(!panel)return;
     if(!preserveNonce||!nonce)nonce=randomBytes(16).toString("hex");
     panel.title="Persistivo — "+messages(locale()).title;
-    panel.webview.html=render(locale(),state,nonce,{project:localFolders().find(f=>f.uri.toString()===selectedRoot)?.name,cancelling:cancelled,phase,operation:operation&&Object.hasOwn(messages(locale()),operation)?messages(locale())[operation as Action]:undefined,cancelled:cancelledNotice,observed,navigation,sources:sources.map(Boolean)});
+    panel.webview.html=render(locale(),state,nonce,{project:localFolders().find(f=>f.uri.toString()===selectedRoot)?.name,cancelling:cancelled,phase,operation:operation&&Object.hasOwn(messages(locale()),operation)?messages(locale())[operation as Action]:undefined,cancelled:cancelledNotice,observed,navigation,selection,sources:sources.map(Boolean)});
   };
   const invalidate=()=>{
-    session.invalidate();resetSources();selectedRoot=undefined;cancelled=inFlight;state=inFlight?{kind:"busy"}:resting();draw();
+    session.invalidate();resetSources();selectedRoot=undefined;selection=undefined;cancelled=inFlight;state=inFlight?{kind:"busy"}:resting();draw();
   };
   const run=async(action:Action|Exclude<ProductControl,"cancelOperation">)=>{
     if(!panel||!vscode.workspace.isTrusted||inFlight)return;
     const owner=panel;
     const prior=state;
     const rootBefore=session.project();
-    if(action!=="onboarding"&&action!=="selectProject"&&action!=="languagePreference"&&action!=="removeReviewArchive"&&action!=="exportProduct"&&isPreview(action)&&(prior.kind!=="result"||!rootBefore||!localFolders().some(f=>f.uri.toString()===rootBefore)))return;
+    if(action!=="onboarding"&&action!=="selectProject"&&action!=="languagePreference"&&action!=="removeReviewArchive"&&action!=="exportProduct"&&action!=="analyzeSelected"&&isPreview(action)&&(prior.kind!=="result"||!rootBefore||!localFolders().some(f=>f.uri.toString()===rootBefore)))return;
     if(action==="exportProduct"&&(prior.kind!=="product"||!selectedRoot||!localFolders().some(f=>f.uri.toString()===selectedRoot)))return;
     const ticket=session.begin();if(!ticket)return;
     inFlight=true;
@@ -104,10 +107,22 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       const root=picked.uri.toString();
       const projectValid=()=>valid()&&localFolders().some(f=>f.uri.toString()===root);
       if(!projectValid()||!session.bind(ticket,root))return;
-      selectedRoot=root;resetSources();
+      selectedRoot=root;resetSources();selection=undefined;
+      const inspected=await inspectSelectedProject(picked.uri.fsPath);
+      if(!projectValid())return;
+      selection=inspected;
       if(action==="selectProject"){state=resting();return;}
+      if(action==="analyzeSelected"){
+        if(selection.status!=="configured"){state={kind:"failed",reason:"BLOCKED"};return;}
+        const expected=selection.sha256,result=await analyzeEngineProject(picked.uri.fsPath,selection.file);
+        if(!projectValid())return;
+        const latest=await inspectSelectedProject(picked.uri.fsPath);
+        if(!projectValid())return;
+        if(result.configSha256!==expected||latest.status!=="configured"||latest.sha256!==expected){selection=latest;state={kind:"changed"};return;}
+        rememberSources(result,root);state={kind:"product",result:projectProductResult(locale(),"engineProject",result)};return;
+      }
       if(action==="removeReviewArchive"){const result=await reviewAndRemoveArchive(vscode,locale(),picked.uri.fsPath,projectValid,()=>progress("cleanup"));if(result&&projectValid())state={kind:"product",result:{action:"archiveRemoval",tables:[],metrics:[[controlCopy[locale()].removed,result.deleted],[controlCopy[locale()].preserved,result.originalPreserved]]}};return;}
-      if(action==="onboarding"){const result=await onboard(vscode,locale(),picked.uri.fsPath,projectValid);if(result&&projectValid()){rememberSources(result,root);state={kind:"product",result:projectProductResult(locale(),action,result)};}return;}
+      if(action==="onboarding"){const result=await onboard(vscode,locale(),picked.uri.fsPath,projectValid);if(result&&projectValid()){const latest=await inspectSelectedProject(picked.uri.fsPath);if(projectValid()){selection=latest;rememberSources(result,root);state={kind:"product",result:projectProductResult(locale(),action,result)};}}return;}
       const publish=(value:unknown)=>{if(scopeCurrent()&&localFolders().some(f=>f.uri.toString()===root)){rememberSources(value,root);state={kind:"product",result:projectProductResult(locale(),action,value)};}};
       const fail=(reason:RelationalFailure)=>{if(projectValid())state={kind:"failed",reason};};
       if(isRelationalAction(action)){await relationalCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,context,publish,progress,fail);return;}

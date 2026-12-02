@@ -1,3 +1,4 @@
+import {inspectSelectedProject} from "../../adapters/src/selected-project.js";
 import {relationalFailure,type RelationalFailure} from "../../core/src/relational-failure.js";
 import {recoverOwnedWorkspace,type OwnedSide} from "../../adapters/src/workspace-owned-recovery.js";
 import type * as VSCode from "vscode";
@@ -25,7 +26,9 @@ export async function postgresWorkspaceCommand(vscode:typeof VSCode,locale:Local
     return recoverOwnedWorkspace({root,draft,runId,side:side as OwnedSide,current,cancelled,approve:async review=>{if(cancelled()||Date.now()>=review.expiresAt)return false;progress?.("cleanup");await show(review,true);if(cancelled())return false;const answer=await ask(t.approve);const approved=!cancelled()&&Date.now()<review.expiresAt&&answer===review.digest;if(approved)progress?.("running");return approved;}});
    });await show(result);return;
   }
-  const project=await ask(t.config,"persistivo.json");if(!project||!current())return;
+  const selected=await inspectSelectedProject(root);
+  if(!current())return;
+  const project=await ask(t.config,selected.status==="configured"&&selected.engine==="postgresql"?selected.file:"persistivo.json");if(!project||!current())return;
   if(action==="workspacePlan"){await show(await workspacePlanSummary(root,project));return;}
   if(action==="workspaceRecoveryPlan"||action==="workspaceRecoveryReview"){
    const selection=await ask(t.selection,"recovery.json");if(!selection||!current())return;
