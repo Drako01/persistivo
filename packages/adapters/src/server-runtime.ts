@@ -23,7 +23,7 @@ export async function rehearseServer(root:string,file:string,imageDigest:string,
   const deadline=Date.now()+180000;
   let result:Result="BLOCKED",cleanup:"NOT_REQUIRED"|"CLEANED"|"UNKNOWN"="NOT_REQUIRED",targetSha256:string|null=null,executionSha256:string|null=null,persisted=true,backupVerified=false;
   const targets:OwnedTarget[]=[];
-  const stages:{stage:Stage;result:Result;acknowledged:number;implicitCommits:number;snapshot:Awaited<ReturnType<typeof ownedServerSnapshot>>|null;rollbackVerified:boolean;groupRollbacks:number;partialEffects:boolean;elapsedMs:number;lockSamples:number[]}[]=[];
+  const stages:{stage:Stage;result:Result;acknowledged:number;implicitCommits:number;snapshot:Awaited<ReturnType<typeof ownedServerSnapshot>>|null;rollbackVerified:boolean;groupRollbacks:number;partialEffects:boolean;elapsedMs:number;lockSamples:number[];checks:{id:string;expected:number;actual:number|null;result:"PASS"|"FAIL"|"INCONCLUSIVE"}[]}[]=[];
   const append=async(e:RelationalEvent)=>{try{await journal.append(e);}catch(err){persisted=false;throw err;}};
   const active=async()=>{if(signal?.aborted||Date.now()>=deadline)throw Error("SERVER_INTERRUPTED");await guard.verify();if(hash((await readLocalJson(guard.selected,file,262144)).bytes)!==sourceSha256)throw Error("SERVER_PLAN_CHANGED");};
   const review=async(phase:"provision"|"execute",details:unknown)=>{await active();const sha256=digest(details);if(!await approve({phase,digest:sha256,details,expiresAt:deadline}))throw Error("SERVER_APPROVAL_DENIED");await active();return sha256;};
@@ -84,7 +84,7 @@ export async function rehearseServer(root:string,file:string,imageDigest:string,
         const stage=async(name:Stage,steps:CompiledStatement[],checks:CompiledCheck[],expected?:Awaited<ReturnType<typeof ownedServerSnapshot>>)=>{
           const began=performance.now(),prior=await ownedServerSnapshot(query,p.family);
           let acknowledged=0,implicitCommits=0,groupRollbacks=0,snapshot:Awaited<ReturnType<typeof ownedServerSnapshot>>|null=null,stageResult:Result="INCONCLUSIVE",rollbackVerified=false,partialEffects=false;
-          const lockSamples:number[]=[];
+          const lockSamples:number[]=[],observations:{id:string;expected:number;actual:number|null;result:"PASS"|"FAIL"|"INCONCLUSIVE"}[]=[];
           const sample=async()=>{try{
             // No PROCESS privilege is granted; an inaccessible metric remains absent.
             const raw=(await query("SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE TRX_STATE='LOCK WAIT'")).trim();
@@ -133,7 +133,7 @@ export async function rehearseServer(root:string,file:string,imageDigest:string,
               if(!closed||!committed)throw Error("SERVER_SESSION_UNCERTAIN");
             }
             let valid=true;
-            for(const check of checks){const raw=(await query(check.sql)).trim();if(!/^-?\d+$/.test(raw)||Number(raw)!==check.expected)valid=false;}
+            for(const check of checks){const raw=(await query(check.sql)).trim();const actual=/^-?\d+$/.test(raw)&&Number.isSafeInteger(Number(raw))?Number(raw):null;const outcome=actual===null?"INCONCLUSIVE":actual===check.expected?"PASS":"FAIL";observations.push({id:check.id,expected:check.expected,actual,result:outcome});if(outcome!=="PASS")valid=false;}
             snapshot=await ownedServerSnapshot(query,p.family);
             stageResult=valid&&(!expected||digest(expected)===digest(snapshot))?"PASS":"FAIL";
             partialEffects=stageResult!=="PASS"&&digest(snapshot)!==digest(prior);
@@ -144,7 +144,7 @@ export async function rehearseServer(root:string,file:string,imageDigest:string,
               partialEffects=digest(snapshot)!==digest(prior);
               rollbackVerified=groupRollbacks>0&&!partialEffects&&implicitCommits===0;
             }catch{partialEffects=acknowledged>0||implicitCommits>0;}
-          }finally{stages.push({stage:name,result:stageResult,acknowledged,implicitCommits,snapshot,rollbackVerified,groupRollbacks,partialEffects,elapsedMs:Math.max(0,Math.round(performance.now()-began)),lockSamples});}
+          }finally{stages.push({stage:name,result:stageResult,acknowledged,implicitCommits,snapshot,rollbackVerified,groupRollbacks,partialEffects,elapsedMs:Math.max(0,Math.round(performance.now()-began)),lockSamples,checks:observations});}
           if(stageResult!=="PASS"){result=stageResult;throw Error("SERVER_STAGE_STOPPED");}return snapshot!;
         };
         const baseline=await stage("setup",plan.setup,plan.beforeChecks);

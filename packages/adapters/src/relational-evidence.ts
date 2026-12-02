@@ -11,7 +11,7 @@ const sha=(v:unknown):v is string=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v)
 const outcomes=["PASS","FAIL","BLOCKED","INCONCLUSIVE","UNSUPPORTED","NOT RUN"] as const;
 type Outcome=typeof outcomes[number];
 const runId=(v:unknown):v is string=>typeof v==="string"&&/^[a-f0-9]{32}$/.test(v);
-type Stage={stage:"setup"|"up"|"down"|"forward";result:Outcome;rollbackVerified:boolean;schemaSha256:string|null;dataSha256:string|null;acknowledged:number|null;implicitCommits:number|null};
+type Stage={stage:"setup"|"up"|"down"|"forward";result:Outcome;rollbackVerified:boolean;schemaSha256:string|null;dataSha256:string|null;acknowledged:number|null;implicitCommits:number|null;groupRollbacks:number|null;partialEffects:boolean;elapsedMs:number;lockSamples:number[];checks:{id:string;expected:number;actual:number|null;result:"PASS"|"FAIL"|"INCONCLUSIVE"}[]};
 type Evidence={schemaVersion:1;kind:"relational-evidence";runId:string;engine:"mysql"|"mariadb"|"sqlite";version:string;planSha256:string;executionSha256:string|null;chainSha256:string;stages:Stage[];result:Outcome;cleanup:"CLEANED"|"NOT_REQUIRED"|"UNKNOWN";backupVerified:boolean;release:"INCONCLUSIVE"};
 function record(v:unknown):Record<string,unknown>{if(!v||typeof v!=="object"||Array.isArray(v))throw Error("RELATIONAL_EVIDENCE_SHAPE");return v as Record<string,unknown>;}
 function keys(r:Record<string,unknown>,names:string[]){if(Object.keys(r).length!==names.length||names.some(k=>!Object.hasOwn(r,k)))throw Error("RELATIONAL_EVIDENCE_SHAPE");}
@@ -19,8 +19,11 @@ function parse(input:unknown):Evidence{
  const r=record(input);keys(r,["schemaVersion","kind","runId","engine","version","planSha256","executionSha256","chainSha256","stages","result","cleanup","backupVerified","release"]);
  if(r.schemaVersion!==1||r.kind!=="relational-evidence"||!runId(r.runId)||!["mysql","mariadb","sqlite"].includes(String(r.engine))||typeof r.version!=="string"||!/^\d{1,2}\.\d{1,3}\.\d{1,3}$/.test(r.version)||!sha(r.planSha256)||!sha(r.chainSha256)||r.executionSha256!==null&&!sha(r.executionSha256)||!Array.isArray(r.stages)||r.stages.length>4||!outcomes.includes(r.result as Outcome)||!["CLEANED","NOT_REQUIRED","UNKNOWN"].includes(String(r.cleanup))||typeof r.backupVerified!=="boolean"||r.release!=="INCONCLUSIVE")throw Error("RELATIONAL_EVIDENCE_SHAPE");
  const stages=r.stages.map((value,i)=>{
-  const s=record(value);keys(s,["stage","result","rollbackVerified","schemaSha256","dataSha256","acknowledged","implicitCommits"]);
-  if(s.stage!==["setup","up","down","forward"][i]||!outcomes.includes(s.result as Outcome)||typeof s.rollbackVerified!=="boolean"||s.schemaSha256!==null&&!sha(s.schemaSha256)||s.dataSha256!==null&&!sha(s.dataSha256)||[s.acknowledged,s.implicitCommits].some(v=>v!==null&&(typeof v!=="number"||!Number.isSafeInteger(v)||v<0||v>256)))throw Error("RELATIONAL_EVIDENCE_STAGE");
+  const s=record(value);keys(s,["stage","result","rollbackVerified","schemaSha256","dataSha256","acknowledged","implicitCommits","groupRollbacks","partialEffects","elapsedMs","lockSamples","checks"]);
+  if(s.stage!==["setup","up","down","forward"][i]||!outcomes.includes(s.result as Outcome)||typeof s.rollbackVerified!=="boolean"||s.schemaSha256!==null&&!sha(s.schemaSha256)||s.dataSha256!==null&&!sha(s.dataSha256)||[s.acknowledged,s.implicitCommits,s.groupRollbacks].some(v=>v!==null&&(typeof v!=="number"||!Number.isSafeInteger(v)||v<0||v>256)))throw Error("RELATIONAL_EVIDENCE_STAGE");
+  if(typeof s.partialEffects!=="boolean"||typeof s.elapsedMs!=="number"||!Number.isSafeInteger(s.elapsedMs)||s.elapsedMs<0||s.elapsedMs>600000||!Array.isArray(s.lockSamples)||s.lockSamples.length>32||s.lockSamples.some(v=>typeof v!=="number"||!Number.isSafeInteger(v)||v<0)||!Array.isArray(s.checks)||s.checks.length>32)throw Error("RELATIONAL_EVIDENCE_METRIC");
+  for(const value of s.checks){const c=record(value);keys(c,["id","expected","actual","result"]);if(typeof c.id!=="string"||!/^[a-zA-Z0-9_-]{1,64}$/.test(c.id)||typeof c.expected!=="number"||!Number.isSafeInteger(c.expected)||c.actual!==null&&(typeof c.actual!=="number"||!Number.isSafeInteger(c.actual))||c.result!==(c.actual===null?"INCONCLUSIVE":c.actual===c.expected?"PASS":"FAIL"))throw Error("RELATIONAL_EVIDENCE_CHECK");}
+  if(s.result==="PASS"&&(s.partialEffects||s.checks.some(c=>c.result!=="PASS")))throw Error("RELATIONAL_EVIDENCE_CONTRADICTION");
   if(s.result==="PASS"&&(!s.schemaSha256||!s.dataSha256)||s.rollbackVerified&&s.result==="PASS")throw Error("RELATIONAL_EVIDENCE_CONTRADICTION");
   return s as Stage;
  });
@@ -30,7 +33,7 @@ function parse(input:unknown):Evidence{
 export async function persistRelationalEvidence(root:string,report:Report){
  const journal=await reviewRelationalJournal(root,report.runId);
  if(!journal.terminal||!journal.chainSha256||journal.pending||!report.journalPersisted||journal.planSha256!==report.planSha256||journal.engine!==report.engine)throw Error("RELATIONAL_EVIDENCE_UNBOUND");
- const evidence=parse({schemaVersion:1,kind:"relational-evidence",runId:report.runId,engine:report.engine,version:report.version,planSha256:report.planSha256,executionSha256:report.executionSha256,chainSha256:journal.chainSha256,stages:report.stages.map(s=>({stage:s.stage,result:s.result,rollbackVerified:s.rollbackVerified,schemaSha256:s.snapshot?.schemaSha256??null,dataSha256:s.snapshot?.dataSha256??null,acknowledged:"acknowledged" in s?s.acknowledged:null,implicitCommits:"implicitCommits" in s?s.implicitCommits:null})),result:report.result,cleanup:report.cleanup,backupVerified:report.backupVerified,release:"INCONCLUSIVE"});
+ const evidence=parse({schemaVersion:1,kind:"relational-evidence",runId:report.runId,engine:report.engine,version:report.version,planSha256:report.planSha256,executionSha256:report.executionSha256,chainSha256:journal.chainSha256,stages:report.stages.map(s=>({stage:s.stage,result:s.result,rollbackVerified:s.rollbackVerified,schemaSha256:s.snapshot?.schemaSha256??null,dataSha256:s.snapshot?.dataSha256??null,acknowledged:"acknowledged" in s?s.acknowledged:null,implicitCommits:"implicitCommits" in s?s.implicitCommits:null,groupRollbacks:"groupRollbacks" in s?s.groupRollbacks:null,partialEffects:s.partialEffects,elapsedMs:s.elapsedMs,lockSamples:"lockSamples" in s?s.lockSamples:[],checks:s.checks})),result:report.result,cleanup:report.cleanup,backupVerified:report.backupVerified,release:"INCONCLUSIVE"});
  await publishRuntimeArtifact(root,"relational-evidence-"+report.runId+".json",JSON.stringify(evidence)+"\n");
  return evidence;
 }
@@ -67,4 +70,12 @@ export function formatRelationalEvidence(value:Awaited<ReturnType<typeof readRel
 export async function relationalGate(root:string,id:string){
  const {evidence}=await readRelationalEvidence(root,id);
  return {engine:evidence.engine,version:evidence.version,runId:id,claimedResult:evidence.result,result:evidence.result==="FAIL"?"FAIL":"INCONCLUSIVE",reason:"INDEPENDENT_QUALIFICATION_REQUIRED",release:"INCONCLUSIVE" as const};
+}
+
+export async function compareRelationalEvidence(root:string,leftId:string,rightId:string){
+ const left=await readRelationalEvidence(root,leftId),right=await readRelationalEvidence(root,rightId),a=left.evidence,b=right.evidence;
+ const compatible=a.engine===b.engine&&a.version===b.version&&a.planSha256===b.planSha256;
+ if(!compatible)return {compatible:false,reason:"ENGINE_VERSION_OR_PLAN_MISMATCH",result:"INCONCLUSIVE",release:"INCONCLUSIVE"};
+ const stages=a.stages.map((x,i)=>{const y=b.stages[i];return {stage:x.stage,comparable:!!y&&y.stage===x.stage&&x.schemaSha256!==null&&x.dataSha256!==null&&y.schemaSha256!==null&&y.dataSha256!==null,schemaEqual:y&&x.schemaSha256!==null&&y.schemaSha256!==null?x.schemaSha256===y.schemaSha256:null,dataEqual:y&&x.dataSha256!==null&&y.dataSha256!==null?x.dataSha256===y.dataSha256:null,leftResult:x.result,rightResult:y?.result??"NOT RUN"};});
+ return {compatible:true,leftSha256:left.sha256,rightSha256:right.sha256,stages,complete:a.stages.length===b.stages.length&&stages.every(s=>s.comparable),result:"INCONCLUSIVE",release:"INCONCLUSIVE",provenance:"local-unverified"};
 }

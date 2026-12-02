@@ -64,7 +64,7 @@ export async function rehearseSqlite(root:string,file:string,approve:Approve,sig
   const deadline=Date.now()+60000;
   let targetSha256:string|null=null,db:DatabaseSync|undefined,dir:string|undefined,dirGuard:Awaited<ReturnType<typeof rootGuard>>|undefined;
   const owned:FileIdentity[]=[];
-  const stages:{stage:Stage;result:Outcome;rollbackVerified:boolean;checks:ReturnType<typeof metric>[];snapshot:ReturnType<typeof snapshot>|null}[]=[];
+  const stages:{stage:Stage;result:Outcome;rollbackVerified:boolean;checks:ReturnType<typeof metric>[];snapshot:ReturnType<typeof snapshot>|null;elapsedMs:number;partialEffects:boolean}[]=[];
   let checkpointVerified=false,interruptedRecoveryAvailable=false;
   let result:Outcome="BLOCKED",cleanup:"NOT_REQUIRED"|"CLEANED"|"UNKNOWN"="NOT_REQUIRED",backupVerified=false,persisted=true,executionSha256:string|null=null;
   const append=async(event:RelationalEvent)=>{try{await journal.append(event);}catch(e){persisted=false;throw e;}};
@@ -93,7 +93,7 @@ export async function rehearseSqlite(root:string,file:string,approve:Approve,sig
     if(outcome!=="OK")throw Error(outcome==="FAIL"?"SQLITE_STATEMENT_FAILED":"SQLITE_STATEMENT_UNKNOWN");
   };
   const stage=async(stageName:Stage,steps:CompiledStatement[],checks:CompiledCheck[],expected?:ReturnType<typeof snapshot>)=>{
-    const before=snapshot(db!),observations:ReturnType<typeof metric>[]=[];
+    const began=performance.now(),before=snapshot(db!),observations:ReturnType<typeof metric>[]=[];
     let stageResult:Outcome="INCONCLUSIVE",rollbackVerified=false,transaction=false,after:ReturnType<typeof snapshot>|null=null;
     try{
       await statement(stageName,"BEGIN IMMEDIATE;");transaction=true;
@@ -118,7 +118,7 @@ export async function rehearseSqlite(root:string,file:string,approve:Approve,sig
       }catch{}
       after=null;
     }
-    stages.push({stage:stageName,result:stageResult,rollbackVerified,checks:observations,snapshot:after});
+    stages.push({stage:stageName,result:stageResult,rollbackVerified,checks:observations,snapshot:after,elapsedMs:Math.max(0,Math.round(performance.now()-began)),partialEffects:stageResult!=="PASS"&&!rollbackVerified});
     if(stageResult!=="PASS"){result=stageResult;throw Error("SQLITE_STAGE_STOPPED");}
     return after!;
   };
@@ -157,15 +157,23 @@ export async function rehearseSqlite(root:string,file:string,approve:Approve,sig
       if(typeof nativeBackup!=="function")throw Error("SQLITE_BACKUP_UNSUPPORTED");
       await nativeBackup(db,destination.path);
       await active();
-      const restored=new DatabaseSync(destination.path,{readOnly:true,allowExtension:false,enableForeignKeyConstraints:true});
-      try{restored.exec("PRAGMA query_only=ON; PRAGMA trusted_schema=OFF;");backupVerified=integrity(restored)&&digest(snapshot(restored))===digest(up);}
+      // The native backup can preserve WAL in the restored file header. Open only the
+      // verified owned destination, normalize its journal mode, then verify read-only.
+      const restored=new DatabaseSync(destination.path,{allowExtension:false,enableForeignKeyConstraints:true});
+      try{
+        restored.exec("PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=1000;");
+        if(restored.prepare("PRAGMA journal_mode=DELETE").get()?.journal_mode!=="delete")throw Error("SQLITE_RESTORE_JOURNAL");
+        restored.exec("PRAGMA query_only=ON;");
+        backupVerified=integrity(restored)&&digest(snapshot(restored))===digest(up);
+      }
       finally{restored.close();}
       await append({stage:"backup",phase:"observed",targetSha256,statementSha256:backupSha,result:backupVerified?"OK":"FAIL"});
       result=backupVerified?"PASS":"FAIL";
     }catch{result="INCONCLUSIVE";try{await append({stage:"backup",phase:"observed",targetSha256,statementSha256:backupSha,result:"UNKNOWN"});}catch{}}
   }catch{if(result==="BLOCKED"&&executionSha256)result="INCONCLUSIVE";}
   finally{
-    try{db?.close();}catch{result="INCONCLUSIVE";}
+    try{if(db&&plan.journalMode==="wal"){await dirGuard?.verify();for(const f of owned)await verifyFile(f);if(db.prepare("PRAGMA journal_mode=DELETE").get()?.journal_mode!=="delete")throw Error("SQLITE_CLEANUP_CHECKPOINT");}}catch{result="INCONCLUSIVE";}
+    finally{try{db?.close();}catch{result="INCONCLUSIVE";}}
     if(dir&&dirGuard){
       try{
         await guard.verify();await dirGuard.verify();
