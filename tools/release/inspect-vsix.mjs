@@ -8,7 +8,7 @@ const hash=b=>createHash("sha256").update(b).digest("hex");
 const limit=20*1024*1024;
 const required=["[Content_Types].xml","extension.vsixmanifest","extension/package.json","extension/extension.cjs","extension/LICENSE","extension/README.md","extension/package.nls.json","extension/package.nls.es.json","extension/package.nls.pt-br.json","extension/branding/assets/persistivo-icon-256.png","extension/branding/assets/persistivo-activity-bar.svg","extension/dist/packages/extension/src/host.js"];
 const canonical=name=>({"extension/readme.md":"extension/README.md","extension/changelog.md":"extension/CHANGELOG.md","extension/license.txt":"extension/LICENSE","extension/license":"extension/LICENSE"})[name.toLowerCase()]??name;
-const allowed=name=>required.includes(canonical(name))||/^extension\/dist\/packages\/(?:adapters|core|cli|extension|ui)\/src\/[a-z0-9-]+\.js$/.test(name)||/^extension\/(?:docs\/[A-Z_a-z0-9-]+\.md|branding\/(?:README|BRAND_GUIDELINES)\.md|branding\/assets\/persistivo-[a-z0-9-]+\.(?:png|svg)|branding\/assets\/control-center-concept\.svg|CHANGELOG\.md)$/.test(name);
+const allowed=name=>required.includes(canonical(name))||/^extension\/dist\/packages\/(?:adapters|core|cli|extension|ui)\/src\/[a-z0-9-]+\.js$/.test(name)||/^extension\/(?:assets\/screenshots\/[a-z0-9-]+\.png|docs\/[A-Z_a-z0-9-]+\.md|branding\/(?:README|BRAND_GUIDELINES)\.md|branding\/assets\/persistivo-[a-z0-9-]+\.(?:png|svg)|branding\/assets\/control-center-concept\.svg|CHANGELOG\.md)$/.test(name);
 function check(ok){if(!ok)throw Error("INVALID_VSIX");}
 function crc32(bytes){let crc=0xffffffff;for(const b of bytes){crc^=b;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}return (crc^0xffffffff)>>>0;}
 export function inspectVsix(bytes){

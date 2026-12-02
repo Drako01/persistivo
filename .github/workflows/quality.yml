@@ -3,7 +3,7 @@ name: Quality
 on:
   pull_request:
   push:
-    branches: [main, feat/postgresql-runtime-completion, feat/multi-engine-architecture-29, feat/complete-product-experience-30]
+    branches: [main, feat/production-release-readiness]
 
 concurrency:
   group: quality-${{ github.workflow }}-${{ github.ref }}
@@ -22,6 +22,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22.16.0'
@@ -68,3 +71,29 @@ jobs:
             fi
             node tools/relational/test-server-source-real.mjs "$engine" "$version" "$digest" "$client"
           done
+
+  installed-vsix:
+    name: Installed VSIX E2E
+    needs: offline-core
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Qualify the exact package in VS Code 1.147.0 and 1.149.0
+        env:
+          PERSISTIVO_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: xvfb-run -a pnpm test:release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: persistivo-verified-vsix
+          path: dist/release/*
+          if-no-files-found: error
+          retention-days: 90

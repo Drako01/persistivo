@@ -257,18 +257,23 @@ export function activate(
             : prior.kind === "metadata"
               ? metadataSummary(prior.metadata, locale())
               : undefined;
-        if (!summary) return;
+        if (!summary) {
+          state = prior;
+          return;
+        }
         const root = selectedRoot,
           format = await vscode.window.showQuickPick(
             ["json", "markdown", "junit"],
-            { placeHolder: exportCopy[locale()].format },
+            { placeHolder: exportCopy[locale()].format, ignoreFocusOut: true },
           );
         if (
           (format !== "json" && format !== "markdown" && format !== "junit") ||
           !valid() ||
           selectedRoot !== root
-        )
+        ) {
+          if (valid() && selectedRoot === root) state = prior;
           return;
+        }
         const doc = await vscode.workspace.openTextDocument(
           exportProductResult(summary, locale(), format),
         );

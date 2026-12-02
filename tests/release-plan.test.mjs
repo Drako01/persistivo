@@ -1,0 +1,144 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { releasePlan, requiredJobs } from "../tools/release/release-plan.mjs";
+
+function fixture() {
+  const main = "a".repeat(40),
+    head = "b".repeat(40),
+    tree = "c".repeat(40);
+  const data = new Map([
+    ["branches/main", { commit: { sha: main } }],
+    [
+      `commits/${main}/pulls?per_page=100`,
+      [
+        {
+          number: 31,
+          merge_commit_sha: main,
+          merged_at: "2026-12-02",
+          base: { ref: "main" },
+          head: { sha: head, repo: { full_name: "Drako01/persistivo" } },
+        },
+      ],
+    ],
+    [`git/commits/${main}`, { tree: { sha: tree } }],
+    [`git/commits/${head}`, { tree: { sha: tree } }],
+    [
+      `actions/runs?head_sha=${head}&event=pull_request&per_page=100`,
+      {
+        workflow_runs: [
+          {
+            id: 9,
+            head_sha: head,
+            event: "pull_request",
+            path: ".github/workflows/quality.yml",
+            status: "completed",
+            conclusion: "success",
+          },
+        ],
+      },
+    ],
+    [
+      "actions/runs/9/jobs?per_page=100",
+      { jobs: requiredJobs.map((name) => ({ name, conclusion: "success" })) },
+    ],
+    [
+      "actions/runs/9/artifacts?per_page=100",
+      { artifacts: [{ name: "persistivo-verified-vsix", expired: false }] },
+    ],
+  ]);
+  return {
+    data,
+    env: {
+      GITHUB_REPOSITORY: "Drako01/persistivo",
+      GITHUB_SHA: main,
+      GITHUB_REF: "refs/tags/v0.1.0",
+      GITHUB_EVENT_NAME: "push",
+    },
+    manifest: {
+      name: "persistivo",
+      publisher: "armotusitio",
+      version: "0.1.0",
+      private: false,
+      preview: false,
+    },
+    changelog: "# Changelog\n\n## [0.1.0] — 2026-12-02\n",
+    acceptance: {
+      schemaVersion: 1,
+      version: "0.1.0",
+      status: "qualified",
+      minimumEditor: "1.147.0",
+      screenshots: ["one", "two"],
+    },
+    get(endpoint) {
+      assert.ok(data.has(endpoint), endpoint);
+      return structuredClone(data.get(endpoint));
+    },
+  };
+}
+test("release consumes only the exact qualified pre-merge artifact", () => {
+  assert.deepEqual(releasePlan(fixture()), {
+    version: "0.1.0",
+    run_id: "9",
+    source_sha: "b".repeat(40),
+  });
+});
+test("manual recovery requires main, typed authorization and the exact version", () => {
+  const f = fixture();
+  f.env = {
+    ...f.env,
+    GITHUB_EVENT_NAME: "workflow_dispatch",
+    GITHUB_REF: "refs/heads/main",
+    CONFIRMATION: "PUBLISH_PERSISTIVO",
+    REQUESTED_VERSION: "0.1.0",
+  };
+  assert.equal(releasePlan(f).version, "0.1.0");
+  for (const patch of [
+    { CONFIRMATION: "" },
+    { REQUESTED_VERSION: "0.2.0" },
+    { GITHUB_REF: "refs/heads/feature" },
+  ])
+    assert.throws(
+      () => releasePlan({ ...f, env: { ...f.env, ...patch } }),
+      /RELEASE_DENIED/,
+    );
+});
+test("ordinary merges, prereleases and unqualified acceptance cannot publish", () => {
+  const mutations = [
+    (f) => (f.env.GITHUB_REF = "refs/heads/main"),
+    (f) => (f.env.GITHUB_REPOSITORY = "attacker/persistivo"),
+    (f) => (f.manifest.version = "0.1.0-dev"),
+    (f) => (f.manifest.private = true),
+    (f) => (f.manifest.preview = true),
+    (f) => (f.acceptance.status = "pending"),
+    (f) => (f.changelog = "## [0.1.0] — unreleased"),
+  ];
+  for (const mutate of mutations) {
+    const f = fixture();
+    mutate(f);
+    assert.throws(() => releasePlan(f), /RELEASE_DENIED/);
+  }
+});
+test("tree divergence, failed checks, wrong workflow and expired artifacts block publication", () => {
+  for (const mutate of [
+    (f) =>
+      f.data.set(`git/commits/${"b".repeat(40)}`, {
+        tree: { sha: "d".repeat(40) },
+      }),
+    (f) =>
+      (f.data.get("actions/runs/9/jobs?per_page=100").jobs[0].conclusion =
+        "failure"),
+    (f) => f.data.get("actions/runs/9/jobs?per_page=100").jobs.pop(),
+    (f) =>
+      (f.data.get(
+        "actions/runs/9/artifacts?per_page=100",
+      ).artifacts[0].expired = true),
+    (f) =>
+      (f.data.get(
+        `actions/runs?head_sha=${"b".repeat(40)}&event=pull_request&per_page=100`,
+      ).workflow_runs[0].path = ".github/workflows/untrusted.yml"),
+  ]) {
+    const f = fixture();
+    mutate(f);
+    assert.throws(() => releasePlan(f), /RELEASE_DENIED/);
+  }
+});

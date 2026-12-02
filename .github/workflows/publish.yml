@@ -1,0 +1,159 @@
+# A release tag is the owner's publication authorization. Ordinary PR merges do not publish.
+# Both registries receive the same installed-tested pre-merge artifact; no VSIX is rebuilt here.
+name: publish
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type PUBLISH_PERSISTIVO to authorize publication from main
+        type: string
+        required: true
+      version:
+        description: Exact version in package.json
+        type: string
+        required: true
+      registries:
+        description: Select one registry only to finish a partial release
+        type: choice
+        options: [both, marketplace, open-vsx]
+        default: both
+permissions: {}
+concurrency:
+  group: persistivo-publish
+  cancel-in-progress: false
+jobs:
+  authorize:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      run_id: ${{ steps.plan.outputs.run_id }}
+      source_sha: ${{ steps.plan.outputs.source_sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - id: plan
+        name: Require exact merged tree, green platform/E2E checks and qualified artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: node tools/release/release-plan.mjs >> "$GITHUB_OUTPUT"
+  artifact:
+    needs: authorize
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      attestations: write
+    outputs:
+      sha256: ${{ steps.verify.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Compile the inspection helpers (never repack the VSIX)
+        run: pnpm build
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: persistivo-verified-vsix
+          run-id: ${{ needs.authorize.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: dist/approved-release
+      - id: verify
+        env:
+          VERSION: ${{ needs.authorize.outputs.version }}
+          SOURCE_SHA: ${{ needs.authorize.outputs.source_sha }}
+        run: |
+          node tools/release/verify-release.mjs dist/approved-release "$VERSION" "$SOURCE_SHA" > dist/verified-release.json
+          node -e 'const r=require("./dist/verified-release.json"); console.log("sha256="+r.sha256)' >> "$GITHUB_OUTPUT"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: dist/approved-release/persistivo-${{ needs.authorize.outputs.version }}.vsix
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: persistivo-approved-release
+          path: dist/approved-release/*
+          if-no-files-found: error
+          retention-days: 90
+  marketplace:
+    needs: [authorize, artifact]
+    if: github.event_name != 'workflow_dispatch' || inputs.registries != 'open-vsx'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: marketplace
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: persistivo-approved-release
+          path: dist/approved-release
+      - name: Publish identical VSIX with Marketplace Trusted Publishing
+        env:
+          VERSION: ${{ needs.authorize.outputs.version }}
+          EXPECTED_SHA: ${{ needs.artifact.outputs.sha256 }}
+        run: |
+          echo "$EXPECTED_SHA  dist/approved-release/persistivo-$VERSION.vsix" | sha256sum --check -
+          unset VSCE_PAT AZURE_DEVOPS_EXT_PAT
+          pnpm exec vsce publish --oidc --packagePath "dist/approved-release/persistivo-$VERSION.vsix" --skip-duplicate
+  open-vsx:
+    needs: [authorize, artifact]
+    if: github.event_name != 'workflow_dispatch' || inputs.registries != 'marketplace'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: open-vsx
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: persistivo-approved-release
+          path: dist/approved-release
+      - name: Publish identical VSIX with Open VSX Trusted Publishing
+        env:
+          VERSION: ${{ needs.authorize.outputs.version }}
+          EXPECTED_SHA: ${{ needs.artifact.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          echo "$EXPECTED_SHA  dist/approved-release/persistivo-$VERSION.vsix" | sha256sum --check -
+          status=$(curl --retry 3 --max-time 30 -sS -o /dev/null -w '%{http_code}' "https://open-vsx.org/api/armotusitio/persistivo/$VERSION")
+          if [ "$status" = 200 ]; then echo "Version already published"; exit 0; fi
+          [ "$status" = 404 ] || { echo "::error::Registry lookup failed: $status"; exit 1; }
+          unset OVSX_PAT
+          pnpm exec ovsx publish "dist/approved-release/persistivo-$VERSION.vsix" --trusted-publishing

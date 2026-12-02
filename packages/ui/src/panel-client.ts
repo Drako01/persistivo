@@ -36,6 +36,6 @@ export function panelClient(nonce: string) {
     'const expiry=document.querySelector("[data-approval-expiry]");if(expiry){const update=()=>{const expired=Date.now()>=Number(expiry.dataset.approvalExpiry);const label=expired?expiry.dataset.expiredLabel:expiry.dataset.activeLabel;if(expiry.textContent!==label)expiry.textContent=label;if(expired)clearInterval(timer);};const timer=setInterval(update,1000);update();window.addEventListener("pagehide",()=>clearInterval(timer),{once:true});}' +
     "refresh();filterResults();" +
     'const target=keys.get(lastFocus),visible=element=>element&&!element.disabled&&!element.closest("[hidden]");' +
-    'if(lastFocus){restoring=true;try{const fallback=document.querySelector("button[data-action=cancelOperation]");(visible(target)?target:visible(fallback)?fallback:document.getElementById("operation-status"))?.focus({preventScroll:true});}finally{restoring=false;}}'
+    'if(lastFocus&&main.dataset.operationBusy!=="true"){restoring=true;try{const fallback=document.querySelector("button[data-action=cancelOperation]");(visible(target)?target:visible(fallback)?fallback:document.getElementById("operation-status"))?.focus({preventScroll:true});}finally{restoring=false;}}'
   );
 }

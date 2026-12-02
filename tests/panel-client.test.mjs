@@ -37,3 +37,20 @@ test("client is valid JavaScript and keeps a closed nonce envelope", () => {
   assert.ok(html.includes('id="operation-status" tabindex="-1"'));
   assert.ok(html.includes('id="review-output"'));
 });
+
+test("busy renders never steal keyboard focus from native prompts", () => {
+  const nonce = "a".repeat(32);
+  assert.match(
+    render("en", { kind: "busy" }, nonce),
+    /data-operation-busy="true"/,
+  );
+  assert.match(
+    render("en", { kind: "idle" }, nonce),
+    /data-operation-busy="false"/,
+  );
+  assert.ok(
+    panelClient(nonce).includes(
+      'if(lastFocus&&main.dataset.operationBusy!=="true")',
+    ),
+  );
+});

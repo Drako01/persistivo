@@ -50,7 +50,8 @@ function host(root) {
     answers = [],
     choices = [],
     docs = [],
-    secrets = new Map();
+    secrets = new Map(),
+    pickOptions = [];
   let receive;
   const folder = {
     name: "fixture",
@@ -95,7 +96,8 @@ function host(root) {
       createWebviewPanel: () => panel,
       showInputBox: async (options) =>
         answers.length ? answers.shift() : options.value,
-      showQuickPick: async (options) => {
+      showQuickPick: async (options, settings) => {
+        pickOptions.push(settings);
         const chosen = choices.shift();
         return typeof chosen === "number" ? options[chosen] : chosen;
       },
@@ -136,6 +138,7 @@ function host(root) {
     choices,
     docs,
     secrets,
+    pickOptions,
     execute: (id) => commands.get(id)(),
     send: (action, extra = {}) =>
       receive({
@@ -215,6 +218,11 @@ test("host dispatch analyzes the real isolated project and previews only bounded
     assert.equal(doc.kind, "product-display-summary");
     assert.equal(doc.release, "INCONCLUSIVE");
     assert.ok(!h.docs.at(-1).content.includes("DROP TABLE"));
+    assert.equal(h.pickOptions.at(-1).ignoreFocusOut, true);
+    h.choices.push(undefined);
+    await h.send("exportProduct");
+    assert.ok(h.panel.webview.html.includes("Critical risks"));
+    assert.ok(h.panel.webview.html.includes('data-action="exportProduct"'));
     const profile = {
       schemaVersion: 1,
       kind: "postgresql-metadata-source",

@@ -1,13 +1,47 @@
-# Persistivo — Inteligencia de migraciones e integridad de datos
-
-![Persistivo](../branding/assets/persistivo-icon-256.png)
+﻿# Persistivo
 
 **Cambiá el esquema. Preservá los datos.**
 
-Proyecto local-first para VS Code orientado a Backend, Full Stack, DBA y QA. Permite analizar migraciones, comparar esquemas, ensayar en bases descartables propias, comprobar invariantes, rollback y backup/restore, y exportar evidencia. PostgreSQL, MySQL, MariaDB y SQLite tienen perfiles de capacidades independientes y ensayos sintéticos restringidos; SQL Server y MongoDB son expansión prevista.
+Inspeccioná migraciones, ensayá cambios en bases descartables propias y revisá evidencia desde un
+Control Center central en VS Code. PostgreSQL, MySQL, MariaDB y SQLite tienen capacidades independientes.
 
-Estado: candidato de desarrollo, no publicado. Incluye CLI, Control Center central con nueve secciones, configuración guiada, revisión de esquemas, historial y gestión de credenciales mediante SecretStorage. La cualificación final del runtime, UX y VSIX instalado depende de las evidencias documentadas. No ejecutará migraciones en producción ni en bases existentes compartidas; fuente opcional de metadata read-only. Rehearsal sintético no garantiza seguridad productiva.
+[English](../README.md) · [Português](README_PT.md)
 
-Un clic en Activity Bar abre el Control Center en la sección central de desarrollo, nunca en la sidebar. Vivativo es referencia obligatoria de UX/UI. [Alcance](PRODUCT_SCOPE.md) · [Roadmap](ROADMAP.md) · [Checklist](ACCEPTANCE_CHECKLIST.md) · [Identidad](../branding/README.md) · [English](../README.md).
+![Análisis real con datos sintéticos](../assets/screenshots/migrations-es.png)
 
-Autor: Alejandro Daniel Di Stefano · [ArmoTuSitio.com.ar](https://armotusitio.com.ar) · [MIT](../LICENSE).
+## Primeros pasos
+
+1. Instalá el `.vsix` desde **Extensiones → … → Instalar desde VSIX**.
+2. Abrí un proyecto local confiable en **VS Code 1.147.0 o posterior**.
+3. Hacé clic en Persistivo en Activity Bar: el panel se abre en el editor central.
+4. Elegí **Configurar un proyecto**, revisá la configuración y seleccioná el directorio SQL.
+5. Analizá offline; revisá la fixture y las dos aprobaciones antes de ejecutar un ensayo.
+
+Elegí inglés, español argentino o portugués brasileño en **Configuración → Idioma**.
+
+## Inspección, ensayo y evidencia
+
+Revisá orden, hashes, riesgos, dependencias, diferencias de esquema y registros de migraciones.
+Abrí cada hallazgo en su fuente verificada. Un riesgo estático no equivale a una operación ejecutada.
+
+Los ensayos verifican sus recursos propios antes de escribir. Down/forward, invariantes sintéticos y
+backup/restore independiente producen observaciones separadas. La cancelación conserva el estado parcial.
+Consultá journals e historial, compará ejecuciones compatibles y previsualizá JSON, Markdown o JUnit
+redactados. La evidencia local no autoriza por sí sola un despliegue productivo.
+
+![Ensayo real con backup y limpieza verificados](../assets/screenshots/rehearsal-en.png)
+
+Las capturas muestran la extensión instalada en VS Code 1.149.0 trabajando con datos sintéticos.
+El análisis local admite Windows, macOS y Linux. Los ensayos de servidor requieren Linux Docker confiable
+con imágenes locales fijadas por digest; SQLite verifica su versión nativa exacta.
+Los workspaces remotos, SQL Server y MongoDB no están acreditados en esta versión.
+
+Sin telemetría ni conexión implícita. Fuentes de solo metadatos con aprobación y TLS en servidores.
+Credenciales en SecretStorage, sin enviarlas al panel. Nunca se ejecutan migraciones sobre producción
+ni se borran recursos ajenos. Consultá la [matriz de capacidades](MULTI_ENGINE_QUALIFICATION.md),
+la [validación](PRODUCTION_VALIDATION.md) y el [modelo de seguridad](SECURITY_PRIVACY.md).
+
+## Licencia
+
+[MIT](../LICENSE). Desarrollado por **Alejandro Daniel Di Stefano** ·
+[ArmotuSitio](https://armotusitio.com.ar).
