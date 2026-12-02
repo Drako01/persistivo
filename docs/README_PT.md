@@ -7,7 +7,7 @@ principal do VS Code. PostgreSQL, MySQL, MariaDB e SQLite têm capacidades indep
 
 [English](https://github.com/Drako01/persistivo/blob/main/README.md) · [Español](https://github.com/Drako01/persistivo/blob/main/docs/README_ES.md)
 
-![Central de controle instalada com dados sintéticos](https://raw.githubusercontent.com/Drako01/persistivo/09afe26deeb95c3b2fe8a44cb22b4c6662a70ff7/assets/screenshots/overview-en.png)
+![Central de controle instalada com dados sintéticos](https://raw.githubusercontent.com/Drako01/persistivo/5cbeff068ea596a799399b6149a9dcb894e8bd83/assets/screenshots/overview-en.jpg)
 
 ## Primeiros passos
 
@@ -29,7 +29,7 @@ backup/restauração independentes produzem observações separadas. O cancelame
 Revise journals e histórico, compare execuções compatíveis e visualize JSON, Markdown ou JUnit
 com dados sensíveis omitidos. Evidências locais não autorizam um deploy de produção.
 
-![Ensaio real com backup e limpeza verificados](https://raw.githubusercontent.com/Drako01/persistivo/09afe26deeb95c3b2fe8a44cb22b4c6662a70ff7/assets/screenshots/rehearsal-en.png)
+![Ensaio real com backup e limpeza verificados](https://raw.githubusercontent.com/Drako01/persistivo/5cbeff068ea596a799399b6149a9dcb894e8bd83/assets/screenshots/rehearsal-en.jpg)
 
 As capturas mostram a extensão instalada no VS Code 1.149.0 com dados sintéticos.
 A análise local funciona no Windows, macOS e Linux. Ensaios de servidor exigem Linux Docker confiável

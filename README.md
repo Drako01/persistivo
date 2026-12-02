@@ -8,7 +8,7 @@ Control Center in VS Code. PostgreSQL, MySQL, MariaDB and SQLite have independen
 [Español](https://github.com/Drako01/persistivo/blob/main/docs/README_ES.md) · [Português](https://github.com/Drako01/persistivo/blob/main/docs/README_PT.md) ·
 [Report an issue](https://github.com/Drako01/persistivo/issues)
 
-![The installed Persistivo Control Center](https://raw.githubusercontent.com/Drako01/persistivo/09afe26deeb95c3b2fe8a44cb22b4c6662a70ff7/assets/screenshots/overview-en.png)
+![The installed Persistivo Control Center](https://raw.githubusercontent.com/Drako01/persistivo/5cbeff068ea596a799399b6149a9dcb894e8bd83/assets/screenshots/overview-en.jpg)
 
 ## Review before running
 
@@ -23,14 +23,14 @@ the displayed digests. Persistivo writes only to disposable resources it creates
 Authored down/forward stages, synthetic invariant checks and independent backup/restore have separate
 observations. Cancellation preserves partial outcomes and cleanup state.
 
-![A real SQLite rehearsal with verified backup and cleanup](https://raw.githubusercontent.com/Drako01/persistivo/09afe26deeb95c3b2fe8a44cb22b4c6662a70ff7/assets/screenshots/rehearsal-en.png)
+![A real SQLite rehearsal with verified backup and cleanup](https://raw.githubusercontent.com/Drako01/persistivo/5cbeff068ea596a799399b6149a9dcb894e8bd83/assets/screenshots/rehearsal-en.jpg)
 
 ## Keep evidence visible
 
 Review journals and history, compare compatible runs and preview redacted JSON, Markdown or JUnit.
 A local rehearsal result does not approve a production deployment; release qualification is independent.
 
-![A redacted Markdown summary beside the Control Center](https://raw.githubusercontent.com/Drako01/persistivo/09afe26deeb95c3b2fe8a44cb22b4c6662a70ff7/assets/screenshots/evidence-es.png)
+![A redacted Markdown summary beside the Control Center](https://raw.githubusercontent.com/Drako01/persistivo/5cbeff068ea596a799399b6149a9dcb894e8bd83/assets/screenshots/evidence-es.jpg)
 
 These are real screenshots of the installed extension working with synthetic data in VS Code 1.149.0.
 No customer database or production records are used.

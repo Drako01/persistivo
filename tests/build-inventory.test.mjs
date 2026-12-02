@@ -25,6 +25,7 @@ async function fixture(fn) {
       "branding/BRAND_GUIDELINES.md",
       "branding/assets/icon.png",
       "assets/screenshots/overview.png",
+      "assets/screenshots/rehearsal.jpg",
       "docs/SPEC.md",
       "dist/packages/core/src/example.js",
       "pnpm-lock.yaml",

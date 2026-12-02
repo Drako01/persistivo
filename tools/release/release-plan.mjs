@@ -90,10 +90,23 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
       "package.json",
       "release/acceptance.json",
       ".github/workflows/quality.yml",
+      ".github/workflows/publish.yml",
+      "AGENTS.md",
+      "docs/PROMPT_MAESTRO.md",
+      "tools/release/build-inventory.mjs",
+      "tools/release/inspect-vsix.mjs",
+      "tools/release/publish-github-release.sh",
+      "tests/build-inventory.test.mjs",
+      "tests/github-release.test.mjs",
       "tools/release/release-plan.mjs",
       "tests/release-plan.test.mjs",
       "tests/readme-screenshots.test.mjs",
     ]);
+    const screenshotRename = (file) =>
+      file.status === "renamed" &&
+      /^assets\/screenshots\/[a-z0-9-]+\.jpg$/.test(file.filename) &&
+      file.previous_filename === file.filename.replace(/\.jpg$/, ".png") &&
+      file.changes === 0;
     const pr = prs[0];
     const files = get(`pulls/${pr.number}/files?per_page=100`);
     if (
@@ -101,7 +114,10 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
       files.length === 0 ||
       files.length >= 100 ||
       files.some(
-        (file) => !allowed.has(file.filename) || !["added", "modified"].includes(file.status),
+        (file) =>
+          !screenshotRename(file) &&
+          (!allowed.has(file.filename) ||
+            !["added", "modified"].includes(file.status)),
       ) ||
       !files.some((file) => file.filename === "README.md") ||
       !files.some((file) => file.filename === "package.json")
@@ -111,15 +127,19 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
     const changed = (manifestPatch.patch ?? "")
       .split("\n")
       .filter((line) => /^[+-]/.test(line) && !/^(---|\+\+\+)/.test(line));
+    const versionChanges = changed.filter(
+      (line) => line !== '+    "assets/screenshots/*.jpg",',
+    );
     const previous = /^-\s*"version": "(\d+)\.(\d+)\.(\d+)",$/.exec(
-      changed[0] ?? "",
+      versionChanges[0] ?? "",
     );
     if (
       manifestPatch.status !== "modified" ||
-      changed.length !== 2 ||
+      versionChanges.length !== 2 ||
+      changed.length > 3 ||
       !previous ||
       version !== [previous[1], previous[2], Number(previous[3]) + 1].join(".") ||
-      changed[1]?.trim() !== '+  "version": "' + version + '",'
+      versionChanges[1]?.trim() !== '+  "version": "' + version + '",'
     )
       deny("documentation patch manifest");
   }

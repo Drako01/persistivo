@@ -163,6 +163,16 @@ test("explicit owner documentation patch authorization retains scope and quality
   assert.equal(releasePlan(f).version, "0.1.1");
   f.data.set(endpoint, [
     ...files,
+    {
+      filename: "assets/screenshots/overview.jpg",
+      previous_filename: "assets/screenshots/overview.png",
+      status: "renamed",
+      changes: 0,
+    },
+  ]);
+  assert.equal(releasePlan(f).version, "0.1.1");
+  f.data.set(endpoint, [
+    ...files,
     { filename: "packages/core/src/unsafe.ts", status: "modified" },
   ]);
   assert.throws(() => releasePlan(f), /documentation patch scope/);

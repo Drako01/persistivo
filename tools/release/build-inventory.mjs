@@ -23,7 +23,7 @@ export async function createBuildInventory(root){
  };
  await scan("docs",p=>/\.md$/.test(p));
  await scan("branding/assets",p=>/\.(png|svg)$/.test(p));
- await scan("assets/screenshots",p=>/^[a-z0-9-]+\.png$/.test(p.split("/").at(-1)));
+ await scan("assets/screenshots",p=>/^[a-z0-9-]+\.(?:png|jpg)$/.test(p.split("/").at(-1)));
  await scan("dist/packages",p=>/\.js$/.test(p),true);
  const files=[];let total=0;
  for(const path of [...paths].sort()){
