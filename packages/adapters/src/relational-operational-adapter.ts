@@ -27,7 +27,7 @@ function server(family:"mysql"|"mariadb"):RelationalOperationalAdapter{
    const {parseServerSource,captureServerSource}=await import("./server-source.js"),{readLocalJson}=await import("./local-file.js");
    const p=parseServerSource((await readLocalJson(r.options.root,r.options.profileFile,8192)).value);
    if(p.engine!==family)throw Error("SERVER_ADAPTER_BINDING");
-   return captureServerSource(r.options);
+   return captureServerSource({...r.options,expectedEngine:family});
   }
  });
 }

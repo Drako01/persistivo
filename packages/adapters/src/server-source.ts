@@ -98,7 +98,7 @@ export function parseServerSourceResult(raw:string,p:ServerSource){
   if(!values.tables.length)return fail(); // an empty or invisible source cannot establish effective catalog access
   return {snapshot:normalizeServerCatalog(p.engine,p.version,p.scope,JSON.stringify([p.ip,p.port,p.scope,p.role,p.caSha256]),values),readOnlyVerified:true,tls:"ip-identity-verified",release:"INCONCLUSIVE" as const};
 }
-type Options={root:string;profileFile:string;client:string;current:()=>boolean;signal:AbortSignal;approve:(r:Review)=>Promise<boolean>;password:(key:string)=>Promise<string|undefined>};
+type Options={expectedEngine?:"mysql"|"mariadb";root:string;profileFile:string;client:string;current:()=>boolean;signal:AbortSignal;approve:(r:Review)=>Promise<boolean>;password:(key:string)=>Promise<string|undefined>};
 async function trustedClientDigest(path:string){
   const before=await lstat(path,{bigint:true});
   if(!before.isFile()||before.isSymbolicLink()||before.nlink<1n||before.size>67108864n||before.size===0n||(process.platform!=="win32"&&(before.uid!==0n||(before.mode&0o022n)!==0n)))return fail();
@@ -130,6 +130,7 @@ export async function captureServerSource(o:Options){
   const current=()=>o.current()&&!o.signal.aborted&&Date.now()<deadline;
   const checked=async()=>{
     await guard.verify();const raw=await readLocalJson(guard.selected,o.profileFile,8192),p=parseServerSource(raw.value);
+    if(o.expectedEngine!==undefined&&p.engine!==o.expectedEngine)return fail();
     const path=join(guard.selected,p.caFile);if(await realpath(path)!==path)return fail();
     const ca=await readBounded(path,65536);if(hash(ca)!==p.caSha256)return fail();
     const pem=ca.toString("utf8"),certs=pem.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g);

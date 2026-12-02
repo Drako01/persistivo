@@ -4,7 +4,7 @@ import type {Locale} from "../../ui/src/i18n.js";
 import type {PostgresAction} from "../../ui/src/actions.js";
 import {workspacePlanSummary,workspaceRecoverySummary,buildWorkspacePlan} from "../../adapters/src/workspace-plan.js";
 import {reviewBoundWorkspace,reviewRecoveryWorkspace,reviewIndependentWorkspace} from "../../adapters/src/workspace-runtime-store.js";
-import {executeOwnedWorkspace,executeIndependentWorkspace} from "../../adapters/src/workspace-execution-service.js";
+import {resolveOperationalEngine} from "../../adapters/src/engine-operational-adapter.js";
 import type {Approve} from "../../adapters/src/runtime-qualification.js";
 const copy={
  en:{config:"Workspace configuration (JSON file)",draft:"Runtime draft (JSON file)",selection:"Down/forward selection (JSON file)",optional:"Optional down/forward selection (leave empty to rehearse up only)",run:"Journal run ID",parent:"Parent journal run ID",side:"Exact owned container side",approve:"Type the exact SHA-256 shown in the review to approve",title:"Persistivo — owned PostgreSQL",blocked:"Operation blocked, cancelled or not supported on this host."},
@@ -42,7 +42,7 @@ export async function postgresWorkspaceCommand(vscode:typeof VSCode,locale:Local
    const cancelled=()=>token.isCancellationRequested||!current();
    const approve:Approve=async review=>{if(cancelled()||Date.now()>=review.expiresAt)return false;await show(review);if(cancelled())return false;const answer=await ask(t.approve);return !cancelled()&&Date.now()<review.expiresAt&&answer===review.digest;};
    const options={root,project,draft,selection:selection||undefined,approve,current,cancelled};
-   return action==="workspaceIndependent"?executeIndependentWorkspace(options):executeOwnedWorkspace(options);
+   return resolveOperationalEngine("postgresql").rehearse(options,action==="workspaceIndependent");
   });
   await show(result);
  }catch{if(current())void vscode.window.showWarningMessage(t.blocked);}

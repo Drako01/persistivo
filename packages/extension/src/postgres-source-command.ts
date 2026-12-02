@@ -1,5 +1,5 @@
 import type * as VSCode from "vscode";
-import {capturePostgresSource} from "../../adapters/src/postgres-source.js";
+import {resolveOperationalEngine} from "../../adapters/src/engine-operational-adapter.js";
 const copy={
  en:{profile:"Metadata source profile (JSON leaf in the selected trusted workspace)",client:"Absolute path to trusted PostgreSQL psql executable",folder:"Select workspace",dns:"Approve DNS lookup for this exact endpoint?",connect:"Approve TLS-verified metadata-only connection? No business rows or source writes.",approve:"Type the displayed SHA-256 to approve",password:"PostgreSQL metadata-only role password",saved:"Stored credential",use:"Use stored credential",replace:"Replace credential",forget:"Forget credential",store:"Store credential in VS Code SecretStorage?",yes:"Store",preview:"Open raw catalog metadata in an untitled local editor? Names may be sensitive.",open:"Open local preview",blocked:"Metadata capture blocked or cancelled. Verify endpoint, client/CA digests, permissions and TLS.",complete:"Metadata capture complete. Production qualification remains pending."},
  "es-AR":{profile:"Perfil de fuente metadata-only (JSON directo del workspace confiable)",client:"Ruta absoluta al ejecutable psql confiable",folder:"Seleccionar workspace",dns:"¿Aprobar resolución DNS de este endpoint exacto?",connect:"¿Aprobar conexión TLS verificada de solo metadatos? Sin filas de negocio ni escrituras.",approve:"Escribí el SHA-256 mostrado para aprobar",password:"Contraseña del rol PostgreSQL de solo metadatos",saved:"Credencial guardada",use:"Usar credencial guardada",replace:"Reemplazar credencial",forget:"Olvidar credencial",store:"¿Guardar credencial en SecretStorage de VS Code?",yes:"Guardar",preview:"¿Abrir metadatos del catálogo en un editor local sin guardar? Los nombres pueden ser sensibles.",open:"Abrir vista local",blocked:"Captura bloqueada o cancelada. Verificá endpoint, hashes del cliente y CA, permisos y TLS.",complete:"Captura de metadatos completada. Cualificación productiva pendiente."},
@@ -19,7 +19,7 @@ export async function postgresSourceCommand(vscode:typeof VSCode,context:VSCode.
   if(!profileFile||!client||!current())return;
   const result=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:"Persistivo — PostgreSQL",cancellable:true},async(_,token)=>{
    const cancel=token.onCancellationRequested(()=>controller.abort());if(token.isCancellationRequested)controller.abort();
-   try{return await capturePostgresSource({root:folder.uri.fsPath,profileFile,client,current,signal:controller.signal,approve:async r=>{
+   try{return await resolveOperationalEngine("postgresql").capture({root:folder.uri.fsPath,profileFile,client,current,signal:controller.signal,approve:async r=>{
     if(!current()||controller.signal.aborted)return false;
     const review=await vscode.workspace.openTextDocument({language:"json",content:JSON.stringify(r,null,2)+"\n"});
     if(!current())return false;

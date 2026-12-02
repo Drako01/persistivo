@@ -12,3 +12,13 @@ test("adapter kind mismatches fail before accessing workspace or Docker",async()
  await assert.rejects(resolveRelationalAdapter("sqlite").rehearse({plan:{engine:"mysql"}}),/SQLITE_ADAPTER_BINDING/);
  await assert.rejects(resolveRelationalAdapter("mariadb").rehearse({plan:{engine:"mysql"}}),/SERVER_ADAPTER_BINDING/);
 });
+
+test("all engines resolve through a common operational registry without aliasing MariaDB",async()=>{
+ const {resolveOperationalEngine}=await import("../dist/packages/adapters/src/engine-operational-adapter.js");
+ const families=["postgresql","mysql","mariadb","sqlite"];
+ const adapters=families.map(resolveOperationalEngine);
+ assert.deepEqual(adapters.map(a=>a.family),families);
+ assert.equal(new Set(adapters).size,4);
+ for(const a of adapters)for(const key of ["describe","rehearse","capture","recovery","evidence"])assert.equal(typeof a[key],"function");
+ assert.throws(()=>resolveOperationalEngine("mongodb"),/UNSUPPORTED_ENGINE/);
+});
