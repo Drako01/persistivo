@@ -42,10 +42,11 @@ export async function relationalCommand(vscode:typeof VSCode,locale:Locale,actio
       if(!before||action==="relationalDrift"&&!after||!current())return;
       const {reviewCatalogFiles}=await import("../../adapters/src/relational-catalog-service.js");await show(await reviewCatalogFiles(root,before,after));return;
     }
-    if(action==="relationalEvidence"||action==="relationalHistory"||action==="relationalGate"){
+    if(action==="relationalEvidence"||action==="relationalHistory"||action==="relationalGate"||action==="relationalCompare"){
       const e=await import("../../adapters/src/relational-evidence.js");
       if(action==="relationalHistory"){await show(await e.relationalHistory(root));return;}
       const id=await ask(t.run);if(!id||!current())return;
+      if(action==="relationalCompare"){const other=await ask(t.run);if(other&&current())await show(await e.compareRelationalEvidence(root,id,other));return;}
       if(action==="relationalGate"){await show(await e.relationalGate(root,id));return;}
       const format=await vscode.window.showQuickPick(["json","markdown","junit"] as const,{placeHolder:t.format});
       if((format!=="json"&&format!=="markdown"&&format!=="junit")||!current())return;
