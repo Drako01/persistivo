@@ -58,11 +58,11 @@ const postgres: EngineAdapter = {
 const mysql: EngineAdapter = {
   family: "mysql",
   describe: version => profile("mysql", version, /^8\.4\./.test(version), {
-    catalog: partial, execution: partial, journal: partial, backupRestore: partial, cancellation: partial, recovery: partial,
+    metadataOnly: partial, catalog: partial, drift: partial, ledger: partial, execution: partial, journal: partial, backupRestore: partial, cancellation: partial, recovery: partial,
     transactionalDdl: unsupported, implicitCommitDdl: capability("supported", "DDL_IMPLICIT_COMMIT_SEMANTICS"),
     transactionalDml: capability("partial", "INNODB_ONLY_REQUIRES_PROBE"),
     truncate: capability("supported", "DDL_IMPLICIT_COMMIT_SEMANTICS"),
-    concurrentIndex: unsupported, sqlModes: partial, charsetCollation: unknown,
+    concurrentIndex: unsupported, sqlModes: partial, charsetCollation: partial,
     returning: unsupported, sequences: unsupported,
   }),
   inspect: inspectMysql,
@@ -70,7 +70,7 @@ const mysql: EngineAdapter = {
 const mariadb: EngineAdapter = {
   family: "mariadb",
   describe: version => profile("mariadb", version, /^11\.4\./.test(version), {
-    catalog: partial, execution: partial, journal: partial, backupRestore: partial, cancellation: partial, recovery: partial,
+    metadataOnly: partial, catalog: partial, drift: partial, ledger: partial, execution: partial, journal: partial, backupRestore: partial, cancellation: partial, recovery: partial,
     transactionalDdl: unsupported, implicitCommitDdl: capability("supported", "DDL_IMPLICIT_COMMIT_SEMANTICS"),
     transactionalDml: capability("partial", "TRANSACTIONAL_STORAGE_ENGINE_REQUIRES_PROBE"),
     truncate: capability("supported", "DDL_IMPLICIT_COMMIT_SEMANTICS"),
@@ -86,7 +86,7 @@ const sqlite: EngineAdapter = {
     implicitCommitDdl: unsupported, transactionalDml: capability("supported", "SQLITE_TRANSACTION_SEMANTICS"),
     truncate: unsupported, concurrentIndex: unsupported, attach: unsupported,
     foreignKeys: capability("partial", "CONNECTION_PRAGMA_REQUIRED"), wal: unknown,
-    metadataOnly: partial, catalog: partial, drift: partial, execution: partial, journal: partial, backupRestore: partial, cancellation: partial, recovery: partial,
+    metadataOnly: partial, catalog: partial, drift: partial, ledger: partial, execution: partial, journal: partial, backupRestore: partial, cancellation: partial, recovery: partial,
     alterType: unsupported, alterNullability: unsupported, tableRebuild: unknown,
   }),
   inspect: inspectSqlite,

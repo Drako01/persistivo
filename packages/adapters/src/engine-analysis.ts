@@ -37,7 +37,7 @@ export async function analyzeEngineDirectory(root:string, family:string, version
     const inspection=adapter.inspect(new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(data));
     totalStatements+=inspection.statements.length;
     if(totalStatements>10000)throw Error("ANALYSIS_LIMIT");
-    migrations.push({ordinal:item.ordinal,sha256:digest,bytes:data.length,inspection});
+    migrations.push({name:item.name,ordinal:item.ordinal,sha256:digest,bytes:data.length,inspection});
   }
   if(JSON.stringify(await list())!==JSON.stringify(names))throw Error("SOURCE_SET_CHANGED");
   for(const [i,item] of order.files.entries()) {

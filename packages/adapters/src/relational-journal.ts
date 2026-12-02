@@ -24,7 +24,7 @@ function validate(raw:unknown):Entry{
   return raw as Entry;
 }
 function inspect(records:readonly {entry:Entry;sha256:string}[]){
-  let previous:string|null=null,target:string|null=null,pending:Entry|null=null,terminal=false,observed=0,failed=0,unknown=0;
+  let previous:string|null=null,target:string|null=null,pending:Entry|null=null,terminal=false,terminalResult:Entry["result"]=null,observed=0,failed=0,unknown=0;
   const first=records[0]?.entry;
   for(const [index,record] of records.entries()){
     const e=record.entry;
@@ -42,11 +42,11 @@ function inspect(records:readonly {entry:Entry;sha256:string}[]){
       observed++;if(e.result==="FAIL")failed++;if(e.result==="UNKNOWN")unknown++;pending=null;
     }else if(e.phase==="terminal"){
       if(e.stage!=="cleanup"||e.targetSha256!==target||e.statementSha256!==null||e.result===null||e.result==="OK"&&(pending||failed||unknown||!target))throw Error("RELATIONAL_JOURNAL_TERMINAL");
-      terminal=true;
+      terminal=true;terminalResult=e.result;
     }else throw Error("RELATIONAL_JOURNAL_TRANSITION");
     previous=record.sha256;
   }
-  return {records:records.length,observed,failed,unknown,pending:pending!==null,terminal,chainSha256:previous,
+  return {runId:first?.runId??null,engine:first?.engine??null,planSha256:first?.planSha256??null,records:records.length,observed,failed,unknown,pending:pending!==null,terminal,terminalResult,chainSha256:previous,
     provenance:"local-unverified" as const,resumeAllowed:false as const,cleanupAuthority:false as const,release:"INCONCLUSIVE" as const};
 }
 export async function createRelationalJournal(root:string,engine:RelationalFamily,planSha256:string){

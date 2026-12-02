@@ -58,7 +58,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       const root=picked.uri.toString();
       const projectValid=()=>valid()&&localFolders().some(f=>f.uri.toString()===root);
       if(!projectValid()||!session.bind(ticket,root))return;
-      if(isRelationalAction(action)){await relationalCommand(vscode,locale(),action,picked.uri.fsPath,projectValid);return;}
+      if(isRelationalAction(action)){await relationalCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,context);return;}
       if(isPostgresAction(action)){
         if(action==="sourceCapture")await postgresSourceCommand(vscode,context,locale(),picked,projectValid);
         else await postgresWorkspaceCommand(vscode,locale(),action,picked.uri.fsPath,projectValid);
