@@ -41,7 +41,7 @@ export async function postgresWorkspaceCommand(vscode:typeof VSCode,locale:Local
   const result=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:t.title,cancellable:true},async(_progress,token)=>{
    const cancelled=()=>token.isCancellationRequested||!current();
    const approve:Approve=async review=>{if(cancelled()||Date.now()>=review.expiresAt)return false;progress?.(review.phase);await show(review,true);if(cancelled())return false;const answer=await ask(t.approve);const approved=!cancelled()&&Date.now()<review.expiresAt&&answer===review.digest;if(approved)progress?.("running");return approved;};
-   const options={root,project,draft,selection:selection||undefined,approve,current,cancelled};
+   const options={root,project,draft,selection:selection||undefined,approve,current,cancelled,observer:progress};
    return resolveOperationalEngine("postgresql").rehearse(options,action==="workspaceIndependent");
   });
   await show(result);

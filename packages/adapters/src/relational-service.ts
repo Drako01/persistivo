@@ -1,3 +1,4 @@
+import type {RuntimeObserver} from "./operation-progress.js";
 import {createHash} from "node:crypto";
 import {readLocalJson} from "./local-file.js";
 import {compileRelationalPlan} from "../../core/src/relational-plan.js";
@@ -10,9 +11,9 @@ export async function inspectRelationalPlan(root:string,file:string){
   if(resolveEngine(plan.engine).describe(plan.version).versionStatus!=="candidate")throw Error("RELATIONAL_VERSION_UNSUPPORTED");
   return {sourceSha256,plan,executable:false as const,release:"INCONCLUSIVE" as const};
 }
-export async function rehearseRelational(root:string,file:string,imageDigest:string|undefined,approve:Approve,signal?:AbortSignal){
+export async function rehearseRelational(root:string,file:string,imageDigest:string|undefined,approve:Approve,signal?:AbortSignal,observer?:RuntimeObserver){
   const {plan,sourceSha256}=await inspectRelationalPlan(root,file);
-  const report=await resolveOperationalEngine(plan.engine).rehearse({root,file,imageDigest,approve,signal,plan,sourceSha256});
+  const report=await resolveOperationalEngine(plan.engine).rehearse({root,file,imageDigest,approve,signal,plan,sourceSha256,observer});
   let evidencePersisted=false;
   if(report.journalPersisted){try{await persistRelationalEvidence(root,report);evidencePersisted=true;}catch{}}
   return {...report,evidencePersisted,result:report.result==="PASS"&&!evidencePersisted?"INCONCLUSIVE" as const:report.result};

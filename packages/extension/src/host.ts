@@ -1,4 +1,4 @@
-import { parseProductControl, normalizePhase, controlCopy, type ProductControl, type OperationPhase } from "../../ui/src/product-controls.js";
+import { parseProductControl, normalizePhase, parseRuntimeProgress, controlCopy, type ProductControl, type OperationPhase } from "../../ui/src/product-controls.js";
 import { setLanguagePreference, reviewAndRemoveArchive } from "./product-settings.js";
 import { projectProductResult } from "../../ui/src/product-result.js";
 import {onboard} from "./onboarding.js";
@@ -25,16 +25,18 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
   let phase:OperationPhase="preparing";
   let operation:Action|ProductControl|undefined;
   let cancelledNotice=false;
+  let observed:ReturnType<typeof parseRuntimeProgress>;
+  let lastProgressDraw=0;
   let state:State={kind:"idle"};
   const session=new Session();
   const localFolders=()=> (vscode.workspace.workspaceFolders??[]).filter(f=>f.uri.scheme==="file");
   const locale=()=>resolveLocale(vscode.workspace.getConfiguration("persistivo").get<string>("language","auto"),vscode.env.language);
   const resting=():State=>!vscode.workspace.isTrusted?{kind:"blocked"}:!localFolders().length?{kind:"noFolder"}:{kind:"idle"};
-  const draw=()=>{
+  const draw=(preserveNonce=false)=>{
     if(!panel)return;
-    nonce=randomBytes(16).toString("hex");
+    if(!preserveNonce||!nonce)nonce=randomBytes(16).toString("hex");
     panel.title="Persistivo — "+messages(locale()).title;
-    panel.webview.html=render(locale(),state,nonce,{project:localFolders().find(f=>f.uri.toString()===selectedRoot)?.name,cancelling:cancelled,phase,operation:operation&&Object.hasOwn(messages(locale()),operation)?messages(locale())[operation as Action]:undefined,cancelled:cancelledNotice});
+    panel.webview.html=render(locale(),state,nonce,{project:localFolders().find(f=>f.uri.toString()===selectedRoot)?.name,cancelling:cancelled,phase,operation:operation&&Object.hasOwn(messages(locale()),operation)?messages(locale())[operation as Action]:undefined,cancelled:cancelledNotice,observed});
   };
   const invalidate=()=>{
     session.invalidate();selectedRoot=undefined;cancelled=inFlight;state=inFlight?{kind:"busy"}:resting();draw();
@@ -49,10 +51,17 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     inFlight=true;
     cancelled=false;
     cancelledNotice=false;
-    phase="preparing";operation=action;
+    phase="preparing";operation=action;observed=undefined;lastProgressDraw=0;
     const scopeCurrent=()=>session.isCurrent(ticket)&&panel===owner&&vscode.workspace.isTrusted;
     const valid=()=>scopeCurrent()&&!cancelled;
-    const progress=(value:unknown)=>{if(valid()){phase=normalizePhase(value);draw();}};
+    const progress=(value:unknown)=>{
+      if(!scopeCurrent())return;
+      const event=parseRuntimeProgress(value);
+      if(cancelled&&!event)return;
+      const next=event?.phase??normalizePhase(value),changed=phase!==next;
+      phase=next;if(event)observed=event;
+      const now=Date.now();if(changed||!event||now-lastProgressDraw>=200){lastProgressDraw=now;draw(true);}
+    };
     state={kind:"busy"};draw();
     try{
       if(action==="languagePreference"){await setLanguagePreference(vscode,locale(),valid);return;}
@@ -116,7 +125,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       inFlight=false;
       if(!current||panel!==owner||state.kind==="busy")state=resting();
       cancelledNotice=cancelled&&current&&panel===owner;
-      cancelled=false;operation=undefined;
+      cancelled=false;operation=undefined;observed=undefined;
       draw();
     }
   };

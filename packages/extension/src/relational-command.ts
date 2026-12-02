@@ -52,7 +52,8 @@ export async function relationalCommand(vscode:typeof VSCode,locale:Locale,actio
       if(action==="relationalGate"){await show(await e.relationalGate(root,id));return;}
       const format=await vscode.window.showQuickPick(["json","markdown","junit"] as const,{placeHolder:t.format});
       if((format!=="json"&&format!=="markdown"&&format!=="junit")||!current())return;
-      const value=e.formatRelationalEvidence(await e.readRelationalEvidence(root,id),format);
+      const evidence=await e.readRelationalEvidence(root,id);if(current())publish?.(evidence);
+      const value=e.formatRelationalEvidence(evidence,format);
       if(current()){const doc=await vscode.workspace.openTextDocument({content:value,language:format==="junit"?"xml":format});if(current())await vscode.window.showTextDocument(doc,{viewColumn:vscode.ViewColumn.Beside,preview:true});}return;
     }
     if(action==="relationalSource"){
@@ -98,7 +99,7 @@ export async function relationalCommand(vscode:typeof VSCode,locale:Locale,actio
         if(!current()||controller.signal.aborted||Date.now()>=phase.expiresAt)return false;
         progress?.(phase.phase);await show(phase,true);const response=await ask(t.approve);
         const approved=current()&&!controller.signal.aborted&&Date.now()<phase.expiresAt&&response===phase.digest;if(approved)progress?.("running");return approved;
-      },controller.signal);}finally{clearInterval(timer);sub.dispose();}
+      },controller.signal,progress);}finally{clearInterval(timer);sub.dispose();}
     });
     await show(report);
   }catch(error){if(current())void vscode.window.showWarningMessage(relationalFailureMessage(locale,relationalFailure(error)));}

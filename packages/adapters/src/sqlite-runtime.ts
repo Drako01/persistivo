@@ -1,3 +1,4 @@
+import {progressCounter,type RuntimeObserver} from "./operation-progress.js";
 import {recordRelationalOwnership,relationalSqliteDirectoryIdentity} from "./relational-ownership.js";
 import {createHash} from "node:crypto";
 import {mkdtemp,lstat,open,unlink,rmdir,realpath} from "node:fs/promises";
@@ -56,7 +57,7 @@ function integrity(db:DatabaseSync){
 function checkPlan(plan:RelationalPlan){
   if(plan.engine!=="sqlite"||!/^3\.(?:4[5-9]|5[0-9])\./.test(plan.version))throw Error("SQLITE_VERSION_UNSUPPORTED");
 }
-export async function rehearseSqlite(root:string,file:string,approve:Approve,signal?:AbortSignal,expectedSourceSha256?:string){
+export async function rehearseSqlite(root:string,file:string,approve:Approve,signal?:AbortSignal,expectedSourceSha256?:string,observer?:RuntimeObserver){
   const source=await readLocalJson(root,file,262144),plan=compileRelationalPlan(source.value);
   checkPlan(plan);
   const sourceSha256=hash(source.bytes);if(expectedSourceSha256!==undefined&&sourceSha256!==expectedSourceSha256)throw Error("SQLITE_PLAN_CHANGED");
@@ -68,7 +69,8 @@ export async function rehearseSqlite(root:string,file:string,approve:Approve,sig
   const stages:{stage:Stage;result:Outcome;rollbackVerified:boolean;checks:ReturnType<typeof metric>[];snapshot:ReturnType<typeof snapshot>|null;elapsedMs:number;partialEffects:boolean}[]=[];
   let checkpointVerified=false,interruptedRecoveryAvailable=false;
   let result:Outcome="BLOCKED",cleanup:"NOT_REQUIRED"|"CLEANED"|"UNKNOWN"="NOT_REQUIRED",backupVerified=false,backupSha256:string|null=null,persisted=true,executionSha256:string|null=null;
-  const append=async(event:RelationalEvent)=>{try{await journal.append(event);}catch(e){persisted=false;throw e;}};
+  const notify=progressCounter(observer);
+  const append=async(event:RelationalEvent)=>{try{await journal.append(event);notify(event.stage+":"+event.phase);}catch(e){persisted=false;throw e;}};
   const active=async()=>{
     if(signal?.aborted||Date.now()>=deadline)throw Error("SQLITE_RUN_INTERRUPTED");
     await guard.verify();

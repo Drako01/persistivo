@@ -1,3 +1,4 @@
+import {progressCounter,type RuntimeObserver} from "./operation-progress.js";
 import {recordRelationalOwnership} from "./relational-ownership.js";
 import {createHash,randomBytes} from "node:crypto";
 import {compileRelationalPlan,type CompiledCheck,type CompiledStatement} from "../../core/src/relational-plan.js";
@@ -17,7 +18,7 @@ type Stage="setup"|"up"|"down"|"forward";
 type Result="PASS"|"FAIL"|"BLOCKED"|"INCONCLUSIVE";
 const session="SET SESSION sql_mode='STRICT_ALL_TABLES,NO_BACKSLASH_ESCAPES,NO_ENGINE_SUBSTITUTION'; SET SESSION foreign_key_checks=1; SET SESSION autocommit=1; ";
 const provision="CREATE DATABASE persistivo_fixture CHARACTER SET utf8mb4 COLLATE utf8mb4_bin; CREATE USER 'persistivo_runner'@'localhost'; GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES ON persistivo_fixture.* TO 'persistivo_runner'@'localhost';";
-export async function rehearseServer(root:string,file:string,imageDigest:string,approve:Approve,signal?:AbortSignal,expectedSourceSha256?:string){
+export async function rehearseServer(root:string,file:string,imageDigest:string,approve:Approve,signal?:AbortSignal,expectedSourceSha256?:string,observer?:RuntimeObserver){
   const source=await readLocalJson(root,file,262144),plan=compileRelationalPlan(source.value),p=serverPolicy(plan,imageDigest),guard=await rootGuard(root);
   const sourceSha256=hash(source.bytes);if(expectedSourceSha256!==undefined&&sourceSha256!==expectedSourceSha256)throw Error("SERVER_PLAN_CHANGED");
   const planSha256=digest({sourceSha256,plan,image:p.image}),journal=await createRelationalJournal(guard.selected,p.family,planSha256);
@@ -25,7 +26,8 @@ export async function rehearseServer(root:string,file:string,imageDigest:string,
   let result:Result="BLOCKED",cleanup:"NOT_REQUIRED"|"CLEANED"|"UNKNOWN"="NOT_REQUIRED",targetSha256:string|null=null,executionSha256:string|null=null,persisted=true,backupVerified=false,backupSha256:string|null=null;
   const targets:OwnedTarget[]=[];
   const stages:{stage:Stage;result:Result;acknowledged:number;implicitCommits:number;snapshot:Awaited<ReturnType<typeof ownedServerSnapshot>>|null;rollbackVerified:boolean;groupRollbacks:number;partialEffects:boolean;elapsedMs:number;lockSamples:number[];checks:{id:string;expected:number;actual:number|null;result:"PASS"|"FAIL"|"INCONCLUSIVE"}[]}[]=[];
-  const append=async(e:RelationalEvent)=>{try{await journal.append(e);}catch(err){persisted=false;throw err;}};
+  const notify=progressCounter(observer);
+  const append=async(e:RelationalEvent)=>{try{await journal.append(e);notify(e.stage+":"+e.phase);}catch(err){persisted=false;throw err;}};
   const active=async()=>{if(signal?.aborted||Date.now()>=deadline)throw Error("SERVER_INTERRUPTED");await guard.verify();if(hash((await readLocalJson(guard.selected,file,262144)).bytes)!==sourceSha256)throw Error("SERVER_PLAN_CHANGED");};
   const review=async(phase:"provision"|"execute",details:unknown)=>{await active();const sha256=digest(details);if(!await approve({phase,digest:sha256,details,expiresAt:deadline}))throw Error("SERVER_APPROVAL_DENIED");await active();return sha256;};
   await append({stage:"provision",phase:"start",targetSha256:null,statementSha256:null,result:null});

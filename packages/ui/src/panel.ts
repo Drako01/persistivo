@@ -1,4 +1,4 @@
-import { controlCopy, type OperationPhase } from "./product-controls.js";
+import { controlCopy, type OperationPhase, type parseRuntimeProgress } from "./product-controls.js";
 import { tableCopy, type ProductResult } from "./product-result.js";
 import type { discover } from "../../adapters/src/discovery.js";
 import { messages, type Locale } from "./i18n.js";
@@ -26,7 +26,7 @@ export function acceptsAnalyze(value: unknown, nonce: string): boolean {
   return Object.keys(record).length === 2 && record.action === "analyze" && record.nonce === nonce;
 }
 
-export function render(locale: Locale, state: State, nonce: string, context: {project?:string;cancelling?:boolean;phase?:OperationPhase;operation?:string;cancelled?:boolean} = {}): string {
+export function render(locale: Locale, state: State, nonce: string, context: {project?:string;cancelling?:boolean;phase?:OperationPhase;operation?:string;cancelled?:boolean;observed?:ReturnType<typeof parseRuntimeProgress>} = {}): string {
   if (!/^[a-f0-9]{32}$/.test(nonce)) throw new Error("INVALID_NONCE");
   const t = messages(locale);
   const nav = navigationCopy(locale);
@@ -69,7 +69,7 @@ export function render(locale: Locale, state: State, nonce: string, context: {pr
   const operations=operationGroups.map(g=>'<section class="operation-group"><h2>'+e(t[g.label])+'</h2><div class="actions">'+g.actions.map(a=>button(a,actionLabels[a])).join(" ")+'</div></section>').join("");
   const navigation = '<nav aria-label="' + e(nav.nav) + '"><button type="button" data-filter="all" aria-pressed="true">' + e(nav.all) + '</button>' + views.map(v=>'<button type="button" data-filter="'+v+'" aria-pressed="false">'+e(viewLabel(locale,v))+'</button>').join("") + '</nav><label for="operation-search">'+e(nav.search)+'</label><input id="operation-search" type="search" maxlength="120"><p id="no-operations" role="status" hidden>'+e(nav.empty)+'</p>';
   const settingsControls = '<section class="settings-group"><h2>'+e(viewLabel(locale,"settings"))+'</h2><div class="actions"><button type="button" data-view="settings" data-action="languagePreference"'+(disabled?' disabled':'')+'>'+e(ctl.language)+'</button><button type="button" data-view="settings" data-action="removeReviewArchive"'+(disabled?' disabled':'')+'>'+e(ctl.remove)+'</button></div></section>';
-  const phaseInfo=state.kind==="busy"?'<p role="status"><strong>'+e(ctl.progress)+':</strong> '+e(ctl[context.phase??"preparing"])+(context.operation?' · '+e(context.operation):"")+'</p>':"";
+  const phaseInfo=state.kind==="busy"?'<p role="status"><strong>'+e(ctl.progress)+':</strong> '+e(ctl[context.phase??"preparing"])+(context.operation?' · '+e(context.operation):"")+(context.observed?' · '+e(ctl.checkpoints)+': '+context.observed.records.toLocaleString(locale)+' · '+e(context.observed.checkpoint):"")+'</p>':"";
   const cancellationInfo=context.cancelling||context.cancelled?'<p role="status">'+e(ctl.residual)+'</p>':"";
   const controls = '<div class="actions"><button type="button" data-action="selectProject"'+(disabled?' disabled':'')+'>'+e(t.select)+'</button><button type="button" data-action="onboarding"'+(disabled?' disabled':'')+'>'+e(nav.onboarding)+'</button>'+(state.kind==="busy"?'<button type="button" data-action="cancelOperation"'+(context.cancelling?' disabled':'')+'>'+e(nav.cancel)+'</button>':'')+'</div>';
   const previews = report ? '<section><p>' + e(t.previewNotice) + '</p><div class="actions">' + previewActions.map(a=>button(a,actionLabels[a])).join(" ") + '</div></section>' : "";
