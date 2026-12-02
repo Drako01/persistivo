@@ -7,3 +7,7 @@ Read [docs/CONTINUITY_STATE.md](docs/CONTINUITY_STATE.md) if present, on main an
 ## Full-package delivery gate — owner 2026-12-01
 
 Do not open or enable AutoMerge on a package PR until 100% of its agreed functional implementation scope is complete, including integrations and tests. Preserve intermediate code on the active branch; do not present partial work as delivery. Do not confuse code completion with qualification: unexecuted checks remain pending, never bypass protections or claim production readiness without evidence. No next package until prerequisites are satisfied. Scheduled automation disabled; continue only in requested sessions.
+
+## Mandatory release destinations
+
+Every owner-authorized version must publish the same qualified VSIX to GitHub Releases, Visual Studio Marketplace and Open VSX. GitHub Releases must include changelog notes, checksum, SBOM and qualification evidence. Never rebuild, replace an existing asset, bypass quality gates or publish on an ordinary merge. Partial destination failures remain explicit and recoverable.

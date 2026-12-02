@@ -142,3 +142,46 @@ test("tree divergence, failed checks, wrong workflow and expired artifacts block
     assert.throws(() => releasePlan(f), /RELEASE_DENIED/);
   }
 });
+
+test("explicit owner documentation patch authorization retains scope and quality gates", () => {
+  const f = fixture();
+  f.acceptance.status = "owner-authorized-documentation-patch";
+  f.acceptance.version = "0.1.1";
+  f.manifest.version = "0.1.1";
+  f.env.GITHUB_REF = "refs/tags/v0.1.1";
+  f.changelog = "# Changelog\n\n## [0.1.1] — 2026-12-02\n";
+  const endpoint = "pulls/31/files?per_page=100";
+  const files = [
+    { filename: "README.md", status: "modified" },
+    {
+      filename: "package.json",
+      status: "modified",
+      patch: '-  "version": "0.1.0",\n+  "version": "0.1.1",',
+    },
+  ];
+  f.data.set(endpoint, files);
+  assert.equal(releasePlan(f).version, "0.1.1");
+  f.data.set(endpoint, [
+    ...files,
+    {
+      filename: "assets/screenshots/overview.jpg",
+      previous_filename: "assets/screenshots/overview.png",
+      status: "renamed",
+      changes: 0,
+    },
+  ]);
+  assert.equal(releasePlan(f).version, "0.1.1");
+  f.data.set(endpoint, [
+    ...files,
+    { filename: "packages/core/src/unsafe.ts", status: "modified" },
+  ]);
+  assert.throws(() => releasePlan(f), /documentation patch scope/);
+  f.data.set(endpoint, [
+    files[0],
+    { ...files[1], patch: files[1].patch + '\n+  "extra": true,' },
+  ]);
+  assert.throws(() => releasePlan(f), /documentation patch manifest/);
+  f.data.set(endpoint, files);
+  f.data.get("actions/runs/9/jobs?per_page=100").jobs.pop();
+  assert.throws(() => releasePlan(f), /missing or failed/);
+});

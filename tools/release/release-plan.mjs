@@ -58,7 +58,8 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
   if (
     acceptance?.schemaVersion !== 1 ||
     acceptance.version !== version ||
-    acceptance.status !== "qualified" ||
+    (acceptance.status !== "qualified" &&
+      acceptance.status !== "owner-authorized-documentation-patch") ||
     acceptance.minimumEditor !== "1.147.0" ||
     !Array.isArray(acceptance.screenshots) ||
     acceptance.screenshots.length < 2
@@ -76,6 +77,72 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
   );
   if (prs.length !== 1) deny("one merged same-repository PR required");
   const head = prs[0].head.sha;
+  if (acceptance.status === "owner-authorized-documentation-patch") {
+    const allowed = new Set([
+      "README.md",
+      "docs/README_ES.md",
+      "docs/README_PT.md",
+      "docs/ROADMAP.md",
+      "docs/ACCEPTANCE_CHECKLIST.md",
+      "docs/CONTINUITY_STATE.md",
+      "docs/RELEASING.md",
+      "CHANGELOG.md",
+      "package.json",
+      "release/acceptance.json",
+      ".github/workflows/quality.yml",
+      ".github/workflows/publish.yml",
+      "AGENTS.md",
+      "docs/PROMPT_MAESTRO.md",
+      "tools/release/build-inventory.mjs",
+      "tools/release/inspect-vsix.mjs",
+      "tools/release/publish-github-release.sh",
+      "tests/build-inventory.test.mjs",
+      "tests/github-release.test.mjs",
+      "tools/release/release-plan.mjs",
+      "tests/release-plan.test.mjs",
+      "tests/readme-screenshots.test.mjs",
+    ]);
+    const screenshotRename = (file) =>
+      file.status === "renamed" &&
+      /^assets\/screenshots\/[a-z0-9-]+\.jpg$/.test(file.filename) &&
+      file.previous_filename === file.filename.replace(/\.jpg$/, ".png") &&
+      file.changes === 0;
+    const pr = prs[0];
+    const files = get(`pulls/${pr.number}/files?per_page=100`);
+    if (
+      !Array.isArray(files) ||
+      files.length === 0 ||
+      files.length >= 100 ||
+      files.some(
+        (file) =>
+          !screenshotRename(file) &&
+          (!allowed.has(file.filename) ||
+            !["added", "modified"].includes(file.status)),
+      ) ||
+      !files.some((file) => file.filename === "README.md") ||
+      !files.some((file) => file.filename === "package.json")
+    )
+      deny("documentation patch scope");
+    const manifestPatch = files.find((file) => file.filename === "package.json");
+    const changed = (manifestPatch.patch ?? "")
+      .split("\n")
+      .filter((line) => /^[+-]/.test(line) && !/^(---|\+\+\+)/.test(line));
+    const versionChanges = changed.filter(
+      (line) => line !== '+    "assets/screenshots/*.jpg",',
+    );
+    const previous = /^-\s*"version": "(\d+)\.(\d+)\.(\d+)",$/.exec(
+      versionChanges[0] ?? "",
+    );
+    if (
+      manifestPatch.status !== "modified" ||
+      versionChanges.length !== 2 ||
+      changed.length > 3 ||
+      !previous ||
+      version !== [previous[1], previous[2], Number(previous[3]) + 1].join(".") ||
+      versionChanges[1]?.trim() !== '+  "version": "' + version + '",'
+    )
+      deny("documentation patch manifest");
+  }
   if (
     get(`git/commits/${head}`).tree.sha !== get(`git/commits/${sha}`).tree.sha
   )

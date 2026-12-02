@@ -1,14 +1,14 @@
-﻿# Persistivo
+# Persistivo
 
 **Change the schema. Preserve the data.**
 
 Inspect database migrations, rehearse changes on disposable databases and review evidence from one
 Control Center in VS Code. PostgreSQL, MySQL, MariaDB and SQLite have independent capability profiles.
 
-[Español](docs/README_ES.md) · [Português](docs/README_PT.md) ·
+[Español](https://github.com/Drako01/persistivo/blob/main/docs/README_ES.md) · [Português](https://github.com/Drako01/persistivo/blob/main/docs/README_PT.md) ·
 [Report an issue](https://github.com/Drako01/persistivo/issues)
 
-![The installed Persistivo Control Center](assets/screenshots/overview-en.png)
+![The installed Persistivo Control Center](https://raw.githubusercontent.com/Drako01/persistivo/5cbeff068ea596a799399b6149a9dcb894e8bd83/assets/screenshots/overview-en.jpg)
 
 ## Review before running
 
@@ -23,14 +23,14 @@ the displayed digests. Persistivo writes only to disposable resources it creates
 Authored down/forward stages, synthetic invariant checks and independent backup/restore have separate
 observations. Cancellation preserves partial outcomes and cleanup state.
 
-![A real SQLite rehearsal with verified backup and cleanup](assets/screenshots/rehearsal-en.png)
+![A real SQLite rehearsal with verified backup and cleanup](https://raw.githubusercontent.com/Drako01/persistivo/5cbeff068ea596a799399b6149a9dcb894e8bd83/assets/screenshots/rehearsal-en.jpg)
 
 ## Keep evidence visible
 
 Review journals and history, compare compatible runs and preview redacted JSON, Markdown or JUnit.
 A local rehearsal result does not approve a production deployment; release qualification is independent.
 
-![A redacted Markdown summary beside the Control Center](assets/screenshots/evidence-es.png)
+![A redacted Markdown summary beside the Control Center](https://raw.githubusercontent.com/Drako01/persistivo/5cbeff068ea596a799399b6149a9dcb894e8bd83/assets/screenshots/evidence-es.jpg)
 
 These are real screenshots of the installed extension working with synthetic data in VS Code 1.149.0.
 No customer database or production records are used.
@@ -57,7 +57,7 @@ Choose English, Spanish (Argentina) or Brazilian Portuguese in **Settings → La
 
 PostgreSQL 16.16, MySQL 8.4.4 and MariaDB 11.4.5 have dedicated integration fixtures.
 SQLite uses the editor's native runtime. Remote workspaces, SQL Server and MongoDB are not qualified.
-See the [capability matrix](docs/MULTI_ENGINE_QUALIFICATION.md).
+See the [capability matrix](https://github.com/Drako01/persistivo/blob/main/docs/MULTI_ENGINE_QUALIFICATION.md).
 
 ## Privacy and safety
 
@@ -66,15 +66,15 @@ migrations never run on source databases. Credentials remain in SecretStorage an
 webview bridge. Cleanup removes only verified owned resources. Unknown, blocked and cancelled outcomes
 remain explicit; mutations are never replayed automatically.
 
-[Security model](docs/SECURITY_PRIVACY.md) · [Validation evidence](docs/PRODUCTION_VALIDATION.md)
+[Security model](https://github.com/Drako01/persistivo/blob/main/docs/SECURITY_PRIVACY.md) · [Validation evidence](https://github.com/Drako01/persistivo/blob/main/docs/PRODUCTION_VALIDATION.md)
 
 ## Development and releases
 
 Use the frozen pnpm lockfile, `pnpm typecheck`, `pnpm format:check` and `pnpm test:coverage:gate`.
-The release workflow sends the same qualified VSIX to both registries using OIDC after an owner-created
+The release workflow publishes the same qualified VSIX to GitHub Releases and both registries (OIDC) after an owner-created
 version tag or an explicitly confirmed manual run. Ordinary merges do not publish.
-See [release preparation and publisher setup](docs/RELEASING.md).
+See [release preparation and publisher setup](https://github.com/Drako01/persistivo/blob/main/docs/RELEASING.md).
 
 ## License
 
-[MIT](LICENSE). Developed by **Alejandro Daniel Di Stefano** · [ArmotuSitio](https://armotusitio.com.ar).
+[MIT](https://github.com/Drako01/persistivo/blob/main/LICENSE). Developed by **Alejandro Daniel Di Stefano** · [ArmotuSitio](https://armotusitio.com.ar).

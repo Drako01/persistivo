@@ -1,13 +1,13 @@
-﻿# Persistivo
+# Persistivo
 
 **Cambiá el esquema. Preservá los datos.**
 
 Inspeccioná migraciones, ensayá cambios en bases descartables propias y revisá evidencia desde un
 Control Center central en VS Code. PostgreSQL, MySQL, MariaDB y SQLite tienen capacidades independientes.
 
-[English](../README.md) · [Português](README_PT.md)
+[English](https://github.com/Drako01/persistivo/blob/main/README.md) · [Português](https://github.com/Drako01/persistivo/blob/main/docs/README_PT.md)
 
-![Análisis real con datos sintéticos](../assets/screenshots/migrations-es.png)
+![Análisis real con datos sintéticos](https://raw.githubusercontent.com/Drako01/persistivo/5cbeff068ea596a799399b6149a9dcb894e8bd83/assets/screenshots/migrations-es.jpg)
 
 ## Primeros pasos
 
@@ -29,7 +29,7 @@ backup/restore independiente producen observaciones separadas. La cancelación c
 Consultá journals e historial, compará ejecuciones compatibles y previsualizá JSON, Markdown o JUnit
 redactados. La evidencia local no autoriza por sí sola un despliegue productivo.
 
-![Ensayo real con backup y limpieza verificados](../assets/screenshots/rehearsal-en.png)
+![Ensayo real con backup y limpieza verificados](https://raw.githubusercontent.com/Drako01/persistivo/5cbeff068ea596a799399b6149a9dcb894e8bd83/assets/screenshots/rehearsal-en.jpg)
 
 Las capturas muestran la extensión instalada en VS Code 1.149.0 trabajando con datos sintéticos.
 El análisis local admite Windows, macOS y Linux. Los ensayos de servidor requieren Linux Docker confiable
@@ -38,10 +38,10 @@ Los workspaces remotos, SQL Server y MongoDB no están acreditados en esta versi
 
 Sin telemetría ni conexión implícita. Fuentes de solo metadatos con aprobación y TLS en servidores.
 Credenciales en SecretStorage, sin enviarlas al panel. Nunca se ejecutan migraciones sobre producción
-ni se borran recursos ajenos. Consultá la [matriz de capacidades](MULTI_ENGINE_QUALIFICATION.md),
-la [validación](PRODUCTION_VALIDATION.md) y el [modelo de seguridad](SECURITY_PRIVACY.md).
+ni se borran recursos ajenos. Consultá la [matriz de capacidades](https://github.com/Drako01/persistivo/blob/main/docs/MULTI_ENGINE_QUALIFICATION.md),
+la [validación](https://github.com/Drako01/persistivo/blob/main/docs/PRODUCTION_VALIDATION.md) y el [modelo de seguridad](https://github.com/Drako01/persistivo/blob/main/docs/SECURITY_PRIVACY.md).
 
 ## Licencia
 
-[MIT](../LICENSE). Desarrollado por **Alejandro Daniel Di Stefano** ·
+[MIT](https://github.com/Drako01/persistivo/blob/main/LICENSE). Desarrollado por **Alejandro Daniel Di Stefano** ·
 [ArmotuSitio](https://armotusitio.com.ar).
