@@ -47,7 +47,7 @@ Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, S
 | RF-41 Framework adapters | Parcial / NOT RUN | Support explicit SQL outputs/manifests from Flyway, Liquibase, Prisma, TypeORM, Alembic and Go migration tools incrementally; unsupported formats clear. | M6 |
 | RF-42 Ecosystem adapters | Parcial / NOT RUN | Optional evidence exchanges with Noditrivo, Probato PR, Orquestivo, Vinculivo, Contractivo and Vivativo. | M6 |
 | RF-43 Localization and onboarding | Parcial / NOT RUN | Complete EN/es-AR/pt-BR, synthetic demo, actionable setup and real screenshots. | M6 |
-| RF-44 Multi-engine parity | Pendiente | Qualify PostgreSQL, MySQL, MariaDB and SQLite separately with capability matrix and real fixtures. | M6 |
+| RF-44 Multi-engine parity | Parcial / final qualification pending | Qualify PostgreSQL, MySQL, MariaDB and SQLite separately with capability matrix and real fixtures. | M6 |
 | RF-45 SQL Server expansion | Pendiente | Versioned adapter, separate dialect/runtime/permission tests and acceptance. | M9 |
 | RF-46 Document databases | Pendiente | MongoDB schema/data evolution and validators as separate capability model; no fake SQL equivalence. | M9 |
 
@@ -277,3 +277,19 @@ Implemented bounded DML, atomic/segmented concurrent index execution, partial du
 - Real private PostgreSQL 16.16 on Ubuntu: rollback on disconnect, per-statement journal, down/forward exact catalog and data, partial concurrent index failure, restricted role, independent cluster restore and actual loopback TLS metadata-only/denial tests PASS.
 - This qualifies the tested code and private-cluster integration, not Docker isolation/provisioning end-to-end, real Extension Host / installed VSIX, or production release. Those remain NOT RUN; PRODUCTION_GO=NO. RF/RNF statuses are not promoted without their complete evidence.
 - Branch-specific Quality push trigger allows pre-PR testing; original required check names and protections unchanged. No next engine until owner-approved qualification boundary.
+
+
+### PR #29 — multi-engine acceptance evidence
+
+[Capability-by-engine matrix](MULTI_ENGINE_QUALIFICATION.md) maps code, tests, limitations and evidence. Checkpoint 725390b373c5f6533a33e671b927e053a3d1d2c5 / [Quality 46792168721](https://github.com/Drako01/persistivo/actions/runs/46792168721) passed required jobs and positive real-engine integrations. Expanded WAL test initially failed; fix and subsequent new real TLS/negative qualification are not declared PASS until exact HEAD results. See [continuity](CONTINUITY_STATE.md). RF/RNF gates remain open until complete acceptance; no changed thresholds or owner-only local accreditation claim.
+
+
+## Package 2/5 — Multi-Engine Architecture (PR #29)
+
+See [MULTI_ENGINE_QUALIFICATION](MULTI_ENGINE_QUALIFICATION.md) for per-engine and A–J implementation/evidence traceability, explicit capability limits and owner-only gates.
+
+[Quality 46794700686](https://github.com/Drako01/persistivo/actions/runs/46794700686), exact code SHA `16403671f69c4f9c096d01e8e9c94f8045b27d75`: SUCCESS on Ubuntu, macOS, Windows. Ubuntu 776 passed, 0 failed, 0 skipped; Core lines 97.65%, branches 90.03%, functions 97.39%. Frozen install, typecheck, build, tests, coverage gate, benchmark and real PostgreSQL/MySQL/MariaDB harnesses passed. Native SQLite tests ran in the matrix. Real MySQL 8.4.4 and MariaDB 11.4.5 TLS metadata-only tests passed with pinned IP/CA/client, least privilege and denial checks. [Quality 46794300093](https://github.com/Drako01/persistivo/actions/runs/46794300093) also succeeded with real server disconnection, no replay and owned cleanup.
+
+Code checkpoint `6ce9c220d3c9b9cab593516fbe8412a62f981aed`: [Quality 46795096928](https://github.com/Drako01/persistivo/actions/runs/46795096928). This is the final expanded code qualification (including native lock contention and localized failure taxonomy). Consult the actual run conclusion; do not infer PASS from its existence. The documentation-only successor must also satisfy the required matrix before integration.
+
+Owner-only gates remain NOT RUN: actual owner-host Docker configuration, actual VS Code Extension Host interaction and installed VSIX. No production readiness or release certification follows from CI; PRODUCTION_GO=NO.

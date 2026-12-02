@@ -297,3 +297,19 @@ Implemented bounded DML, atomic/segmented concurrent index execution, partial du
 - Real private PostgreSQL 16.16 on Ubuntu: rollback on disconnect, per-statement journal, down/forward exact catalog and data, partial concurrent index failure, restricted role, independent cluster restore and actual loopback TLS metadata-only/denial tests PASS.
 - This qualifies the tested code and private-cluster integration, not Docker isolation/provisioning end-to-end, real Extension Host / installed VSIX, or production release. Those remain NOT RUN; PRODUCTION_GO=NO. RF/RNF statuses are not promoted without their complete evidence.
 - Branch-specific Quality push trigger allows pre-PR testing; original required check names and protections unchanged. No next engine until owner-approved qualification boundary.
+
+
+### PR #29 — Multi-Engine Architecture (package 2/5)
+
+Implementation is accumulating on `feat/multi-engine-architecture-29`. See [MULTI_ENGINE_QUALIFICATION](MULTI_ENGINE_QUALIFICATION.md) and [CONTINUITY_STATE](CONTINUITY_STATE.md) for functional inventory, actual validation and remaining gates. RF-44 is partial, not closed; PostgreSQL behavior and prior required tests retained. No package #30 or publication initiated.
+
+
+## Package 2/5 — Multi-Engine Architecture (PR #29)
+
+See [MULTI_ENGINE_QUALIFICATION](MULTI_ENGINE_QUALIFICATION.md) for per-engine and A–J implementation/evidence traceability, explicit capability limits and owner-only gates.
+
+[Quality 46794700686](https://github.com/Drako01/persistivo/actions/runs/46794700686), exact code SHA `16403671f69c4f9c096d01e8e9c94f8045b27d75`: SUCCESS on Ubuntu, macOS, Windows. Ubuntu 776 passed, 0 failed, 0 skipped; Core lines 97.65%, branches 90.03%, functions 97.39%. Frozen install, typecheck, build, tests, coverage gate, benchmark and real PostgreSQL/MySQL/MariaDB harnesses passed. Native SQLite tests ran in the matrix. Real MySQL 8.4.4 and MariaDB 11.4.5 TLS metadata-only tests passed with pinned IP/CA/client, least privilege and denial checks. [Quality 46794300093](https://github.com/Drako01/persistivo/actions/runs/46794300093) also succeeded with real server disconnection, no replay and owned cleanup.
+
+Code checkpoint `6ce9c220d3c9b9cab593516fbe8412a62f981aed`: [Quality 46795096928](https://github.com/Drako01/persistivo/actions/runs/46795096928). This is the final expanded code qualification (including native lock contention and localized failure taxonomy). Consult the actual run conclusion; do not infer PASS from its existence. The documentation-only successor must also satisfy the required matrix before integration.
+
+Owner-only gates remain NOT RUN: actual owner-host Docker configuration, actual VS Code Extension Host interaction and installed VSIX. No production readiness or release certification follows from CI; PRODUCTION_GO=NO.

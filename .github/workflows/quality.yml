@@ -3,7 +3,7 @@ name: Quality
 on:
   pull_request:
   push:
-    branches: [main, feat/postgresql-runtime-completion]
+    branches: [main, feat/postgresql-runtime-completion, feat/multi-engine-architecture-29]
 
 permissions:
   contents: read
@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -24,7 +24,12 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      - run: pnpm build
       - run: pnpm test
+      - run: pnpm test:coverage:gate
+        if: runner.os == 'Linux'
+      - run: pnpm test:benchmark
+        if: runner.os == 'Linux'
 
       - name: Install PostgreSQL 16 integration dependency
         if: runner.os == 'Linux'
@@ -35,3 +40,26 @@ jobs:
       - name: Fixed PostgreSQL 16 SQL semantics
         if: runner.os == 'Linux'
         run: node tools/postgres/test-fixed-sql.mjs
+
+      - name: Real MySQL 8.4 and MariaDB 11.4 rehearsals
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          for spec in mysql:8.4.4 mariadb:11.4.5; do
+            engine="${spec%%:*}"
+            version="${spec#*:}"
+            docker pull "docker.io/library/$spec"
+            ref="$(docker image inspect "docker.io/library/$spec" --format '{{index .RepoDigests 0}}')"
+            digest="${ref#*@}"
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+            printf 'Real engine %s version %s image %s\n' "$engine" "$version" "$digest"
+            node tools/relational/test-server-real.mjs "$engine" "$version" "$digest"
+            if [[ "$engine" == mysql ]]; then
+              sudo apt-get install -y --no-install-recommends mysql-client-core-8.0
+              client="$(command -v mysql)"
+            else
+              sudo apt-get install -y --no-install-recommends mariadb-client-core
+              client="$(command -v mariadb)"
+            fi
+            node tools/relational/test-server-source-real.mjs "$engine" "$version" "$digest" "$client"
+          done

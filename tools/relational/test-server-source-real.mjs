@@ -1,0 +1,67 @@
+// Dedicated CI-only TLS fixture. Synthetic credentials and schema; loopback bind only.
+// The product connector runs the real host client, never an executable workspace wrapper.
+import assert from "node:assert/strict";
+import {execFile} from "node:child_process";
+import {promisify} from "node:util";
+import {mkdtemp,writeFile,readFile,rm,realpath,chmod,mkdir} from "node:fs/promises";
+import {createHash,randomBytes} from "node:crypto";
+import {createServer} from "node:net";
+import {join} from "node:path";
+import {tmpdir} from "node:os";
+import {captureServerSource} from "../../dist/packages/adapters/src/server-source.js";
+const exec=promisify(execFile),hash=b=>createHash("sha256").update(b).digest("hex");
+const [engine,version,digest,clientPath]=process.argv.slice(2);
+assert.ok(["mysql","mariadb"].includes(engine));assert.match(digest,/^sha256:[a-f0-9]{64}$/);
+const client=await realpath(clientPath);
+const root=await mkdtemp(join(await realpath(tmpdir()),"persistivo-source-tls-")),tls=join(root,"tls");
+const nonce=randomBytes(8).toString("hex"),name="persistivo-source-"+nonce,secret=randomBytes(24).toString("hex");
+let id;
+const run=async(bin,args)=> (await exec(bin,args,{timeout:30000,maxBuffer:5*1024*1024})).stdout.trim();
+const docker=args=>run("docker",args);
+const port=await new Promise((resolve,reject)=>{const s=createServer();s.on("error",reject);s.listen(0,"127.0.0.1",()=>{const p=s.address().port;s.close(()=>resolve(p));});});
+const openssl=args=>run("openssl",args);
+try{
+ await mkdir(tls,{mode:0o755});
+ await openssl(["req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=Persistivo CI CA","-addext","basicConstraints=critical,CA:TRUE","-keyout",join(root,"ca.key"),"-out",join(tls,"ca.pem")]);
+ await openssl(["req","-newkey","rsa:2048","-nodes","-subj","/CN=127.0.0.1","-keyout",join(tls,"server.key"),"-out",join(root,"server.csr")]);
+ await writeFile(join(root,"extensions.cnf"),"subjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth\n");
+ await openssl(["x509","-req","-in",join(root,"server.csr"),"-CA",join(tls,"ca.pem"),"-CAkey",join(root,"ca.key"),"-CAcreateserial","-days","1","-extfile",join(root,"extensions.cnf"),"-out",join(tls,"server.pem")]);
+ await chmod(join(tls,"server.key"),0o644);
+ await writeFile(join(root,"root.pem"),await readFile(join(tls,"ca.pem")));
+ const env=engine==="mysql"?"MYSQL_ROOT_PASSWORD":"MARIADB_ROOT_PASSWORD";
+ id=await docker(["run","-d","--name",name,"--label","persistivo.tls-test="+nonce,"--pull=never","-p","127.0.0.1:"+port+":"+port,"-e",env+"="+secret,"--mount","type=bind,src="+tls+",dst=/tls,readonly","docker.io/library/"+engine+"@"+digest,"--port="+port,"--bind-address=0.0.0.0","--ssl-ca=/tls/ca.pem","--ssl-cert=/tls/server.pem","--ssl-key=/tls/server.key"]);
+ assert.match(id,/^[a-f0-9]{64}$/);
+ const admin=sql=>docker(["exec","-e","MYSQL_PWD="+secret,id,engine,"--protocol=socket","-uroot","--batch","--skip-column-names","-e",sql]);
+ let ready=false;
+ for(let i=0;i<60&&!ready;i++){try{await admin("SELECT 1");ready=true;}catch{await new Promise(r=>setTimeout(r,500));}}
+ assert.equal(ready,true,"TLS fixture not ready");
+ await admin("CREATE DATABASE fixture; CREATE TABLE fixture.parent(id BIGINT PRIMARY KEY); CREATE TABLE fixture.child(id BIGINT PRIMARY KEY,parent_id BIGINT, CONSTRAINT fk FOREIGN KEY(parent_id) REFERENCES fixture.parent(id)); INSERT INTO fixture.parent VALUES(1); CREATE USER 'metadata'@'%' IDENTIFIED BY '"+secret+"'; GRANT REFERENCES ON fixture.* TO 'metadata'@'%';");
+ // Two native sessions: demonstrate real InnoDB contention, bounded timeout and no lost row.
+ const holder=admin("SELECT GET_LOCK('persistivo_lock_"+nonce+"',0); START TRANSACTION; SELECT id FROM fixture.parent WHERE id=1 FOR UPDATE; SELECT SLEEP(4); ROLLBACK; SELECT RELEASE_LOCK('persistivo_lock_"+nonce+"');");
+ try{
+   let held=false;
+   for(let i=0;i<40&&!held;i++){const observation=await admin("SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE TRX_STATE='RUNNING' AND TRX_ROWS_LOCKED>0");held=Number(observation)>0;if(!held)await new Promise(r=>setTimeout(r,100));}
+   assert.equal(held,true,"expected real row lock");
+   await assert.rejects(admin("SET SESSION innodb_lock_wait_timeout=1; UPDATE fixture.parent SET id=2 WHERE id=1;"),e=>String(e.stderr).includes("ERROR 1205"));
+ }finally{await holder;}
+ assert.equal(await admin("SELECT COUNT(*) FROM fixture.parent WHERE id=1"),"1");
+ await assert.rejects(admin("INSERT INTO fixture.child VALUES(1,999);"),e=>String(e.stderr).includes("ERROR 1452"));
+ await admin("INSERT INTO fixture.child VALUES(1,1);");
+ await assert.rejects(admin("INSERT INTO fixture.child VALUES(1,1);"),e=>String(e.stderr).includes("ERROR 1062"));
+ const profile={schemaVersion:1,kind:"relational-metadata-source",engine,version,host:"127.0.0.1",ip:"127.0.0.1",port,scope:"fixture",role:"metadata",caFile:"root.pem",caSha256:hash(await readFile(join(root,"root.pem"))),clientSha256:hash(await readFile(client))};
+ const path=join(root,"source.json");await writeFile(path,JSON.stringify(profile));
+ const phases=[];
+ const opts={root,profileFile:"source.json",client,current:()=>true,signal:new AbortController().signal,approve:async r=>{phases.push(r.phase);return true;},password:async()=>secret};
+ const result=await captureServerSource(opts);
+ assert.equal(result.readOnlyVerified,true);assert.equal(result.tls,"ip-identity-verified");assert.deepEqual(phases,["dns","connect"]);
+ assert.ok(!JSON.stringify(result).includes(secret));
+ await assert.rejects(captureServerSource({...opts,approve:async()=>false,password:async()=>{throw Error("PASSWORD_MUST_NOT_BE_REQUESTED");}}),/SERVER_METADATA_BLOCKED/);
+ await admin("GRANT SELECT ON fixture.* TO 'metadata'@'%';");
+ await assert.rejects(captureServerSource(opts),/SERVER_METADATA_BLOCKED/);
+ await admin("REVOKE SELECT ON fixture.* FROM 'metadata'@'%';");
+ await writeFile(path,JSON.stringify({...profile,caSha256:"0".repeat(64)}));await assert.rejects(captureServerSource(opts),/SERVER_METADATA_BLOCKED/);
+ console.log("REAL_TLS_SOURCE_PASS "+engine+" "+version+" pinned IP/CA/client, least privileges, denied approval and digest mismatch");
+}finally{
+ if(id){const inspect=JSON.parse(await docker(["inspect",id]));assert.equal(inspect[0].Config.Labels["persistivo.tls-test"],nonce);await docker(["rm","-f","-v",id]);}
+ await rm(root,{recursive:true,force:true});
+}

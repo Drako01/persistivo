@@ -1,3 +1,5 @@
+import { analyzeEngineDirectory } from "../../adapters/src/engine-analysis.js";
+import { resolveEngine } from "../../core/src/engine-registry.js";
 import {reviewRecoveryWorkspace,reviewIndependentWorkspace} from "../../adapters/src/workspace-runtime-store.js";
 import {workspaceRecoverySummary} from "../../adapters/src/workspace-plan.js";
 import {reviewBoundWorkspace} from "../../adapters/src/workspace-runtime-store.js";
@@ -42,9 +44,45 @@ import { evidenceJUnit, evidenceMarkdown } from "../../core/src/evidence-formats
 export type CliResult={code:number;stdout:string;stderr:string};
 const json=(value:unknown)=>JSON.stringify(value,null,2)+"\n";
 const success=(stdout:string,code=3):CliResult=>({code,stdout,stderr:""});
-const invalid=():CliResult=>({code:2,stdout:"",stderr:"Usage: persistivo validate ROOT CONFIG | analyze ROOT CONFIG | report ROOT CONFIG json|markdown|junit | gate ROOT CONFIG | policy-review ROOT CONFIG WAIVERS | catalog ROOT FILE | compare ROOT BEFORE AFTER | ledger ROOT CONFIG FILE | evidence ROOT FILE [SHA256] | baseline ROOT BEFORE AFTER | capture ROOT FILE [SHA256] | plan ROOT CONFIG DRAFT | journal ROOT FILE [SHA256] | journal-archive ROOT FILE | archive-removal-preview ROOT FILE | integrity ROOT FILE [SHA256] | recovery ROOT FILE [SHA256] | runtime-preflight ROOT DRAFT | execution-manifest ROOT CONFIG DRAFT | workspace-plan ROOT CONFIG | workspace-recovery-plan ROOT CONFIG SELECTION | workspace-recovery-review ROOT CONFIG SELECTION RUNID | workspace-independent-review ROOT CONFIG RUNID | workspace-review ROOT CONFIG RUNID | workspace-bound-review ROOT CONFIG RUNID | runtime-journal ROOT RUNID | runtime-evidence ROOT RUNID [json|markdown|junit] | runtime-compare ROOT BEFORE AFTER | runtime-history ROOT all | independent-plan ROOT DRAFT | independent-review ROOT RUNID | typed-migration ROOT FILE | typed-review ROOT RUNID | release-prepare ROOT SELECTION | release-review ROOT DOSSIER [json|markdown|junit] | qualification-history ROOT all | statement-compare ROOT BEFORE AFTER | statement-review ROOT RUNID [json|markdown|junit] | bound-statement-review ROOT RUNID | qualification-suite-review ROOT FILE | framework-analyze ROOT MANIFEST | framework-ledger ROOT MANIFEST LEDGER | exchange-export ROOT MANIFEST CONSUMER | exchange-import ROOT FILE [SHA256] | exchange-compare ROOT BEFORE AFTER | exchange-bundle ROOT MANIFEST TARGETS | exchange-bundle-review ROOT FILE | liquibase-manifest ROOT CHANGELOG VERSION | native-manifest ROOT SELECTION | native-compare ROOT BEFORE AFTER | native-ledger ROOT MANIFEST PROJECTION | native-state ROOT MANIFEST PROJECTION | goose-review ROOT SELECTION | project-portfolio ROOT INDEX | project-review ROOT INDEX ID | project-compare ROOT INDEX BEFORE:AFTER | retention ROOT POLICY\n"});
+const invalid=():CliResult=>({code:2,stdout:"",stderr:"Usage: persistivo engine-capabilities ENGINE VERSION | engine-analyze ROOT ENGINE VERSION DIRECTORY | sqlite-catalog ROOT FILE | sqlite-snapshot ROOT FILE | relational-catalog ROOT FILE | relational-drift ROOT BEFORE AFTER | engine-ledger ROOT ENGINE VERSION DIRECTORY LEDGER | relational-evidence ROOT RUNID [json|markdown|junit] | relational-compare ROOT LEFT_RUN RIGHT_RUN | relational-history ROOT all | relational-gate ROOT RUNID | relational-source ROOT PROFILE CLIENT | relational-cleanup ROOT PLAN RUNID | engine-project ROOT CONFIG | engine-policy ROOT CONFIG WAIVERS | engine-framework ROOT MANIFEST [LEDGER] | relational-plan ROOT FILE | relational-journal ROOT RUNID | relational-rehearse ROOT FILE [IMAGE_DIGEST] | validate ROOT CONFIG | analyze ROOT CONFIG | report ROOT CONFIG json|markdown|junit | gate ROOT CONFIG | policy-review ROOT CONFIG WAIVERS | catalog ROOT FILE | compare ROOT BEFORE AFTER | ledger ROOT CONFIG FILE | evidence ROOT FILE [SHA256] | baseline ROOT BEFORE AFTER | capture ROOT FILE [SHA256] | plan ROOT CONFIG DRAFT | journal ROOT FILE [SHA256] | journal-archive ROOT FILE | archive-removal-preview ROOT FILE | integrity ROOT FILE [SHA256] | recovery ROOT FILE [SHA256] | runtime-preflight ROOT DRAFT | execution-manifest ROOT CONFIG DRAFT | workspace-plan ROOT CONFIG | workspace-recovery-plan ROOT CONFIG SELECTION | workspace-recovery-review ROOT CONFIG SELECTION RUNID | workspace-independent-review ROOT CONFIG RUNID | workspace-review ROOT CONFIG RUNID | workspace-bound-review ROOT CONFIG RUNID | runtime-journal ROOT RUNID | runtime-evidence ROOT RUNID [json|markdown|junit] | runtime-compare ROOT BEFORE AFTER | runtime-history ROOT all | independent-plan ROOT DRAFT | independent-review ROOT RUNID | typed-migration ROOT FILE | typed-review ROOT RUNID | release-prepare ROOT SELECTION | release-review ROOT DOSSIER [json|markdown|junit] | qualification-history ROOT all | statement-compare ROOT BEFORE AFTER | statement-review ROOT RUNID [json|markdown|junit] | bound-statement-review ROOT RUNID | qualification-suite-review ROOT FILE | framework-analyze ROOT MANIFEST | framework-ledger ROOT MANIFEST LEDGER | exchange-export ROOT MANIFEST CONSUMER | exchange-import ROOT FILE [SHA256] | exchange-compare ROOT BEFORE AFTER | exchange-bundle ROOT MANIFEST TARGETS | exchange-bundle-review ROOT FILE | liquibase-manifest ROOT CHANGELOG VERSION | native-manifest ROOT SELECTION | native-compare ROOT BEFORE AFTER | native-ledger ROOT MANIFEST PROJECTION | native-state ROOT MANIFEST PROJECTION | goose-review ROOT SELECTION | project-portfolio ROOT INDEX | project-review ROOT INDEX ID | project-compare ROOT INDEX BEFORE:AFTER | retention ROOT POLICY\n"});
 export async function dispatch(args:readonly string[]):Promise<CliResult>{
   const [command,root,file,extra,runId]=args;
+  if(command==="engine-project"||command==="engine-policy"||command==="engine-framework"){
+    if(!root||!file||args.length>4||command==="engine-project"&&args.length!==3||command==="engine-policy"&&!extra)return invalid();
+    try{
+      if(command==="engine-framework"){const {analyzeEngineFramework}=await import("../../adapters/src/engine-framework.js");return success(json(await analyzeEngineFramework(root,file,extra)),3);}
+      const {analyzeEngineProject}=await import("../../adapters/src/engine-project.js");return success(json(await analyzeEngineProject(root,file,extra)),3);
+    }catch{return {code:4,stdout:"",stderr:"ENGINE_OPERATION_BLOCKED\n"};}
+  }
+  if(command==="relational-catalog"||command==="relational-drift"||command==="sqlite-snapshot"||command==="engine-ledger"||command==="relational-evidence"||command==="relational-history"||command==="relational-compare"||command==="relational-gate"){
+    try{
+      if(command==="engine-ledger"){if(args.length!==6||!root||!file||!extra||!runId||!args[5])return invalid();const {reviewEngineLedger}=await import("../../adapters/src/relational-ledger.js");return success(json(await reviewEngineLedger(root,file,extra,runId,args[5])),3);}
+      if(!root||!file)return invalid();
+      if(command==="sqlite-snapshot"&&args.length===3){const {captureLocalSqliteCatalog}=await import("../../adapters/src/relational-catalog-service.js");return success(json(await captureLocalSqliteCatalog(root,file)),3);}
+      if(command==="relational-catalog"&&args.length===3||command==="relational-drift"&&args.length===4&&extra){const {reviewCatalogFiles}=await import("../../adapters/src/relational-catalog-service.js");return success(json(await reviewCatalogFiles(root,file,extra)),3);}
+      const e=await import("../../adapters/src/relational-evidence.js");
+      if(command==="relational-compare"&&args.length===4&&extra)return success(json(await e.compareRelationalEvidence(root,file,extra)),4);
+      if(command==="relational-history"&&args.length===3&&file==="all")return success(json(await e.relationalHistory(root)),4);
+      if(command==="relational-gate"&&args.length===3)return success(json(await e.relationalGate(root,file)),4);
+      if(command==="relational-evidence"&&(args.length===3||args.length===4&&["json","markdown","junit"].includes(extra!)))return success(e.formatRelationalEvidence(await e.readRelationalEvidence(root,file),(extra??"json") as "json"|"markdown"|"junit"),4);
+      return invalid();
+    }catch{return {code:4,stdout:"",stderr:"RELATIONAL_OPERATION_BLOCKED\n"};}
+  }
+  if(command==="relational-plan"||command==="relational-journal"){
+    if(args.length!==3||!root||!file)return invalid();
+    try{
+      if(command==="relational-plan"){const {inspectRelationalPlan}=await import("../../adapters/src/relational-service.js");return success(json(await inspectRelationalPlan(root,file)),4);}
+      const {reviewRelationalJournal}=await import("../../adapters/src/relational-journal.js");return success(json(await reviewRelationalJournal(root,file)),4);
+    }catch{return {code:4,stdout:"",stderr:"RELATIONAL_OPERATION_BLOCKED\n"};}
+  }
+  if(command==="engine-capabilities"||command==="engine-analyze"||command==="sqlite-catalog"){
+    try{
+      if(command==="engine-capabilities"&&args.length===3&&root&&file)return success(json(resolveEngine(root).describe(file)),3);
+      if(command==="engine-analyze"&&args.length===5&&root&&file&&extra&&runId)return success(json(await analyzeEngineDirectory(root,file,extra,runId)),3);
+      if(command==="sqlite-catalog"&&args.length===3&&root&&file){const {inspectSqliteSource,summarizeSqliteCatalog}=await import("../../adapters/src/sqlite-catalog.js");return success(json(summarizeSqliteCatalog(inspectSqliteSource(root,file))),3);}
+      return invalid();
+    }catch{return {code:4,stdout:"",stderr:"ENGINE_OPERATION_BLOCKED\n"};}
+  }
   if(command==="workspace-recovery-review"){
     if(args.length!==5||!root||!file||!extra||!runId)return invalid();
     try{return success(json(await reviewRecoveryWorkspace(root,file,extra,runId)),4);}catch{return {code:4,stdout:"",stderr:"OFFLINE_OPERATION_BLOCKED\n"};}

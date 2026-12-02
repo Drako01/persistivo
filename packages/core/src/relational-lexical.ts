@@ -1,0 +1,250 @@
+import { limits } from "./migrations.js";
+import type { EngineFamily } from "./engine-registry.js";
+import type { Span } from "./lexical.js";
+
+type RelationalFamily = Exclude<EngineFamily, "postgresql">;
+type Token = { kind: "word" | "quoted" | "literal" | "symbol"; value: string; start: number; end: number };
+export type DialectFeature = "primary-key"|"foreign-key"|"unique"|"check"|"default"|"not-null"|"type-change"|"backfill"|"filter"|"online-ddl"|"storage-engine"|"collation"|"charset"|"returning"|"sequence"|"system-versioning"|"strict-table"|"without-rowid"|"transaction-control";
+export type DialectReference={role:"defines"|"reads"|"mutates"|"drops";span:Span};
+export type DialectStatement = {
+  kind: string;
+  span: Span;
+  line: number;
+  column: number;
+  durability: "transactional" | "implicit-commit" | "standalone" | "unknown";
+  risk: "destructive" | "data-change" | "schema-change" | "unknown";
+  features?: DialectFeature[];
+  references?: DialectReference[];
+  executable: false;
+};
+export type DialectInspection = {
+  family: EngineFamily;
+  status: "partial" | "unsupported" | "malformed";
+  reason: string;
+  statements: DialectStatement[];
+  executable: false;
+};
+type Policy = { family: RelationalFamily; mysqlComments: boolean; bracketIdentifiers: boolean; ambiguousBackslash: boolean };
+const mysqlPolicy: Policy = { family: "mysql", mysqlComments: true, bracketIdentifiers: false, ambiguousBackslash: true };
+const mariaPolicy: Policy = { family: "mariadb", mysqlComments: true, bracketIdentifiers: false, ambiguousBackslash: true };
+const sqlitePolicy: Policy = { family: "sqlite", mysqlComments: false, bracketIdentifiers: true, ambiguousBackslash: false };
+const backtick = String.fromCharCode(96);
+class LexicalError extends Error {
+  constructor(readonly status: "unsupported" | "malformed", reason: string) { super(reason); }
+}
+const fail = (reason: string): never => { throw new LexicalError("unsupported", reason); };
+const malformed = (reason: string): never => { throw new LexicalError("malformed", reason); };
+const alpha = (c: string) => /[A-Za-z_]/.test(c);
+const word = (c: string) => /[A-Za-z0-9_$]/.test(c);
+const unsafe = new Set(["ATTACH","DETACH","PRAGMA","DELIMITER","LOAD","OUTFILE","DUMPFILE","INSTALL","UNINSTALL","GRANT","REVOKE","CALL","EXECUTE","PREPARE","HANDLER","LOAD_EXTENSION","VACUUM","CREATE_FUNCTION","SQL_MODE","SOURCE","SYSTEM","TRIGGER","PROCEDURE","FUNCTION","EVENT","DEFINER","TEMP","TEMPORARY","VIRTUAL","SELECT","WITH"]);
+function scan(sql: string, p: Policy): Token[][] {
+  if (sql.length > limits.bytes) fail("INPUT_LIMIT");
+  if (sql.includes("\0")) malformed("NUL");
+  const batches: Token[][] = [];
+  let current: Token[] = [];
+  let i = 0, total = 0, depth = 0;
+  const emit = (kind: Token["kind"], value: string, start: number) => {
+    if (++total > 100000 || current.length >= 20000) fail("TOKEN_LIMIT");
+    current.push({ kind, value, start, end: i });
+  };
+  const finish = () => {
+    if (depth !== 0) malformed("UNBALANCED_PARENTHESIS");
+    if (current.length) batches.push(current);
+    if (batches.length > 10000) fail("STATEMENT_LIMIT");
+    current = [];
+  };
+  while (i < sql.length) {
+    const c = sql[i]!;
+    if (/[ \t\r\n\f]/.test(c)) { i++; continue; }
+    if (sql.startsWith("--", i) && (!p.mysqlComments || i + 2 === sql.length || /[\x00-\x20]/.test(sql[i+2]!))) {
+      while (i < sql.length && !/[\r\n]/.test(sql[i]!)) i++;
+      continue;
+    }
+    if (p.mysqlComments && c === "#") {
+      while (i < sql.length && !/[\r\n]/.test(sql[i]!)) i++;
+      continue;
+    }
+    if (sql.startsWith("/*", i)) {
+      if (sql.startsWith("/*!", i) || sql.startsWith("/*M!", i) || sql.startsWith("/*m!", i) || sql.startsWith("/*+", i)) fail("EXECUTABLE_OR_HINT_COMMENT");
+      const end = sql.indexOf("*/", i + 2);
+      if (end < 0) malformed("OPEN_COMMENT");
+      if (sql.slice(i + 2, end).includes("/*")) fail("NESTED_COMMENT");
+      i = end + 2;
+      continue;
+    }
+    const start = i;
+    if (c === "'" || c === '"' || c === backtick || (p.bracketIdentifiers && c === "[")) {
+      const close = c === "[" ? "]" : c;
+      i++;
+      let closed = false;
+      while (i < sql.length) {
+        const ch = sql[i++]!;
+        if (ch === "\\" && p.ambiguousBackslash && (c === "'" || c === '"')) fail("AMBIGUOUS_SQL_MODE_ESCAPE");
+        if (ch === close) {
+          if (c !== "[" && sql[i] === close) i++;
+          else { closed = true; break; }
+        }
+      }
+      if (!closed) malformed("OPEN_QUOTE");
+      emit(c === "'" || (c === '"' && p.mysqlComments) ? "literal" : "quoted", "", start);
+      continue;
+    }
+    if (c === ";") {
+      i++;
+      if (depth !== 0) malformed("SEMICOLON_IN_GROUP");
+      if (current.length) emit("symbol", ";", start);
+      finish();
+      continue;
+    }
+    if (alpha(c)) {
+      i++;
+      while (i < sql.length && word(sql[i]!)) i++;
+      emit("word", sql.slice(start, i).toUpperCase(), start);
+      continue;
+    }
+    if (/[0-9]/.test(c)) {
+      i++;
+      while (i < sql.length && /[0-9]/.test(sql[i]!)) i++;
+      emit("literal", "", start);
+      continue;
+    }
+    if ("(),.=+-*/<>!%&|~".includes(c)) {
+      i++;
+      if (c === "(" && ++depth > 64) fail("NESTING_LIMIT");
+      if (c === ")" && --depth < 0) malformed("UNBALANCED_PARENTHESIS");
+      emit("symbol", c, start);
+      continue;
+    }
+    fail("UNSUPPORTED_TOKEN");
+  }
+  finish();
+  return batches;
+}
+function classify(tokens: Token[], family: RelationalFamily): Pick<DialectStatement, "kind" | "durability" | "risk"> {
+  const unknown = { kind: "unsupported", durability: "unknown", risk: "unknown" } as const;
+  const w = tokens.filter(t => t.kind === "word").map(t => t.value);
+  if (w.some(t => unsafe.has(t))) return unknown;
+  if (family==="mysql"&&w.includes("RETURNING")||family!=="mariadb"&&w.includes("SYSTEM")&&w.includes("VERSIONING"))return unknown;
+  const at = (index: number, value: string) => tokens[index]?.kind === "word" && tokens[index]?.value === value;
+  const ddl = (kind: string, destructive = false) => ({
+    kind, durability: family === "sqlite" ? "transactional" as const : "implicit-commit" as const,
+    risk: destructive ? "destructive" as const : "schema-change" as const,
+  });
+  const dml = (kind: string, destructive: boolean) => ({
+    kind, durability: family === "sqlite" ? "transactional" as const : "unknown" as const,
+    risk: destructive ? "destructive" as const : "data-change" as const,
+  });
+  if (at(0,"CREATE")) {
+    if(at(1,"SEQUENCE"))return family==="mariadb"?ddl("create-sequence"):unknown;
+    if (at(1,"TABLE") && tokens.some(t=>t.value==="(")) return ddl("create-table");
+    if (at(1,"INDEX") || (at(1,"UNIQUE") && at(2,"INDEX"))) return ddl("create-index");
+  }
+  if (at(0,"DROP")) {
+    if(at(1,"SEQUENCE"))return family==="mariadb"?ddl("drop-sequence",true):unknown;
+    if (at(1,"TABLE")) return ddl("drop-table", true);
+    if (at(1,"INDEX")) return ddl("drop-index");
+  }
+  if (at(0,"TRUNCATE") && family !== "sqlite") return ddl("truncate", true);
+  if (at(0,"ALTER") && at(1,"TABLE")) {
+    // Qualified identifiers are skipped by recognizing the operation only at the exact target boundary.
+    const identifier = (i: number) => ["word","quoted"].includes(tokens[i]?.kind ?? "");
+    let pos = 3;
+    if (!identifier(2)) return unknown;
+    if (tokens[pos]?.value === ".") { if (!identifier(pos+1)) return unknown; pos += 2; }
+    if (at(pos,"ADD")) {
+      if (["CONSTRAINT","FOREIGN","PRIMARY","UNIQUE","CHECK","INDEX","KEY"].includes(tokens[pos+1]?.value ?? "")) {
+        return family === "sqlite" ? unknown : ddl("add-constraint-or-index");
+      }
+      return ddl("add-column");
+    }
+    if (at(pos,"DROP")) {
+      if (["CONSTRAINT","FOREIGN","PRIMARY","INDEX","KEY","CHECK"].includes(tokens[pos+1]?.value ?? "")) return family === "sqlite" ? unknown : ddl("drop-constraint-or-index");
+      return ddl("drop-column", true);
+    }
+    if (at(pos,"RENAME")) return ddl("rename");
+    if (family !== "sqlite" && (at(pos,"MODIFY") || at(pos,"CHANGE"))) return ddl("change-column-definition", true);
+    if (family !== "sqlite" && at(pos,"ALTER")) return ddl("alter-column");
+  }
+  if(at(0,"BEGIN")||at(0,"START")&&at(1,"TRANSACTION")||at(0,"COMMIT")||at(0,"ROLLBACK")||at(0,"SAVEPOINT")||at(0,"RELEASE")&&at(1,"SAVEPOINT"))return {kind:"transaction-control",durability:"transactional",risk:"unknown"};
+  if (at(0,"INSERT") && at(1,"INTO") && w.includes("VALUES")) return dml("insert", false);
+  if (at(0,"UPDATE") && w.includes("SET")) return dml(w.includes("WHERE") ? "update-filtered" : "update-unfiltered", !w.includes("WHERE"));
+  if (at(0,"DELETE") && at(1,"FROM")) return dml(w.includes("WHERE") ? "delete-filtered" : "delete-unfiltered", !w.includes("WHERE"));
+  return unknown;
+}
+function features(tokens:Token[],kind:string,family:RelationalFamily):DialectFeature[]{
+ const result=new Set<DialectFeature>(),has=(v:string)=>tokens.some(t=>t.kind==="word"&&t.value===v),pair=(a:string,b:string)=>tokens.some((t,i)=>t.kind==="word"&&t.value===a&&tokens[i+1]?.kind==="word"&&tokens[i+1]?.value===b);
+ if(pair("PRIMARY","KEY"))result.add("primary-key");
+ if(pair("FOREIGN","KEY")||has("REFERENCES"))result.add("foreign-key");
+ if(has("UNIQUE"))result.add("unique");
+ if(has("CHECK"))result.add("check");
+ if(has("DEFAULT"))result.add("default");
+ if(pair("NOT","NULL"))result.add("not-null");
+ if(kind==="change-column-definition")result.add("type-change");
+ if(kind.startsWith("update")&&pair("IS","NULL"))result.add("backfill");
+ if(has("WHERE")&&/^(update|delete)/.test(kind))result.add("filter");
+ if(family!=="sqlite"&&(has("ALGORITHM")||has("LOCK")))result.add("online-ddl");
+ if(family!=="sqlite"&&has("ENGINE"))result.add("storage-engine");
+ if(has("COLLATE"))result.add("collation");
+ if(family!=="sqlite"&&(pair("CHARACTER","SET")||has("CHARSET")))result.add("charset");
+ if(family!=="mysql"&&has("RETURNING"))result.add("returning");
+ if(family==="mariadb"&&has("SEQUENCE"))result.add("sequence");
+ if(family==="mariadb"&&pair("SYSTEM","VERSIONING"))result.add("system-versioning");
+ if(family==="sqlite"&&has("STRICT"))result.add("strict-table");
+ if(family==="sqlite"&&pair("WITHOUT","ROWID"))result.add("without-rowid");
+ if(kind==="transaction-control")result.add("transaction-control");
+ return [...result];
+}
+function references(tokens:Token[],kind:string):DialectReference[]{
+ if(kind==="unsupported")return [];
+ const result:DialectReference[]=[];
+ const at=(i:number,v:string)=>tokens[i]?.kind==="word"&&tokens[i]?.value===v;
+ const identifier=(i:number)=>["word","quoted"].includes(tokens[i]?.kind??"");
+ const read=(i:number,role:DialectReference["role"])=>{
+   if(at(i,"IF")&&at(i+1,"NOT")&&at(i+2,"EXISTS"))i+=3;
+   else if(at(i,"IF")&&at(i+1,"EXISTS"))i+=2;
+   if(!identifier(i))return;
+   let end=i;
+   if(tokens[i+1]?.value==="."&&identifier(i+2))end=i+2;
+   result.push({role,span:{start:tokens[i]!.start,end:tokens[end]!.end}});
+ };
+ if(kind==="create-table")read(2,"defines");
+ else if(kind==="drop-table")read(2,"drops");
+ else if(kind==="truncate")read(at(1,"TABLE")?2:1,"mutates");
+ else if(kind==="insert")read(2,"mutates");
+ else if(kind.startsWith("update"))read(1,"mutates");
+ else if(kind.startsWith("delete"))read(2,"mutates");
+ else if(at(0,"ALTER")&&at(1,"TABLE"))read(2,"mutates");
+ else if(kind==="create-index"||kind==="drop-index"){
+   const on=tokens.findIndex((t,i)=>i>1&&t.kind==="word"&&t.value==="ON");
+   if(on>=0)read(on+1,"mutates");
+ }
+ if(kind==="create-table"||at(0,"ALTER"))for(const [i,t] of tokens.entries())if(t.kind==="word"&&t.value==="REFERENCES")read(i+1,"reads");
+ return result;
+}
+function inspect(sql: string, policy: Policy): DialectInspection {
+  try {
+    const batches = scan(sql, policy);
+    const statements: DialectStatement[] = [];
+    let offset = 0, line = 1, column = 1;
+    for (const tokens of batches) {
+      const start = tokens[0]!.start;
+      while (offset < start) {
+        const ch = sql[offset++]!;
+        if (ch === "\r") { line++; column = 1; }
+        else if (ch === "\n") { if (sql[offset-2] !== "\r") line++; column = 1; }
+        else column++;
+      }
+      const classification=classify(tokens,policy.family);
+      statements.push({ ...classification, features:features(tokens,classification.kind,policy.family), references:references(tokens,classification.kind), span: { start, end: tokens.at(-1)!.end }, line, column, executable: false });
+    }
+    const unsupported = statements.some(s => s.kind === "unsupported");
+    return { family: policy.family, status: unsupported ? "unsupported" : "partial", reason: unsupported ? "UNKNOWN_CONSTRUCT" : "STATIC_CLASSIFICATION_ONLY", statements, executable: false };
+  } catch (e) {
+    return { family: policy.family, status: e instanceof LexicalError ? e.status : "unsupported",
+      reason: e instanceof LexicalError ? e.message : "ANALYSIS_BLOCKED", statements: [], executable: false };
+  }
+}
+// Separate adapter entry points. Shared scanner deliberately refuses mode-dependent constructs.
+export const inspectMysql = (sql: string) => inspect(sql, mysqlPolicy);
+export const inspectMariaDb = (sql: string) => inspect(sql, mariaPolicy);
+export const inspectSqlite = (sql: string) => inspect(sql, sqlitePolicy);

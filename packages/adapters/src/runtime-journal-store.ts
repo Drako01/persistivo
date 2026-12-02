@@ -59,7 +59,7 @@ export async function readRuntimeJournal(root:string,input:string){
 
 // Shared append-only artifact publication; filenames are reserved and input is bounded.
 export async function publishRuntimeArtifact(root:string,file:string,bytes:string){
-  if(!/^(?:runtime-[a-f0-9]{32}-\d{3}|runtime-evidence-[a-f0-9]{32}|independent-[a-f0-9]{32}-\d{3}|typed-[a-f0-9]{32}-\d{3}|statement-[a-f0-9]{32}-\d{3}|statement-binding-[a-f0-9]{32}|workspace-[a-f0-9]{32}-\d{3}|workspace-binding-[a-f0-9]{32}|workspace-evidence-[a-f0-9]{32}|workspace-independent-binding-[a-f0-9]{32}|workspace-independent-evidence-[a-f0-9]{32}|workspace-cleanup-[a-f0-9]{32}-(?:runtime|origin|destination))\.json$/.test(file)||Buffer.byteLength(bytes)>65536)throw new Error("INVALID_RUNTIME_ARTIFACT");
+  if(!/^(?:relational-cleanup-[a-f0-9]{32}|relational-evidence-[a-f0-9]{32}|relational-[a-f0-9]{32}-\d{3}|runtime-[a-f0-9]{32}-\d{3}|runtime-evidence-[a-f0-9]{32}|independent-[a-f0-9]{32}-\d{3}|typed-[a-f0-9]{32}-\d{3}|statement-[a-f0-9]{32}-\d{3}|statement-binding-[a-f0-9]{32}|workspace-[a-f0-9]{32}-\d{3}|workspace-binding-[a-f0-9]{32}|workspace-evidence-[a-f0-9]{32}|workspace-independent-binding-[a-f0-9]{32}|workspace-independent-evidence-[a-f0-9]{32}|workspace-cleanup-[a-f0-9]{32}-(?:runtime|origin|destination))\.json$/.test(file)||Buffer.byteLength(bytes)>65536)throw new Error("INVALID_RUNTIME_ARTIFACT");
   const {selected,verify}=await rootGuard(root),digest=hash(bytes);
   await verify();
   const temp=join(selected,".persistivo-runtime-"+randomBytes(16).toString("hex")+".tmp"),out=join(selected,file);

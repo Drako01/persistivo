@@ -1,0 +1,159 @@
+import {createHash} from "node:crypto";
+import {lstat,open,opendir,realpath,rmdir,unlink} from "node:fs/promises";
+import {join,basename,dirname} from "node:path";
+import {exactRecord,sha256,boundedInteger} from "../../core/src/rehearsal-contract.js";
+import {runtimeRunId} from "../../core/src/runtime-journal.js";
+import {compileRelationalPlan} from "../../core/src/relational-plan.js";
+import {serverPolicy,verifyServerTarget} from "../../core/src/server-runtime-policy.js";
+import {parseStrictJson} from "../../core/src/strict-json.js";
+import {privateStore,processGone} from "./workspace-owned-recovery.js";
+import {withLocalDocker} from "./docker-local.js";
+import {daemonObservation} from "./runtime-preflight.js";
+import {readLocalJson} from "./local-file.js";
+import {rootGuard,publishRuntimeArtifact} from "./runtime-journal-store.js";
+import {reviewRelationalJournal} from "./relational-journal.js";
+type FileIdentity={name:string;dev:string;ino:string};
+type ServerIdentity={id:string;imageId:string;nonce:string};
+type Targets={kind:"server";daemonSha256:string;imageDigest:string;targets:ServerIdentity[]}|{kind:"sqlite";directory:FileIdentity;targets:FileIdentity[]};
+type Receipt={schemaVersion:1;kind:"private-relational-ownership";runId:string;rootSha256:string;sourceSha256:string;planSha256:string;targetSha256:string;pid:number;ownership:Targets};
+const hash=(v:string|Buffer)=>createHash("sha256").update(v).digest("hex");
+const digest=(v:unknown)=>hash(JSON.stringify(v));
+const decimal=(v:unknown)=>{if(typeof v!=="string"||!/^(0|[1-9]\d{0,39})$/.test(v))throw Error("OWNERSHIP_FILE_ID");return v;};
+const shortHex=(v:unknown)=>{if(typeof v!=="string"||!/^[a-f0-9]{32}$/.test(v))throw Error("OWNERSHIP_NONCE");return v;};
+const image=(v:unknown)=>{if(typeof v!=="string"||!/^sha256:[a-f0-9]{64}$/.test(v))throw Error("OWNERSHIP_IMAGE");return v;};
+function fileIdentity(value:unknown):FileIdentity{
+ const r=exactRecord(value,["name","dev","ino"]);if(typeof r.name!=="string"||r.name.length>4096||!r.name||r.name.includes("\0")||decimal(r.ino)==="0")throw Error("OWNERSHIP_FILE_ID");
+ return {name:r.name,dev:decimal(r.dev),ino:decimal(r.ino)};
+}
+function parseReceipt(input:unknown):Receipt{
+ const r=exactRecord(input,["schemaVersion","kind","runId","rootSha256","sourceSha256","planSha256","targetSha256","pid","ownership"]);
+ if(r.schemaVersion!==1||r.kind!=="private-relational-ownership")throw Error("OWNERSHIP_RECEIPT");
+ if(!r.ownership||typeof r.ownership!=="object")throw Error("OWNERSHIP_RECEIPT");
+ const kind=(r.ownership as Record<string,unknown>).kind;
+ let ownership:Targets;
+ if(kind==="server"){
+  const o=exactRecord(r.ownership,["kind","daemonSha256","imageDigest","targets"]);
+  if(!Array.isArray(o.targets)||o.targets.length!==2)throw Error("OWNERSHIP_TARGETS");
+  const targets=o.targets.map(value=>{const t=exactRecord(value,["id","imageId","nonce"]);return {id:sha256(t.id),imageId:image(t.imageId),nonce:shortHex(t.nonce)};});
+  if(targets[0]!.id===targets[1]!.id||targets[0]!.nonce===targets[1]!.nonce)throw Error("OWNERSHIP_TARGETS");
+  ownership={kind:"server",daemonSha256:sha256(o.daemonSha256),imageDigest:image(o.imageDigest),targets};
+ }else if(kind==="sqlite"){
+  const o=exactRecord(r.ownership,["kind","directory","targets"]);
+  if(!Array.isArray(o.targets)||o.targets.length!==2)throw Error("OWNERSHIP_TARGETS");
+  const directory=fileIdentity(o.directory),targets=o.targets.map(fileIdentity);
+  if(!/^\.persistivo-sqlite-[A-Za-z0-9_-]+$/.test(basename(directory.name))||targets[0]!.name!==join(directory.name,"origin.db")||targets[1]!.name!==join(directory.name,"restored.db")||targets[0]!.ino===targets[1]!.ino&&targets[0]!.dev===targets[1]!.dev)throw Error("OWNERSHIP_TARGETS");
+  ownership={kind:"sqlite",directory,targets};
+ }else throw Error("OWNERSHIP_RECEIPT");
+ const receipt:Receipt={schemaVersion:1,kind:"private-relational-ownership",runId:runtimeRunId(r.runId),rootSha256:sha256(r.rootSha256),sourceSha256:sha256(r.sourceSha256),planSha256:sha256(r.planSha256),targetSha256:sha256(r.targetSha256),pid:boundedInteger(r.pid,1,2147483647),ownership};
+ if(digest(ownership.targets)!==receipt.targetSha256)throw Error("OWNERSHIP_TARGET_DIGEST");
+ return receipt;
+}
+const filename=(id:string)=>"relational-"+runtimeRunId(id)+".json";
+async function identity(name:string,directory:boolean){
+ const s=await lstat(name,{bigint:true});
+ if((directory?!s.isDirectory():!s.isFile()||s.nlink!==1n)||s.isSymbolicLink()||s.ino===0n||await realpath(name)!==name||(process.getuid!==undefined&&(s.uid!==BigInt(process.getuid())||(s.mode&0o077n)!==0n)))throw Error("OWNERSHIP_FILE_UNSAFE");
+ return {name,dev:String(s.dev),ino:String(s.ino)};
+}
+export async function relationalSqliteDirectoryIdentity(path:string){return identity(path,true);}
+export async function recordRelationalOwnership(root:string,runId:string,sourceSha256:string,planSha256:string,targetSha256:string,ownership:Targets){
+ // Windows has no POSIX private receipt permission proof. Immediate cleanup
+ // stays enabled; interrupted cleanup is explicitly unavailable rather than trusting a journal.
+ if(process.platform==="win32")return false;
+ const guard=await rootGuard(root),store=await privateStore(true);
+ const receipt=parseReceipt({schemaVersion:1,kind:"private-relational-ownership",runId,rootSha256:hash(guard.selected),sourceSha256,planSha256,targetSha256,pid:process.pid,ownership});
+ if(ownership.kind==="sqlite"){
+  if(dirname(ownership.directory.name)!==guard.selected||digest(await identity(ownership.directory.name,true))!==digest(ownership.directory))throw Error("OWNERSHIP_DIRECTORY_CHANGED");
+  for(const f of ownership.targets)if(digest(await identity(f.name,false))!==digest(f))throw Error("OWNERSHIP_FILE_CHANGED");
+ }
+ await guard.verify();await store.verify();
+ const h=await open(join(store.dir,filename(runId)),"wx",0o600);
+ try{await h.writeFile(JSON.stringify(receipt)+"\n");await h.sync();}finally{await h.close();}
+ await store.verify();const d=await open(store.dir,"r");try{await d.sync();}finally{await d.close();}
+ return true;
+}
+async function readReceipt(runId:string){
+ const store=await privateStore(true),path=join(store.dir,filename(runId));await store.verify();
+ const before=await lstat(path,{bigint:true});
+ if(!before.isFile()||before.isSymbolicLink()||before.uid!==BigInt(process.getuid!())||(before.mode&0o077n)!==0n||before.nlink!==1n||before.size>16384n)throw Error("OWNERSHIP_RECEIPT_UNSAFE");
+ const h=await open(path,"r");
+ try{
+  const s=await h.stat({bigint:true});
+  if(s.dev!==before.dev||s.ino!==before.ino||s.size!==before.size||s.uid!==before.uid||(s.mode&0o077n)!==0n)throw Error("OWNERSHIP_RECEIPT_CHANGED");
+  const bytes=await h.readFile();await store.verify();
+  if(BigInt(bytes.length)!==s.size)throw Error("OWNERSHIP_RECEIPT_CHANGED");
+  return {receipt:parseReceipt(parseStrictJson(bytes.toString("utf8"))),sha256:hash(bytes)};
+ }finally{await h.close();}
+}
+async function exists(path:string){try{await lstat(path);return true;}catch(e){if((e as NodeJS.ErrnoException).code==="ENOENT")return false;throw e;}}
+type Options={root:string;file:string;runId:string;current:()=>boolean;signal:AbortSignal;approve:(review:{digest:string;details:unknown;expiresAt:number})=>Promise<boolean>};
+export async function recoverRelationalOwnership(o:Options){
+ const guard=await rootGuard(o.root),id=runtimeRunId(o.runId),saved=await readReceipt(id),r=saved.receipt;
+ const raw=await readLocalJson(guard.selected,o.file,262144),plan=compileRelationalPlan(raw.value),sourceSha256=hash(raw.bytes);
+ const policy=r.ownership.kind==="server"?serverPolicy(plan,r.ownership.imageDigest):null;
+ const planSha256=policy?digest({sourceSha256,plan,image:policy.image}):digest({sourceSha256,plan});
+ const journal=await reviewRelationalJournal(guard.selected,id);
+ if(r.runId!==id||r.rootSha256!==hash(guard.selected)||r.sourceSha256!==sourceSha256||r.planSha256!==planSha256||journal.engine!==plan.engine||journal.planSha256!==planSha256||journal.targetSha256!==r.targetSha256||journal.terminalResult==="OK"||!processGone(r.pid)||r.ownership.kind==="sqlite"&&plan.engine!=="sqlite")throw Error("OWNERSHIP_RECOVERY_BLOCKED");
+ const expiresAt=Date.now()+60000;
+ const active=async()=>{
+  await guard.verify();
+  const now=await reviewRelationalJournal(guard.selected,id);
+  if(!o.current()||o.signal.aborted||Date.now()>=expiresAt||!processGone(r.pid)||now.chainSha256!==journal.chainSha256||(await readReceipt(id)).sha256!==saved.sha256||hash((await readLocalJson(guard.selected,o.file,262144)).bytes)!==sourceSha256)throw Error("OWNERSHIP_RECOVERY_STALE");
+ };
+ const approve=async(details:unknown)=>{
+  await active();const approvalSha256=digest(details);
+  if(!await o.approve({digest:approvalSha256,details,expiresAt}))throw Error("OWNERSHIP_RECOVERY_DENIED");
+  await active();return approvalSha256;
+ };
+ const common={runId:id,planSha256,targetSha256:r.targetSha256,receiptSha256:saved.sha256,chainSha256:journal.chainSha256,expiresAt};
+ let approvalSha256:string,removed:number;
+ if(r.ownership.kind==="server"&&policy){
+  const ownership=r.ownership;
+  const result=await withLocalDocker(async run=>{
+   const call=async(args:readonly string[],timeout=10000)=>{if(o.signal.aborted||Date.now()>=expiresAt)throw Error("OWNERSHIP_RECOVERY_STALE");return run(args,Math.max(1,Math.min(timeout,expiresAt-Date.now())),undefined,o.signal);};
+   const daemon=async()=>{const d=await daemonObservation(call);if(!d.ready||hash(d.id)!==ownership.daemonSha256)throw Error("OWNERSHIP_DAEMON_CHANGED");};
+   const present=async(t:ServerIdentity)=>{
+    await daemon();const out=(await call(["container","ls","-aq","--no-trunc","--filter","id="+t.id])).trim();
+    if(out!==""&&out!==t.id)throw Error("OWNERSHIP_TARGET_CHANGED");
+    if(out)verifyServerTarget(parseStrictJson(await call(["container","inspect",t.id])),t,policy);
+    return Boolean(out);
+   };
+   await active();const before=await Promise.all(ownership.targets.map(present));
+   const approvalSha256=await approve({...common,action:"remove-exact-owned-containers-no-volumes",targets:ownership.targets.map((t,i)=>({id:t.id,present:before[i]}))});
+   let removed=0;
+   for(const [i,t] of ownership.targets.entries()){
+    await active();const found=await present(t);
+    if(found!==before[i])throw Error("OWNERSHIP_TARGET_CHANGED");
+    if(found){await call(["container","rm","-f",t.id]);removed++;}
+    if(await present(t))throw Error("OWNERSHIP_RESIDUAL");
+   }
+   return {approvalSha256,removed};
+  });approvalSha256=result.approvalSha256;removed=result.removed;
+ }else if(r.ownership.kind==="sqlite"){
+  const ownership=r.ownership;
+  if(dirname(ownership.directory.name)!==guard.selected)throw Error("OWNERSHIP_DIRECTORY_CHANGED");
+  const inspect=async()=>{
+   if(!await exists(ownership.directory.name))return [] as FileIdentity[];
+   if(digest(await identity(ownership.directory.name,true))!==digest(ownership.directory))throw Error("OWNERSHIP_DIRECTORY_CHANGED");
+   const entries:FileIdentity[]=[];
+   for await(const item of await opendir(ownership.directory.name)){
+    const path=join(ownership.directory.name,item.name),known=ownership.targets.find(f=>f.name===path);
+    // Crash-created WAL, shm, hot journals, or any other unrecorded file must
+    // remain untouched. Do not recursively delete a directory.
+    if(!known||!item.isFile()||item.isSymbolicLink()||digest(await identity(path,false))!==digest(known))throw Error("OWNERSHIP_UNVERIFIED_RESIDUAL");
+    entries.push(known);
+   }
+   return entries.sort((a,b)=>a.name.localeCompare(b.name));
+  };
+  await active();const before=await inspect();
+  approvalSha256=await approve({...common,action:"remove-exact-owned-sqlite-files",files:before.map(f=>f.name)});
+  if(digest(await inspect())!==digest(before))throw Error("OWNERSHIP_TARGET_CHANGED");
+  removed=0;
+  for(const file of before){await active();if(digest(await identity(file.name,false))!==digest(file))throw Error("OWNERSHIP_FILE_CHANGED");await unlink(file.name);removed++;}
+  if(await exists(ownership.directory.name)){
+   if((await inspect()).length)throw Error("OWNERSHIP_RESIDUAL");await rmdir(ownership.directory.name);
+  }
+ }else throw Error("OWNERSHIP_RECOVERY_BLOCKED");
+ const report={schemaVersion:1,kind:"relational-ownership-cleanup",...common,approvalSha256,removed,outcome:"CLEANED",resumeAuthorized:false,release:"INCONCLUSIVE"};
+ await publishRuntimeArtifact(guard.selected,"relational-cleanup-"+id+".json",JSON.stringify(report)+"\n");
+ return report;
+}

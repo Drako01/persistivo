@@ -71,3 +71,32 @@ See [RELEASE_DOSSIER](RELEASE_DOSSIER.md) for exact source revalidation, strict 
 `persistivo workspace-review ROOT CONFIG RUNID` reconstructs the current workspace plan, reads its immutable checkpoints and classifies the next recovery review step. A changed source, mismatched plan or invalid journal blocks the operation. Exit 4 is conservative; even a complete journal is local-unverified and requires final target verification. No connection, mutation, resume or release authorization is performed.
 
 For explicit independent workspace backup/restore: `pnpm build && node tools/postgres/qualify-independent.mjs ROOT DRAFT WORKSPACE_CONFIG`. Both owned container IDs and exact reviewed program are approved; no external archive imports. Evidence remains local-unverified until qualification.
+
+
+## Implemented multi-engine CLI (package 2/5)
+
+The original proposal above is historical. The positional CLI and central Control Center share engine-bound operations. No source write or general SQL execution command exists.
+
+```text
+engine-capabilities ENGINE VERSION
+engine-analyze ROOT ENGINE VERSION DIRECTORY
+engine-project ROOT CONFIG
+engine-policy ROOT CONFIG WAIVERS
+engine-framework ROOT MANIFEST [LEDGER]
+engine-ledger ROOT ENGINE VERSION DIRECTORY LEDGER
+sqlite-catalog ROOT FILE
+sqlite-snapshot ROOT FILE
+relational-catalog ROOT FILE
+relational-drift ROOT BEFORE AFTER
+relational-source ROOT PROFILE CLIENT
+relational-plan ROOT FILE
+relational-rehearse ROOT FILE [IMAGE_DIGEST]
+relational-cleanup ROOT PLAN RUNID
+relational-journal ROOT RUNID
+relational-evidence ROOT RUNID [json|markdown|junit]
+relational-compare ROOT LEFT_RUN RIGHT_RUN
+relational-history ROOT all
+relational-gate ROOT RUNID
+```
+
+Use the installed CLI or built CLI entry point. Interactive source, rehearsal and cleanup actions require exact SHA-256 approval, a trusted local project and current target identity; credentials are not accepted in command arguments. Rehearsal exit 0 requires actual PASS; inspection exit 3 is informational, blocked/inconclusive exit 4, usage exit 2. Local release review remains INCONCLUSIVE. Supported exact versions and native CI evidence: [MULTI_ENGINE_QUALIFICATION](MULTI_ENGINE_QUALIFICATION.md). Owner-host and VSIX qualification are not replaced by CI.

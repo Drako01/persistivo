@@ -1,0 +1,188 @@
+import type { EngineFamily } from "./engine-registry.js";
+
+export type RelationalFamily = Exclude<EngineFamily,"postgresql">;
+export type Scalar = number | string | null;
+export type CompiledStatement = { sql:string; durability:"transactional"|"implicit-commit"; operation:string };
+export type CompiledCheck = { id:string; sql:string; expected:number };
+type Field = {name:string; type:"integer"|"text"; nullable:boolean; primary:boolean; defaultValue?:Scalar};
+type Dialect = {
+  family:RelationalFamily; quote:(name:string)=>string;
+  type:(field:Field)=>string; tableSuffix:string; ddl:"transactional"|"implicit-commit";
+  dropIndex:(table:string,index:string)=>string;
+};
+const tick = String.fromCharCode(96);
+const mysqlQuote=(name:string)=>tick+name+tick;
+const sqliteQuote=(name:string)=>'"'+name+'"';
+const mysqlType=(f:Field)=>f.type==="integer"?"BIGINT":"VARCHAR(128)";
+const mariaType=(f:Field)=>f.type==="integer"?"BIGINT":"VARCHAR(128)";
+const sqliteType=(f:Field)=>f.type==="integer"?"INTEGER":"TEXT";
+const mysql:Dialect={family:"mysql",quote:mysqlQuote,type:mysqlType,tableSuffix:" ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin",ddl:"implicit-commit",dropIndex:(table,index)=>"DROP INDEX "+mysqlQuote(index)+" ON "+mysqlQuote(table)};
+const mariadb:Dialect={family:"mariadb",quote:mysqlQuote,type:mariaType,tableSuffix:" ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin",ddl:"implicit-commit",dropIndex:(table,index)=>"DROP INDEX "+mysqlQuote(index)+" ON "+mysqlQuote(table)};
+const sqlite:Dialect={family:"sqlite",quote:sqliteQuote,type:sqliteType,tableSuffix:" STRICT",ddl:"transactional",dropIndex:(_table,index)=>"DROP INDEX "+sqliteQuote(index)};
+function dialect(family:RelationalFamily):Dialect {
+  if(family==="mysql")return mysql;
+  if(family==="mariadb")return mariadb;
+  if(family==="sqlite")return sqlite;
+  throw Error("UNSUPPORTED_RUNTIME_ENGINE");
+}
+function record(value:unknown,required:string[],optional:string[]=[]):Record<string,unknown>{
+  if(!value||typeof value!=="object"||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value)))throw Error("INVALID_RELATIONAL_RECORD");
+  const r=value as Record<string,unknown>;
+  if(required.some(k=>!Object.hasOwn(r,k))||Object.keys(r).some(k=>!required.includes(k)&&!optional.includes(k)))throw Error("INVALID_RELATIONAL_FIELDS");
+  return r;
+}
+function list(value:unknown,max:number,min=0):unknown[]{
+  if(!Array.isArray(value)||value.length<min||value.length>max)throw Error("RELATIONAL_LIST_LIMIT");
+  return value;
+}
+function name(value:unknown):string{
+  if(typeof value!=="string"||!/^[a-z][a-z0-9_]{0,47}$/.test(value)||value.startsWith("sqlite_")||value.startsWith("persistivo_"))throw Error("INVALID_RELATIONAL_IDENTIFIER");
+  return value;
+}
+function bool(v:unknown):boolean{if(typeof v!=="boolean")throw Error("INVALID_RELATIONAL_BOOLEAN");return v;}
+function number(v:unknown,min=-1000000000,max=1000000000):number{
+  if(typeof v!=="number"||!Number.isSafeInteger(v)||v<min||v>max)throw Error("INVALID_RELATIONAL_NUMBER");return v;
+}
+function scalar(v:unknown):Scalar{
+  if(v===null)return null;
+  if(typeof v==="number")return number(v);
+  if(typeof v==="string"&&/^[A-Za-z0-9 _.-]{0,128}$/.test(v))return v;
+  throw Error("INVALID_RELATIONAL_SCALAR");
+}
+const literal=(v:Scalar)=>v===null?"NULL":typeof v==="number"?String(v):"'"+v+"'";
+function names(value:unknown,max=16):string[]{
+  const result=list(value,max,1).map(name);
+  if(new Set(result).size!==result.length)throw Error("DUPLICATE_RELATIONAL_IDENTIFIER");
+  return result;
+}
+function field(value:unknown):Field{
+  const r=record(value,["name","type","nullable","primary"],["defaultValue"]);
+  if(r.type!=="integer"&&r.type!=="text")throw Error("INVALID_RELATIONAL_TYPE");
+  const result:Field={name:name(r.name),type:r.type,nullable:bool(r.nullable),primary:bool(r.primary)};
+  if(result.primary&&result.nullable)throw Error("NULLABLE_PRIMARY");
+  if(Object.hasOwn(r,"defaultValue")){
+    const v=scalar(r.defaultValue);
+    if(v===null&&!result.nullable||v!==null&&typeof v!==(result.type==="integer"?"number":"string"))throw Error("INVALID_RELATIONAL_DEFAULT");
+    result.defaultValue=v;
+  }
+  return result;
+}
+function fieldSql(f:Field,d:Dialect):string{
+  return d.quote(f.name)+" "+d.type(f)+(f.nullable?"":" NOT NULL")+(f.defaultValue!==undefined?" DEFAULT "+literal(f.defaultValue):"")+(f.primary?" PRIMARY KEY":"");
+}
+function compileOperation(value:unknown,d:Dialect):CompiledStatement{
+  const r=record(value,["kind"],["table","columns","foreignKeys","column","index","unique","values","value","to","whereColumn","whereValue","sourceTable","sourceColumns"]);
+  const q=(v:unknown)=>d.quote(name(v)), qualified=(v:unknown)=>q(v);
+  const ddl=(sql:string):CompiledStatement=>({sql,durability:d.ddl,operation:String(r.kind)});
+  const dml=(sql:string):CompiledStatement=>({sql,durability:"transactional",operation:String(r.kind)});
+  const keys=(required:string[],optional:string[]=[])=>record(value,["kind",...required],optional);
+  if(r.kind==="create-table"){
+    keys(["table","columns"],["foreignKeys"]);
+    const fields=list(r.columns,32,1).map(field);
+    if(new Set(fields.map(f=>f.name)).size!==fields.length||fields.filter(f=>f.primary).length!==1)throw Error("INVALID_RELATIONAL_PRIMARY");
+    const fk=list(r.foreignKeys??[],16).map(v=>{
+      const f=record(v,["name","column","targetTable","targetColumn","onDelete"]);
+      if(!["RESTRICT","CASCADE","SET NULL","NO ACTION"].includes(String(f.onDelete)))throw Error("INVALID_FK_ACTION");
+      const column=name(f.column), local=fields.find(c=>c.name===column);
+      if(!local||f.onDelete==="SET NULL"&&!local.nullable)throw Error("INVALID_FK_COLUMN");
+      return "CONSTRAINT "+q(f.name)+" FOREIGN KEY ("+q(column)+") REFERENCES "+q(f.targetTable)+" ("+q(f.targetColumn)+") ON DELETE "+String(f.onDelete);
+    });
+    return ddl("CREATE TABLE "+qualified(r.table)+" ("+[...fields.map(f=>fieldSql(f,d)),...fk].join(", ")+")"+d.tableSuffix);
+  }
+  if(r.kind==="add-column"){
+    keys(["table","column"]);const f=field(r.column);
+    if(f.primary||(!f.nullable&&f.defaultValue===undefined))throw Error("UNSAFE_ADD_COLUMN");
+    return ddl("ALTER TABLE "+q(r.table)+" ADD COLUMN "+fieldSql(f,d));
+  }
+  if(r.kind==="drop-column"){
+    keys(["table","column"]);return ddl("ALTER TABLE "+q(r.table)+" DROP COLUMN "+q(r.column));
+  }
+  if(r.kind==="rename-column"){
+    keys(["table","column","to"]);return ddl("ALTER TABLE "+q(r.table)+" RENAME COLUMN "+q(r.column)+" TO "+q(r.to));
+  }
+  if(r.kind==="rename-table"){
+    keys(["table","to"]);return ddl("ALTER TABLE "+q(r.table)+" RENAME TO "+q(r.to));
+  }
+  if(r.kind==="drop-table"){keys(["table"]);return ddl("DROP TABLE "+q(r.table));}
+  if(r.kind==="create-index"){
+    keys(["table","index","columns","unique"]);
+    return ddl("CREATE "+(bool(r.unique)?"UNIQUE ":"")+"INDEX "+q(r.index)+" ON "+q(r.table)+" ("+names(r.columns).map(d.quote).join(", ")+")");
+  }
+  if(r.kind==="drop-index"){
+    keys(["table","index"]);return ddl(d.dropIndex(name(r.table),name(r.index)));
+  }
+  if(r.kind==="insert"){
+    keys(["table","columns","values"]);const columns=names(r.columns,32);
+    const values=list(r.values,32,1).map(scalar);
+    if(columns.length!==values.length)throw Error("INSERT_ARITY");
+    return dml("INSERT INTO "+q(r.table)+" ("+columns.map(d.quote).join(", ")+") VALUES ("+values.map(literal).join(", ")+")");
+  }
+  if(r.kind==="copy-columns"){
+    keys(["table","columns","sourceTable","sourceColumns"]);
+    const destination=names(r.columns,32),source=names(r.sourceColumns,32);
+    if(destination.length!==source.length||r.table===r.sourceTable)throw Error("COPY_COLUMN_ARITY");
+    return dml("INSERT INTO "+q(r.table)+" ("+destination.map(d.quote).join(", ")+") SELECT "+source.map(d.quote).join(", ")+" FROM "+q(r.sourceTable));
+  }
+  if(r.kind==="backfill-null"){
+    keys(["table","column","value"]);const v=scalar(r.value);
+    if(v===null)throw Error("NULL_BACKFILL");
+    return dml("UPDATE "+q(r.table)+" SET "+q(r.column)+"="+literal(v)+" WHERE "+q(r.column)+" IS NULL");
+  }
+  if(r.kind==="update-equal"){
+    keys(["table","column","value","whereColumn","whereValue"]);const v=scalar(r.whereValue);
+    if(v===null)throw Error("NULL_PREDICATE");
+    return dml("UPDATE "+q(r.table)+" SET "+q(r.column)+"="+literal(scalar(r.value))+" WHERE "+q(r.whereColumn)+"="+literal(v));
+  }
+  if(r.kind==="delete-equal"){
+    keys(["table","column","value"]);const v=scalar(r.value);if(v===null)throw Error("NULL_PREDICATE");
+    return dml("DELETE FROM "+q(r.table)+" WHERE "+q(r.column)+"="+literal(v));
+  }
+  if(r.kind==="truncate"){
+    keys(["table"]);if(d.family==="sqlite")throw Error("TRUNCATE_UNSUPPORTED");
+    return ddl("TRUNCATE TABLE "+q(r.table));
+  }
+  throw Error("UNSUPPORTED_RELATIONAL_OPERATION");
+}
+function compileCheck(value:unknown,d:Dialect):CompiledCheck{
+  const r=record(value,["id","kind","table","expected"],["column","min","max","targetTable","targetColumn"]);
+  const id=name(r.id),table=d.quote(name(r.table)),expected=number(r.expected,-1000000000,1000000000);
+  const exact=(optional:string[])=>record(value,["id","kind","table","expected",...optional]);
+  let sql:string;
+  if(r.kind==="count"){exact([]);sql="SELECT COUNT(*) AS metric FROM "+table;}
+  else if(r.kind==="null-count"){
+    exact(["column"]);sql="SELECT COUNT(*) AS metric FROM "+table+" WHERE "+d.quote(name(r.column))+" IS NULL";
+  }else if(r.kind==="duplicate-count"){
+    exact(["column"]);const col=d.quote(name(r.column));
+    sql="SELECT COUNT(*) AS metric FROM (SELECT "+col+" FROM "+table+" WHERE "+col+" IS NOT NULL GROUP BY "+col+" HAVING COUNT(*)>1) AS duplicates";
+  }else if(r.kind==="out-of-range"){
+    exact(["column","min","max"]);const col=d.quote(name(r.column)),lo=number(r.min),hi=number(r.max);
+    if(lo>hi)throw Error("INVALID_RANGE");
+    sql="SELECT COUNT(*) AS metric FROM "+table+" WHERE "+col+"<"+lo+" OR "+col+">"+hi;
+  }else if(r.kind==="sum"){
+    exact(["column"]);sql="SELECT COALESCE(SUM("+d.quote(name(r.column))+"),0) AS metric FROM "+table;
+  }else if(r.kind==="orphan-count"){
+    exact(["column","targetTable","targetColumn"]);const col=d.quote(name(r.column)),target=d.quote(name(r.targetTable)),targetCol=d.quote(name(r.targetColumn));
+    sql="SELECT COUNT(*) AS metric FROM "+table+" AS child WHERE child."+col+" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "+target+" AS parent WHERE parent."+targetCol+"=child."+col+")";
+  }else throw Error("UNSUPPORTED_RELATIONAL_CHECK");
+  if(r.kind!=="sum"&&expected<0)throw Error("INVALID_CHECK_EXPECTATION");
+  return {id,sql,expected};
+}
+export function compileRelationalPlan(input:unknown){
+  const r=record(input,["schemaVersion","engine","version","setup","up","down","forward","beforeChecks","afterChecks"],["journalMode"]);
+  if(r.schemaVersion!==1||!["mysql","mariadb","sqlite"].includes(String(r.engine))||typeof r.version!=="string"||!/^\d{1,2}\.\d{1,3}\.\d{1,3}$/.test(r.version))throw Error("INVALID_RELATIONAL_PLAN");
+  const engine=r.engine as RelationalFamily,d=dialect(engine);
+  if(r.journalMode!==undefined&&(engine!=="sqlite"||r.journalMode!=="wal"&&r.journalMode!=="delete"))throw Error("INVALID_JOURNAL_MODE");
+  const journalMode=engine==="sqlite"?(r.journalMode==="wal"?"wal":"delete"):null;
+  const compile=(v:unknown,min=0)=>list(v,64,min).map(x=>compileOperation(x,d));
+  const checks=(v:unknown)=>{
+    const c=list(v,32,1).map(x=>compileCheck(x,d));
+    if(new Set(c.map(x=>x.id)).size!==c.length)throw Error("DUPLICATE_CHECK_ID");
+    return c;
+  };
+  const setup=compile(r.setup,1),up=compile(r.up,1),down=compile(r.down),forward=compile(r.forward);
+  if(Boolean(down.length)!==Boolean(forward.length))throw Error("INCOMPLETE_RECOVERY_PLAN");
+  if(setup.length+up.length+down.length+forward.length>128)throw Error("RELATIONAL_STATEMENT_LIMIT");
+  return {schemaVersion:1 as const,engine,version:r.version,journalMode,setup,up,down,forward,beforeChecks:checks(r.beforeChecks),afterChecks:checks(r.afterChecks),
+    policy:"typed-synthetic-v1" as const,source:"owned-synthetic-only" as const};
+}
+export type RelationalPlan=ReturnType<typeof compileRelationalPlan>;

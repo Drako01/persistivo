@@ -1,3 +1,4 @@
+import {relationalCommand} from "./relational-command.js";
 import {postgresWorkspaceCommand} from "./postgres-workspace-command.js";
 import {postgresSourceCommand} from "./postgres-source-command.js";
 import {prepareReleaseDossier} from "../../adapters/src/release-dossier.js";
@@ -6,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import type * as VSCode from "vscode";
 import { messages, resolveLocale } from "../../ui/src/i18n.js";
 import { render, type State } from "../../ui/src/panel.js";
-import { parseAction,isPreview,isPostgresAction,type Action } from "../../ui/src/actions.js";
+import { parseAction,isPreview,isPostgresAction,isRelationalAction,type Action } from "../../ui/src/actions.js";
 import { Session } from "./session.js";
 import { collectRequest,runWorkflow } from "./workflows.js";
 import { previewEvidence } from "./preview.js";
@@ -57,6 +58,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       const root=picked.uri.toString();
       const projectValid=()=>valid()&&localFolders().some(f=>f.uri.toString()===root);
       if(!projectValid()||!session.bind(ticket,root))return;
+      if(isRelationalAction(action)){await relationalCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,context);return;}
       if(isPostgresAction(action)){
         if(action==="sourceCapture")await postgresSourceCommand(vscode,context,locale(),picked,projectValid);
         else await postgresWorkspaceCommand(vscode,locale(),action,picked.uri.fsPath,projectValid);
