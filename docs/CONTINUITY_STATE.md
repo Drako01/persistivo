@@ -1,4 +1,26 @@
 # Persistivo — continuidad operativa
+Updated: 2026-12-02 UTC. Package 3/5: Complete Product Experience, PR #30 candidate.
+
+Active branch: `feat/complete-product-experience-30`. Prior PR #29 merged. Exact code checkpoint: `66aa5922dd746ea41a05e7231db48c954319531d`. Resolve current HEAD and required CI via GitHub; this is not a self-referential documentation commit SHA. Preserve accumulated implementation. No draft/partial delivery, no bypass or publication.
+
+## Package 3/5 — Complete Product Experience (PR #30 candidate)
+
+Base: PR #29 merged, main `6e0f467a25b2b136d0f1a52064f3efaf5fb425df`. Active branch `feat/complete-product-experience-30`. Code checkpoint `66aa5922dd746ea41a05e7231db48c954319531d`.
+
+- Nine localized Control Center sections, intent-based navigation, bounded search and remembered view/filter/project, contextual guidance and one central panel.
+- Guided four-engine offline onboarding, shared config parser, explicit create-only publication of reviewed `persistivo-engine.json`, native project picker and language setting. Source credentials remain in SecretStorage; no credentials cross the webview bridge.
+- Bounded engine-aware projections for migration files, static risks, dependency edges, catalogs/drift, ledger, capabilities, planned stages/invariants and local runtime/compare/history. Native evidence and approval review remain available. Source navigation uses a nonce-scoped row index, exact path/hash/byte verification and unchanged native editor content.
+- Real persisted runtime checkpoint count/phase for PostgreSQL, MySQL, MariaDB and SQLite; cancellation exclusion remains active until cleanup settles; explicit residual warning and digest-bound redacted archive removal; no automatic source writes, replay or retention deletion.
+- Tests added: product navigation/experience, progress, config publication, finding source, host cancellation. Actual VS Code host harness expanded to exercise the public Activity Bar container command. Reference: Vivativo README and interaction model; comparative real screenshot review is not accredited.
+
+Required verification: `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, coverage gate, benchmark and existing real-engine harnesses via Quality CI. Final checkpoint [Quality 46891221038](https://github.com/Drako01/persistivo/actions/runs/46891221038) pending at this checkpoint; do not infer success. Earlier candidate 46889553805 had one new fixture filename error, corrected; subsequent runs superseded. Real host pointer click, end-to-end UI operations, keyboard/focus, zoom, theme/contrast, comparative screenshots, installed VSIX and owner-host Docker remain NOT RUN. No RF/RNF promotion, no production release, no next package; PRODUCTION_GO=NO. See [PRODUCT_EXPERIENCE](PRODUCT_EXPERIENCE.md).
+
+## Exact next action
+Review latest required Quality matrix and fix any regressions on this branch. Complete missing functional UI acceptance and genuine host/visual checks; record exact tested SHA and results. Open #30 only after the agreed full functional scope and tests are complete. No package 4 or 5, no background automation.
+
+<details><summary>Previous package checkpoint (historical)</summary>
+
+# Persistivo — continuidad operativa
 Updated: 2026-12-02 UTC. Package 2/5: Multi-Engine Architecture (PR #29).
 
 ## Git and owner gate
@@ -26,3 +48,5 @@ Updated: 2026-12-02 UTC. Package 2/5: Multi-Engine Architecture (PR #29).
 
 ## Exact next action
 Verify final code run and documentation HEAD required checks; fix only actual regressions before opening the single PR #29. Inspect main protection and enable AutoMerge only through supported protected integration. Do not bypass, publish or start #30.
+
+</details>
