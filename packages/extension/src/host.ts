@@ -19,6 +19,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
   let nonce="";
   let selectedRoot:string|undefined;
   let cancelled=false;
+  let inFlight=false;
   let state:State={kind:"idle"};
   const session=new Session();
   const localFolders=()=> (vscode.workspace.workspaceFolders??[]).filter(f=>f.uri.scheme==="file");
@@ -31,15 +32,16 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     panel.webview.html=render(locale(),state,nonce,{project:localFolders().find(f=>f.uri.toString()===selectedRoot)?.name,cancelling:cancelled});
   };
   const invalidate=()=>{
-    session.invalidate();selectedRoot=undefined;state=resting();draw();
+    session.invalidate();selectedRoot=undefined;cancelled=inFlight;state=inFlight?{kind:"busy"}:resting();draw();
   };
   const run=async(action:Action|"onboarding"|"selectProject")=>{
-    if(!panel||!vscode.workspace.isTrusted)return;
+    if(!panel||!vscode.workspace.isTrusted||inFlight)return;
     const owner=panel;
     const prior=state;
     const rootBefore=session.project();
     if(action!=="onboarding"&&action!=="selectProject"&&isPreview(action)&&(prior.kind!=="result"||!rootBefore||!localFolders().some(f=>f.uri.toString()===rootBefore)))return;
     const ticket=session.begin();if(!ticket)return;
+    inFlight=true;
     cancelled=false;
     const valid=()=>session.isCurrent(ticket)&&panel===owner&&vscode.workspace.isTrusted&&!cancelled;
     state={kind:"busy"};draw();
@@ -100,16 +102,15 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       if(valid())state={kind:"failed"};
     }finally{
       const current=session.finish(ticket);
-      if(current&&panel===owner){
-        if(state.kind==="busy"||cancelled)state=resting();
-        cancelled=false;
-        draw();
-      }
+      inFlight=false;
+      if(!current||panel!==owner||state.kind==="busy"||cancelled)state=resting();
+      cancelled=false;
+      draw();
     }
   };
   const show=()=>{
     if(panel){panel.reveal(vscode.ViewColumn.One);return;}
-    state=resting();
+    state=inFlight?{kind:"busy"}:resting();
     const opened=vscode.window.createWebviewPanel("persistivo.controlCenter","Persistivo",vscode.ViewColumn.One,{enableScripts:true,localResourceRoots:[]});
     panel=opened;
     const listener=opened.webview.onDidReceiveMessage((message:unknown)=>{
@@ -126,13 +127,13 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     });
     opened.onDidDispose(()=>{
       listener.dispose();
-      if(panel===opened){panel=undefined;session.invalidate();state=resting();}
+      if(panel===opened){panel=undefined;session.invalidate();cancelled=inFlight;state=inFlight?{kind:"busy"}:resting();}
     });
     draw();
   };
   const launcher=vscode.window.createTreeView("persistivo.launcher",{treeDataProvider:{getTreeItem:(item:VSCode.TreeItem)=>item,getChildren:()=>[]},showCollapseAll:false});
   context.subscriptions.push(launcher,vscode.commands.registerCommand("persistivo.openControlCenter",show),
-    vscode.commands.registerCommand("persistivo.capturePostgresSource",()=>postgresSourceCommand(vscode,context,locale())),
+    vscode.commands.registerCommand("persistivo.capturePostgresSource",()=>{show();return run("sourceCapture");}),
     launcher.onDidChangeVisibility(({visible})=>{if(visible)show();}),
     vscode.workspace.onDidChangeWorkspaceFolders(invalidate),vscode.workspace.onDidGrantWorkspaceTrust(invalidate),
     vscode.workspace.onDidChangeConfiguration(event=>{if(event.affectsConfiguration("persistivo.language"))draw();}),
