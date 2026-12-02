@@ -1,3 +1,4 @@
+import {relationalFailure,type RelationalFailure} from "../../core/src/relational-failure.js";
 import {recoverOwnedWorkspace,type OwnedSide} from "../../adapters/src/workspace-owned-recovery.js";
 import type * as VSCode from "vscode";
 import type {Locale} from "../../ui/src/i18n.js";
@@ -11,7 +12,7 @@ const copy={
  "es-AR":{config:"Configuración del workspace (archivo JSON)",draft:"Borrador de runtime (archivo JSON)",selection:"Selección down/forward (archivo JSON)",optional:"Selección down/forward opcional (vacío: solo up)",run:"ID de ejecución del journal",parent:"ID de ejecución del journal padre",side:"Lado del contenedor propio exacto",approve:"Escribí el SHA-256 exacto mostrado en la revisión para aprobar",title:"Persistivo — PostgreSQL propio",blocked:"Operación bloqueada, cancelada o no soportada en este host."},
  "pt-BR":{config:"Configuração do workspace (arquivo JSON)",draft:"Rascunho do runtime (arquivo JSON)",selection:"Seleção down/forward (arquivo JSON)",optional:"Seleção down/forward opcional (vazio: somente up)",run:"ID da execução do journal",parent:"ID da execução do journal pai",side:"Lado do contêiner próprio exato",approve:"Digite o SHA-256 exato exibido na revisão para autorizar",title:"Persistivo — PostgreSQL próprio",blocked:"Operação bloqueada, cancelada ou não suportada neste host."}
 } as const;
-export async function postgresWorkspaceCommand(vscode:typeof VSCode,locale:Locale,action:Exclude<PostgresAction,"sourceCapture">,root:string,valid:()=>boolean,publish?:(value:unknown)=>void,progress?:(phase:unknown)=>void){
+export async function postgresWorkspaceCommand(vscode:typeof VSCode,locale:Locale,action:Exclude<PostgresAction,"sourceCapture">,root:string,valid:()=>boolean,publish?:(value:unknown)=>void,progress?:(phase:unknown)=>void,fail?:(reason:RelationalFailure)=>void){
  const t=copy[locale],current=()=>valid()&&vscode.workspace.isTrusted;
  const ask=async(prompt:string,value="")=>current()?await vscode.window.showInputBox({prompt,value,ignoreFocusOut:true}):undefined;
  const show=async(value:unknown,review=false)=>{if(!review)publish?.(value);if(!current())return;const doc=await vscode.workspace.openTextDocument({language:"json",content:JSON.stringify(value,null,2)+"\n"});if(current())await vscode.window.showTextDocument(doc,{viewColumn:vscode.ViewColumn.Beside,preview:true});};
@@ -45,5 +46,5 @@ export async function postgresWorkspaceCommand(vscode:typeof VSCode,locale:Local
    return resolveOperationalEngine("postgresql").rehearse(options,action==="workspaceIndependent");
   });
   await show(result);
- }catch{if(current())void vscode.window.showWarningMessage(t.blocked);}
+ }catch(error){if(current()){fail?.(relationalFailure(error));void vscode.window.showWarningMessage(t.blocked);}}
 }

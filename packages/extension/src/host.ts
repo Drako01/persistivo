@@ -1,3 +1,4 @@
+import {relationalFailure,type RelationalFailure} from "../../core/src/relational-failure.js";
 import {exportCopy,exportProductResult} from "../../ui/src/result-export.js";
 import {findingTargets,readFindingSource,type FindingTarget} from "../../adapters/src/finding-source.js";
 import { parseProductControl, parseFindingMessage, parseNavigationMessage, type NavigationState, normalizePhase, parseRuntimeProgress, controlCopy, type ProductControl, type OperationPhase } from "../../ui/src/product-controls.js";
@@ -108,10 +109,11 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       if(action==="removeReviewArchive"){const result=await reviewAndRemoveArchive(vscode,locale(),picked.uri.fsPath,projectValid,()=>progress("cleanup"));if(result&&projectValid())state={kind:"product",result:{action:"archiveRemoval",tables:[],metrics:[[controlCopy[locale()].removed,result.deleted],[controlCopy[locale()].preserved,result.originalPreserved]]}};return;}
       if(action==="onboarding"){const result=await onboard(vscode,locale(),picked.uri.fsPath,projectValid);if(result&&projectValid()){rememberSources(result,root);state={kind:"product",result:projectProductResult(locale(),action,result)};}return;}
       const publish=(value:unknown)=>{if(scopeCurrent()&&localFolders().some(f=>f.uri.toString()===root)){rememberSources(value,root);state={kind:"product",result:projectProductResult(locale(),action,value)};}};
-      if(isRelationalAction(action)){await relationalCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,context,publish,progress);return;}
+      const fail=(reason:RelationalFailure)=>{if(projectValid())state={kind:"failed",reason};};
+      if(isRelationalAction(action)){await relationalCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,context,publish,progress,fail);return;}
       if(isPostgresAction(action)){
-        if(action==="sourceCapture")await postgresSourceCommand(vscode,context,locale(),picked,projectValid,publish,progress);
-        else await postgresWorkspaceCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,publish,progress);
+        if(action==="sourceCapture")await postgresSourceCommand(vscode,context,locale(),picked,projectValid,publish,progress,fail);
+        else await postgresWorkspaceCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,publish,progress,fail);
         return;
       }
       const request=await collectRequest(action,(key,initial)=>vscode.window.showInputBox({prompt:t[key],value:initial}),projectValid);
@@ -136,8 +138,8 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       }
       const result=await runWorkflow(picked.uri.fsPath,request);
       if(projectValid()){state=result;if(result.kind==="result")rememberSources(result.report,root);}
-    }catch{
-      if(valid())state={kind:"failed"};
+    }catch(error){
+      if(valid())state={kind:"failed",reason:relationalFailure(error)};
     }finally{
       const current=session.finish(ticket);
       inFlight=false;

@@ -1,4 +1,4 @@
-import {relationalFailure} from "../../core/src/relational-failure.js";
+import {relationalFailure,type RelationalFailure} from "../../core/src/relational-failure.js";
 import {relationalFailureMessage} from "../../ui/src/relational-failure.js";
 import type * as VSCode from "vscode";
 import type {Locale} from "../../ui/src/i18n.js";
@@ -12,7 +12,7 @@ en:{engine:"Database engine",version:"Exact engine version",dir:"Project-relativ
 "es-AR":{engine:"Motor de base de datos",version:"Versión exacta del motor",dir:"Directorio SQL relativo al proyecto",file:"Plan JSON de ensayo relativo al proyecto",database:"Archivo SQLite en la raíz del proyecto",run:"ID de ejecución del journal",digest:"Digest exacto de imagen oficial instalada localmente (sha256:...)",approve:"Escribí el SHA-256 de la revisión para autorizar esta fase",title:"Persistivo — ensayo relacional propio",blocked:"Operación bloqueada, cancelada o no soportada en este host.",ledger:"Ledger declarado del motor (JSON)",snapshot:"Archivo JSON de snapshot",after:"Archivo JSON del snapshot actual",format:"Formato de evidencia",profile:"Perfil de fuente metadata-only (JSON)",client:"Ruta absoluta al cliente confiable del motor",password:"Contraseña de solo metadatos",use:"Usar credencial guardada",replace:"Reemplazar credencial",forget:"Olvidar credencial",store:"¿Guardar en SecretStorage de VS Code?",yes:"Guardar",config:"Configuración o manifiesto del motor (JSON)",optionalLedger:"Ledger opcional vinculado al motor (vacío para omitir)",waiver:"Política de excepciones del motor (JSON)"},
 "pt-BR":{engine:"Motor de banco de dados",version:"Versão exata do motor",dir:"Diretório SQL relativo ao projeto",file:"Plano JSON de ensaio relativo ao projeto",database:"Arquivo SQLite na raiz do projeto",run:"ID da execução do journal",digest:"Digest exato da imagem oficial instalada localmente (sha256:...)",approve:"Digite o SHA-256 da revisão para autorizar esta fase",title:"Persistivo — ensaio relacional próprio",blocked:"Operação bloqueada, cancelada ou não suportada neste host.",ledger:"Ledger declarado do motor (JSON)",snapshot:"Arquivo JSON de snapshot",after:"Arquivo JSON do snapshot atual",format:"Formato de evidência",profile:"Perfil de fonte somente metadados (JSON)",client:"Caminho absoluto do cliente confiável do motor",password:"Senha somente metadados",use:"Usar credencial armazenada",replace:"Substituir credencial",forget:"Esquecer credencial",store:"Armazenar no SecretStorage do VS Code?",yes:"Armazenar",config:"Configuração ou manifesto do motor (JSON)",optionalLedger:"Ledger opcional vinculado ao motor (vazio para omitir)",waiver:"Política de exceções do motor (JSON)"}
 } as const;
-export async function relationalCommand(vscode:typeof VSCode,locale:Locale,action:RelationalAction,root:string,valid:()=>boolean,context?:VSCode.ExtensionContext,publish?:(value:unknown)=>void,progress?:(phase:unknown)=>void){
+export async function relationalCommand(vscode:typeof VSCode,locale:Locale,action:RelationalAction,root:string,valid:()=>boolean,context?:VSCode.ExtensionContext,publish?:(value:unknown)=>void,progress?:(phase:unknown)=>void,fail?:(reason:RelationalFailure)=>void){
   const t=copy[locale],current=()=>valid()&&vscode.workspace.isTrusted;
   const ask=(prompt:string,value="")=>current()?vscode.window.showInputBox({prompt,value,ignoreFocusOut:true}):undefined;
   const show=async(value:unknown,review=false)=>{if(!review)publish?.(value);if(!current())return;const doc=await vscode.workspace.openTextDocument({language:"json",content:JSON.stringify(value,null,2)+"\n"});if(current())await vscode.window.showTextDocument(doc,{viewColumn:vscode.ViewColumn.Beside,preview:true});};
@@ -102,5 +102,5 @@ export async function relationalCommand(vscode:typeof VSCode,locale:Locale,actio
       },controller.signal,progress);}finally{clearInterval(timer);sub.dispose();}
     });
     await show(report);
-  }catch(error){if(current())void vscode.window.showWarningMessage(relationalFailureMessage(locale,relationalFailure(error)));}
+  }catch(error){if(current()){const reason=relationalFailure(error);fail?.(reason);void vscode.window.showWarningMessage(relationalFailureMessage(locale,reason));}}
 }

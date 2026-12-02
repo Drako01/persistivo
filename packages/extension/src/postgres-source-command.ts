@@ -1,3 +1,4 @@
+import {relationalFailure,type RelationalFailure} from "../../core/src/relational-failure.js";
 import type * as VSCode from "vscode";
 import {resolveOperationalEngine} from "../../adapters/src/engine-operational-adapter.js";
 const copy={
@@ -5,7 +6,7 @@ const copy={
  "es-AR":{profile:"Perfil de fuente metadata-only (JSON directo del workspace confiable)",client:"Ruta absoluta al ejecutable psql confiable",folder:"Seleccionar workspace",dns:"¿Aprobar resolución DNS de este endpoint exacto?",connect:"¿Aprobar conexión TLS verificada de solo metadatos? Sin filas de negocio ni escrituras.",approve:"Escribí el SHA-256 mostrado para aprobar",password:"Contraseña del rol PostgreSQL de solo metadatos",saved:"Credencial guardada",use:"Usar credencial guardada",replace:"Reemplazar credencial",forget:"Olvidar credencial",store:"¿Guardar credencial en SecretStorage de VS Code?",yes:"Guardar",preview:"¿Abrir metadatos del catálogo en un editor local sin guardar? Los nombres pueden ser sensibles.",open:"Abrir vista local",blocked:"Captura bloqueada o cancelada. Verificá endpoint, hashes del cliente y CA, permisos y TLS.",complete:"Captura de metadatos completada. Cualificación productiva pendiente."},
  "pt-BR":{profile:"Perfil da fonte de metadados (JSON direto no workspace confiável)",client:"Caminho absoluto do executável psql confiável",folder:"Selecionar workspace",dns:"Autorizar resolução DNS deste endpoint exato?",connect:"Autorizar conexão TLS verificada somente para metadados? Sem linhas de negócio ou gravações.",approve:"Digite o SHA-256 exibido para autorizar",password:"Senha da função PostgreSQL somente de metadados",saved:"Credencial armazenada",use:"Usar credencial armazenada",replace:"Substituir credencial",forget:"Esquecer credencial",store:"Armazenar credencial no SecretStorage do VS Code?",yes:"Armazenar",preview:"Abrir metadados do catálogo em editor local sem salvar? Os nomes podem ser sensíveis.",open:"Abrir visualização local",blocked:"Captura bloqueada ou cancelada. Verifique endpoint, hashes do cliente e CA, permissões e TLS.",complete:"Captura de metadados concluída. Qualificação produtiva pendente."}
 } as const;
-export async function postgresSourceCommand(vscode:typeof VSCode,context:VSCode.ExtensionContext,locale:keyof typeof copy,selected?:VSCode.WorkspaceFolder,valid:()=>boolean=()=>true,publish?:(value:unknown)=>void,progress?:(phase:unknown)=>void){
+export async function postgresSourceCommand(vscode:typeof VSCode,context:VSCode.ExtensionContext,locale:keyof typeof copy,selected?:VSCode.WorkspaceFolder,valid:()=>boolean=()=>true,publish?:(value:unknown)=>void,progress?:(phase:unknown)=>void,fail?:(reason:RelationalFailure)=>void){
  const t=copy[locale]??copy.en;
  if(!vscode.workspace.isTrusted)return;
  const folders=(vscode.workspace.workspaceFolders??[]).filter(f=>f.uri.scheme==="file");
@@ -44,5 +45,5 @@ export async function postgresSourceCommand(vscode:typeof VSCode,context:VSCode.
    const raw=await vscode.workspace.openTextDocument({language:"json",content:JSON.stringify(result.capture,null,2)+"\n"});
    if(current())await vscode.window.showTextDocument(raw,{preview:true,viewColumn:vscode.ViewColumn.Beside});
   }
- }catch{if(current())void vscode.window.showWarningMessage(t.blocked);}finally{clearInterval(timer);listener.dispose();}
+ }catch(error){if(current()){fail?.(relationalFailure(error));void vscode.window.showWarningMessage(t.blocked);}}finally{clearInterval(timer);listener.dispose();}
 }

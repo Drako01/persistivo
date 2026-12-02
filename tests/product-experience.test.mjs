@@ -46,3 +46,16 @@ test("compiled plans and comparisons display only allowlisted values and retain 
  const comparison=projectProductResult("en","relationalCompare",{stages:[{stage:"up",comparable:true,schemaEqual:false,dataEqual:true,leftResult:"PASS",rightResult:"FAIL"}]});
  assert.ok(comparison.tables.some(t=>t.rows.some(r=>r.includes(false)&&r.includes("FAIL"))));
 });
+
+test("central errors expose fixed actionable text, not raw external errors",async()=>{
+ const {relationalFailure}=await import("../dist/packages/core/src/relational-failure.js");
+ const {relationalFailureMessage}=await import("../dist/packages/ui/src/relational-failure.js");
+ for(const locale of ["en","es-AR","pt-BR"]){
+  const reason=relationalFailure(Error("SERVER_METADATA_BLOCKED_TLS"));
+  assert.equal(reason,"TLS");
+  const html=render(locale,{kind:"failed",reason},"a".repeat(32));
+  assert.ok(html.includes(relationalFailureMessage(locale,reason)));
+  const blocked=render(locale,{kind:"failed",reason:relationalFailure(Error("password=SECRET_CANARY"))},"a".repeat(32));
+  assert.ok(!blocked.includes("SECRET_CANARY"));
+ }
+});

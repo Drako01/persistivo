@@ -1,3 +1,5 @@
+import {relationalFailureMessage} from "./relational-failure.js";
+import type {RelationalFailure} from "../../core/src/relational-failure.js";
 import {exportCopy} from "./result-export.js";
 import {renderDependencyView} from "./dependency-view.js";
 import { controlCopy, type OperationPhase, type parseRuntimeProgress, type NavigationState } from "./product-controls.js";
@@ -11,10 +13,11 @@ import { presentMetadata, type Metadata } from "./metadata-view.js";
 
 export type Report = Awaited<ReturnType<typeof discover>>;
 export type State =
-  | { kind: "idle" | "blocked" | "noFolder" | "busy" | "failed" | "changed" }
+  | { kind: "idle" | "blocked" | "noFolder" | "busy" | "changed" }
   | { kind: "result"; report: Report; configSha256?: string }
   | { kind: "metadata"; metadata: Metadata }
-  | { kind: "product"; result: ProductResult };
+  | { kind: "product"; result: ProductResult }
+  | { kind: "failed"; reason?:RelationalFailure };
 
 export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => ({
@@ -38,7 +41,7 @@ export function render(locale: Locale, state: State, nonce: string, context: {pr
   const e = escapeHtml;
   const hasSources=context.sources?.some(Boolean)===true;
   const sourceButton=(index:number)=>context.sources?.[index]?'<button type="button" data-source-index="'+index+'">'+e(ctl.openSource)+'</button>':"";
-  const status = context.cancelling && state.kind==="busy" ? nav.cancelling : state.kind === "product" ? tableCopy[locale].notice : state.kind === "result" ? t.partial : state.kind === "metadata" ? (["frameworkAnalyze","frameworkLedger","exchangeReview","nativeManifest","projectReview","retentionReview","gooseReview","nativeState","archiveRemoval","bundleReview","policyReview","projectPortfolio"].includes(state.metadata.kind)?t.frameworkNotice:["statementReview","boundStatementReview","statementCompare"].includes(state.metadata.kind)?t.statementNotice:state.kind==="metadata"&&["releasePrepare","releaseReview","suiteReview","qualificationHistory"].includes(state.metadata.kind)?t.releaseNotice:state.kind==="metadata"&&state.metadata.kind==="typedReview"?t.typedReviewNotice:state.metadata.kind==="typedMigration"?t.typedMigrationNotice:["independentPlan","independentReview"].includes(state.metadata.kind)?t.independentNotice:state.metadata.kind==="executionManifest"?t.manifestNotice:["runtimeEvidence","runtimeHistory","runtimeCompare"].includes(state.metadata.kind)?t.runtimeEvidenceNotice:state.metadata.kind==="runtimeJournal"?t.runtimeJournalNotice:state.metadata.kind==="runtimePreflight"?t.runtimeNotice:state.metadata.kind==="recovery"?t.recoveryNotice:state.metadata.kind==="integrity"?t.integrityNotice:state.metadata.kind==="journal"?t.journalBlocked:state.metadata.kind==="plan"?t.planBlocked:["evidence","baseline","capture"].includes(state.metadata.kind)?t.externalEvidence:t.metadata) : t[state.kind];
+  const status = state.kind==="failed"&&state.reason?relationalFailureMessage(locale,state.reason):context.cancelling && state.kind==="busy" ? nav.cancelling : state.kind === "product" ? tableCopy[locale].notice : state.kind === "result" ? t.partial : state.kind === "metadata" ? (["frameworkAnalyze","frameworkLedger","exchangeReview","nativeManifest","projectReview","retentionReview","gooseReview","nativeState","archiveRemoval","bundleReview","policyReview","projectPortfolio"].includes(state.metadata.kind)?t.frameworkNotice:["statementReview","boundStatementReview","statementCompare"].includes(state.metadata.kind)?t.statementNotice:state.kind==="metadata"&&["releasePrepare","releaseReview","suiteReview","qualificationHistory"].includes(state.metadata.kind)?t.releaseNotice:state.kind==="metadata"&&state.metadata.kind==="typedReview"?t.typedReviewNotice:state.metadata.kind==="typedMigration"?t.typedMigrationNotice:["independentPlan","independentReview"].includes(state.metadata.kind)?t.independentNotice:state.metadata.kind==="executionManifest"?t.manifestNotice:["runtimeEvidence","runtimeHistory","runtimeCompare"].includes(state.metadata.kind)?t.runtimeEvidenceNotice:state.metadata.kind==="runtimeJournal"?t.runtimeJournalNotice:state.metadata.kind==="runtimePreflight"?t.runtimeNotice:state.metadata.kind==="recovery"?t.recoveryNotice:state.metadata.kind==="integrity"?t.integrityNotice:state.metadata.kind==="journal"?t.journalBlocked:state.metadata.kind==="plan"?t.planBlocked:["evidence","baseline","capture"].includes(state.metadata.kind)?t.externalEvidence:t.metadata) : t[state.kind];
   const disabled = ["blocked", "noFolder", "busy"].includes(state.kind);
   const report = state.kind === "result" ? state.report : undefined;
   const stats = report ? '<dl class="stats">' + [
