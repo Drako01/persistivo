@@ -3,6 +3,15 @@ Updated: 2026-12-02 UTC. Package 3/5 — Complete Product Experience.
 
 ## Current continuation — brand styling and delivery
 
+- Published PR #30 at `8c4410657148c893f8d241682d378d8d88e0364e`. Quality run `46956341297`
+  Windows job `143731646791` failed format check on 306 files. Local LF formatting passes; checkout
+  had `core.autocrlf=true` and no attributes for TS/MJS/JSON. Fix: declare text LF at repository level,
+  preserving binary autodetection and the existing exact-byte SQL fixture rule. Technical rule: a
+  cross-platform format gate needs explicit checkout newline policy, not repeated formatter rewrites.
+  Final correction CI pending; no failing check waived.
+- Automatic approval review rejected enabling AutoMerge because full package gates remain pending.
+  AutoMerge is NOT enabled; do not use CLI or another tool to bypass this rejection. Continue CI fixes
+  and obtain explicit resolution of the acceptance boundary before retrying integration.
 - Live Git refs and GitHub connector confirm main `6e0f467a25b2b136d0f1a52064f3efaf5fb425df`, PR #29
   merged and no open PR. Preserve current branch and all accumulated changes. Git/gh work through the
   escalated terminal; isolated Git network and gh credential failures are context-specific.

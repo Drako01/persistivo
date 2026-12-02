@@ -2,6 +2,11 @@
 
 ## Current delivery verification — 2026-12-02
 
+PR #30 is published at code `8c4410657148c893f8d241682d378d8d88e0364e`. Initial Windows Quality
+`46956341297` failed formatting because CRLF checkout lacked explicit text attributes. Repository LF
+policy fixes the checkout input without changing formatter rules. Correction qualification pending.
+AutoMerge remains disabled after automatic approval review required complete pending acceptance gates.
+
 Resumed `feat/complete-product-experience-30` without discarding local changes. Live remote main remains
 `6e0f467a25b2b136d0f1a52064f3efaf5fb425df`, following merged PR #29. The product-experience implementation
 is retained, including Windows path and project-bound filter corrections.
