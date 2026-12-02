@@ -1,22 +1,22 @@
 # Persistivo — continuidad operativa
-Updated: 2026-12-02 UTC. Package 3/5: Complete Product Experience, PR #30 candidate.
+Updated: 2026-12-02 UTC. Package 3/5 — Complete Product Experience.
 
-Active branch: `feat/complete-product-experience-30`. Prior PR #29 merged. Exact code checkpoint: `66aa5922dd746ea41a05e7231db48c954319531d`. Resolve current HEAD and required CI via GitHub; this is not a self-referential documentation commit SHA. Preserve accumulated implementation. No draft/partial delivery, no bypass or publication.
+Active branch: `feat/complete-product-experience-30`. Previous PR #29 merged. Code checkpoint: `1b4da59e61b832c23be657fd20b6dcce0deb0c7c`. Resolve latest ref and required checks, preserve all accumulated changes. No draft/partial PR, no publication.
 
-## Package 3/5 — Complete Product Experience (PR #30 candidate)
+## Complete Product Experience — consolidated implementation checkpoint
 
-Base: PR #29 merged, main `6e0f467a25b2b136d0f1a52064f3efaf5fb425df`. Active branch `feat/complete-product-experience-30`. Code checkpoint `66aa5922dd746ea41a05e7231db48c954319531d`.
+Code checkpoint: `1b4da59e61b832c23be657fd20b6dcce0deb0c7c`. Branch `feat/complete-product-experience-30`. The owner requested consolidated validation after implementation rather than per-increment validation.
 
-- Nine localized Control Center sections, intent-based navigation, bounded search and remembered view/filter/project, contextual guidance and one central panel.
-- Guided four-engine offline onboarding, shared config parser, explicit create-only publication of reviewed `persistivo-engine.json`, native project picker and language setting. Source credentials remain in SecretStorage; no credentials cross the webview bridge.
-- Bounded engine-aware projections for migration files, static risks, dependency edges, catalogs/drift, ledger, capabilities, planned stages/invariants and local runtime/compare/history. Native evidence and approval review remain available. Source navigation uses a nonce-scoped row index, exact path/hash/byte verification and unchanged native editor content.
-- Real persisted runtime checkpoint count/phase for PostgreSQL, MySQL, MariaDB and SQLite; cancellation exclusion remains active until cleanup settles; explicit residual warning and digest-bound redacted archive removal; no automatic source writes, replay or retention deletion.
-- Tests added: product navigation/experience, progress, config publication, finding source, host cancellation. Actual VS Code host harness expanded to exercise the public Activity Bar container command. Reference: Vivativo README and interaction model; comparative real screenshot review is not accredited.
+- Project-bound nine-section result navigation, search, keyboard focus restoration, editor-edit invalidation, explicit environment and next-action labels; no sidebar dashboard.
+- Four-engine onboarding, exact config binding and conflict detection; reviewed create-only configuration, configured-project command, project picker, language preference, offline SecretStorage management and hash-bound archive removal.
+- PostgreSQL catalog and drift components, imported/live read-only catalog projection; relational and framework dependency graphs with accessible table alternative; static risk totals and exact SQL source navigation, including framework exports; migration baseline differences and ledger review.
+- Runtime phase and checkpoint progress, cancellation exclusion and residual notice; plans, synthetic integrity checks, recovery snapshots, journal/history drilldown, comparison and native evidence formats. All display-summary exports remain release INCONCLUSIVE and non-executable.
+- Tests for domain projection, project configuration, native source capabilities, history, credential scope, host flows, client syntax and view isolation. Real host and installed harnesses now create an isolated SQLite fixture and invoke actual offline analysis through the public command. Workspace trust is disabled only in the temporary smoke-test instance; production Workspace Trust checks remain unchanged.
 
-Required verification: `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, coverage gate, benchmark and existing real-engine harnesses via Quality CI. Final checkpoint [Quality 46891221038](https://github.com/Drako01/persistivo/actions/runs/46891221038) pending at this checkpoint; do not infer success. Earlier candidate 46889553805 had one new fixture filename error, corrected; subsequent runs superseded. Real host pointer click, end-to-end UI operations, keyboard/focus, zoom, theme/contrast, comparative screenshots, installed VSIX and owner-host Docker remain NOT RUN. No RF/RNF promotion, no production release, no next package; PRODUCTION_GO=NO. See [PRODUCT_EXPERIENCE](PRODUCT_EXPERIENCE.md).
+Validation commands: `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, `pnpm test:coverage:gate`, `pnpm test:benchmark`; required Quality matrix and existing engine harnesses. Previous complete baseline [Quality 46891382913](https://github.com/Drako01/persistivo/actions/runs/46891382913) at `0fbd88910b9806f6314b8b8a424296915a8f745c` passed all three platforms. Subsequent candidate typecheck failure was a widened history discriminator; fixed at `c88e72cf125b90e5a76f4047bf03817b7012d7ea`. Final code run [Quality 46898516020](https://github.com/Drako01/persistivo/actions/runs/46898516020) was in progress at checkpoint; not claimed PASS. Documentation successor must pass required CI as well. Owner-local real Extension Host/installed VSIX, Docker and visual/accessibility acceptance remain NOT RUN. Do not certify 100% functional acceptance or production readiness without evidence. PRODUCTION_GO=NO. No package #31 or scheduled automation.
 
-## Exact next action
-Review latest required Quality matrix and fix any regressions on this branch. Complete missing functional UI acceptance and genuine host/visual checks; record exact tested SHA and results. Open #30 only after the agreed full functional scope and tests are complete. No package 4 or 5, no background automation.
+## Next action
+Consolidate the final Quality results, fix any actual failures, complete the functional acceptance matrix and document any genuinely missing implementation separately from owner-local verification. Open the package PR only under the owner's full-scope delivery rule. No next package.
 
 <details><summary>Previous package checkpoint (historical)</summary>
 
