@@ -1,3 +1,4 @@
+import {relationalFailure} from "../../core/src/relational-failure.js";
 import {createInterface} from "node:readline/promises";
 import {rehearseRelational} from "../../adapters/src/relational-service.js";
 export async function interactiveRelational(args:readonly string[]){
@@ -21,6 +22,6 @@ export async function interactiveRelational(args:readonly string[]){
     const report=await rehearseRelational(root,file,digest,approve,cancel.signal);
     process.stdout.write(JSON.stringify(report,null,2)+"\n");
     return report.result==="PASS"?0:4;
-  }catch{process.stderr.write("RELATIONAL_OPERATION_BLOCKED\n");return 4;}
+  }catch(error){process.stderr.write("RELATIONAL_OPERATION_BLOCKED: "+relationalFailure(error)+"\n");return 4;}
   finally{process.removeListener("SIGINT",onSignal);input.close();}
 }

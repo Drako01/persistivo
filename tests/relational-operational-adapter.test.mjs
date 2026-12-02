@@ -22,3 +22,14 @@ test("all engines resolve through a common operational registry without aliasing
  for(const a of adapters)for(const key of ["describe","rehearse","capture","recovery","evidence"])assert.equal(typeof a[key],"function");
  assert.throws(()=>resolveOperationalEngine("mongodb"),/UNSUPPORTED_ENGINE/);
 });
+
+test("specific errors are localized and redact arbitrary exceptions",async()=>{
+ const {relationalFailure}=await import("../dist/packages/core/src/relational-failure.js"),{relationalFailureMessage}=await import("../dist/packages/ui/src/relational-failure.js");
+ assert.equal(relationalFailure(new Error("SERVER_METADATA_BLOCKED_TLS")),"TLS");
+ assert.equal(relationalFailure(new Error("SERVER_PLAN_CHANGED")),"STALE");
+ assert.equal(relationalFailure(new Error("SQLITE_TARGET_CHANGED")),"IDENTITY");
+ assert.equal(relationalFailure(new Error("OWNERSHIP_UNVERIFIED_RESIDUAL")),"IDENTITY");
+ assert.equal(relationalFailure(new Error("password=SECRET_CANARY")),"BLOCKED");
+ assert.equal(relationalFailure(new Error("SECRET_CANARY")),"BLOCKED");
+ for(const locale of ["en","es-AR","pt-BR"]){assert.match(relationalFailureMessage(locale,"TLS"),/TLS/);assert.notEqual(relationalFailureMessage(locale,"TLS"),relationalFailureMessage(locale,"BLOCKED"));}
+});

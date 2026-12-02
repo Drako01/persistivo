@@ -36,6 +36,18 @@ try{
  for(let i=0;i<60&&!ready;i++){try{await admin("SELECT 1");ready=true;}catch{await new Promise(r=>setTimeout(r,500));}}
  assert.equal(ready,true,"TLS fixture not ready");
  await admin("CREATE DATABASE fixture; CREATE TABLE fixture.parent(id BIGINT PRIMARY KEY); CREATE TABLE fixture.child(id BIGINT PRIMARY KEY,parent_id BIGINT, CONSTRAINT fk FOREIGN KEY(parent_id) REFERENCES fixture.parent(id)); INSERT INTO fixture.parent VALUES(1); CREATE USER 'metadata'@'%' IDENTIFIED BY '"+secret+"'; GRANT REFERENCES ON fixture.* TO 'metadata'@'%';");
+ // Two native sessions: demonstrate real InnoDB contention, bounded timeout and no lost row.
+ const holder=admin("SELECT GET_LOCK('persistivo_lock_"+nonce+"',0); START TRANSACTION; SELECT id FROM fixture.parent WHERE id=1 FOR UPDATE; SELECT SLEEP(4); ROLLBACK; SELECT RELEASE_LOCK('persistivo_lock_"+nonce+"');");
+ try{
+   let held=false;
+   for(let i=0;i<40&&!held;i++){const observation=await admin("SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE TRX_STATE='RUNNING' AND TRX_ROWS_LOCKED>0");held=Number(observation)>0;if(!held)await new Promise(r=>setTimeout(r,100));}
+   assert.equal(held,true,"expected real row lock");
+   await assert.rejects(admin("SET SESSION innodb_lock_wait_timeout=1; UPDATE fixture.parent SET id=2 WHERE id=1;"),e=>String(e.stderr).includes("ERROR 1205"));
+ }finally{await holder;}
+ assert.equal(await admin("SELECT COUNT(*) FROM fixture.parent WHERE id=1"),"1");
+ await assert.rejects(admin("INSERT INTO fixture.child VALUES(1,999);"),e=>String(e.stderr).includes("ERROR 1452"));
+ await admin("INSERT INTO fixture.child VALUES(1,1);");
+ await assert.rejects(admin("INSERT INTO fixture.child VALUES(1,1);"),e=>String(e.stderr).includes("ERROR 1062"));
  const profile={schemaVersion:1,kind:"relational-metadata-source",engine,version,host:"127.0.0.1",ip:"127.0.0.1",port,scope:"fixture",role:"metadata",caFile:"root.pem",caSha256:hash(await readFile(join(root,"root.pem"))),clientSha256:hash(await readFile(client))};
  const path=join(root,"source.json");await writeFile(path,JSON.stringify(profile));
  const phases=[];

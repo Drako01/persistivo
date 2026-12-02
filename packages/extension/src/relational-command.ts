@@ -1,3 +1,5 @@
+import {relationalFailure} from "../../core/src/relational-failure.js";
+import {relationalFailureMessage} from "../../ui/src/relational-failure.js";
 import type * as VSCode from "vscode";
 import type {Locale} from "../../ui/src/i18n.js";
 import type {RelationalAction} from "../../ui/src/actions.js";
@@ -99,5 +101,5 @@ export async function relationalCommand(vscode:typeof VSCode,locale:Locale,actio
       },controller.signal);}finally{clearInterval(timer);sub.dispose();}
     });
     await show(report);
-  }catch{if(current())void vscode.window.showWarningMessage(t.blocked);}
+  }catch(error){if(current())void vscode.window.showWarningMessage(relationalFailureMessage(locale,relationalFailure(error)));}
 }

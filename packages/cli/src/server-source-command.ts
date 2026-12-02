@@ -1,3 +1,4 @@
+import {relationalFailure} from "../../core/src/relational-failure.js";
 import {createInterface} from "node:readline/promises";
 import {captureServerSource} from "../../adapters/src/server-source.js";
 import {Writable} from "node:stream";
@@ -17,6 +18,6 @@ export async function interactiveServerSource(args:readonly string[]){
     try{return await input.question("",{signal:controller.signal});}finally{muted=false;process.stderr.write("\n");}
   }});
   process.stdout.write(JSON.stringify(report,null,2)+"\n");return 3;
- }catch{process.stderr.write("SERVER_METADATA_BLOCKED\n");return 4;}
+ }catch(error){process.stderr.write("SERVER_METADATA_BLOCKED: "+relationalFailure(error)+"\n");return 4;}
  finally{process.removeListener("SIGINT",abort);input.close();output.end();}
 }
