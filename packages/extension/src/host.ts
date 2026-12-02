@@ -1,3 +1,5 @@
+import {historyTarget,parseHistoryMessage} from "../../ui/src/history-controls.js";
+import {runtimeHistory} from "../../adapters/src/runtime-evidence-store.js";
 import {manageSourceCredential} from "./credential-settings.js";
 import {credentialCopy} from "../../ui/src/credential-copy.js";
 import {postgresCatalogView,postgresDriftView} from "../../adapters/src/postgres-catalog-view.js";
@@ -55,7 +57,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
   const invalidate=()=>{
     session.invalidate();resetSources();selectedRoot=undefined;selection=undefined;cancelled=inFlight;state=inFlight?{kind:"busy"}:resting();draw();
   };
-  const run=async(action:Action|Exclude<ProductControl,"cancelOperation">)=>{
+  const run=async(action:Action|Exclude<ProductControl,"cancelOperation">,selectedRun?:string)=>{
     if(!panel||!vscode.workspace.isTrusted||inFlight)return;
     const owner=panel;
     const prior=state;
@@ -132,14 +134,15 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
       if(action==="onboarding"){const result=await onboard(vscode,locale(),picked.uri.fsPath,projectValid);if(result&&projectValid()){const latest=await inspectSelectedProject(picked.uri.fsPath);if(projectValid()){selection=latest;rememberSources(result,root);state={kind:"product",result:projectProductResult(locale(),action,result)};}}return;}
       const publish=(value:unknown)=>{if(scopeCurrent()&&localFolders().some(f=>f.uri.toString()===root)){rememberSources(value,root);state={kind:"product",result:projectProductResult(locale(),action,value)};}};
       const fail=(reason:RelationalFailure)=>{if(projectValid())state={kind:"failed",reason};};
-      if(isRelationalAction(action)){await relationalCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,context,publish,progress,fail);return;}
+      if(isRelationalAction(action)){await relationalCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,context,publish,progress,fail,selectedRun);return;}
       if(isPostgresAction(action)){
         if(action==="sourceCapture")await postgresSourceCommand(vscode,context,locale(),picked,projectValid,publish,progress,fail);
         else await postgresWorkspaceCommand(vscode,locale(),action,picked.uri.fsPath,projectValid,publish,progress,fail);
         return;
       }
-      const request=await collectRequest(action,(key,initial)=>vscode.window.showInputBox({prompt:t[key],value:initial}),projectValid);
+      const request=selectedRun&&(action==="runtimeJournal"||action==="runtimeEvidence")?{action,runId:selectedRun}:await collectRequest(action,(key,initial)=>vscode.window.showInputBox({prompt:t[key],value:initial}),projectValid);
       if(!request||!projectValid())return;
+      if(request.action==="runtimeHistory"){const result=await runtimeHistory(picked.uri.fsPath);if(projectValid())state={kind:"product",result:projectProductResult(locale(),request.action,result)};return;}
       if(request.action==="catalog"||request.action==="compare"){
         const value=request.action==="catalog"?await postgresCatalogView(picked.uri.fsPath,request.file):await postgresDriftView(picked.uri.fsPath,request.before,request.after);
         if(projectValid())state={kind:"product",result:projectProductResult(locale(),request.action,value)};
@@ -210,6 +213,8 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     const listener=opened.webview.onDidReceiveMessage((message:unknown)=>{
       if(opened!==panel)return;
       const remembered=parseNavigationMessage(message,nonce);if(remembered){navigation=remembered;return;}
+      const history=parseHistoryMessage(message,nonce);
+      if(history){if(state.kind==="product"&&selectedRoot&&!inFlight){const target=historyTarget(state.result,history.index,history.kind);if(target)return run(target.action,target.runId);}return;}
       const index=parseFindingMessage(message,nonce);if(index!==undefined)return openFinding(index);
       const control=parseProductControl(message,nonce);
       if(control==="cancelOperation"){if(inFlight&&state.kind==="busy"){cancelled=true;draw();}return;}

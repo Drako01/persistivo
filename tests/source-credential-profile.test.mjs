@@ -10,7 +10,7 @@ test("offline credential management uses the same scoped keys as source capture"
  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-credential-")));
  try{
   const common={schemaVersion:1,host:"localhost",ip:"127.0.0.1",port:5432,role:"metadata_reader",caFile:"root.pem",caSha256:"a".repeat(64),clientSha256:"b".repeat(64)};
-  const pg={...common,kind:"postgresql-metadata-source",version:"16.16",database:"sample",scope:["public"]};
+  const pg={...common,kind:"postgresql-metadata-source",version:"16.16",database:"sample",scope:"public"};
   const mysql={...common,kind:"relational-metadata-source",engine:"mysql",version:"8.4.4",port:3306,scope:"sample"};
   for(const [input,expected] of [[pg,postgresCredentialKey(root,parseSourceProfile(pg))],[mysql,serverCredentialKey(root,parseServerSource(mysql))]]){
    const file="source.json";await writeFile(join(root,file),JSON.stringify(input));const profile=await credentialProfile(root,file);

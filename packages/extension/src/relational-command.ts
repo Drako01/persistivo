@@ -12,7 +12,7 @@ en:{engine:"Database engine",version:"Exact engine version",dir:"Project-relativ
 "es-AR":{engine:"Motor de base de datos",version:"Versión exacta del motor",dir:"Directorio SQL relativo al proyecto",file:"Plan JSON de ensayo relativo al proyecto",database:"Archivo SQLite en la raíz del proyecto",run:"ID de ejecución del journal",digest:"Digest exacto de imagen oficial instalada localmente (sha256:...)",approve:"Escribí el SHA-256 de la revisión para autorizar esta fase",title:"Persistivo — ensayo relacional propio",blocked:"Operación bloqueada, cancelada o no soportada en este host.",ledger:"Ledger declarado del motor (JSON)",snapshot:"Archivo JSON de snapshot",after:"Archivo JSON del snapshot actual",format:"Formato de evidencia",profile:"Perfil de fuente metadata-only (JSON)",client:"Ruta absoluta al cliente confiable del motor",password:"Contraseña de solo metadatos",use:"Usar credencial guardada",replace:"Reemplazar credencial",forget:"Olvidar credencial",store:"¿Guardar en SecretStorage de VS Code?",yes:"Guardar",config:"Configuración o manifiesto del motor (JSON)",optionalLedger:"Ledger opcional vinculado al motor (vacío para omitir)",waiver:"Política de excepciones del motor (JSON)"},
 "pt-BR":{engine:"Motor de banco de dados",version:"Versão exata do motor",dir:"Diretório SQL relativo ao projeto",file:"Plano JSON de ensaio relativo ao projeto",database:"Arquivo SQLite na raiz do projeto",run:"ID da execução do journal",digest:"Digest exato da imagem oficial instalada localmente (sha256:...)",approve:"Digite o SHA-256 da revisão para autorizar esta fase",title:"Persistivo — ensaio relacional próprio",blocked:"Operação bloqueada, cancelada ou não suportada neste host.",ledger:"Ledger declarado do motor (JSON)",snapshot:"Arquivo JSON de snapshot",after:"Arquivo JSON do snapshot atual",format:"Formato de evidência",profile:"Perfil de fonte somente metadados (JSON)",client:"Caminho absoluto do cliente confiável do motor",password:"Senha somente metadados",use:"Usar credencial armazenada",replace:"Substituir credencial",forget:"Esquecer credencial",store:"Armazenar no SecretStorage do VS Code?",yes:"Armazenar",config:"Configuração ou manifesto do motor (JSON)",optionalLedger:"Ledger opcional vinculado ao motor (vazio para omitir)",waiver:"Política de exceções do motor (JSON)"}
 } as const;
-export async function relationalCommand(vscode:typeof VSCode,locale:Locale,action:RelationalAction,root:string,valid:()=>boolean,context?:VSCode.ExtensionContext,publish?:(value:unknown)=>void,progress?:(phase:unknown)=>void,fail?:(reason:RelationalFailure)=>void){
+export async function relationalCommand(vscode:typeof VSCode,locale:Locale,action:RelationalAction,root:string,valid:()=>boolean,context?:VSCode.ExtensionContext,publish?:(value:unknown)=>void,progress?:(phase:unknown)=>void,fail?:(reason:RelationalFailure)=>void,selectedRun?:string){
   const t=copy[locale],current=()=>valid()&&vscode.workspace.isTrusted;
   const ask=(prompt:string,value="")=>current()?vscode.window.showInputBox({prompt,value,ignoreFocusOut:true}):undefined;
   const show=async(value:unknown,review=false)=>{if(!review)publish?.(value);if(!current())return;const doc=await vscode.workspace.openTextDocument({language:"json",content:JSON.stringify(value,null,2)+"\n"});if(current())await vscode.window.showTextDocument(doc,{viewColumn:vscode.ViewColumn.Beside,preview:true});};
@@ -47,7 +47,7 @@ export async function relationalCommand(vscode:typeof VSCode,locale:Locale,actio
     if(action==="relationalEvidence"||action==="relationalHistory"||action==="relationalGate"||action==="relationalCompare"){
       const e=await import("../../adapters/src/relational-evidence.js");
       if(action==="relationalHistory"){await show(await e.relationalHistory(root));return;}
-      const id=await ask(t.run);if(!id||!current())return;
+      const id=selectedRun??await ask(t.run);if(!id||!current())return;
       if(action==="relationalCompare"){const other=await ask(t.run);if(other&&current())await show(await e.compareRelationalEvidence(root,id,other));return;}
       if(action==="relationalGate"){await show(await e.relationalGate(root,id));return;}
       const format=await vscode.window.showQuickPick(["json","markdown","junit"] as const,{placeHolder:t.format});
@@ -75,7 +75,7 @@ export async function relationalCommand(vscode:typeof VSCode,locale:Locale,actio
         }});}finally{clearInterval(timer);sub.dispose();}
       });await show(report.snapshot);return;
     }
-    if(action==="relationalJournal"){const id=await ask(t.run);if(id&&current())await show(await reviewRelationalJournal(root,id));return;}
+    if(action==="relationalJournal"){const id=selectedRun??await ask(t.run);if(id&&current())await show(await reviewRelationalJournal(root,id));return;}
     const file=await ask(t.file,"relational.json");if(!file||!current())return;
     const review=await inspectRelationalPlan(root,file);
     if(action==="relationalPlan"){await show(review);return;}
