@@ -1,0 +1,41 @@
+import {resolveEngine,type EngineFamily} from "./engine-registry.js";
+export type CatalogFamily=Exclude<EngineFamily,"postgresql">;
+export type CatalogRow=readonly string[];
+export type CatalogObject={key:string;digest:string;dependencies:readonly string[]};
+export type CatalogSnapshot={schemaVersion:1;family:CatalogFamily;version:string;scopeSha256:string;sourceSha256:string;objects:readonly CatalogObject[];omissions:readonly string[]};
+const sha=(v:unknown):v is string=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
+const record=(v:unknown):Record<string,unknown>=>{if(!v||typeof v!=="object"||Array.isArray(v))throw Error("CATALOG_SHAPE");return v as Record<string,unknown>;};
+const keys=(r:Record<string,unknown>,allowed:string[])=>{if(Object.keys(r).length!==allowed.length||allowed.some(k=>!Object.hasOwn(r,k)))throw Error("CATALOG_SHAPE");};
+export function parseRelationalCatalog(input:unknown):CatalogSnapshot{
+  const r=record(input);keys(r,["schemaVersion","family","version","scopeSha256","sourceSha256","objects","omissions"]);
+  if(r.schemaVersion!==1||!["mysql","mariadb","sqlite"].includes(String(r.family))||typeof r.version!=="string"||!sha(r.scopeSha256)||!sha(r.sourceSha256)||!Array.isArray(r.objects)||r.objects.length>1000||!Array.isArray(r.omissions)||r.omissions.length>32||r.omissions.some(v=>typeof v!=="string"||!/^[A-Z_]{1,80}$/.test(v)))throw Error("CATALOG_SHAPE");
+  const family=r.family as CatalogFamily;resolveEngine(family).describe(r.version);
+  const objects=r.objects.map(v=>{const o=record(v);keys(o,["key","digest","dependencies"]);if(!sha(o.key)||!sha(o.digest)||!Array.isArray(o.dependencies)||o.dependencies.length>256||o.dependencies.some(d=>!sha(d))||new Set(o.dependencies).size!==o.dependencies.length)throw Error("CATALOG_OBJECT");return {key:o.key,digest:o.digest,dependencies:[...o.dependencies] as string[]};});
+  if(new Set(objects.map(o=>o.key)).size!==objects.length)throw Error("CATALOG_DUPLICATE");
+  return {schemaVersion:1,family,version:r.version,scopeSha256:r.scopeSha256,sourceSha256:r.sourceSha256,objects:objects.sort((a,b)=>a.key.localeCompare(b.key)),omissions:[...new Set(r.omissions as string[])].sort()};
+}
+export function catalogDependencies(input:unknown){
+  const s=parseRelationalCatalog(input),objects=new Map(s.objects.map(o=>[o.key,o])),unresolved=new Set<string>(),visited=new Set<string>(),visiting=new Set<string>(),cycles=new Set<string>(),order:string[]=[];
+  const stack:string[]=[];
+  const visit=(key:string)=>{
+    if(visiting.has(key)){for(const x of stack.slice(stack.indexOf(key)))cycles.add(x);return;}
+    if(visited.has(key))return;
+    const object=objects.get(key);if(!object){unresolved.add(key);return;}
+    visiting.add(key);stack.push(key);
+    for(const dependency of object.dependencies)visit(dependency);
+    stack.pop();visiting.delete(key);visited.add(key);order.push(key);
+  };
+  for(const o of s.objects)visit(o.key);
+  return {objects:objects.size,cycles:[...cycles].sort(),unresolved:[...unresolved].sort(),order:cycles.size||unresolved.size?null:order,release:"INCONCLUSIVE" as const};
+}
+export function compareRelationalCatalogs(a:unknown,b:unknown){
+  const before=parseRelationalCatalog(a),after=parseRelationalCatalog(b);
+  const comparable=before.family===after.family&&before.version===after.version&&before.scopeSha256===after.scopeSha256&&before.sourceSha256===after.sourceSha256&&JSON.stringify(before.omissions)===JSON.stringify(after.omissions);
+  const changes:{key:string;kind:"added"|"removed"|"changed"}[]=[];
+  if(comparable){
+    const left=new Map(before.objects.map(o=>[o.key,o])),right=new Map(after.objects.map(o=>[o.key,o]));
+    for(const [key,value] of left){const next=right.get(key);if(!next)changes.push({key,kind:"removed"});else if(value.digest!==next.digest||JSON.stringify([...value.dependencies].sort())!==JSON.stringify([...next.dependencies].sort()))changes.push({key,kind:"changed"});}
+    for(const key of right.keys())if(!left.has(key))changes.push({key,kind:"added"});
+  }
+  return {comparable,changes:changes.sort((x,y)=>x.key.localeCompare(y.key)),before:catalogDependencies(before),after:catalogDependencies(after),release:"INCONCLUSIVE" as const};
+}

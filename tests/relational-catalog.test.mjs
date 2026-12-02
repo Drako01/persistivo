@@ -1,0 +1,53 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {parseRelationalCatalog,catalogDependencies,compareRelationalCatalogs} from "../dist/packages/core/src/relational-catalog.js";
+import {normalizeServerCatalog} from "../dist/packages/adapters/src/relational-catalog-service.js";
+import {parseServerSource,serverSourceArguments,serverSourceOptions,serverSourceProgram,parseServerSourceResult} from "../dist/packages/adapters/src/server-source.js";
+const h=c=>c.repeat(64),object=(key,digest,dependencies=[])=>({key:h(key),digest:h(digest),dependencies:dependencies.map(h)});
+const catalog=objects=>({schemaVersion:1,family:"mysql",version:"8.4.4",scopeSha256:h("a"),sourceSha256:h("b"),objects,omissions:["RAW_NAMES"]});
+test("catalog dependency graph preserves missing edges and cycles, drift refuses different source/version/dialect",()=>{
+ const a=catalog([object("c","1",["d"]),object("d","2")]);
+ assert.deepEqual(catalogDependencies(a).order,[h("d"),h("c")]);
+ const cyclic=catalog([object("c","1",["d"]),object("d","2",["c","e"])]);
+ assert.deepEqual(catalogDependencies(cyclic).cycles,[h("c"),h("d")]);
+ assert.deepEqual(catalogDependencies(cyclic).unresolved,[h("e")]);
+ assert.equal(catalogDependencies(cyclic).order,null);
+ const b=catalog([object("c","3"),object("e","4")]);
+ assert.deepEqual(compareRelationalCatalogs(a,b).changes.map(x=>x.kind),["changed","removed","added"]);
+ for(const change of [{sourceSha256:h("f")},{family:"mariadb",version:"11.4.5"},{version:"8.4.5"},{omissions:[]}])assert.equal(compareRelationalCatalogs(a,{...a,...change}).comparable,false);
+ assert.throws(()=>parseRelationalCatalog(catalog([object("c","1"),object("c","2")])),/DUPLICATE/);
+ assert.throws(()=>parseRelationalCatalog({...a,raw:"secret"}),/SHAPE/);
+});
+const profile=(engine="mysql")=>parseServerSource({schemaVersion:1,kind:"relational-metadata-source",engine,version:engine==="mysql"?"8.4.4":"11.4.5",host:"127.0.0.1",ip:"127.0.0.1",port:3306,scope:"fixture",role:"metadata",caFile:"ca.pem",caSha256:h("a"),clientSha256:h("b")});
+const hex=v=>Buffer.from(v).toString("hex").toUpperCase();
+const row=a=>a.map(hex).join("\t");
+function response(p,extraGrant=""){
+ const tick=String.fromCharCode(96),account=tick+"metadata"+tick+"@"+tick+"%"+tick;
+ return ["persistivo_profile",p.version+(p.engine==="mariadb"?"-MariaDB":"")+"\tmetadata@%\t3306\t1","persistivo_tls","Ssl_cipher\tTLS_AES_256_GCM_SHA384","Ssl_version\tTLSv1.3","persistivo_grants","GRANT USAGE ON *.* TO "+account,"GRANT REFERENCES ON "+tick+"fixture"+tick+".* TO "+account,...(extraGrant?[extraGrant]:[]),"persistivo_tables",row(["private_table","InnoDB","utf8mb4_bin","BASE TABLE"]),"persistivo_columns",row(["private_table","private_col","1","bigint","NO","SECRET_CANARY","PRI","NULL","","NULL"]),"persistivo_constraints","persistivo_indexes","persistivo_foreignKeys","persistivo_rules","persistivo_end"].join("\n")+"\n";
+}
+test("metadata source enforces pinned numeric TLS identity and a strict metadata-only role",()=>{
+ for(const engine of ["mysql","mariadb"]){
+  const p=profile(engine),args=serverSourceArguments(p,"/tmp/private");
+  assert.ok(args.includes("--host=127.0.0.1"));assert.ok(args.includes("--local-infile=0"));
+  assert.ok(args.includes(engine==="mysql"?"--ssl-mode=VERIFY_IDENTITY":"--ssl-verify-server-cert"));
+  assert.match(serverSourceProgram(p),/START TRANSACTION READ ONLY/);
+  assert.match(serverSourceProgram(p),engine==="mysql"?/IS_VISIBLE/:/IGNORED/);
+  assert.ok(!args.join(" ").includes("SECRET_CANARY"));
+  assert.match(serverSourceOptions(p,'a"b\\c'),/password="a\\"b\\\\c"/);
+  assert.throws(()=>serverSourceOptions(p,"bad\npassword"));
+  const report=parseServerSourceResult(response(p),p);
+  assert.equal(report.snapshot.family,engine);assert.equal(report.snapshot.objects.length,1);
+  assert.ok(!JSON.stringify(report).includes("SECRET_CANARY"));assert.ok(!JSON.stringify(report).includes("private_table"));
+  assert.throws(()=>parseServerSourceResult(response(p,"GRANT SELECT ON *.* TO metadata"),p),/BLOCKED/);
+  assert.throws(()=>parseServerSourceResult(response(p).replace("TLSv1.3","TLSv1.1"),p),/BLOCKED/);
+  assert.throws(()=>parseServerSourceResult(response(p).replace("\t3306\t1","\t3306\t0"),p),/BLOCKED/);
+ }
+});
+test("server metadata dependencies retain cross-schema identities, rejects orphan metadata",()=>{
+ const sections={tables:[["a","InnoDB"],["b","InnoDB"]],columns:[],constraints:[],indexes:[],foreignKeys:[["a","fk","id","1","s","b","id"]],rules:[]};
+ const s=normalizeServerCatalog("mysql","8.4.4","s","source",sections);
+ assert.equal(catalogDependencies(s).unresolved.length,0);
+ const other=normalizeServerCatalog("mysql","8.4.4","s","source",{...sections,foreignKeys:[["a","fk","id","1","other","b","id"]]});
+ assert.equal(catalogDependencies(other).unresolved.length,1);
+ assert.throws(()=>normalizeServerCatalog("mysql","8.4.4","s","source",{...sections,columns:[["missing"]]}),/UNBOUND/);
+});
