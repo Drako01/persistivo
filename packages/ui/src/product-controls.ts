@@ -1,3 +1,4 @@
+import {views,type View} from "./product-navigation.js";
 import type {Locale} from "./i18n.js";
 
 export const productControls=["selectProject","onboarding","cancelOperation","languagePreference","removeReviewArchive"] as const;
@@ -30,3 +31,13 @@ export const controlCopy={
  "es-AR":{openSource:"Abrir fuente verificada",language:"Idioma",automatic:"Automático (VS Code)",remove:"Eliminar copia redactada de revisión",source:"Nombre JSON del journal original",approval:"Escribí el SHA-256 exacto para eliminar solo la copia redactada revisada",preserved:"Journal original preservado",checkpoints:"Checkpoints persistidos",progress:"Fase actual",preparing:"Preparando operación",provision:"Esperando aprobación de aprovisionamiento",execute:"Esperando aprobación de ejecución",dns:"Esperando aprobación de DNS",connect:"Esperando aprobación de conexión",running:"Ejecutando operación aprobada",review:"Esperando revisión explícita",cleanup:"Revisión de limpieza",removed:"Copia de revisión eliminada",residual:"La cancelación no acredita la limpieza. Revisá el journal antes de reintentar."},
  "pt-BR":{openSource:"Abrir fonte verificada",language:"Idioma",automatic:"Automático (VS Code)",remove:"Remover cópia redigida de revisão",source:"Nome JSON do journal original",approval:"Digite o SHA-256 exato para remover somente a cópia redigida revisada",preserved:"Journal original preservado",checkpoints:"Checkpoints persistidos",progress:"Fase atual",preparing:"Preparando operação",provision:"Aguardando aprovação de provisionamento",execute:"Aguardando aprovação de execução",dns:"Aguardando aprovação de DNS",connect:"Aguardando aprovação de conexão",running:"Executando operação aprovada",review:"Aguardando revisão explícita",cleanup:"Revisão de limpeza",removed:"Cópia de revisão removida",residual:"O cancelamento não comprova a limpeza. Revise o journal antes de tentar novamente."}
 } as const satisfies Record<Locale,Record<string,string>>;
+
+export type NavigationState={filter:View|"all";search:string};
+export function parseNavigationMessage(value:unknown,nonce:string):NavigationState|undefined{
+ if(!/^[a-f0-9]{32}$/.test(nonce)||!value||typeof value!=="object"||Array.isArray(value))return;
+ const r=value as Record<string,unknown>;
+ if(Object.keys(r).length!==4||!["action","nonce","filter","search"].every(k=>Object.hasOwn(r,k))||r.action!=="rememberNavigation"||r.nonce!==nonce||typeof r.search!=="string"||r.search.length>120)return;
+ const filter=r.filter==="all"?"all":views.find(v=>v===r.filter);
+ if(!filter)return;
+ return {filter,search:r.search};
+}

@@ -1,5 +1,5 @@
 import {findingTargets,readFindingSource,type FindingTarget} from "../../adapters/src/finding-source.js";
-import { parseProductControl, parseFindingMessage, normalizePhase, parseRuntimeProgress, controlCopy, type ProductControl, type OperationPhase } from "../../ui/src/product-controls.js";
+import { parseProductControl, parseFindingMessage, parseNavigationMessage, type NavigationState, normalizePhase, parseRuntimeProgress, controlCopy, type ProductControl, type OperationPhase } from "../../ui/src/product-controls.js";
 import { setLanguagePreference, reviewAndRemoveArchive } from "./product-settings.js";
 import { projectProductResult } from "../../ui/src/product-result.js";
 import {onboard} from "./onboarding.js";
@@ -21,6 +21,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
   let panel: VSCode.WebviewPanel | undefined;
   let nonce="";
   let selectedRoot:string|undefined;
+  let navigation:NavigationState={filter:"overview",search:""};
   let cancelled=false;
   let inFlight=false;
   let phase:OperationPhase="preparing";
@@ -41,7 +42,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     if(!panel)return;
     if(!preserveNonce||!nonce)nonce=randomBytes(16).toString("hex");
     panel.title="Persistivo — "+messages(locale()).title;
-    panel.webview.html=render(locale(),state,nonce,{project:localFolders().find(f=>f.uri.toString()===selectedRoot)?.name,cancelling:cancelled,phase,operation:operation&&Object.hasOwn(messages(locale()),operation)?messages(locale())[operation as Action]:undefined,cancelled:cancelledNotice,observed,sources:sources.map(Boolean)});
+    panel.webview.html=render(locale(),state,nonce,{project:localFolders().find(f=>f.uri.toString()===selectedRoot)?.name,cancelling:cancelled,phase,operation:operation&&Object.hasOwn(messages(locale()),operation)?messages(locale())[operation as Action]:undefined,cancelled:cancelledNotice,observed,navigation,sources:sources.map(Boolean)});
   };
   const invalidate=()=>{
     session.invalidate();resetSources();selectedRoot=undefined;cancelled=inFlight;state=inFlight?{kind:"busy"}:resting();draw();
@@ -167,6 +168,7 @@ export function activate(vscode: typeof VSCode, context: VSCode.ExtensionContext
     panel=opened;
     const listener=opened.webview.onDidReceiveMessage((message:unknown)=>{
       if(opened!==panel)return;
+      const remembered=parseNavigationMessage(message,nonce);if(remembered){navigation=remembered;return;}
       const index=parseFindingMessage(message,nonce);if(index!==undefined)return openFinding(index);
       const control=parseProductControl(message,nonce);
       if(control==="cancelOperation"){if(inFlight&&state.kind==="busy"){cancelled=true;draw();}return;}

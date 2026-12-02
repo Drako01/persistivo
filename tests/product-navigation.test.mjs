@@ -22,3 +22,15 @@ for(const locale of ["en","es-AR","pt-BR"]){
   assert.ok(html.includes("default-src 'none'"));
  });
 }
+
+test("navigation state is restored from the host without accepting forged commands",async()=>{
+ const {parseNavigationMessage}=await import("../dist/packages/ui/src/product-controls.js");
+ const nonce="b".repeat(32),msg={action:"rememberNavigation",nonce,filter:"schema",search:"<script>"};
+ assert.deepEqual(parseNavigationMessage(msg,nonce),{filter:"schema",search:"<script>"});
+ assert.equal(parseNavigationMessage({...msg,path:"/outside"},nonce),undefined);
+ assert.equal(parseNavigationMessage({...msg,filter:"execute"},nonce),undefined);
+ assert.equal(parseNavigationMessage({...msg,search:"x".repeat(121)},nonce),undefined);
+ const html=render("en",{kind:"idle"},nonce,{navigation:{filter:"schema",search:"<script>"}});
+ assert.ok(html.includes('data-initial-filter="schema"'));
+ assert.ok(html.includes('data-initial-search="&lt;script&gt;"'));
+});

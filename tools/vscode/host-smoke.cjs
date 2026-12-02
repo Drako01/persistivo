@@ -17,6 +17,10 @@ exports.run=async()=>{
  const old=panels()[0];assert.equal(await vscode.window.tabGroups.close(old),true);await wait(()=>panels().length===0);
  await vscode.commands.executeCommand(command);await wait(()=>panels().length===1);
  assert.notEqual(panels()[0],old);
+ await vscode.window.tabGroups.close(panels()[0]);await wait(()=>panels().length===0);
+ await vscode.commands.executeCommand("workbench.view.explorer");
+ await vscode.commands.executeCommand("workbench.view.extension.persistivo");await wait(()=>panels().length===1);
+ assert.equal(vscode.window.tabGroups.activeTabGroup.viewColumn,vscode.ViewColumn.One);
  const cfg=vscode.workspace.getConfiguration("persistivo");const original=cfg.inspect("language")?.globalValue;
  try{
   for(const [locale,title] of [["en","Control Center"],["es-AR","Centro de control"],["pt-BR","Central de controle"]]){
@@ -25,5 +29,5 @@ exports.run=async()=>{
   }
  }finally{await cfg.update("language",original,vscode.ConfigurationTarget.Global);}
  await vscode.window.tabGroups.close(panels()[0]);
- console.log("PASS real Extension Host: activation, command, central editor, singleton, close/reopen. Activity Bar click/visual/trust UX NOT RUN.");
+ console.log("PASS real Extension Host: activation, command, central editor, singleton, close/reopen and Activity Bar container command. Physical pointer click/visual/trust UX NOT RUN.");
 };
