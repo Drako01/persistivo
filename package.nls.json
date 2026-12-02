@@ -4,5 +4,6 @@
   "command.open": "Open Control Center",
   "view.launcher": "Control Center launcher",
   "setting.language": "Control Center language.",
-  "command.source": "Capture PostgreSQL source metadata"
+  "command.source": "Capture PostgreSQL source metadata",
+  "command.analyzeSelected": "Analyze selected project offline"
 }

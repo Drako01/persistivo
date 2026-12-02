@@ -1,57 +1,152 @@
-import {randomBytes} from "node:crypto";
-import type {ChildProcessWithoutNullStreams} from "node:child_process";
-import type {CommandOutcome} from "../../core/src/typed-migration-outcome.js";
-export type BoundedPsqlSession={execute:(sql:string,timeoutMs:number)=>Promise<CommandOutcome>;close:()=>Promise<boolean>;abort?:()=>void};
-type Pending={marker:string;resolve:(outcome:CommandOutcome)=>void;timer:ReturnType<typeof setTimeout>};
-const unknown=():CommandOutcome=>({kind:"unknown"});
+import { randomBytes } from "node:crypto";
+import type { ChildProcessWithoutNullStreams } from "node:child_process";
+import type { CommandOutcome } from "../../core/src/typed-migration-outcome.js";
+export type BoundedPsqlSession = {
+  execute: (sql: string, timeoutMs: number) => Promise<CommandOutcome>;
+  close: () => Promise<boolean>;
+  abort?: () => void;
+};
+type Pending = {
+  marker: string;
+  resolve: (outcome: CommandOutcome) => void;
+  timer: ReturnType<typeof setTimeout>;
+};
+const unknown = (): CommandOutcome => ({ kind: "unknown" });
 // One owned psql subprocess; each fixed statement is acknowledged with an unpredictable
 // line marker only after psql finishes it. ON_ERROR_STOP must be enabled by the caller.
-export function fixedPsqlSession(child:ChildProcessWithoutNullStreams,allowed:readonly string[]):BoundedPsqlSession{
- const commands=new Set(allowed);
- if(!commands.size||commands.size>128||[...commands].some(s=>!s||s.length>1024||/[\r\n\\;\0]/.test(s)))throw Error("UNSAFE_FIXED_SESSION_PROGRAM");
- let ended=false,exitCode:number|null=null,exitSignal:NodeJS.Signals|null=null,stderr="",stdout="",pending:Pending|null=null,closing=false,killed=false,knownSqlError=false;
- let resolveExit!:()=>void;const exited=new Promise<void>(resolve=>{resolveExit=resolve;});
- const stop=()=>{killed=true;try{child.kill("SIGKILL");}catch{}};
- const complete=(outcome:CommandOutcome)=>{if(!pending)return;const p=pending;pending=null;clearTimeout(p.timer);p.resolve(outcome);};
- const invalidate=()=>{stop();complete(unknown());};
- child.stdout.setEncoding("utf8");child.stderr.setEncoding("utf8");
- child.stdout.on("data",(chunk:string)=>{
-  stdout+=chunk;if(Buffer.byteLength(stdout)>16384){invalidate();return;}
-  if(pending&&stdout.split(/\r?\n/).includes(pending.marker)){
-   const lines=stdout.split(/\r?\n/).filter(Boolean);
-   if(lines.length===1&&stderr===""){stdout="";complete({kind:"success"});}
-   else invalidate();
-  }
- });
- child.stderr.on("data",(chunk:string)=>{stderr+=chunk;if(Buffer.byteLength(stderr)>16384)invalidate();});
- child.stdin.on("error",()=>{if(!ended&&!closing)invalidate();});
- child.on("error",()=>{killed=true;complete(unknown());});
- child.on("close",(code,signal)=>{
-  ended=true;exitCode=code;exitSignal=signal;
-  if(pending){
-   const match=!killed&&!signal&&code===3?/^ERROR:\s+([0-9A-Z]{5}):/m.exec(stderr):null;
-   if(match){knownSqlError=true;complete({kind:"sql-error",sqlState:match[1]!});}
-   else complete(unknown());
-  }
-  resolveExit();
- });
- return {
-  abort(){if(!ended&&!closing)invalidate();},
-  execute(sql,timeoutMs){
-   if(ended||pending||closing||killed||!commands.has(sql)||!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>60000)return Promise.resolve(unknown());
-   stdout="";stderr="";
-   return new Promise(resolve=>{
-    const marker="persistivo_"+randomBytes(16).toString("hex");
-    pending={marker,resolve,timer:setTimeout(invalidate,timeoutMs)};
-    try{child.stdin.write(sql+";\n\\echo "+marker+"\n");}catch{invalidate();}
-   });
-  },
-  async close(){
-   if(pending)invalidate();closing=true;if(!ended)child.stdin.end();
-   let timer:ReturnType<typeof setTimeout>|undefined;
-   const finished=await Promise.race([exited.then(()=>true),new Promise<boolean>(resolve=>{timer=setTimeout(()=>{stop();resolve(false);},10000);})]);
-   if(timer)clearTimeout(timer);
-   return finished&&!killed&&!exitSignal&&(exitCode===0||exitCode===3&&knownSqlError);
-  }
- };
+export function fixedPsqlSession(
+  child: ChildProcessWithoutNullStreams,
+  allowed: readonly string[],
+): BoundedPsqlSession {
+  const commands = new Set(allowed);
+  if (
+    !commands.size ||
+    commands.size > 128 ||
+    [...commands].some((s) => !s || s.length > 1024 || /[\r\n\\;\0]/.test(s))
+  )
+    throw Error("UNSAFE_FIXED_SESSION_PROGRAM");
+  let ended = false,
+    exitCode: number | null = null,
+    exitSignal: NodeJS.Signals | null = null,
+    stderr = "",
+    stdout = "",
+    pending: Pending | null = null,
+    closing = false,
+    killed = false,
+    knownSqlError = false;
+  let resolveExit!: () => void;
+  const exited = new Promise<void>((resolve) => {
+    resolveExit = resolve;
+  });
+  const stop = () => {
+    killed = true;
+    try {
+      child.kill("SIGKILL");
+    } catch {}
+  };
+  const complete = (outcome: CommandOutcome) => {
+    if (!pending) return;
+    const p = pending;
+    pending = null;
+    clearTimeout(p.timer);
+    p.resolve(outcome);
+  };
+  const invalidate = () => {
+    stop();
+    complete(unknown());
+  };
+  child.stdout.setEncoding("utf8");
+  child.stderr.setEncoding("utf8");
+  child.stdout.on("data", (chunk: string) => {
+    stdout += chunk;
+    if (Buffer.byteLength(stdout) > 16384) {
+      invalidate();
+      return;
+    }
+    if (pending && stdout.split(/\r?\n/).includes(pending.marker)) {
+      const lines = stdout.split(/\r?\n/).filter(Boolean);
+      if (lines.length === 1 && stderr === "") {
+        stdout = "";
+        complete({ kind: "success" });
+      } else invalidate();
+    }
+  });
+  child.stderr.on("data", (chunk: string) => {
+    stderr += chunk;
+    if (Buffer.byteLength(stderr) > 16384) invalidate();
+  });
+  child.stdin.on("error", () => {
+    if (!ended && !closing) invalidate();
+  });
+  child.on("error", () => {
+    killed = true;
+    complete(unknown());
+  });
+  child.on("close", (code, signal) => {
+    ended = true;
+    exitCode = code;
+    exitSignal = signal;
+    if (pending) {
+      const match =
+        !killed && !signal && code === 3
+          ? /^ERROR:\s+([0-9A-Z]{5}):/m.exec(stderr)
+          : null;
+      if (match) {
+        knownSqlError = true;
+        complete({ kind: "sql-error", sqlState: match[1]! });
+      } else complete(unknown());
+    }
+    resolveExit();
+  });
+  return {
+    abort() {
+      if (!ended && !closing) invalidate();
+    },
+    execute(sql, timeoutMs) {
+      if (
+        ended ||
+        pending ||
+        closing ||
+        killed ||
+        !commands.has(sql) ||
+        !Number.isSafeInteger(timeoutMs) ||
+        timeoutMs < 1 ||
+        timeoutMs > 60000
+      )
+        return Promise.resolve(unknown());
+      stdout = "";
+      stderr = "";
+      return new Promise((resolve) => {
+        const marker = "persistivo_" + randomBytes(16).toString("hex");
+        pending = { marker, resolve, timer: setTimeout(invalidate, timeoutMs) };
+        try {
+          child.stdin.write(sql + ";\n\\echo " + marker + "\n");
+        } catch {
+          invalidate();
+        }
+      });
+    },
+    async close() {
+      if (pending) invalidate();
+      closing = true;
+      if (!ended) child.stdin.end();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const finished = await Promise.race([
+        exited.then(() => true),
+        new Promise<boolean>((resolve) => {
+          timer = setTimeout(() => {
+            stop();
+            resolve(false);
+          }, 10000);
+        }),
+      ]);
+      if (timer) clearTimeout(timer);
+      return (
+        finished &&
+        !killed &&
+        !exitSignal &&
+        (exitCode === 0 || (exitCode === 3 && knownSqlError))
+      );
+    },
+  };
 }

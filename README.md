@@ -7,7 +7,7 @@
   <p><a href="docs/README_ES.md">Español</a> · <a href="docs/PRODUCT_SCOPE.md">Product scope</a> · <a href="docs/ROADMAP.md">Roadmap</a> · <a href="branding/README.md">Brand system</a></p>
 </div>
 
-> **Status: development candidate, not released.** Offline PostgreSQL analysis, evidence review and the central Control Center are implemented. Real runtime and release qualification remain limited to the documented evidence; arbitrary workspace SQL execution is disabled.
+> **Status: development candidate, not released.** Offline inspection, evidence review and the central Control Center support PostgreSQL, MySQL, MariaDB and SQLite through restricted, engine-specific workflows. Real runtime and release qualification remain limited to the documented evidence; arbitrary workspace SQL execution is disabled.
 
 ## Why Persistivo?
 
@@ -29,17 +29,17 @@ It distinguishes **static risk**, **observed rehearsal behavior**, **verified in
 | Automation | Shared VS Code/CLI engine and opt-in CI gates |
 | Ecosystem | Independent operation with optional evidence exchange |
 
-Target relational engines: PostgreSQL first, then MySQL, MariaDB and SQLite qualified independently. SQL Server and MongoDB are planned expansion tracks, not claimed support.
+PostgreSQL, MySQL, MariaDB and SQLite have independently bounded capability profiles and restricted synthetic rehearsal paths. SQL Server and MongoDB are planned expansion tracks, not claimed support.
 
 ## Intended workflow
 
 1. Click the Persistivo icon in the Activity Bar. The Control Center opens or focuses in the **main editor area**, never in a sidebar.
-2. Select a project, migration source and engine; inspect the offline analysis.
+2. Select a project or configure it through guided offline onboarding; inspect migrations, risks, dependencies and catalog differences.
 3. Review a disposable rehearsal plan with exact files, identity, limits, fixtures and cleanup.
 4. Approve and run the isolated migration; inspect before/after snapshots and integrity assertions.
-5. Rehearse recovery when explicitly configured; compare compatible evidence and export a report.
+5. Rehearse recovery when explicitly configured; inspect the journal, compare compatible evidence and preview a redacted report. Credentials are managed with native SecretStorage prompts.
 
-![Conceptual Control Center, synthetic data](branding/assets/control-center-concept.svg)
+[View the conceptual Control Center with synthetic data](branding/assets/control-center-concept.svg).
 
 Design benchmark: [Vivativo](https://github.com/Drako01/vivativo). Concept only, not a real screenshot.
 
@@ -57,6 +57,12 @@ Design benchmark: [Vivativo](https://github.com/Drako01/vivativo). Concept only,
 See the [documentation index](docs/README.md), [architecture](docs/ARCHITECTURE.md), [safety model](docs/SECURITY_PRIVACY.md), [acceptance checklist](docs/ACCEPTANCE_CHECKLIST.md) and [development mandate](docs/PROMPT_MAESTRO.md). Brand assets and editable sources live in [branding](branding/README.md).
 
 ## Development and distribution
+
+For a local, unpublished VSIX candidate, run `pnpm package:candidate node_modules/@vscode/vsce/vsce 4.1.1`
+after installing the frozen dependencies. The pinned packager writes the VSIX, checksum, inventory,
+inspection and packaged-file SBOM under `dist/persistivo-release-*`. Actual host and installed-byte
+smoke results, including their scope and remaining acceptance gates, are recorded in
+[continuity](docs/CONTINUITY_STATE.md). The displayed SVG concept remains an editable design reference.
 
 Build with `pnpm install --frozen-lockfile && pnpm build`; run `pnpm test` for the offline suite. Use `pnpm persistivo` for CLI usage. Release candidate packaging requires an explicitly supplied trusted VSCE installation; see [release engineering](docs/NATIVE_RELEASE_ENGINEERING.md). Planned distribution: Visual Studio Marketplace and Open VSX, subject to qualification and publisher authorization. Contributions and use cases are welcome through [GitHub Issues](https://github.com/Drako01/persistivo/issues).
 

@@ -25,9 +25,10 @@
   },
   "devDependencies": {
     "@types/node": "22.15.30",
+    "@types/vscode": "1.99.1",
+    "@vscode/vsce": "4.1.1",
     "prettier": "3.5.3",
-    "typescript": "5.8.3",
-    "@types/vscode": "1.99.1"
+    "typescript": "5.8.3"
   },
   "displayName": "Persistivo",
   "description": "%extension.description%",
@@ -49,7 +50,8 @@
   "activationEvents": [
     "onView:persistivo.launcher",
     "onCommand:persistivo.openControlCenter",
-    "onCommand:persistivo.capturePostgresSource"
+    "onCommand:persistivo.capturePostgresSource",
+    "onCommand:persistivo.analyzeSelectedProject"
   ],
   "extensionKind": [
     "workspace"
@@ -71,6 +73,11 @@
       {
         "command": "persistivo.capturePostgresSource",
         "title": "%command.source%",
+        "category": "Persistivo"
+      },
+      {
+        "command": "persistivo.analyzeSelectedProject",
+        "title": "%command.analyzeSelected%",
         "category": "Persistivo"
       }
     ],

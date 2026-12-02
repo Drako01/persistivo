@@ -1,152 +1,628 @@
-import type {RecordOwnership} from "./workspace-owned-recovery.js";
-import {workspaceBackupProgram,independentWorkspaceReview,independentWorkspaceSnapshot} from "./workspace-independent-program.js";
-import {workspaceReviewProgram,type WorkspacePlan} from "./workspace-runtime.js";
-import {workspaceSetup,workspaceRoleExpected,workspaceRoleProbe,restrictedWorkspaceArgs,observeWorkspaceSnapshot,workspaceSnapshotQuery,emptyWorkspaceModel} from "./workspace-runtime-program.js";
-import {runWorkspaceStatements} from "./workspace-runner.js";
-import type {DockerWorkspaceOpen} from "./docker-local.js";
-import type {WorkspaceEvent} from "../../core/src/workspace-journal.js";
-import {randomBytes} from "node:crypto";
-import {parseStrictJson} from "../../core/src/strict-json.js";
-import {sha256} from "../../core/src/rehearsal-contract.js";
-import {splitRecoveryBudget,independentPolicy,namespaces,distinctNamespaces,type IndependentPhase} from "../../core/src/independent-recovery-contract.js";
-import {exactContainerId,runtimeMounts,socketMount,versionNumber,type RuntimeConfig} from "../../core/src/runtime-contract.js";
-import {inspectContainer,inspectLiveIsolation,inspectLiveBudgets,ownsContainer,one,record,type OwnedTarget} from "../../core/src/docker-inspection.js";
-import {daemonObservation,imageObservation,hash} from "./runtime-preflight.js";
-import {createArguments,fixtureProgram,psqlArguments,startupCommand} from "./postgres-runtime-program.js";
-import {independentProgram,validateArchive,verifyArchiveDigest,parseFixtureSnapshot} from "./independent-backup-program.js";
-import type {DockerCommand} from "./docker-local.js";
-import type {Approve,RuntimeGuard} from "./runtime-qualification.js";
-import type {RecoverySide,RecoveryCleanup,RecoveryResult,IndependentCheckpoint} from "../../core/src/independent-journal.js";
-type Snapshot=ReturnType<typeof parseFixtureSnapshot>;
-export type IndependentWorkspace={plan:WorkspacePlan;recordOwnership?:RecordOwnership;session:DockerWorkspaceOpen;open:(binding:{planSha256:string;targetSha256:string;executionSha256:string;configSha256:string})=>Promise<{runId:string;append:(e:WorkspaceEvent)=>Promise<void>}>};
+import type { RecordOwnership } from "./workspace-owned-recovery.js";
+import {
+  workspaceBackupProgram,
+  independentWorkspaceReview,
+  independentWorkspaceSnapshot,
+} from "./workspace-independent-program.js";
+import {
+  workspaceReviewProgram,
+  type WorkspacePlan,
+} from "./workspace-runtime.js";
+import {
+  workspaceSetup,
+  workspaceRoleExpected,
+  workspaceRoleProbe,
+  restrictedWorkspaceArgs,
+  observeWorkspaceSnapshot,
+  workspaceSnapshotQuery,
+  emptyWorkspaceModel,
+} from "./workspace-runtime-program.js";
+import { runWorkspaceStatements } from "./workspace-runner.js";
+import type { DockerWorkspaceOpen } from "./docker-local.js";
+import type { WorkspaceEvent } from "../../core/src/workspace-journal.js";
+import { randomBytes } from "node:crypto";
+import { parseStrictJson } from "../../core/src/strict-json.js";
+import { sha256 } from "../../core/src/rehearsal-contract.js";
+import {
+  splitRecoveryBudget,
+  independentPolicy,
+  namespaces,
+  distinctNamespaces,
+  type IndependentPhase,
+} from "../../core/src/independent-recovery-contract.js";
+import {
+  exactContainerId,
+  runtimeMounts,
+  socketMount,
+  versionNumber,
+  type RuntimeConfig,
+} from "../../core/src/runtime-contract.js";
+import {
+  inspectContainer,
+  inspectLiveIsolation,
+  inspectLiveBudgets,
+  ownsContainer,
+  one,
+  record,
+  type OwnedTarget,
+} from "../../core/src/docker-inspection.js";
+import {
+  daemonObservation,
+  imageObservation,
+  hash,
+} from "./runtime-preflight.js";
+import {
+  createArguments,
+  fixtureProgram,
+  psqlArguments,
+  startupCommand,
+} from "./postgres-runtime-program.js";
+import {
+  independentProgram,
+  validateArchive,
+  verifyArchiveDigest,
+  parseFixtureSnapshot,
+} from "./independent-backup-program.js";
+import type { DockerCommand } from "./docker-local.js";
+import type { Approve, RuntimeGuard } from "./runtime-qualification.js";
+import type {
+  RecoverySide,
+  RecoveryCleanup,
+  RecoveryResult,
+  IndependentCheckpoint,
+} from "../../core/src/independent-journal.js";
+type Snapshot = ReturnType<typeof parseFixtureSnapshot>;
+export type IndependentWorkspace = {
+  plan: WorkspacePlan;
+  recordOwnership?: RecordOwnership;
+  session: DockerWorkspaceOpen;
+  open: (binding: {
+    planSha256: string;
+    targetSha256: string;
+    executionSha256: string;
+    configSha256: string;
+  }) => Promise<{
+    runId: string;
+    append: (e: WorkspaceEvent) => Promise<void>;
+  }>;
+};
 
-export async function qualifyIndependentRecovery(run:DockerCommand,input:RuntimeConfig,configSha256:string,approve:Approve,guard:RuntimeGuard,sink:(c:IndependentCheckpoint)=>Promise<void>,now=()=>Date.now(),workspace?:IndependentWorkspace){
-  sha256(configSha256);if(workspace){workspaceReviewProgram(workspace.plan,input);if(workspace.plan.manifest.stage!=="up"||workspace.plan.baseline.schema.tables.length||workspace.plan.baseline.data.length)throw Error("WORKSPACE_BACKUP_BASELINE_INVALID");}
-  const config=splitRecoveryBudget(input),deadline=now()+input.budgets.runSeconds*1000;
-  const targets:Partial<Record<RecoverySide,OwnedTarget>>={},cleanup:Record<RecoverySide,RecoveryCleanup>={origin:"NOT_REQUIRED",destination:"NOT_REQUIRED"};
-  const checks:IndependentPhase[]=[];let phase:IndependentCheckpoint["phase"]="preflight",daemonId="",planSha256="",executionSha256="",result:RecoveryResult="BLOCKED",journalPersisted=true;
-  let workspaceRunId:string|null=null;
-  let workspaceExecution:Awaited<ReturnType<typeof runWorkspaceStatements>>|null=null;
-  let archive:ReturnType<typeof validateArchive>|null=null,originSnapshot:Snapshot|null=null,destinationSnapshot:Snapshot|null=null;
-  const remaining=()=>deadline-now();
-  const call:DockerCommand=(args,timeout,input)=>{const ms=Math.min(timeout,remaining());if(ms<1||guard.cancelled())throw new Error("EXPIRED_OR_CANCELLED");return run(args,ms,input);};
-  const current=async()=>{if(!await guard.current())throw new Error("CONFIG_CHANGED");};
-  const assertDaemon=async(command:DockerCommand)=>{const d=await daemonObservation(command);if(!d.ready||d.id!==daemonId)throw new Error("DAEMON_CHANGED");};
-  const inspect=async(side:RecoverySide,command:DockerCommand)=>parseStrictJson(await command(["container","inspect",targets[side]!.id],10000));
-  const verify=async(side:RecoverySide,running:boolean)=>{
-    await current();await assertDaemon(call);
-    const t=targets[side];if(!t)throw new Error("TARGET_MISSING");
-    const v=inspectContainer(await inspect(side,call),t,config,startupCommand(config));
-    if(!v.ready||v.running!==running)throw new Error("TARGET_CHANGED");
+export async function qualifyIndependentRecovery(
+  run: DockerCommand,
+  input: RuntimeConfig,
+  configSha256: string,
+  approve: Approve,
+  guard: RuntimeGuard,
+  sink: (c: IndependentCheckpoint) => Promise<void>,
+  now = () => Date.now(),
+  workspace?: IndependentWorkspace,
+) {
+  sha256(configSha256);
+  if (workspace) {
+    workspaceReviewProgram(workspace.plan, input);
+    if (
+      workspace.plan.manifest.stage !== "up" ||
+      workspace.plan.baseline.schema.tables.length ||
+      workspace.plan.baseline.data.length
+    )
+      throw Error("WORKSPACE_BACKUP_BASELINE_INVALID");
+  }
+  const config = splitRecoveryBudget(input),
+    deadline = now() + input.budgets.runSeconds * 1000;
+  const targets: Partial<Record<RecoverySide, OwnedTarget>> = {},
+    cleanup: Record<RecoverySide, RecoveryCleanup> = {
+      origin: "NOT_REQUIRED",
+      destination: "NOT_REQUIRED",
+    };
+  const checks: IndependentPhase[] = [];
+  let phase: IndependentCheckpoint["phase"] = "preflight",
+    daemonId = "",
+    planSha256 = "",
+    executionSha256 = "",
+    result: RecoveryResult = "BLOCKED",
+    journalPersisted = true;
+  let workspaceRunId: string | null = null;
+  let workspaceExecution: Awaited<
+    ReturnType<typeof runWorkspaceStatements>
+  > | null = null;
+  let archive: ReturnType<typeof validateArchive> | null = null,
+    originSnapshot: Snapshot | null = null,
+    destinationSnapshot: Snapshot | null = null;
+  const remaining = () => deadline - now();
+  const call: DockerCommand = (args, timeout, input) => {
+    const ms = Math.min(timeout, remaining());
+    if (ms < 1 || guard.cancelled()) throw new Error("EXPIRED_OR_CANCELLED");
+    return run(args, ms, input);
   };
-  const exec=async(side:RecoverySide,args:readonly string[],input?:string)=>{
-    await verify(side,true);
-    const id=targets[side]!.id;
-    return call(["container","exec",...(input===undefined?[]:["-i"]),id,...args],config.budgets.statementSeconds*1000,input);
+  const current = async () => {
+    if (!(await guard.current())) throw new Error("CONFIG_CHANGED");
   };
-  const sql=async(side:RecoverySide,statement:string)=>{
-    await verify(side,true);return call(psqlArguments(targets[side]!.id,statement),config.budgets.statementSeconds*1000);
+  const assertDaemon = async (command: DockerCommand) => {
+    const d = await daemonObservation(command);
+    if (!d.ready || d.id !== daemonId) throw new Error("DAEMON_CHANGED");
   };
-  const restricted=async(side:RecoverySide,statement:string)=>{await verify(side,true);return (await call(restrictedWorkspaceArgs(targets[side]!.id,statement),config.budgets.statementSeconds*1000)).trim();};
-  const mark=async(next:IndependentCheckpoint["phase"],terminal=false)=>{
-    phase=next;
-    try{await sink({phase,at:new Date(now()).toISOString(),configSha256,planSha256:planSha256||null,executionSha256:executionSha256||null,
-      originSha256:targets.origin?hash(targets.origin.id):null,destinationSha256:targets.destination?hash(targets.destination.id):null,
-      archiveSha256:archive?.sha256??null,originSnapshotSha256:originSnapshot?.sha256??null,destinationSnapshotSha256:destinationSnapshot?.sha256??null,
-      result:terminal?result:null,originCleanup:terminal?cleanup.origin:null,destinationCleanup:terminal?cleanup.destination:null});}
-    catch{journalPersisted=false;throw new Error("INDEPENDENT_JOURNAL_FAILED");}
+  const inspect = async (side: RecoverySide, command: DockerCommand) =>
+    parseStrictJson(
+      await command(["container", "inspect", targets[side]!.id], 10000),
+    );
+  const verify = async (side: RecoverySide, running: boolean) => {
+    await current();
+    await assertDaemon(call);
+    const t = targets[side];
+    if (!t) throw new Error("TARGET_MISSING");
+    const v = inspectContainer(
+      await inspect(side, call),
+      t,
+      config,
+      startupCommand(config),
+    );
+    if (!v.ready || v.running !== running) throw new Error("TARGET_CHANGED");
   };
-  const review=async(kind:"provision"|"execute",details:unknown)=>{
-    const digest=hash(JSON.stringify(details));if(kind==="provision")planSha256=digest;else executionSha256=digest;
-    if(remaining()<1||guard.cancelled()||!await approve({phase:kind,digest,details,expiresAt:deadline})||remaining()<1||guard.cancelled())throw new Error("APPROVAL_DENIED");
+  const exec = async (
+    side: RecoverySide,
+    args: readonly string[],
+    input?: string,
+  ) => {
+    await verify(side, true);
+    const id = targets[side]!.id;
+    return call(
+      [
+        "container",
+        "exec",
+        ...(input === undefined ? [] : ["-i"]),
+        id,
+        ...args,
+      ],
+      config.budgets.statementSeconds * 1000,
+      input,
+    );
   };
-  const start=async(side:RecoverySide)=>{
-    await verify(side,false);await call(["container","start",targets[side]!.id],30000);
-    let ready=false;
-    for(let i=0;i<20&&remaining()>0;i++){
-      await verify(side,true);
-      try{await call(["container","exec",targets[side]!.id,"pg_isready","-q","-h",socketMount,"-U","postgres","-d","postgres"],3000);ready=true;break;}catch{}
-      await new Promise(resolve=>setTimeout(resolve,Math.min(250,Math.max(0,remaining()))));
+  const sql = async (side: RecoverySide, statement: string) => {
+    await verify(side, true);
+    return call(
+      psqlArguments(targets[side]!.id, statement),
+      config.budgets.statementSeconds * 1000,
+    );
+  };
+  const restricted = async (side: RecoverySide, statement: string) => {
+    await verify(side, true);
+    return (
+      await call(
+        restrictedWorkspaceArgs(targets[side]!.id, statement),
+        config.budgets.statementSeconds * 1000,
+      )
+    ).trim();
+  };
+  const mark = async (
+    next: IndependentCheckpoint["phase"],
+    terminal = false,
+  ) => {
+    phase = next;
+    try {
+      await sink({
+        phase,
+        at: new Date(now()).toISOString(),
+        configSha256,
+        planSha256: planSha256 || null,
+        executionSha256: executionSha256 || null,
+        originSha256: targets.origin ? hash(targets.origin.id) : null,
+        destinationSha256: targets.destination
+          ? hash(targets.destination.id)
+          : null,
+        archiveSha256: archive?.sha256 ?? null,
+        originSnapshotSha256: originSnapshot?.sha256 ?? null,
+        destinationSnapshotSha256: destinationSnapshot?.sha256 ?? null,
+        result: terminal ? result : null,
+        originCleanup: terminal ? cleanup.origin : null,
+        destinationCleanup: terminal ? cleanup.destination : null,
+      });
+    } catch {
+      journalPersisted = false;
+      throw new Error("INDEPENDENT_JOURNAL_FAILED");
     }
-    if(!ready)throw new Error("POSTGRES_NOT_READY");
-    const live=inspectLiveIsolation(await exec(side,["cat","/proc/self/mountinfo"]),await exec(side,["ls","-1","/sys/class/net"]),await exec(side,["cat","/proc/self/status"]));
-    const budgets=inspectLiveBudgets(await exec(side,["cat","/sys/fs/cgroup/cpu.max","/sys/fs/cgroup/memory.max","/sys/fs/cgroup/memory.swap.max","/sys/fs/cgroup/pids.max"]),config);
-    if(!live.ready||!budgets.ready)throw new Error("LIVE_ISOLATION_BLOCKED");
-    const profile=await sql(side,"SELECT current_setting('server_version_num'),current_setting('listen_addresses'),(SELECT setting FROM pg_settings WHERE name='statement_timeout'),(SELECT setting FROM pg_settings WHERE name='lock_timeout');");
-    if(profile.trim()!==[versionNumber(config),"",config.budgets.statementSeconds*1000,config.budgets.lockSeconds*1000].join("|"))throw new Error("SERVER_PROFILE_MISMATCH");
   };
-  try{
-    await mark("preflight");await current();
-    const daemon=await daemonObservation(call);if(!daemon.ready)throw new Error("DAEMON_UNQUALIFIED");daemonId=daemon.id;
-    const image=await imageObservation(call,config);if(!image.ready)throw new Error("IMAGE_UNQUALIFIED");
-    const nonces={origin:hash(randomBytes(32)),destination:hash(randomBytes(32))};
-    const args={origin:createArguments(config,image.id,nonces.origin),destination:createArguments(config,image.id,nonces.destination)};
-    const program={...(workspace?{workspace:independentWorkspaceReview(workspace.plan)}:{fixtureProgram,independentProgram}),archiveLimit:384*1024,cleanup:"exact owned IDs only",budget:config.budgets};
+  const review = async (kind: "provision" | "execute", details: unknown) => {
+    const digest = hash(JSON.stringify(details));
+    if (kind === "provision") planSha256 = digest;
+    else executionSha256 = digest;
+    if (
+      remaining() < 1 ||
+      guard.cancelled() ||
+      !(await approve({ phase: kind, digest, details, expiresAt: deadline })) ||
+      remaining() < 1 ||
+      guard.cancelled()
+    )
+      throw new Error("APPROVAL_DENIED");
+  };
+  const start = async (side: RecoverySide) => {
+    await verify(side, false);
+    await call(["container", "start", targets[side]!.id], 30000);
+    let ready = false;
+    for (let i = 0; i < 20 && remaining() > 0; i++) {
+      await verify(side, true);
+      try {
+        await call(
+          [
+            "container",
+            "exec",
+            targets[side]!.id,
+            "pg_isready",
+            "-q",
+            "-h",
+            socketMount,
+            "-U",
+            "postgres",
+            "-d",
+            "postgres",
+          ],
+          3000,
+        );
+        ready = true;
+        break;
+      } catch {}
+      await new Promise((resolve) =>
+        setTimeout(resolve, Math.min(250, Math.max(0, remaining()))),
+      );
+    }
+    if (!ready) throw new Error("POSTGRES_NOT_READY");
+    const live = inspectLiveIsolation(
+      await exec(side, ["cat", "/proc/self/mountinfo"]),
+      await exec(side, ["ls", "-1", "/sys/class/net"]),
+      await exec(side, ["cat", "/proc/self/status"]),
+    );
+    const budgets = inspectLiveBudgets(
+      await exec(side, [
+        "cat",
+        "/sys/fs/cgroup/cpu.max",
+        "/sys/fs/cgroup/memory.max",
+        "/sys/fs/cgroup/memory.swap.max",
+        "/sys/fs/cgroup/pids.max",
+      ]),
+      config,
+    );
+    if (!live.ready || !budgets.ready)
+      throw new Error("LIVE_ISOLATION_BLOCKED");
+    const profile = await sql(
+      side,
+      "SELECT current_setting('server_version_num'),current_setting('listen_addresses'),(SELECT setting FROM pg_settings WHERE name='statement_timeout'),(SELECT setting FROM pg_settings WHERE name='lock_timeout');",
+    );
+    if (
+      profile.trim() !==
+      [
+        versionNumber(config),
+        "",
+        config.budgets.statementSeconds * 1000,
+        config.budgets.lockSeconds * 1000,
+      ].join("|")
+    )
+      throw new Error("SERVER_PROFILE_MISMATCH");
+  };
+  try {
+    await mark("preflight");
+    await current();
+    const daemon = await daemonObservation(call);
+    if (!daemon.ready) throw new Error("DAEMON_UNQUALIFIED");
+    daemonId = daemon.id;
+    const image = await imageObservation(call, config);
+    if (!image.ready) throw new Error("IMAGE_UNQUALIFIED");
+    const nonces = {
+      origin: hash(randomBytes(32)),
+      destination: hash(randomBytes(32)),
+    };
+    const args = {
+      origin: createArguments(config, image.id, nonces.origin),
+      destination: createArguments(config, image.id, nonces.destination),
+    };
+    const program = {
+      ...(workspace
+        ? { workspace: independentWorkspaceReview(workspace.plan) }
+        : { fixtureProgram, independentProgram }),
+      archiveLimit: 384 * 1024,
+      cleanup: "exact owned IDs only",
+      budget: config.budgets,
+    };
     await mark("provision-review");
-    await review("provision",{policy:independentPolicy,configSha256,daemonSha256:hash(daemonId),expiresAt:deadline,args,program});
-    for(const side of ["origin","destination"] as const){
-      await current();await assertDaemon(call);const again=await imageObservation(call,config);
-      if(!again.ready||again.id!==image.id)throw new Error("IMAGE_CHANGED");
-      await mark(side==="origin"?"create-origin":"create-destination");cleanup[side]="UNKNOWN";
-      const id=exactContainerId((await call(args[side],30000)).trim());
-      if(targets.origin?.id===id)throw new Error("DUPLICATE_TARGET");
-      targets[side]={id,imageId:image.id,nonce:nonces[side]};await verify(side,false);
-      if(workspace?.recordOwnership)await workspace.recordOwnership(side,targets[side]!,hash(daemonId),planSha256);
+    await review("provision", {
+      policy: independentPolicy,
+      configSha256,
+      daemonSha256: hash(daemonId),
+      expiresAt: deadline,
+      args,
+      program,
+    });
+    for (const side of ["origin", "destination"] as const) {
+      await current();
+      await assertDaemon(call);
+      const again = await imageObservation(call, config);
+      if (!again.ready || again.id !== image.id)
+        throw new Error("IMAGE_CHANGED");
+      await mark(side === "origin" ? "create-origin" : "create-destination");
+      cleanup[side] = "UNKNOWN";
+      const id = exactContainerId((await call(args[side], 30000)).trim());
+      if (targets.origin?.id === id) throw new Error("DUPLICATE_TARGET");
+      targets[side] = { id, imageId: image.id, nonce: nonces[side] };
+      await verify(side, false);
+      if (workspace?.recordOwnership)
+        await workspace.recordOwnership(
+          side,
+          targets[side]!,
+          hash(daemonId),
+          planSha256,
+        );
     }
     await mark("execute-review");
-    await review("execute",{planSha256,expiresAt:deadline,originId:targets.origin!.id,destinationId:targets.destination!.id,program});
-    await mark("start-origin");await start("origin");checks.push("start-origin");
-    await mark("start-destination");await start("destination");checks.push("start-destination");
+    await review("execute", {
+      planSha256,
+      expiresAt: deadline,
+      originId: targets.origin!.id,
+      destinationId: targets.destination!.id,
+      program,
+    });
+    await mark("start-origin");
+    await start("origin");
+    checks.push("start-origin");
+    await mark("start-destination");
+    await start("destination");
+    checks.push("start-destination");
     await mark("namespace-isolation");
-    const n=async(side:RecoverySide)=>{const values=[];for(const k of namespaces)values.push(await exec(side,["readlink","/proc/self/ns/"+k]));return values;};
-    if(!distinctNamespaces(await n("origin"),await n("destination")))throw new Error("SHARED_NAMESPACE");
+    const n = async (side: RecoverySide) => {
+      const values = [];
+      for (const k of namespaces)
+        values.push(await exec(side, ["readlink", "/proc/self/ns/" + k]));
+      return values;
+    };
+    if (!distinctNamespaces(await n("origin"), await n("destination")))
+      throw new Error("SHARED_NAMESPACE");
     checks.push("namespace-isolation");
     await mark("fixture");
-    if(workspace){
-      for(const statement of workspaceSetup)if((await sql("origin",statement)).trim()!=="")throw Error("WORKSPACE_SETUP_MISMATCH");
-      const role=async()=>await restricted("origin",workspaceRoleProbe)===workspaceRoleExpected;
-      if(!await role()||!observeWorkspaceSnapshot(await restricted("origin",workspaceSnapshotQuery),emptyWorkspaceModel).matched)throw Error("WORKSPACE_BACKUP_BASELINE_INVALID");
-      const target=targets.origin!.id,child=await workspace.open({planSha256:workspace.plan.planSha256,targetSha256:hash(target),executionSha256,configSha256});
-      workspaceRunId=child.runId;
-      workspaceExecution=await runWorkspaceStatements(workspace.plan,{open:async allowed=>{await verify("origin",true);if(!await role())throw Error("WORKSPACE_ROLE_BLOCKED");return workspace.session(target,allowed);},current:async()=>{await verify("origin",true);return await role();},remaining,cancelled:guard.cancelled,statementTimeoutMs:config.budgets.statementSeconds*1000},child.append);
-      if(workspaceExecution.result!=="PASS"){if(workspaceExecution.result==="FAIL")result="FAIL";throw Error("WORKSPACE_BACKUP_EXECUTION_FAILED");}
-    }else for(const step of fixtureProgram){if((await sql("origin",step.sql)).trim()!==step.expected){result="FAIL";throw new Error("FIXTURE_MISMATCH");}}
+    if (workspace) {
+      for (const statement of workspaceSetup)
+        if ((await sql("origin", statement)).trim() !== "")
+          throw Error("WORKSPACE_SETUP_MISMATCH");
+      const role = async () =>
+        (await restricted("origin", workspaceRoleProbe)) ===
+        workspaceRoleExpected;
+      if (
+        !(await role()) ||
+        !observeWorkspaceSnapshot(
+          await restricted("origin", workspaceSnapshotQuery),
+          emptyWorkspaceModel,
+        ).matched
+      )
+        throw Error("WORKSPACE_BACKUP_BASELINE_INVALID");
+      const target = targets.origin!.id,
+        child = await workspace.open({
+          planSha256: workspace.plan.planSha256,
+          targetSha256: hash(target),
+          executionSha256,
+          configSha256,
+        });
+      workspaceRunId = child.runId;
+      workspaceExecution = await runWorkspaceStatements(
+        workspace.plan,
+        {
+          open: async (allowed) => {
+            await verify("origin", true);
+            if (!(await role())) throw Error("WORKSPACE_ROLE_BLOCKED");
+            return workspace.session(target, allowed);
+          },
+          current: async () => {
+            await verify("origin", true);
+            return await role();
+          },
+          remaining,
+          cancelled: guard.cancelled,
+          statementTimeoutMs: config.budgets.statementSeconds * 1000,
+        },
+        child.append,
+      );
+      if (workspaceExecution.result !== "PASS") {
+        if (workspaceExecution.result === "FAIL") result = "FAIL";
+        throw Error("WORKSPACE_BACKUP_EXECUTION_FAILED");
+      }
+    } else
+      for (const step of fixtureProgram) {
+        if ((await sql("origin", step.sql)).trim() !== step.expected) {
+          result = "FAIL";
+          throw new Error("FIXTURE_MISMATCH");
+        }
+      }
     checks.push("fixture");
-    await mark("origin-snapshot");originSnapshot=workspace?await independentWorkspaceSnapshot(workspace.plan,q=>restricted("origin",q)):parseFixtureSnapshot(await sql("origin",independentProgram.snapshot));checks.push("origin-snapshot");
-    await mark("dump");if((await exec("origin",workspace?workspaceBackupProgram.dump:independentProgram.dump)).trim()!=="")throw new Error("DUMP_OUTPUT");checks.push("dump");
-    await mark("read-archive");let encoded=await exec("origin",independentProgram.read);
-    try{
-      archive=validateArchive(encoded);
-      if(!verifyArchiveDigest(await exec("origin",independentProgram.digest),archive.sha256))throw new Error("SOURCE_ARCHIVE_CHANGED");
+    await mark("origin-snapshot");
+    originSnapshot = workspace
+      ? await independentWorkspaceSnapshot(workspace.plan, (q) =>
+          restricted("origin", q),
+        )
+      : parseFixtureSnapshot(await sql("origin", independentProgram.snapshot));
+    checks.push("origin-snapshot");
+    await mark("dump");
+    if (
+      (
+        await exec(
+          "origin",
+          workspace ? workspaceBackupProgram.dump : independentProgram.dump,
+        )
+      ).trim() !== ""
+    )
+      throw new Error("DUMP_OUTPUT");
+    checks.push("dump");
+    await mark("read-archive");
+    let encoded = await exec("origin", independentProgram.read);
+    try {
+      archive = validateArchive(encoded);
+      if (
+        !verifyArchiveDigest(
+          await exec("origin", independentProgram.digest),
+          archive.sha256,
+        )
+      )
+        throw new Error("SOURCE_ARCHIVE_CHANGED");
       checks.push("read-archive");
-      await mark("write-archive");if((await exec("destination",independentProgram.write,encoded)).trim()!=="")throw new Error("TRANSFER_OUTPUT");checks.push("write-archive");
-    }finally{encoded="";}
+      await mark("write-archive");
+      if (
+        (
+          await exec("destination", independentProgram.write, encoded)
+        ).trim() !== ""
+      )
+        throw new Error("TRANSFER_OUTPUT");
+      checks.push("write-archive");
+    } finally {
+      encoded = "";
+    }
     await mark("verify-archive");
-    if(!verifyArchiveDigest(await exec("destination",independentProgram.digest),archive.sha256)){result="FAIL";throw new Error("ARCHIVE_MISMATCH");}checks.push("verify-archive");
-    await mark("restore-role");if(workspace){for(const q of workspaceBackupProgram.role)if((await sql("destination",q)).trim()!=="")throw Error("ROLE_OUTPUT");}else if((await sql("destination",independentProgram.role)).trim()!=="")throw new Error("ROLE_OUTPUT");checks.push("restore-role");
-    await mark("restore");if((await exec("destination",workspace?workspaceBackupProgram.restore:independentProgram.restore)).trim()!=="")throw new Error("RESTORE_OUTPUT");checks.push("restore");
-    await mark("destination-snapshot");try{if(workspace){if((await sql("destination",workspaceBackupProgram.revoke)).trim()!=="")throw Error("ROLE_OUTPUT");destinationSnapshot=await independentWorkspaceSnapshot(workspace.plan,q=>restricted("destination",q));}else destinationSnapshot=parseFixtureSnapshot(await sql("destination",independentProgram.snapshot));}catch{result="FAIL";throw new Error("RESTORED_FIXTURE_MISMATCH");}checks.push("destination-snapshot");
-    await mark("compare");if(originSnapshot.sha256!==destinationSnapshot.sha256){result="FAIL";throw new Error("SNAPSHOT_MISMATCH");}checks.push("compare");
-    await mark("completed");result="PASS";
-  }catch{if(result!=="FAIL")result=checks.length?"INCONCLUSIVE":"BLOCKED";}
-  finally{
-    if(targets.origin||targets.destination){
-      try{await mark("cleanup");}catch{}
-      for(const side of ["destination","origin"] as const){
-        const target=targets[side];if(!target)continue;
-        const end=now()+20000;
-        const clean:DockerCommand=(args,timeout)=>{const ms=Math.min(timeout,end-now());if(ms<1)throw new Error("CLEANUP_EXPIRED");return run(args,ms);};
-        try{
-          await assertDaemon(clean);const d=await inspect(side,clean);if(!ownsContainer(d,target))throw new Error("OWNERSHIP_CHANGED");
-          const mounts=one(d).Mounts,known=Array.isArray(mounts)&&mounts.every(v=>{const m=record(v);return m.Type==="tmpfs"&&runtimeMounts.some(p=>p===m.Destination);});
-          await clean(["container","rm","-f",target.id],10000);await assertDaemon(clean);
-          if(known&&(await clean(["container","ls","-aq","--no-trunc","--filter","id="+target.id],5000)).trim()==="")cleanup[side]="CLEANED";
-        }catch{cleanup[side]="UNKNOWN";}
+    if (
+      !verifyArchiveDigest(
+        await exec("destination", independentProgram.digest),
+        archive.sha256,
+      )
+    ) {
+      result = "FAIL";
+      throw new Error("ARCHIVE_MISMATCH");
+    }
+    checks.push("verify-archive");
+    await mark("restore-role");
+    if (workspace) {
+      for (const q of workspaceBackupProgram.role)
+        if ((await sql("destination", q)).trim() !== "")
+          throw Error("ROLE_OUTPUT");
+    } else if (
+      (await sql("destination", independentProgram.role)).trim() !== ""
+    )
+      throw new Error("ROLE_OUTPUT");
+    checks.push("restore-role");
+    await mark("restore");
+    if (
+      (
+        await exec(
+          "destination",
+          workspace
+            ? workspaceBackupProgram.restore
+            : independentProgram.restore,
+        )
+      ).trim() !== ""
+    )
+      throw new Error("RESTORE_OUTPUT");
+    checks.push("restore");
+    await mark("destination-snapshot");
+    try {
+      if (workspace) {
+        if (
+          (await sql("destination", workspaceBackupProgram.revoke)).trim() !==
+          ""
+        )
+          throw Error("ROLE_OUTPUT");
+        destinationSnapshot = await independentWorkspaceSnapshot(
+          workspace.plan,
+          (q) => restricted("destination", q),
+        );
+      } else
+        destinationSnapshot = parseFixtureSnapshot(
+          await sql("destination", independentProgram.snapshot),
+        );
+    } catch {
+      result = "FAIL";
+      throw new Error("RESTORED_FIXTURE_MISMATCH");
+    }
+    checks.push("destination-snapshot");
+    await mark("compare");
+    if (originSnapshot.sha256 !== destinationSnapshot.sha256) {
+      result = "FAIL";
+      throw new Error("SNAPSHOT_MISMATCH");
+    }
+    checks.push("compare");
+    await mark("completed");
+    result = "PASS";
+  } catch {
+    if (result !== "FAIL") result = checks.length ? "INCONCLUSIVE" : "BLOCKED";
+  } finally {
+    if (targets.origin || targets.destination) {
+      try {
+        await mark("cleanup");
+      } catch {}
+      for (const side of ["destination", "origin"] as const) {
+        const target = targets[side];
+        if (!target) continue;
+        const end = now() + 20000;
+        const clean: DockerCommand = (args, timeout) => {
+          const ms = Math.min(timeout, end - now());
+          if (ms < 1) throw new Error("CLEANUP_EXPIRED");
+          return run(args, ms);
+        };
+        try {
+          await assertDaemon(clean);
+          const d = await inspect(side, clean);
+          if (!ownsContainer(d, target)) throw new Error("OWNERSHIP_CHANGED");
+          const mounts = one(d).Mounts,
+            known =
+              Array.isArray(mounts) &&
+              mounts.every((v) => {
+                const m = record(v);
+                return (
+                  m.Type === "tmpfs" &&
+                  runtimeMounts.some((p) => p === m.Destination)
+                );
+              });
+          await clean(["container", "rm", "-f", target.id], 10000);
+          await assertDaemon(clean);
+          if (
+            known &&
+            (
+              await clean(
+                [
+                  "container",
+                  "ls",
+                  "-aq",
+                  "--no-trunc",
+                  "--filter",
+                  "id=" + target.id,
+                ],
+                5000,
+              )
+            ).trim() === ""
+          )
+            cleanup[side] = "CLEANED";
+        } catch {
+          cleanup[side] = "UNKNOWN";
+        }
       }
     }
   }
-  if(result==="PASS"&&(guard.cancelled()||!journalPersisted||cleanup.origin!=="CLEANED"||cleanup.destination!=="CLEANED"))result="BLOCKED";
-  try{await mark("terminal",true);}catch{if(result==="PASS")result="BLOCKED";}
-  return {kind:"independent-recovery-qualification" as const,policy:independentPolicy,configSha256,planSha256,executionSha256,
-    result,cleanup,checks,journalPersisted,archive,originSnapshot,destinationSnapshot,verdict:"BLOCKED" as const,release:"INCONCLUSIVE" as const,userMigrationsExecuted:workspaceExecution!==null&&workspaceExecution.attempted>0,...(workspace?{workspaceRunId,workspaceExecution,workspacePlanSha256:workspace.plan.planSha256}:{})};
+  if (
+    result === "PASS" &&
+    (guard.cancelled() ||
+      !journalPersisted ||
+      cleanup.origin !== "CLEANED" ||
+      cleanup.destination !== "CLEANED")
+  )
+    result = "BLOCKED";
+  try {
+    await mark("terminal", true);
+  } catch {
+    if (result === "PASS") result = "BLOCKED";
+  }
+  return {
+    kind: "independent-recovery-qualification" as const,
+    policy: independentPolicy,
+    configSha256,
+    planSha256,
+    executionSha256,
+    result,
+    cleanup,
+    checks,
+    journalPersisted,
+    archive,
+    originSnapshot,
+    destinationSnapshot,
+    verdict: "BLOCKED" as const,
+    release: "INCONCLUSIVE" as const,
+    userMigrationsExecuted:
+      workspaceExecution !== null && workspaceExecution.attempted > 0,
+    ...(workspace
+      ? {
+          workspaceRunId,
+          workspaceExecution,
+          workspacePlanSha256: workspace.plan.planSha256,
+        }
+      : {}),
+  };
 }

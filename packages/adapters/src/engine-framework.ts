@@ -1,51 +1,175 @@
-import {createHash} from "node:crypto";
-import {exactRecord,sha256} from "../../core/src/rehearsal-contract.js";
-import {resolveEngine} from "../../core/src/engine-registry.js";
-import {frameworks,frameworkPath,frameworkId,sqlPath,parseFrameworkLedger,type Framework,type FrameworkEntry} from "../../core/src/framework-manifest.js";
-import {compareFrameworkLedger} from "../../core/src/framework-ledger.js";
-import {inspectFrameworkDependencies} from "../../core/src/framework-dependencies.js";
-import {relationalRisks} from "../../core/src/relational-risk.js";
-import {summarizeGrammar} from "../../core/src/postgres-grammar.js";
-import {staticRisks} from "../../core/src/risk-rules.js";
-import {limits} from "../../core/src/migrations.js";
-import {readLocalJson,readBounded} from "./local-file.js";
-import {checkedPath} from "./framework-analysis.js";
-import {rootGuard} from "./runtime-journal-store.js";
-const hash=(v:Buffer)=>createHash("sha256").update(v).digest("hex");
-export function parseEngineFramework(input:unknown){
- const r=exactRecord(input,["schemaVersion","kind","framework","engine","version","entries"]);
- if(r.schemaVersion!==1||r.kind!=="framework-sql-export"||typeof r.framework!=="string"||!frameworks.includes(r.framework as Framework)||typeof r.engine!=="string"||typeof r.version!=="string"||!Array.isArray(r.entries)||!r.entries.length||r.entries.length>limits.files)throw Error("ENGINE_FRAMEWORK_MANIFEST");
- const framework=r.framework as Framework,profile=resolveEngine(r.engine).describe(r.version);
- const entries:FrameworkEntry[]=r.entries.map(raw=>{
-  const e=exactRecord(raw,["id","path","sha256","dependsOn"]),id=frameworkId(e.id),path=sqlPath(e.path);
-  if(!frameworkPath(framework,path)||!Array.isArray(e.dependsOn)||e.dependsOn.length>limits.files)throw Error("ENGINE_FRAMEWORK_ENTRY");
-  const dependsOn=e.dependsOn.map(frameworkId);
-  if(new Set(dependsOn).size!==dependsOn.length)throw Error("ENGINE_FRAMEWORK_ENTRY");
-  return {id,path,sha256:sha256(e.sha256),dependsOn};
- });
- if(new Set(entries.map(e=>e.id.toLowerCase())).size!==entries.length||new Set(entries.map(e=>e.path.toLowerCase())).size!==entries.length)throw Error("ENGINE_FRAMEWORK_DUPLICATE");
- return {framework,profile,entries};
+import { findingTargets, type FindingTarget } from "./finding-targets.js";
+import { createHash } from "node:crypto";
+import { exactRecord, sha256 } from "../../core/src/rehearsal-contract.js";
+import { resolveEngine } from "../../core/src/engine-registry.js";
+import {
+  frameworks,
+  frameworkPath,
+  frameworkId,
+  sqlPath,
+  parseFrameworkLedger,
+  type Framework,
+  type FrameworkEntry,
+} from "../../core/src/framework-manifest.js";
+import { compareFrameworkLedger } from "../../core/src/framework-ledger.js";
+import { inspectFrameworkDependencies } from "../../core/src/framework-dependencies.js";
+import { relationalRisks } from "../../core/src/relational-risk.js";
+import { summarizeGrammar } from "../../core/src/postgres-grammar.js";
+import { staticRisks } from "../../core/src/risk-rules.js";
+import { limits } from "../../core/src/migrations.js";
+import { readLocalJson, readBounded } from "./local-file.js";
+import { checkedPath } from "./framework-analysis.js";
+import { rootGuard } from "./runtime-journal-store.js";
+const hash = (v: Buffer) => createHash("sha256").update(v).digest("hex");
+export function parseEngineFramework(input: unknown) {
+  const r = exactRecord(input, [
+    "schemaVersion",
+    "kind",
+    "framework",
+    "engine",
+    "version",
+    "entries",
+  ]);
+  if (
+    r.schemaVersion !== 1 ||
+    r.kind !== "framework-sql-export" ||
+    typeof r.framework !== "string" ||
+    !frameworks.includes(r.framework as Framework) ||
+    typeof r.engine !== "string" ||
+    typeof r.version !== "string" ||
+    !Array.isArray(r.entries) ||
+    !r.entries.length ||
+    r.entries.length > limits.files
+  )
+    throw Error("ENGINE_FRAMEWORK_MANIFEST");
+  const framework = r.framework as Framework,
+    profile = resolveEngine(r.engine).describe(r.version);
+  const entries: FrameworkEntry[] = r.entries.map((raw) => {
+    const e = exactRecord(raw, ["id", "path", "sha256", "dependsOn"]),
+      id = frameworkId(e.id),
+      path = sqlPath(e.path);
+    if (
+      !frameworkPath(framework, path) ||
+      !Array.isArray(e.dependsOn) ||
+      e.dependsOn.length > limits.files
+    )
+      throw Error("ENGINE_FRAMEWORK_ENTRY");
+    const dependsOn = e.dependsOn.map(frameworkId);
+    if (new Set(dependsOn).size !== dependsOn.length)
+      throw Error("ENGINE_FRAMEWORK_ENTRY");
+    return { id, path, sha256: sha256(e.sha256), dependsOn };
+  });
+  if (
+    new Set(entries.map((e) => e.id.toLowerCase())).size !== entries.length ||
+    new Set(entries.map((e) => e.path.toLowerCase())).size !== entries.length
+  )
+    throw Error("ENGINE_FRAMEWORK_DUPLICATE");
+  return { framework, profile, entries };
 }
-export async function analyzeEngineFramework(root:string,file:string,ledgerFile?:string){
- const guard=await rootGuard(root),raw=await readLocalJson(guard.selected,file,262144),manifest=parseEngineFramework(raw.value),adapter=resolveEngine(manifest.profile.family);
- const dependencies=inspectFrameworkDependencies(manifest.entries),files=[];let bytes=0,statements=0,findings=0;
- for(const [i,e] of manifest.entries.entries()){
-  await guard.verify();const p=await checkedPath(guard.selected,e.path),content=await readBounded(p,limits.bytes-bytes);
-  if(hash(content)!==e.sha256)throw Error("FRAMEWORK_SOURCE_CHANGED");
-  const sql=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(content),inspection=adapter.inspect(sql);
-  const risks=adapter.family==="postgresql"?staticRisks(summarizeGrammar(sql),e.sha256):relationalRisks(inspection,e.sha256);
-  bytes+=content.length;statements+=inspection.statements.length;findings+=risks.length;
-  if(statements>10000||findings>20000)throw Error("FRAMEWORK_ANALYSIS_LIMIT");
-  files.push({ordinal:i+1,sha256:e.sha256,bytes:content.length,inspection,findings:risks});
- }
- for(const e of manifest.entries)if(hash(await readBounded(await checkedPath(guard.selected,e.path),limits.bytes))!==e.sha256)throw Error("FRAMEWORK_SOURCE_CHANGED");
- if(hash((await readLocalJson(guard.selected,file,262144)).bytes)!==hash(raw.bytes))throw Error("FRAMEWORK_MANIFEST_CHANGED");
- let ledger=null;
- if(ledgerFile!==undefined){
-  const input=await readLocalJson(guard.selected,ledgerFile,262144),r=exactRecord(input.value,["schemaVersion","engine","version","ledger"]);
-  if(r.schemaVersion!==1||r.engine!==manifest.profile.family||r.version!==manifest.profile.version)throw Error("FRAMEWORK_LEDGER_BINDING");
-  ledger={...compareFrameworkLedger(manifest,parseFrameworkLedger(r.ledger)),ledgerSha256:hash(input.bytes)};
-  if(hash((await readLocalJson(guard.selected,ledgerFile,262144)).bytes)!==hash(input.bytes))throw Error("FRAMEWORK_LEDGER_CHANGED");
- }
- await guard.verify();return {schemaVersion:1,kind:"engine-framework-analysis",framework:manifest.framework,profile:manifest.profile,inputSha256:hash(raw.bytes),bytes,statements,findings,dependencies,files,ledger,release:"INCONCLUSIVE" as const,executable:false as const};
+export async function analyzeEngineFramework(
+  root: string,
+  file: string,
+  ledgerFile?: string,
+  onSources?: (targets: readonly (FindingTarget | null)[]) => void,
+) {
+  const guard = await rootGuard(root),
+    raw = await readLocalJson(guard.selected, file, 262144),
+    manifest = parseEngineFramework(raw.value),
+    adapter = resolveEngine(manifest.profile.family);
+  const dependencies = inspectFrameworkDependencies(manifest.entries),
+    files = [];
+  let bytes = 0,
+    statements = 0,
+    findings = 0;
+  for (const [i, e] of manifest.entries.entries()) {
+    await guard.verify();
+    const p = await checkedPath(guard.selected, e.path),
+      content = await readBounded(p, limits.bytes - bytes);
+    if (hash(content) !== e.sha256) throw Error("FRAMEWORK_SOURCE_CHANGED");
+    const sql = new TextDecoder("utf-8", {
+        fatal: true,
+        ignoreBOM: true,
+      }).decode(content),
+      inspection = adapter.inspect(sql);
+    const risks =
+      adapter.family === "postgresql"
+        ? staticRisks(summarizeGrammar(sql), e.sha256)
+        : relationalRisks(inspection, e.sha256);
+    bytes += content.length;
+    statements += inspection.statements.length;
+    findings += risks.length;
+    if (statements > 10000 || findings > 20000)
+      throw Error("FRAMEWORK_ANALYSIS_LIMIT");
+    files.push({
+      ordinal: i + 1,
+      sha256: e.sha256,
+      bytes: content.length,
+      inspection,
+      findings: risks,
+    });
+  }
+  for (const e of manifest.entries)
+    if (
+      hash(
+        await readBounded(
+          await checkedPath(guard.selected, e.path),
+          limits.bytes,
+        ),
+      ) !== e.sha256
+    )
+      throw Error("FRAMEWORK_SOURCE_CHANGED");
+  if (
+    hash((await readLocalJson(guard.selected, file, 262144)).bytes) !==
+    hash(raw.bytes)
+  )
+    throw Error("FRAMEWORK_MANIFEST_CHANGED");
+  let ledger = null;
+  if (ledgerFile !== undefined) {
+    const input = await readLocalJson(guard.selected, ledgerFile, 262144),
+      r = exactRecord(input.value, [
+        "schemaVersion",
+        "engine",
+        "version",
+        "ledger",
+      ]);
+    if (
+      r.schemaVersion !== 1 ||
+      r.engine !== manifest.profile.family ||
+      r.version !== manifest.profile.version
+    )
+      throw Error("FRAMEWORK_LEDGER_BINDING");
+    ledger = {
+      ...compareFrameworkLedger(manifest, parseFrameworkLedger(r.ledger)),
+      ledgerSha256: hash(input.bytes),
+    };
+    if (
+      hash((await readLocalJson(guard.selected, ledgerFile, 262144)).bytes) !==
+      hash(input.bytes)
+    )
+      throw Error("FRAMEWORK_LEDGER_CHANGED");
+  }
+  await guard.verify();
+  onSources?.(
+    findingTargets({
+      files: files.map((f, i) => ({
+        ...f,
+        relativePath: manifest.entries[i]!.path,
+      })),
+    }),
+  );
+  return {
+    schemaVersion: 1,
+    kind: "engine-framework-analysis",
+    framework: manifest.framework,
+    profile: manifest.profile,
+    inputSha256: hash(raw.bytes),
+    bytes,
+    statements,
+    findings,
+    dependencies,
+    files,
+    ledger,
+    release: "INCONCLUSIVE" as const,
+    executable: false as const,
+  };
 }

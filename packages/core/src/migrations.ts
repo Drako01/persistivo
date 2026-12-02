@@ -1,4 +1,8 @@
-export const limits = Object.freeze({ files: 100, bytes: 5 * 1024 * 1024, entries: 1000 });
+export const limits = Object.freeze({
+  files: 100,
+  bytes: 5 * 1024 * 1024,
+  entries: 1000,
+});
 export type MigrationName = { name: string; ordinal: number };
 export type Ordering = {
   files: MigrationName[];
@@ -13,7 +17,10 @@ export function orderMigrations(names: readonly string[]): Ordering {
     if (!match || !match[1]) throw new Error("UNSUPPORTED_FILENAME");
     return { name, ordinal: Number(match[1]) };
   });
-  files.sort((a, b) => a.ordinal - b.ordinal || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  files.sort(
+    (a, b) =>
+      a.ordinal - b.ordinal || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0),
+  );
   const duplicates = new Set<number>();
   const gaps: Ordering["gaps"] = [];
   for (let i = 1; i < files.length; i++) {

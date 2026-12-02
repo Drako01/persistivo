@@ -1,39 +1,203 @@
-import {createHash} from "node:crypto";
-import {resolve} from "node:path";
-import {readLocalJson} from "./local-file.js";
-import {parseRelationalCatalog,compareRelationalCatalogs,catalogDependencies,type CatalogSnapshot,type CatalogFamily,type CatalogComponent,type CatalogComponentKind} from "../../core/src/relational-catalog.js";
-import type {SqliteSnapshot} from "./sqlite-catalog.js";
-const hash=(v:unknown)=>createHash("sha256").update(JSON.stringify(v)).digest("hex");
-const key=(scope:string,name:string)=>hash([scope,name]);
-const component=(kind:CatalogComponentKind,identity:unknown,metadata:unknown,flags:string[]=[]):CatalogComponent=>({kind,key:hash([kind,identity]),digest:hash(metadata),flags});
-export function normalizeSqliteCatalog(s:SqliteSnapshot,identity:string):CatalogSnapshot{
-  const scope="main";
-  return parseRelationalCatalog({schemaVersion:1,family:"sqlite",version:s.version,scopeSha256:hash(scope),sourceSha256:hash(identity),
-    objects:s.tables.map(t=>({key:key(scope,t.name),digest:hash({table:t,objects:s.schemaObjects.filter(o=>o.table===t.name)}),dependencies:[...new Set(t.foreignKeys.map(f=>key(scope,f.targetTable)))].sort(),components:[component("table",t.name,{strict:t.strict,withoutRowid:t.withoutRowid},[...(t.strict?["STRICT"]:[]),...(t.withoutRowid?["WITHOUT_ROWID"]:[])]),...t.columns.map(c=>component("column",c.name,c,[...(c.notNull?["NOT_NULL"]:[]),...(c.primaryOrdinal?["PRIMARY"]:[]),...(c.defaultSha256?["DEFAULT"]:[])])),...t.indexes.map(i=>component("index",i.name,i,[...(i.unique?["UNIQUE"]:[]),...(i.partial?["PARTIAL"]:[])])),...t.foreignKeys.map(f=>component("foreign-key",[f.id,f.sequence],f)),...s.schemaObjects.filter(o=>o.table===t.name).map(o=>component("definition",[o.type,o.name],o))]})),
-    omissions:[...s.omissions,"COMPONENT_METADATA_HASHED"]});
+import { createHash } from "node:crypto";
+import { resolve } from "node:path";
+import { readLocalJson } from "./local-file.js";
+import {
+  parseRelationalCatalog,
+  compareRelationalCatalogs,
+  catalogDependencies,
+  type CatalogSnapshot,
+  type CatalogFamily,
+  type CatalogComponent,
+  type CatalogComponentKind,
+} from "../../core/src/relational-catalog.js";
+import type { SqliteSnapshot } from "./sqlite-catalog.js";
+const hash = (v: unknown) =>
+  createHash("sha256").update(JSON.stringify(v)).digest("hex");
+const key = (scope: string, name: string) => hash([scope, name]);
+const component = (
+  kind: CatalogComponentKind,
+  identity: unknown,
+  metadata: unknown,
+  flags: string[] = [],
+): CatalogComponent => ({
+  kind,
+  key: hash([kind, identity]),
+  digest: hash(metadata),
+  flags,
+});
+export function normalizeSqliteCatalog(
+  s: SqliteSnapshot,
+  identity: string,
+): CatalogSnapshot {
+  const scope = "main";
+  return parseRelationalCatalog({
+    schemaVersion: 1,
+    family: "sqlite",
+    version: s.version,
+    scopeSha256: hash(scope),
+    sourceSha256: hash(identity),
+    objects: s.tables.map((t) => ({
+      key: key(scope, t.name),
+      digest: hash({
+        table: t,
+        objects: s.schemaObjects.filter((o) => o.table === t.name),
+      }),
+      dependencies: [
+        ...new Set(t.foreignKeys.map((f) => key(scope, f.targetTable))),
+      ].sort(),
+      components: [
+        component(
+          "table",
+          t.name,
+          { strict: t.strict, withoutRowid: t.withoutRowid },
+          [
+            ...(t.strict ? ["STRICT"] : []),
+            ...(t.withoutRowid ? ["WITHOUT_ROWID"] : []),
+          ],
+        ),
+        ...t.columns.map((c) =>
+          component("column", c.name, c, [
+            ...(c.notNull ? ["NOT_NULL"] : []),
+            ...(c.primaryOrdinal ? ["PRIMARY"] : []),
+            ...(c.defaultSha256 ? ["DEFAULT"] : []),
+          ]),
+        ),
+        ...t.indexes.map((i) =>
+          component("index", i.name, i, [
+            ...(i.unique ? ["UNIQUE"] : []),
+            ...(i.partial ? ["PARTIAL"] : []),
+          ]),
+        ),
+        ...t.foreignKeys.map((f) =>
+          component("foreign-key", [f.id, f.sequence], f),
+        ),
+        ...s.schemaObjects
+          .filter((o) => o.table === t.name)
+          .map((o) => component("definition", [o.type, o.name], o)),
+      ],
+    })),
+    omissions: [...s.omissions, "COMPONENT_METADATA_HASHED"],
+  });
 }
-export type ServerCatalogSections={tables:string[][];columns:string[][];constraints:string[][];indexes:string[][];foreignKeys:string[][];rules:string[][]};
-export function normalizeServerCatalog(family:Exclude<CatalogFamily,"sqlite">,version:string,scope:string,identity:string,sections:ServerCatalogSections):CatalogSnapshot{
-  const {tables,columns,constraints,indexes,foreignKeys,rules}=sections;
-  const groups=[columns,constraints,indexes,foreignKeys,rules];
-  if(tables.length>1000||groups.some(g=>g.length>10000)||new Set(tables.map(t=>t[0])).size!==tables.length)throw Error("CATALOG_LIMIT");
-  const known=new Set(tables.map(t=>t[0]));
-  if(groups.some(g=>g.some(r=>!known.has(r[0]))))throw Error("CATALOG_UNBOUND_ROW");
-  return parseRelationalCatalog({schemaVersion:1,family,version,scopeSha256:hash(scope),sourceSha256:hash(identity),
-    objects:tables.map(t=>{const name=t[0]!;return {key:key(scope,name),digest:hash([t,...groups.map(g=>g.filter(r=>r[0]===name))]),dependencies:[...new Set(foreignKeys.filter(f=>f[0]===name).map(f=>key(f[4]!,f[5]!)))].sort(),
-      components:[component("table",name,t,t[1]==="InnoDB"?["INNODB"]:[]),
-        ...columns.filter(r=>r[0]===name).map(r=>component("column",r[1],r,[...(r[4]==="NO"?["NOT_NULL"]:[]),...(r[6]==="PRI"?["PRIMARY"]:[]),...(r[5]!=="NULL"?["DEFAULT"]:[])])),
-        ...constraints.filter(r=>r[0]===name).map(r=>component("constraint",r[1],r,r[2]==="PRIMARY KEY"?["PRIMARY"]:r[2]==="UNIQUE"?["UNIQUE"]:[])),
-        ...indexes.filter(r=>r[0]===name).map(r=>component("index",[r[1],r[3]],r,r[2]==="0"?["UNIQUE"]:[])),
-        ...foreignKeys.filter(r=>r[0]===name).map(r=>component("foreign-key",[r[1],r[3]],r)),
-        ...rules.filter(r=>r[0]===name).map(r=>component("rule",r[1],r))]};}),
-    omissions:["RAW_NAMES","BUSINESS_ROWS","VIEW_DEFINITIONS","TRIGGER_DEFINITIONS","CHECK_EXPRESSIONS","FUNCTIONAL_INDEX_EXPRESSIONS","COMPONENT_METADATA_HASHED"]});
+export type ServerCatalogSections = {
+  tables: string[][];
+  columns: string[][];
+  constraints: string[][];
+  indexes: string[][];
+  foreignKeys: string[][];
+  rules: string[][];
+};
+export function normalizeServerCatalog(
+  family: Exclude<CatalogFamily, "sqlite">,
+  version: string,
+  scope: string,
+  identity: string,
+  sections: ServerCatalogSections,
+): CatalogSnapshot {
+  const { tables, columns, constraints, indexes, foreignKeys, rules } =
+    sections;
+  const groups = [columns, constraints, indexes, foreignKeys, rules];
+  if (
+    tables.length > 1000 ||
+    groups.some((g) => g.length > 10000) ||
+    new Set(tables.map((t) => t[0])).size !== tables.length
+  )
+    throw Error("CATALOG_LIMIT");
+  const known = new Set(tables.map((t) => t[0]));
+  if (groups.some((g) => g.some((r) => !known.has(r[0]))))
+    throw Error("CATALOG_UNBOUND_ROW");
+  return parseRelationalCatalog({
+    schemaVersion: 1,
+    family,
+    version,
+    scopeSha256: hash(scope),
+    sourceSha256: hash(identity),
+    objects: tables.map((t) => {
+      const name = t[0]!;
+      return {
+        key: key(scope, name),
+        digest: hash([t, ...groups.map((g) => g.filter((r) => r[0] === name))]),
+        dependencies: [
+          ...new Set(
+            foreignKeys
+              .filter((f) => f[0] === name)
+              .map((f) => key(f[4]!, f[5]!)),
+          ),
+        ].sort(),
+        components: [
+          component("table", name, t, t[1] === "InnoDB" ? ["INNODB"] : []),
+          ...columns
+            .filter((r) => r[0] === name)
+            .map((r) =>
+              component("column", r[1], r, [
+                ...(r[4] === "NO" ? ["NOT_NULL"] : []),
+                ...(r[6] === "PRI" ? ["PRIMARY"] : []),
+                ...(r[5] !== "NULL" ? ["DEFAULT"] : []),
+              ]),
+            ),
+          ...constraints
+            .filter((r) => r[0] === name)
+            .map((r) =>
+              component(
+                "constraint",
+                r[1],
+                r,
+                r[2] === "PRIMARY KEY"
+                  ? ["PRIMARY"]
+                  : r[2] === "UNIQUE"
+                    ? ["UNIQUE"]
+                    : [],
+              ),
+            ),
+          ...indexes
+            .filter((r) => r[0] === name)
+            .map((r) =>
+              component(
+                "index",
+                [r[1], r[3]],
+                r,
+                r[2] === "0" ? ["UNIQUE"] : [],
+              ),
+            ),
+          ...foreignKeys
+            .filter((r) => r[0] === name)
+            .map((r) => component("foreign-key", [r[1], r[3]], r)),
+          ...rules
+            .filter((r) => r[0] === name)
+            .map((r) => component("rule", r[1], r)),
+        ],
+      };
+    }),
+    omissions: [
+      "RAW_NAMES",
+      "BUSINESS_ROWS",
+      "VIEW_DEFINITIONS",
+      "TRIGGER_DEFINITIONS",
+      "CHECK_EXPRESSIONS",
+      "FUNCTIONAL_INDEX_EXPRESSIONS",
+      "COMPONENT_METADATA_HASHED",
+    ],
+  });
 }
-export async function reviewCatalogFiles(root:string,before:string,after?:string){
-  const a=parseRelationalCatalog((await readLocalJson(root,before,1024*1024)).value);
-  return after===undefined?{snapshot:a,dependencies:catalogDependencies(a)}:compareRelationalCatalogs(a,(await readLocalJson(root,after,1024*1024)).value);
+export async function reviewCatalogFiles(
+  root: string,
+  before: string,
+  after?: string,
+) {
+  const a = parseRelationalCatalog(
+    (await readLocalJson(root, before, 1024 * 1024)).value,
+  );
+  return after === undefined
+    ? { snapshot: a, dependencies: catalogDependencies(a) }
+    : compareRelationalCatalogs(
+        a,
+        (await readLocalJson(root, after, 1024 * 1024)).value,
+      );
 }
-export async function captureLocalSqliteCatalog(root:string,file:string){
-  const {inspectSqliteSource}=await import("./sqlite-catalog.js");
-  return normalizeSqliteCatalog(inspectSqliteSource(root,file),JSON.stringify([resolve(root),file]));
+export async function captureLocalSqliteCatalog(root: string, file: string) {
+  const { inspectSqliteSource } = await import("./sqlite-catalog.js");
+  return normalizeSqliteCatalog(
+    inspectSqliteSource(root, file),
+    JSON.stringify([resolve(root), file]),
+  );
 }

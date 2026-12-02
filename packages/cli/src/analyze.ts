@@ -3,7 +3,9 @@ import { discover } from "../../adapters/src/discovery.js";
 async function main() {
   const [root, directory, version, ...extra] = process.argv.slice(2);
   if (!root || !directory || !version || extra.length > 0) {
-    console.error("Usage: pnpm analyze <project-root> <migration-directory> <postgres-version>");
+    console.error(
+      "Usage: pnpm analyze <project-root> <migration-directory> <postgres-version>",
+    );
     process.exitCode = 2;
     return;
   }

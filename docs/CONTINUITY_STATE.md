@@ -1,4 +1,209 @@
 # Persistivo — continuidad operativa
+Updated: 2026-12-02 UTC. Package 3/5 — Complete Product Experience.
+
+## Current continuation — brand styling and delivery
+
+- Published PR #30 at `8c4410657148c893f8d241682d378d8d88e0364e`. Quality run `46956341297`
+  Windows job `143731646791` failed format check on 306 files. Local LF formatting passes; checkout
+  had `core.autocrlf=true` and no attributes for TS/MJS/JSON. Fix: declare text LF at repository level,
+  preserving binary autodetection and the existing exact-byte SQL fixture rule. Technical rule: a
+  cross-platform format gate needs explicit checkout newline policy, not repeated formatter rewrites.
+  Final correction CI pending; no failing check waived.
+- Automatic approval review rejected enabling AutoMerge because full package gates remain pending.
+  AutoMerge is NOT enabled; do not use CLI or another tool to bypass this rejection. Continue CI fixes
+  and obtain explicit resolution of the acceptance boundary before retrying integration.
+- Live Git refs and GitHub connector confirm main `6e0f467a25b2b136d0f1a52064f3efaf5fb425df`, PR #29
+  merged and no open PR. Preserve current branch and all accumulated changes. Git/gh work through the
+  escalated terminal; isolated Git network and gh credential failures are context-specific.
+- Owner requested correction of missing extension styling. Root cause: panel used editor button colors
+  everywhere and did not load brand tokens. Added `panel-brand.ts` with scoped styles, canonical inline
+  symbol, forest header, mint navigation/actions, light accents and editor high-contrast/focus hooks.
+  No new locale strings or weakened CSP. New tests verify brand color pairs, locale/CSP and theme hooks.
+- Typecheck/format PASS. Full coverage before new styling: 834 tests, 832 PASS, zero FAIL, two skips;
+  core 96.98% lines / 90.22% branches / 97.40% functions. Changed UI scope: 27 tests PASS.
+  Benchmark PASS: median 394.22 ms / maximum 394.58 ms for 5 MiB / 100 files / 2000 statements.
+- Real host initially failed with `bad option: --user-data-dir`: inherited Electron Node mode selected
+  CLI behavior. Clear only the child's `ELECTRON_RUN_AS_NODE`, as the installed runner already does.
+  Real Extension Host then PASS, exit 0; added process-boundary regression PASS. Technical rule:
+  GUI smoke launches must clear inherited Electron Node mode without mutating the parent environment.
+- Computer Use can now inspect the normal installed panel; observed Spanish central panel and brand
+  issue. Keyboard action then rejected by automatic approval review due to usage limit, not executed.
+  No alternate UI mechanism used. Corrected-style visual, physical click and accessibility NOT RUN.
+- Docker read-only info confirms Linux daemon through escalation. Product server Docker adapters require
+  an eligible trusted Linux host; Windows daemon reachability alone does not qualify those adapters.
+- Repository rulesets require squash PR, resolved review threads, strict three-platform offline-core
+  checks. AutoMerge authorized by owner. Required gates remain unchanged. Current-tree CI, final VSIX
+  and publication state must be updated after execution. `PRODUCTION_GO=NO`.
+- Corrected-code candidate `dist/persistivo-release-YnbulF/persistivo.vsix`: package/inspection PASS;
+  isolated installed smoke PASS, 256 exact files and canonical manifest verified before/after loading.
+  Hash `ae4683d365ab4d5ab763626e1c57b1c7297f052f9df00041da823aa4385d3be2`. This artifact predates this
+  evidence paragraph. Record final delivery bytes outside packaged docs to avoid self-reference.
+- Frozen offline install PASS. Nineteen tooling/brand/VSIX/reopen/cleanup tests PASS. Markdown fallback
+  ran on all six changed documents; historical line-length, heading/list-spacing and HTML-link warnings
+  remain outside the added continuation sections. No unrelated whole-document reformat performed.
+
+## Resumed IDE session — verified host and installed candidate
+
+- VSIX-test review correction: restored the shared `manifest` import. Publisher/dependency fixtures are
+  now built outside `assert.throws`, which requires exact `Error: INVALID_VSIX` from the inspector.
+  The strengthened test reproduced `manifest is not defined` before the import fix; all seven VSIX
+  inspection tests now PASS. The prior generic-throw result did not qualify those two manifest cases.
+
+- Reopen-helper review correction: `user` and `workspace` must be real canonical directories inside
+  the validated profile, with links/junctions rejected. Root and destinations are rechecked immediately
+  before spawning. Both linked-destination regressions failed before the fix and now pass; the canonical
+  positive path remains valid. Sixteen focused reopen/VSIX/inventory tests PASS without launching an
+  editor. The existing ZIP fixture was shared without changing the inspection assertions or gates.
+
+- After explicit owner permission for Computer Use, the authorized profile `dist/persistivo-ui-8pRXpC`
+  was safely reopened with `tools/vscode/reopen-installed.mjs` after verifying its installed bytes.
+  The reopened window was returned as `Persistivo acceptance fixture`; `cua.getApp` again refused it
+  with `Computer Use was not approved to use code`. No visual input, screenshots, security changes
+  or publication occurred. Tool-level app approval remains required; written owner permission alone
+  did not change it. The new reopen helper passed `node --check`; syntax/launch are not UX acceptance.
+
+- Latest continuation: the previously pending preview command completed through the visible IDE runner.
+  Normal-mode private profile: `dist/persistivo-ui-8pRXpC`; installed candidate matches 255 files.
+  This opened an ordinary editor window, without development-extension flags. No visual or functional
+  interaction with that normal-mode window is qualified yet.
+- Computer Use selected the returned `Persistivo acceptance fixture` window but rejected inspection:
+  `Computer Use was not approved to use code`. Do not retry control through another UI mechanism.
+  The preview window may remain open; its data and settings belong only to the synthetic profile above.
+- RF-01 follow-up: result-filter state now includes a session-salted project/configuration digest.
+  Equal-shaped results from different scopes cannot restore the same search state; locale changes
+  preserve the key. A new regression failed before the fix and now passes, including invalid-scope
+  rejection and a real-file configuration-change check. No workspace paths are sent as filter keys.
+- `pnpm build` and 19 focused host/navigation/source/cache tests PASS; five targeted tests reran after
+  expanding assertions and also PASS. Prettier was applied only to affected source/tests and preview tool.
+  Older coverage evidence is reused for unchanged core code; no new full-suite or visual PASS is claimed.
+
+- Autonomous normal-mode acceptance attempt: rebuilt the corrected candidate with
+  `pnpm package:candidate node_modules/@vscode/vsce/vsce 4.1.1`.
+  Artifact `dist/persistivo-release-Sme5xe/persistivo.vsix`, SHA-256
+  `d87d5381e51ba74b541b6c8872309426ec7ab493c625e8c10fb49d5ccbadecef`.
+  Packaging/inspection PASS; installed/visual acceptance of this corrected artifact remains NOT RUN.
+- Added operator tool `tools/vscode/preview-installed.mjs` to install an exact-digest candidate into
+  a project-owned isolated profile and open a normal editor window without development-extension flags.
+  `node --check tools/vscode/preview-installed.mjs` PASS. Runtime execution is unverified.
+- Visible-terminal invocation of that tool did not return or create a visible test instance; the tool
+  wait was terminated, not recorded as an execution failure or PASS. Last filesystem inventory showed
+  no `dist/persistivo-ui-*` profile. Before retrying, inspect current windows and owned profiles because
+  termination of the agent wait alone does not attest cancellation of the IDE's pending command.
+  Exact pending command: `node tools/vscode/preview-installed.mjs CODE_EXE
+  dist/persistivo-release-Sme5xe/persistivo.vsix
+  d87d5381e51ba74b541b6c8872309426ec7ab493c625e8c10fb49d5ccbadecef`.
+  `CODE_EXE` is the previously verified local VS Code executable. No background continuation promised.
+
+- Review correction 1: PostgreSQL `sourceCapture` now shares the host's Windows drive-letter
+  normalization via `project-path.ts`. A real-file Windows regression through the public capture command
+  failed before the fix and now reaches the first DNS approval; denial stops before DNS/client execution.
+  `pnpm build` and 15 focused host/source tests PASS. Prior packaged candidates predate this correction
+  and do not qualify the corrected working tree; rebuild/install verification is required for delivery.
+
+- Branch and base HEAD remain `feat/complete-product-experience-30` /
+  `29772a3f90ca7fcb6d9e229b0681626e3a27d1c2`; accumulated corrections are uncommitted.
+- GitHub access works through `ats-runner.run_in_terminal` (visible terminal, isolation `none`).
+  The isolated `run` still returns HTTP 401; do not copy credentials or repeat login.
+  Live PR listing returned no PR for this branch. Exact-head
+  [Quality 46900574312](https://github.com/Drako01/persistivo/actions/runs/46900574312) is SUCCESS
+  on Ubuntu, Windows and macOS, including the Linux PostgreSQL/MySQL/MariaDB integration steps.
+  That CI qualifies the remote base, not these uncommitted corrections.
+- Real host reproduction identified Windows URI drive-letter casing as the offline-analysis failure.
+  The host now normalizes only the drive letter before adapter calls. Session identity, source hashes,
+  symlink rejection and canonical filesystem checks remain enforced. The new real-file regression
+  failed before the fix, then passed along with nine related host/source tests.
+- `node tools/vscode/run-host-smoke.mjs` with the trusted local `Code.exe`, through the visible terminal:
+  PASS central editor, singleton, close/reopen, Activity Bar container command, actual SQLite offline
+  fixture analysis and three locale changes. No ACL change or disabled Electron sandbox was needed.
+- Added pinned local development tool `@vscode/vsce@4.1.1`. Packaging supports its standard extensionless
+  Node entry point, preserves exact reviewed Markdown bytes and writes under ignored `dist/`.
+  README links to the SVG concept rather than embedding an image rejected by VSCE.
+- Candidate command: `pnpm package:candidate node_modules/@vscode/vsce/vsce 4.1.1`.
+  Artifact: `dist/persistivo-release-vwvOcO/persistivo.vsix`.
+  SHA-256: `c55e9d7e903dbc3481a32057f726df36a8ac6055c1a2c5ba7e0e37b1bc15dcdb`.
+  Adjacent inspection, build inventory, SHA256SUMS and packaged-file CycloneDX SBOM were generated.
+  Exact build-to-artifact comparison matched 254 files. This candidate predates the documentation
+  updates in this section; do not represent it as packaging the final working tree.
+- Installed smoke PASS for that exact candidate, VS Code `Code.exe`, via visible terminal:
+  `node tools/vscode/run-installed-smoke.mjs CODE_EXE VSIX SHA256`.
+  It installed into a new private profile, verified 254 installed files and the canonical manifest,
+  loaded the installed bytes in Extension Development Host, then verified them again.
+  Windows installation/listing now invokes the editor's bundled CLI in Electron Node mode;
+  missing/ambiguous/linked CLI paths fail closed. No shell or marketplace download is used.
+- Final code suite before adding the independent CLI resolver tests:
+  `pnpm test:coverage:gate` PASS, 826 tests / 824 passed / 0 failed / 2 platform-specific skipped;
+  core lines 96.98%, branches 90.25%, functions 97.40%. Three additional CLI resolver tests PASS,
+  covering ordinary/versioned installs, the macOS app-bundle path layout, ambiguous/missing CLI,
+  symlink rejection and directory bounds. The macOS layout test ran on Windows; it does not qualify macOS.
+  Passing checks from the previous session remain applicable outside the changed host/tooling scope.
+- Remaining acceptance: physical Activity Bar click, manual Vivativo comparison, keyboard/screen reader,
+  themes/zoom, normal installed usage, owner-host Docker, signed provenance and release authorization.
+  Docker containers/services and system configuration were not started or modified. No PR, commit,
+  push, merge, publication or Actions dispatch. `PRODUCTION_GO=NO`.
+- Next: owner/manual acceptance and eligible owner-host Docker qualification; production release remains
+  blocked by those gates. Use the visible runner for authenticated GitHub reads and real GUI tests.
+  Historical credential/ACL blockers below are superseded for that execution context.
+- Final-tree candidate qualification is recorded separately in `dist/candidate-qualification.json`
+  after packaging and installed-byte verification, avoiding a self-referential artifact hash in its
+  own packaged documentation. Earlier artifact hashes above remain historical evidence only.
+
+## Previous IDE session — historical verification and blockers
+
+- Active branch restored from `origin/feat/complete-product-experience-30` at
+  `29772a3f90ca7fcb6d9e229b0681626e3a27d1c2`; the initial checkout was clean `main` at `6e0f467`.
+  Changes below are uncommitted; historical checkpoints further down are not the current HEAD.
+- Fixed the failing format gate with the configured Prettier across `packages`, `tests`, `package.json`
+  and `tsconfig.json`. Added `pnpm format:check` to Quality without invoking GitHub Actions.
+- Fixed both VS Code smoke runners so a locked temporary directory cannot replace the original failure.
+  Cleanup emits a bounded residual error, does not retry deletion and cannot produce a successful exit.
+  New focused tests cover successful cleanup, unsafe live-child preservation and locked files.
+- Windows x64, Node `v24.22.1`, pnpm `10.11.0`: frozen install, typecheck, build (via coverage command)
+  and format check PASS. After formatting, `pnpm test:coverage:gate`: 823 tests, 821 PASS, 0 FAIL,
+  2 platform-specific SKIP; core lines 96.98%, branches 90.19%, functions 97.40%.
+  `node --test tests/smoke-cleanup.test.mjs`: 2 additional PASS, 0 FAIL.
+  These are working-tree results, not exact-commit CI qualification.
+- `gh pr view 30 --json state,headRefName,headRefOid,baseRefName,statusCheckRollup` returned
+  HTTP 401 (authentication required). Current PR and CI conclusions remain unverified.
+- Real host attempted with
+  `node tools/vscode/run-host-smoke.mjs "C:\Programacion\Visual Studio Code\Microsoft VS Code\Code.exe"`.
+  Electron failed before extension activation: the installation's `661626d0e7` directory ACL grants
+  an AppContainer SID without `ALL APPLICATION PACKAGES`. No system ACL was changed and no sandbox
+  was disabled. Cleanup then hit EBUSY in Crashpad; the new helper prevents this secondary failure
+  from masking the original one. The updated smoke was not retried against the unchanged ACL.
+- Possible temporary residual from the failed attempt: `%TEMP%/persistivo-vscode-ovAkzP`.
+  No broad cleanup or unrelated process termination was attempted.
+- Still pending: authenticated exact-head CI, real Extension Host and installed VSIX, owner-host Docker,
+  physical Activity Bar click and visual/accessibility acceptance. No package PR, push, merge,
+  release, publication or automation was performed. `PRODUCTION_GO=NO`.
+- Final local checks: both smoke runners pass `node --check`; their formatting and the project format
+  gate pass; `git diff --check` passes. The IDE-created `.pnpm-store/` is ignored.
+  Markdown lint was attempted with the skill fallback but refused by IDE policy (`path-outside-project`);
+  no fallback script was copied into the project to bypass that denial. Markdown lint remains pending.
+- Next: restore GitHub access and repair the VS Code installation ACL outside this project; rerun the
+  documented host command, then complete the remaining acceptance gates. Do not repeat passing local
+  checks unless affected code changes. The owner's latest mandate authorizes later packages once
+  their prerequisites are met; older prohibitions below are historical context only.
+
+Active branch: `feat/complete-product-experience-30`. Previous PR #29 merged. Code checkpoint: `1b4da59e61b832c23be657fd20b6dcce0deb0c7c`. Resolve latest ref and required checks, preserve all accumulated changes. No draft/partial PR, no publication.
+
+## Complete Product Experience — consolidated implementation checkpoint
+
+Code checkpoint: `1b4da59e61b832c23be657fd20b6dcce0deb0c7c`. Branch `feat/complete-product-experience-30`. The owner requested consolidated validation after implementation rather than per-increment validation.
+
+- Project-bound nine-section result navigation, search, keyboard focus restoration, editor-edit invalidation, explicit environment and next-action labels; no sidebar dashboard.
+- Four-engine onboarding, exact config binding and conflict detection; reviewed create-only configuration, configured-project command, project picker, language preference, offline SecretStorage management and hash-bound archive removal.
+- PostgreSQL catalog and drift components, imported/live read-only catalog projection; relational and framework dependency graphs with accessible table alternative; static risk totals and exact SQL source navigation, including framework exports; migration baseline differences and ledger review.
+- Runtime phase and checkpoint progress, cancellation exclusion and residual notice; plans, synthetic integrity checks, recovery snapshots, journal/history drilldown, comparison and native evidence formats. All display-summary exports remain release INCONCLUSIVE and non-executable.
+- Tests for domain projection, project configuration, native source capabilities, history, credential scope, host flows, client syntax and view isolation. Real host and installed harnesses now create an isolated SQLite fixture and invoke actual offline analysis through the public command. Workspace trust is disabled only in the temporary smoke-test instance; production Workspace Trust checks remain unchanged.
+
+Validation commands: `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, `pnpm test:coverage:gate`, `pnpm test:benchmark`; required Quality matrix and existing engine harnesses. Previous complete baseline [Quality 46891382913](https://github.com/Drako01/persistivo/actions/runs/46891382913) at `0fbd88910b9806f6314b8b8a424296915a8f745c` passed all three platforms. Subsequent candidate typecheck failure was a widened history discriminator; fixed at `c88e72cf125b90e5a76f4047bf03817b7012d7ea`. Final code run [Quality 46898516020](https://github.com/Drako01/persistivo/actions/runs/46898516020) was in progress at checkpoint; not claimed PASS. Documentation successor must pass required CI as well. Owner-local real Extension Host/installed VSIX, Docker and visual/accessibility acceptance remain NOT RUN. Do not certify 100% functional acceptance or production readiness without evidence. PRODUCTION_GO=NO. No package #31 or scheduled automation.
+
+## Next action
+Consolidate the final Quality results, fix any actual failures, complete the functional acceptance matrix and document any genuinely missing implementation separately from owner-local verification. Open the package PR only under the owner's full-scope delivery rule. No next package.
+
+<details><summary>Previous package checkpoint (historical)</summary>
+
+# Persistivo — continuidad operativa
 Updated: 2026-12-02 UTC. Package 2/5: Multi-Engine Architecture (PR #29).
 
 ## Git and owner gate
@@ -26,3 +231,5 @@ Updated: 2026-12-02 UTC. Package 2/5: Multi-Engine Architecture (PR #29).
 
 ## Exact next action
 Verify final code run and documentation HEAD required checks; fix only actual regressions before opening the single PR #29. Inspect main protection and enable AutoMerge only through supported protected integration. Do not bypass, publish or start #30.
+
+</details>

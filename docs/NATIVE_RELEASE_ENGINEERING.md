@@ -20,6 +20,20 @@ pnpm persistivo retention fixtures retention.json
 
 ## Local release candidate (not publication)
 
+The project now pins `@vscode/vsce@4.1.1` as a development dependency. Use
+`pnpm package:candidate node_modules/@vscode/vsce/vsce 4.1.1` after the frozen dependency installation.
+The standard extensionless VSCE entry point is supported; exact version checking remains mandatory.
+Candidates and their checksum, inventory, inspection and SBOM are written to a unique directory under
+`dist/persistivo-release-*`. Packaging disables VSCE's relative-link and issue-link rewriting to preserve
+the reviewed Markdown bytes. The README keeps the SVG concept as an ordinary link because VSCE rejects
+embedded SVG images. The packager does not install dependencies or publish.
+
+The real candidate and installed-byte smoke passed on 2026-12-02; see
+[continuity](CONTINUITY_STATE.md) for the exact artifact, 254-file verification and acceptance limits.
+On Windows, use the visible IDE terminal for GUI tests. Installation/listing use the CLI bundled with
+the supplied trusted editor; missing, ambiguous or linked installations are rejected. No shell is used.
+Statements below that packaging/installation are NOT RUN describe the earlier checkpoint.
+
 `pnpm package:candidate ABSOLUTE_TRUSTED_VSCE_JS EXACT_VERSION` builds then runs only the operator-supplied VSCE installation using fixed argv and checks its reported exact version. The operator is responsible for independently verifying that toolchain and its dependencies. No install/download or publish command is invoked. A temporary candidate directory contains VSIX, SHA256SUMS, inspection.json and CycloneDX 1.5 packaged-file inventory. No signing, dependency-toolchain SBOM or build provenance is claimed. File inventory is not source authenticity.
 
 `pnpm inspect:vsix ABSOLUTE_VSIX` validates bounded ZIP metadata, allowlisted archive paths, duplicate names, CRC, file hashes, required entries and extension package identity. It does not verify VSIX XML semantics or install the package. Archive validation tests use synthetic ZIPs, not an actual VSCE artifact. Actual packaging and installation against a real Extension Host remain NOT RUN until observed. Existing local host smoke is separate; do not mark Activity Bar/UX as qualified from command smoke.

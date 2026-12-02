@@ -1,5 +1,75 @@
 # Checklist de aceptación
 
+## Current continuation — 2026-12-02
+
+- PR #30 initial head `8c4410657148c893f8d241682d378d8d88e0364e`, Quality `46956341297`:
+  Windows format check FAIL on 306 CRLF-checked-out files. Explicit repository text LF policy added;
+  the corrected exact head must pass all required checks. No failure or acceptance status suppressed.
+- AutoMerge request rejected by automatic approval review because complete acceptance gates remain
+  pending. AutoMerge NOT enabled; production qualification and integration approval remain distinct.
+- Base verified live: merged PR #29, main `6e0f467a25b2b136d0f1a52064f3efaf5fb425df`; active branch
+  `feat/complete-product-experience-30`, existing HEAD `29772a3f90ca7fcb6d9e229b0681626e3a27d1c2`
+  plus accumulated local corrections. No pre-existing work discarded.
+- `pnpm.cmd typecheck`, `pnpm.cmd format:check`: PASS on Windows x64 / Node 24.22.3.
+- `pnpm.cmd test:coverage:gate`: PASS, 834 tests / 832 passed / 0 failed / 2 platform skips;
+  core lines 96.98%, branches 90.22%, functions 97.40%. This precedes the scoped brand CSS addition.
+- After brand integration, 27 focused UI tests PASS; canonical action/text color pairs meet 4.5:1,
+  all three locales preserve nonce-protected CSS, and high-contrast/focus hooks remain present.
+  These automated checks do not certify rendered contrast in every editor theme.
+- Real host command `node tools/vscode/run-host-smoke.mjs CODE_EXE`: PASS, central editor, singleton,
+  close/reopen, public Activity Bar container command, actual SQLite analysis and three locale changes.
+  The inherited `ELECTRON_RUN_AS_NODE` defect was reproduced and fixed; process-boundary regression PASS.
+- `pnpm.cmd test:benchmark`: PASS, synthetic 100-file / 5 MiB / 2000-statement fixture;
+  median 394.22 ms, maximum 394.58 ms, target 5000 ms, Windows x64 / 16 logical CPUs / 32687 MiB RAM.
+- Ruleset verified: squash PR, resolved review threads, strict required Ubuntu/Windows/macOS checks.
+  Current-tree CI and corrected VSIX qualification must be recorded separately after execution.
+- Normal-mode installed panel was observed via Computer Use. The subsequent keyboard action was blocked
+  by the automatic approval review usage limit and did not execute. Physical click, keyboard/screen reader,
+  zoom/theme comparison and corrected-style visual acceptance remain pending; no RF/RNF promoted.
+- Corrected-code VSIX packaging and isolated installed smoke PASS; 256 exact files and manifest match.
+  Artifact and hash in [continuity](CONTINUITY_STATE.md); subsequent documentation is recorded separately.
+  Frozen offline install and nineteen focused tooling/brand tests PASS. Markdown fallback was executed;
+  pre-existing historical formatting warnings remain, with no new continuation-section warnings.
+
+## Local verification — 2026-12-02 IDE session
+
+### Resumed host and package verification
+
+- Remote base `29772a3f90ca7fcb6d9e229b0681626e3a27d1c2`:
+  [Quality 46900574312](https://github.com/Drako01/persistivo/actions/runs/46900574312) SUCCESS on all
+  three platforms; authenticated inspection works through the visible IDE terminal.
+- Working-tree Windows URI correction: failing regression reproduced, fixed, ten related tests PASS.
+- Real Extension Host smoke PASS: central editor, singleton, close/reopen, Activity Bar container
+  command, actual isolated SQLite offline analysis and EN/es-AR/pt-BR changes.
+- `pnpm package:candidate node_modules/@vscode/vsce/vsce 4.1.1` PASS; exact inventory 254 files,
+  checksum, inspection and packaged-file SBOM generated.
+- Exact VSIX `c55e9d7e903dbc3481a32057f726df36a8ac6055c1a2c5ba7e0e37b1bc15dcdb` installed smoke PASS,
+  with 254 files and manifest verified before and after Extension Development Host execution.
+- Consolidated local coverage gate: 826 tests, 824 PASS, 0 FAIL, 2 platform-specific SKIP;
+  core branches 90.25%. Three additional CLI path/guard regression tests PASS.
+- No full RF/RNF closure: physical click, visual/accessibility acceptance, normal installed usage,
+  owner-host Docker and release evidence remain separate. The tested VSIX predates these documentation
+  edits. Commands, artifact location and limitations: [continuity](CONTINUITY_STATE.md).
+
+### Prior local verification
+
+Branch `feat/complete-product-experience-30`, base HEAD
+`29772a3f90ca7fcb6d9e229b0681626e3a27d1c2` plus uncommitted format and smoke-cleanup corrections.
+Windows x64 / Node `v24.22.1` / pnpm `10.11.0`:
+
+- PASS: frozen dependency install, `pnpm typecheck`, build through `pnpm test:coverage:gate`,
+  and `pnpm format:check` after correcting the formatting failure.
+- PASS: coverage gate, 823 tests / 821 passed / 0 failed / 2 platform-specific skipped;
+  core lines 96.98%, branches 90.19%, functions 97.40%.
+- PASS: `node --test tests/smoke-cleanup.test.mjs`, 2 additional regression tests.
+- BLOCKED: live PR/CI inspection (GitHub HTTP 401) and real Extension Host startup
+  (VS Code installation ACL failure before extension activation). Installed VSIX and visual
+  acceptance remain pending. No RF/RNF acceptance is promoted from these local results.
+
+Exact failure, command and next action: [continuity](CONTINUITY_STATE.md).
+
+## Historical acceptance and requirements
+
 Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, SHA, comando, entorno, resultado, enlace y limitación. Documentación, mockups y pruebas sintéticas aisladas no sustituyen E2E real.
 
 | ID | Estado | Gate mínimo | Hito |
@@ -293,3 +363,27 @@ See [MULTI_ENGINE_QUALIFICATION](MULTI_ENGINE_QUALIFICATION.md) for per-engine a
 Code checkpoint `6ce9c220d3c9b9cab593516fbe8412a62f981aed`: [Quality 46795096928](https://github.com/Drako01/persistivo/actions/runs/46795096928). This is the final expanded code qualification (including native lock contention and localized failure taxonomy). Consult the actual run conclusion; do not infer PASS from its existence. The documentation-only successor must also satisfy the required matrix before integration.
 
 Owner-only gates remain NOT RUN: actual owner-host Docker configuration, actual VS Code Extension Host interaction and installed VSIX. No production readiness or release certification follows from CI; PRODUCTION_GO=NO.
+
+## Package 3/5 — Complete Product Experience (PR #30 candidate)
+
+Base: PR #29 merged, main `6e0f467a25b2b136d0f1a52064f3efaf5fb425df`. Active branch `feat/complete-product-experience-30`. Code checkpoint `66aa5922dd746ea41a05e7231db48c954319531d`.
+
+- Nine localized Control Center sections, intent-based navigation, bounded search and remembered view/filter/project, contextual guidance and one central panel.
+- Guided four-engine offline onboarding, shared config parser, explicit create-only publication of reviewed `persistivo-engine.json`, native project picker and language setting. Source credentials remain in SecretStorage; no credentials cross the webview bridge.
+- Bounded engine-aware projections for migration files, static risks, dependency edges, catalogs/drift, ledger, capabilities, planned stages/invariants and local runtime/compare/history. Native evidence and approval review remain available. Source navigation uses a nonce-scoped row index, exact path/hash/byte verification and unchanged native editor content.
+- Real persisted runtime checkpoint count/phase for PostgreSQL, MySQL, MariaDB and SQLite; cancellation exclusion remains active until cleanup settles; explicit residual warning and digest-bound redacted archive removal; no automatic source writes, replay or retention deletion.
+- Tests added: product navigation/experience, progress, config publication, finding source, host cancellation. Actual VS Code host harness expanded to exercise the public Activity Bar container command. Reference: Vivativo README and interaction model; comparative real screenshot review is not accredited.
+
+Required verification: `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, coverage gate, benchmark and existing real-engine harnesses via Quality CI. Final checkpoint [Quality 46891221038](https://github.com/Drako01/persistivo/actions/runs/46891221038) pending at this checkpoint; do not infer success. Earlier candidate 46889553805 had one new fixture filename error, corrected; subsequent runs superseded. Real host pointer click, end-to-end UI operations, keyboard/focus, zoom, theme/contrast, comparative screenshots, installed VSIX and owner-host Docker remain NOT RUN. No RF/RNF promotion, no production release, no next package; PRODUCTION_GO=NO. See [PRODUCT_EXPERIENCE](PRODUCT_EXPERIENCE.md).
+
+## Complete Product Experience — consolidated implementation checkpoint
+
+Code checkpoint: `1b4da59e61b832c23be657fd20b6dcce0deb0c7c`. Branch `feat/complete-product-experience-30`. The owner requested consolidated validation after implementation rather than per-increment validation.
+
+- Project-bound nine-section result navigation, search, keyboard focus restoration, editor-edit invalidation, explicit environment and next-action labels; no sidebar dashboard.
+- Four-engine onboarding, exact config binding and conflict detection; reviewed create-only configuration, configured-project command, project picker, language preference, offline SecretStorage management and hash-bound archive removal.
+- PostgreSQL catalog and drift components, imported/live read-only catalog projection; relational and framework dependency graphs with accessible table alternative; static risk totals and exact SQL source navigation, including framework exports; migration baseline differences and ledger review.
+- Runtime phase and checkpoint progress, cancellation exclusion and residual notice; plans, synthetic integrity checks, recovery snapshots, journal/history drilldown, comparison and native evidence formats. All display-summary exports remain release INCONCLUSIVE and non-executable.
+- Tests for domain projection, project configuration, native source capabilities, history, credential scope, host flows, client syntax and view isolation. Real host and installed harnesses now create an isolated SQLite fixture and invoke actual offline analysis through the public command. Workspace trust is disabled only in the temporary smoke-test instance; production Workspace Trust checks remain unchanged.
+
+Validation commands: `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, `pnpm test:coverage:gate`, `pnpm test:benchmark`; required Quality matrix and existing engine harnesses. Previous complete baseline [Quality 46891382913](https://github.com/Drako01/persistivo/actions/runs/46891382913) at `0fbd88910b9806f6314b8b8a424296915a8f745c` passed all three platforms. Subsequent candidate typecheck failure was a widened history discriminator; fixed at `c88e72cf125b90e5a76f4047bf03817b7012d7ea`. Final code run [Quality 46898516020](https://github.com/Drako01/persistivo/actions/runs/46898516020) was in progress at checkpoint; not claimed PASS. Documentation successor must pass required CI as well. Owner-local real Extension Host/installed VSIX, Docker and visual/accessibility acceptance remain NOT RUN. Do not certify 100% functional acceptance or production readiness without evidence. PRODUCTION_GO=NO. No package #31 or scheduled automation.

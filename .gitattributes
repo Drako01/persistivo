@@ -1,2 +1,5 @@
+# Keep formatter input and exact-byte fixtures portable on Windows checkouts.
+* text=auto eol=lf
+
 # Exact-byte framework fixture hashes must be portable.
 fixtures/frameworks/**/*.sql text eol=lf

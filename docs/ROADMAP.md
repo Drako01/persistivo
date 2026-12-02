@@ -1,5 +1,52 @@
 # Roadmap — Persistivo
 
+## Current delivery verification — 2026-12-02
+
+PR #30 is published at code `8c4410657148c893f8d241682d378d8d88e0364e`. Initial Windows Quality
+`46956341297` failed formatting because CRLF checkout lacked explicit text attributes. Repository LF
+policy fixes the checkout input without changing formatter rules. Correction qualification pending.
+AutoMerge remains disabled after automatic approval review required complete pending acceptance gates.
+
+Resumed `feat/complete-product-experience-30` without discarding local changes. Live remote main remains
+`6e0f467a25b2b136d0f1a52064f3efaf5fb425df`, following merged PR #29. The product-experience implementation
+is retained, including Windows path and project-bound filter corrections.
+
+The Control Center now loads scoped brand styles: forest header, canonical symbol, mint primary action
+and navigation, light-theme accents and editor-controlled high-contrast/focus states. The former blue
+appearance came from explicit editor button tokens, rather than an external stylesheet replacing the brand.
+No new locale text or runtime authority is introduced.
+
+Windows x64 / Node 24.22.3: typecheck and format PASS; full coverage gate before the style correction
+834 tests / 832 PASS / 0 FAIL / 2 platform skips, core branches 90.22%. The affected UI suite then passed
+27 tests, including brand contrast/token/CSP checks. Real Extension Host smoke PASS after clearing
+inherited Electron Node mode; an additional process-boundary regression PASS. Benchmark: 100 files,
+5 MiB, 2000 statements, median 394.22 ms, maximum 394.58 ms against a 5000 ms target.
+
+Current code must pass the protected three-platform CI matrix before integration. Physical click,
+screen-reader/theme/zoom acceptance, normal installed operation, eligible owner-host Docker and signed
+release evidence remain separate gates. No stable-release claim; `PRODUCTION_GO=NO`.
+
+## Current local gate — 2026-12-02
+
+Resumed verification fixed the Windows URI drive-case defect and passed the real Extension Host smoke.
+The pinned local VSCE tool produced an exact 254-file candidate; its installed bytes passed the isolated
+Extension Development Host and before/after inventory checks. Remote base Quality `46900574312` is
+SUCCESS on all three platforms. The consolidated working-tree suite passed 824 tests, with 0 failures
+and 2 platform-specific omissions; three additional CLI resolver tests passed separately.
+Physical click, manual visual/accessibility acceptance, normal installed use, owner-host Docker,
+signed provenance and production release remain pending. [Continuity](CONTINUITY_STATE.md) records
+the exact tested artifact and commands; the following earlier credential/ACL blockers are historical.
+
+The Complete Product Experience branch at `29772a3f90ca7fcb6d9e229b0681626e3a27d1c2` plus the current
+uncommitted corrections passed local typecheck, format check and the full coverage gate
+(821 passed, 0 failed, 2 platform-specific skipped; core branches 90.19%) on Windows / Node 24.22.1.
+Two additional smoke-cleanup regression tests passed. Quality now includes the configured format gate.
+GitHub authentication and the installed VS Code ACL block remote CI inspection and real host acceptance.
+See [continuity](CONTINUITY_STATE.md) and [acceptance](ACCEPTANCE_CHECKLIST.md); no milestone is closed,
+no production readiness claimed and no later package started without its prerequisites.
+
+## Roadmap and historical evidence
+
 Fuente de verdad: [PRODUCT_SCOPE](PRODUCT_SCOPE.md) y [ACCEPTANCE_CHECKLIST](ACCEPTANCE_CHECKLIST.md). Todos los hitos de código pendientes. Versiones son objetivos, no releases.
 
 | Hito | Versión objetivo | Entrega | Gate de salida |
@@ -313,3 +360,27 @@ See [MULTI_ENGINE_QUALIFICATION](MULTI_ENGINE_QUALIFICATION.md) for per-engine a
 Code checkpoint `6ce9c220d3c9b9cab593516fbe8412a62f981aed`: [Quality 46795096928](https://github.com/Drako01/persistivo/actions/runs/46795096928). This is the final expanded code qualification (including native lock contention and localized failure taxonomy). Consult the actual run conclusion; do not infer PASS from its existence. The documentation-only successor must also satisfy the required matrix before integration.
 
 Owner-only gates remain NOT RUN: actual owner-host Docker configuration, actual VS Code Extension Host interaction and installed VSIX. No production readiness or release certification follows from CI; PRODUCTION_GO=NO.
+
+## Package 3/5 — Complete Product Experience (PR #30 candidate)
+
+Base: PR #29 merged, main `6e0f467a25b2b136d0f1a52064f3efaf5fb425df`. Active branch `feat/complete-product-experience-30`. Code checkpoint `66aa5922dd746ea41a05e7231db48c954319531d`.
+
+- Nine localized Control Center sections, intent-based navigation, bounded search and remembered view/filter/project, contextual guidance and one central panel.
+- Guided four-engine offline onboarding, shared config parser, explicit create-only publication of reviewed `persistivo-engine.json`, native project picker and language setting. Source credentials remain in SecretStorage; no credentials cross the webview bridge.
+- Bounded engine-aware projections for migration files, static risks, dependency edges, catalogs/drift, ledger, capabilities, planned stages/invariants and local runtime/compare/history. Native evidence and approval review remain available. Source navigation uses a nonce-scoped row index, exact path/hash/byte verification and unchanged native editor content.
+- Real persisted runtime checkpoint count/phase for PostgreSQL, MySQL, MariaDB and SQLite; cancellation exclusion remains active until cleanup settles; explicit residual warning and digest-bound redacted archive removal; no automatic source writes, replay or retention deletion.
+- Tests added: product navigation/experience, progress, config publication, finding source, host cancellation. Actual VS Code host harness expanded to exercise the public Activity Bar container command. Reference: Vivativo README and interaction model; comparative real screenshot review is not accredited.
+
+Required verification: `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, coverage gate, benchmark and existing real-engine harnesses via Quality CI. Final checkpoint [Quality 46891221038](https://github.com/Drako01/persistivo/actions/runs/46891221038) pending at this checkpoint; do not infer success. Earlier candidate 46889553805 had one new fixture filename error, corrected; subsequent runs superseded. Real host pointer click, end-to-end UI operations, keyboard/focus, zoom, theme/contrast, comparative screenshots, installed VSIX and owner-host Docker remain NOT RUN. No RF/RNF promotion, no production release, no next package; PRODUCTION_GO=NO. See [PRODUCT_EXPERIENCE](PRODUCT_EXPERIENCE.md).
+
+## Complete Product Experience — consolidated implementation checkpoint
+
+Code checkpoint: `1b4da59e61b832c23be657fd20b6dcce0deb0c7c`. Branch `feat/complete-product-experience-30`. The owner requested consolidated validation after implementation rather than per-increment validation.
+
+- Project-bound nine-section result navigation, search, keyboard focus restoration, editor-edit invalidation, explicit environment and next-action labels; no sidebar dashboard.
+- Four-engine onboarding, exact config binding and conflict detection; reviewed create-only configuration, configured-project command, project picker, language preference, offline SecretStorage management and hash-bound archive removal.
+- PostgreSQL catalog and drift components, imported/live read-only catalog projection; relational and framework dependency graphs with accessible table alternative; static risk totals and exact SQL source navigation, including framework exports; migration baseline differences and ledger review.
+- Runtime phase and checkpoint progress, cancellation exclusion and residual notice; plans, synthetic integrity checks, recovery snapshots, journal/history drilldown, comparison and native evidence formats. All display-summary exports remain release INCONCLUSIVE and non-executable.
+- Tests for domain projection, project configuration, native source capabilities, history, credential scope, host flows, client syntax and view isolation. Real host and installed harnesses now create an isolated SQLite fixture and invoke actual offline analysis through the public command. Workspace trust is disabled only in the temporary smoke-test instance; production Workspace Trust checks remain unchanged.
+
+Validation commands: `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, `pnpm test:coverage:gate`, `pnpm test:benchmark`; required Quality matrix and existing engine harnesses. Previous complete baseline [Quality 46891382913](https://github.com/Drako01/persistivo/actions/runs/46891382913) at `0fbd88910b9806f6314b8b8a424296915a8f745c` passed all three platforms. Subsequent candidate typecheck failure was a widened history discriminator; fixed at `c88e72cf125b90e5a76f4047bf03817b7012d7ea`. Final code run [Quality 46898516020](https://github.com/Drako01/persistivo/actions/runs/46898516020) was in progress at checkpoint; not claimed PASS. Documentation successor must pass required CI as well. Owner-local real Extension Host/installed VSIX, Docker and visual/accessibility acceptance remain NOT RUN. Do not certify 100% functional acceptance or production readiness without evidence. PRODUCTION_GO=NO. No package #31 or scheduled automation.
