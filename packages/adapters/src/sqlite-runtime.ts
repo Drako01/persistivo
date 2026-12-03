@@ -334,13 +334,20 @@ async function rehearseSqliteInternal(
       },
       source: "synthetic-only",
     });
-    dir = await mkdtemp(join(guard.selected, ".persistivo-sqlite-"));
+    const provision = {
+      stage: "provision" as const,
+      targetSha256: null,
+      statementSha256: digest({ runId: journal.runId, action: "create-owned-file-pair" }),
+    };
+    await append({ ...provision, phase: "provision-intent", result: null });
     cleanup = "UNKNOWN";
+    dir = await mkdtemp(join(guard.selected, ".persistivo-sqlite-"));
     dirGuard = await rootGuard(dir);
     const origin = await ownFile(join(dir, "origin.db"));
     owned.push(origin);
     const destination = await ownFile(join(dir, "restored.db"));
     owned.push(destination);
+    await append({ ...provision, phase: "provision-result", result: "OK" });
     const identities = owned.map((o) => ({
       name: o.path,
       dev: String(o.dev),

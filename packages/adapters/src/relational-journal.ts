@@ -23,6 +23,8 @@ export type RelationalEvent = {
   phase:
     | "start"
     | "target"
+    | "provision-intent"
+    | "provision-result"
     | "intent"
     | "observed"
     | "cleanup-start"
@@ -87,7 +89,9 @@ function validate(raw: unknown): Entry {
       "intent",
       "observed",
       "terminal",
-      ...(r.schemaVersion === 2 ? ["cleanup-start", "cleanup-result"] : []),
+      ...(r.schemaVersion === 2
+        ? ["cleanup-start", "cleanup-result", "provision-intent", "provision-result"]
+        : []),
     ].includes(String(r.phase)) ||
     (r.targetSha256 !== null && !hex(r.targetSha256)) ||
     (r.statementSha256 !== null && !hex(r.statementSha256)) ||
@@ -107,6 +111,9 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
     failed = 0,
     unknown = 0,
     cleanupStarted = false;
+  let provisionPending: string | null = null,
+    provisioned = 0,
+    provisionUnknown = false;
   let cleanup: "CLEANED" | "NOT_REQUIRED" | "UNKNOWN" | null = null;
   const visited: Stage[] = [];
   const stageObservations: Partial<Record<Stage, number>> = {};
@@ -139,10 +146,27 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
       e.phase !== "terminal"
     ) {
       throw Error("RELATIONAL_JOURNAL_AFTER_CLEANUP");
+    } else if (e.phase === "provision-intent") {
+      if (
+        e.stage !== "provision" || target || provisionPending ||
+        provisionUnknown || !e.statementSha256 || e.targetSha256 !== null ||
+        e.result !== null || provisioned >= 2
+      ) throw Error("RELATIONAL_JOURNAL_PROVISION");
+      provisionPending = e.statementSha256;
+    } else if (e.phase === "provision-result") {
+      if (
+        e.stage !== "provision" || target || !provisionPending ||
+        e.statementSha256 !== provisionPending || e.targetSha256 !== null ||
+        (e.result !== "OK" && e.result !== "UNKNOWN")
+      ) throw Error("RELATIONAL_JOURNAL_PROVISION");
+      provisionPending = null;
+      if (e.result === "OK") provisioned++;
+      else provisionUnknown = true;
     } else if (e.phase === "target") {
       if (
         target !== null ||
-        pending ||
+        pending || provisionPending || provisionUnknown ||
+        (strict && provisioned !== (e.engine === "sqlite" ? 1 : 2)) ||
         e.stage !== "provision" ||
         !e.targetSha256 ||
         e.statementSha256 !== null ||
@@ -223,7 +247,7 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
           : e.result === "BLOCKED"
             ? "NOT_REQUIRED"
             : "UNKNOWN";
-      if (target && cleanup === "NOT_REQUIRED")
+      if ((target || provisioned || provisionPending || provisionUnknown) && cleanup === "NOT_REQUIRED")
         throw Error("RELATIONAL_JOURNAL_CLEANUP");
     } else if (e.phase === "terminal") {
       if (
@@ -235,7 +259,7 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
         (e.result === "OK" &&
           (pending ||
             failed ||
-            unknown ||
+            unknown || provisionPending || provisionUnknown ||
             !target ||
             (strict &&
               (cleanup !== "CLEANED" ||
@@ -253,7 +277,7 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
     : terminalResult !== "OK";
   const lifecycle = residual && cleanupStarted
     ? "CLEANUP_PENDING"
-    : pending || unknown || terminalResult === "UNKNOWN"
+    : pending || provisionPending || provisionUnknown || unknown || terminalResult === "UNKNOWN"
       ? "UNKNOWN"
       : !terminal
         ? "INTERRUPTED"
@@ -269,7 +293,9 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
     observed,
     failed,
     unknown,
-    pending: pending !== null,
+    pending: pending !== null || provisionPending !== null,
+    provisioned,
+    provisionUnknown,
     terminal,
     terminalResult,
     cleanup,

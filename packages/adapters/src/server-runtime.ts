@@ -206,14 +206,26 @@ async function rehearseServerInternal(
           if (!freshDaemon.ready || freshDaemon.id !== daemon.id)
             throw Error("SERVER_DAEMON_CHANGED");
           if (freshImage !== imageId) throw Error("SERVER_IMAGE_UNVERIFIED");
+          const provision = {
+            stage: "provision" as const,
+            targetSha256: null,
+            statementSha256: digest(commands[i]!),
+          };
+          await append({ ...provision, phase: "provision-intent", result: null });
           cleanup = "UNKNOWN";
           createUncertain = true;
-          const id = (await call(commands[i]!, 15000)).trim();
-          if (!/^[a-f0-9]{64}$/.test(id)) throw Error("SERVER_CREATE_ID");
-          const t = { id, imageId, nonce: nonces[i]! };
-          targets.push(t);
-          createUncertain = false;
-          await verify(t, false);
+          try {
+            const id = (await call(commands[i]!, 15000)).trim();
+            if (!/^[a-f0-9]{64}$/.test(id)) throw Error("SERVER_CREATE_ID");
+            const t = { id, imageId, nonce: nonces[i]! };
+            targets.push(t);
+            createUncertain = false;
+            await verify(t, false);
+          } catch (error) {
+            await append({ ...provision, phase: "provision-result", result: "UNKNOWN" });
+            throw error;
+          }
+          await append({ ...provision, phase: "provision-result", result: "OK" });
         }
         targetSha256 = digest(targets);
         await recordRelationalOwnership(

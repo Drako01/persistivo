@@ -21,9 +21,11 @@ async function run(operation) {
         phase,
         result,
         statementSha256,
-        targetSha256: phase === "start" ? null : target,
+        targetSha256: phase === "start" || phase.startsWith("provision-") ? null : target,
       });
     await append("provision", "start");
+    await append("provision", "provision-intent", null, sql);
+    await append("provision", "provision-result", "OK", sql);
     await append("provision", "target");
     await operation(append, () =>
       reviewRelationalJournal(root, journal.runId),
@@ -103,4 +105,24 @@ test("uncertain cleanup cannot produce a PASS even with valid SQL", async () => 
     assert.equal((await review()).lifecycle, "CLEANUP_PENDING");
     assert.equal((await review()).residual, true);
   });
+});
+
+test("a crash after durable provisioning intent has no execution authority", async () => {
+  const root = await mkdtemp(join(await realpath(tmpdir()), "m3-provision-"));
+  try {
+    const journal = await createRelationalJournal(root, "mysql", plan);
+    const base = { stage: "provision", targetSha256: null, result: null };
+    await journal.append({ ...base, phase: "start", statementSha256: null });
+    await journal.append({ ...base, phase: "provision-intent", statementSha256: sql });
+    const pending = await reviewRelationalJournal(root, journal.runId);
+    assert.equal(pending.pending, true);
+    assert.equal(pending.residual, true);
+    assert.equal(pending.lifecycle, "UNKNOWN");
+    assert.equal(pending.cleanupAuthority, false);
+    await assert.rejects(journal.append({
+      ...base, phase: "target", statementSha256: null, targetSha256: target,
+    }), /RELATIONAL_JOURNAL_TARGET/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
