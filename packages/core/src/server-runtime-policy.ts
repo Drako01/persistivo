@@ -83,6 +83,8 @@ export function serverCreateArgs(
   return [
     "container",
     "create",
+    "--pull",
+    "never",
     "--name",
     "persistivo-" + nonce,
     "--label",
@@ -222,6 +224,7 @@ export function serverClientArgs(
     "--skip-column-names",
     "--binary-mode",
     "--local-infile=0",
+    "--skip-reconnect",
     ...(database ? ["persistivo_fixture"] : []),
     ...(sql === undefined ? [] : ["--execute", sql]),
   ];

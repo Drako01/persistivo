@@ -19,6 +19,9 @@ const sha = (v: unknown): v is string =>
 const hashKeys = [
   "planSha256",
   "sourceSha256",
+  "projectSha256",
+  "fixtureSha256",
+  "provisionSha256",
   "targetSha256",
   "configSha256",
   "daemonSha256",

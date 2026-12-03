@@ -1,0 +1,108 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { relationalCommerceFixture } from "../dist/packages/core/src/relational-commerce-fixture.js";
+import { compileRelationalPlan } from "../dist/packages/core/src/relational-plan.js";
+import { rehearseRelational } from "../dist/packages/adapters/src/relational-service.js";
+
+const fixture = {
+  schemaVersion: 1,
+  seed: 123,
+  rows: 8,
+  clock: "2026-01-02T03:04:05.000Z",
+  profile: "commerce",
+};
+const db = new DatabaseSync(":memory:");
+const sqliteVersion = db.prepare("SELECT sqlite_version() AS version").get().version;
+db.close();
+function plan(engine, version, profile = "commerce") {
+  return {
+    schemaVersion: 1,
+    engine,
+    version,
+    fixture: { ...fixture, profile },
+    setup: [],
+    up: [
+      {
+        kind: "create-index",
+        table: "m3_orders",
+        index: "m3_reference_unique",
+        columns: ["reference"],
+        unique: true,
+      },
+    ],
+    down: [],
+    forward: [],
+    beforeChecks: [],
+    afterChecks: [],
+  };
+}
+
+test("commerce fixtures are deterministic, bounded and typed for each relational engine", () => {
+  const first = relationalCommerceFixture(fixture);
+  assert.deepEqual(first, relationalCommerceFixture({ ...fixture }));
+  assert.notDeepEqual(first, relationalCommerceFixture({ ...fixture, seed: 124 }));
+  assert.equal(first.manifest.materializedRows, 18);
+  assert.equal(first.manifest.precision, "integer-minor-units-2");
+  for (const [engine, version] of [
+    ["sqlite", sqliteVersion],
+    ["mysql", "8.4.4"],
+    ["mariadb", "11.4.5"],
+  ]) {
+    const compiled = compileRelationalPlan(plan(engine, version));
+    assert.equal(compiled.setup.length, 21);
+    assert.equal(compiled.beforeChecks.length, 10);
+    assert.deepEqual(compiled.beforeChecks, compiled.afterChecks);
+    assert.equal(compiled.fixture.seed, 123);
+    assert.match(compiled.setup[1].sql, /FOREIGN KEY/);
+    assert.match(compiled.setup[2].sql, /FOREIGN KEY/);
+  }
+});
+
+test("fixture rejects external data, invalid clocks and unbounded row counts", () => {
+  for (const change of [
+    { rows: 21 },
+    { rows: 7 },
+    { clock: "2026-02-30T03:04:05.000Z" },
+    { clock: "2026-01-01" },
+    { seed: -1 },
+    { profile: "external" },
+    { dump: "production.sql" },
+  ]) {
+    assert.throws(() => relationalCommerceFixture({ ...fixture, ...change }));
+  }
+});
+
+test("real SQLite applies the synthetic commerce fixture only to its owned target", async () => {
+  const root = await mkdtemp(join(await realpath(tmpdir()), "m3-commerce-"));
+  try {
+    for (const profile of ["commerce", "duplicate-reference"]) {
+      await writeFile(
+        join(root, "plan.json"),
+        JSON.stringify(plan("sqlite", sqliteVersion, profile)),
+      );
+      const approvals = [];
+      const result = await rehearseRelational(root, "plan.json", undefined, async (r) => {
+        approvals.push(r);
+        return true;
+      });
+      assert.deepEqual(approvals.map((r) => r.phase), ["provision", "execute"]);
+      assert.equal(result.cleanup, "CLEANED");
+      assert.equal(result.evidencePersisted, true);
+      assert.equal(result.stages[0].checks.length, 10);
+      assert.equal(result.result, profile === "commerce" ? "PASS" : "FAIL");
+      if (profile === "duplicate-reference") {
+        assert.equal(result.stages[1].rollbackVerified, true);
+        assert.equal(
+          result.stages[1].snapshot.dataSha256,
+          result.stages[0].snapshot.dataSha256,
+        );
+      }
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

@@ -217,7 +217,7 @@ export async function withLocalDocker<T>(
     try {
       await assertLocal();
       const args = serverClientArgs(policy, id, "persistivo_runner", true);
-      args.splice(args.length - 1, 0, "--unbuffered", "--skip-reconnect");
+      args.splice(args.length - 1, 0, "--unbuffered");
       const child = spawn(
         binary,
         ["--config", dir, "--host", "unix://" + socket, ...args],

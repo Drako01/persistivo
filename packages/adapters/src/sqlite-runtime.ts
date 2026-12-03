@@ -320,11 +320,18 @@ async function rehearseSqliteInternal(
     await review("provision", {
       planSha256,
       sourceSha256,
+      projectSha256: hash(guard.selected),
+      ...(plan.fixture ? { fixtureSha256: digest(plan.fixture) } : {}),
       engine: plan.engine,
       version: plan.version,
       policy: plan.policy,
       program: plan,
-      limits: { seconds: 60, diskBytes: 67108864 },
+      limits: {
+        seconds: 60,
+        diskBytes: 67108864,
+        maxStatements: 128,
+        maxRows: 1024,
+      },
       source: "synthetic-only",
     });
     dir = await mkdtemp(join(guard.selected, ".persistivo-sqlite-"));
@@ -362,6 +369,8 @@ async function rehearseSqliteInternal(
     });
     executionSha256 = await review("execute", {
       planSha256,
+      sourceSha256,
+      projectSha256: hash(guard.selected),
       targetSha256,
       program: plan,
       cleanup: "exact-owned-files-only",

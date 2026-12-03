@@ -1,4 +1,5 @@
 import type { EngineFamily } from "./engine-registry.js";
+import { relationalCommerceFixture } from "./relational-commerce-fixture.js";
 
 export type RelationalFamily = Exclude<EngineFamily, "postgresql">;
 export type Scalar = number | string | null;
@@ -466,7 +467,7 @@ export function compileRelationalPlan(input: unknown) {
       "beforeChecks",
       "afterChecks",
     ],
-    ["journalMode"],
+    ["journalMode", "fixture"],
   );
   if (
     r.schemaVersion !== 1 ||
@@ -485,27 +486,40 @@ export function compileRelationalPlan(input: unknown) {
     throw Error("INVALID_JOURNAL_MODE");
   const journalMode =
     engine === "sqlite" ? (r.journalMode === "wal" ? "wal" : "delete") : null;
+  const fixture =
+    r.fixture === undefined ? undefined : relationalCommerceFixture(r.fixture);
   const compile = (v: unknown, min = 0) =>
     list(v, 64, min).map((x) => compileOperation(x, d));
   const checks = (v: unknown) => {
-    const c = list(v, 32, 1).map((x) => compileCheck(x, d));
+    const all = [
+      ...(fixture?.checks ?? []),
+      ...list(v, 32, fixture ? 0 : 1),
+    ];
+    const c = list(all, 32, 1).map((x) => compileCheck(x, d));
     if (new Set(c.map((x) => x.id)).size !== c.length)
       throw Error("DUPLICATE_CHECK_ID");
     return c;
   };
-  const setup = compile(r.setup, 1),
+  const setup = [
+      ...compile(fixture?.setup ?? []),
+      ...compile(r.setup, fixture ? 0 : 1),
+    ],
     up = compile(r.up, 1),
     down = compile(r.down),
     forward = compile(r.forward);
   if (Boolean(down.length) !== Boolean(forward.length))
     throw Error("INCOMPLETE_RECOVERY_PLAN");
-  if (setup.length + up.length + down.length + forward.length > 128)
+  if (
+    setup.length > 64 ||
+    setup.length + up.length + down.length + forward.length > 128
+  )
     throw Error("RELATIONAL_STATEMENT_LIMIT");
   return {
     schemaVersion: 1 as const,
     engine,
     version: r.version,
     journalMode,
+    ...(fixture ? { fixture: fixture.manifest } : {}),
     setup,
     up,
     down,

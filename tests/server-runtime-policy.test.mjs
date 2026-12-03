@@ -34,6 +34,7 @@ test("MySQL and MariaDB have separate versions, images, clients and startup prog
   );
   const args = serverCreateArgs(mysql, imageId, nonce);
   assert.ok(args.includes("--read-only"));
+  assert.equal(args[args.indexOf("--pull") + 1], "never");
   assert.ok(args.includes("--cap-drop"));
   assert.ok(args.includes("none"));
   assert.ok(args.includes("999:999"));
@@ -50,6 +51,7 @@ test("MySQL and MariaDB have separate versions, images, clients and startup prog
   );
   assert.ok(sql.includes("--protocol=socket"));
   assert.ok(sql.includes("--local-infile=0"));
+  assert.ok(sql.includes("--skip-reconnect"));
   assert.ok(sql.includes("persistivo_fixture"));
   assert.throws(
     () => serverClientArgs(maria, "name", "root", false, "SELECT 1"),

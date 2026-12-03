@@ -180,6 +180,15 @@ async function rehearseServerInternal(
         await review("provision", {
           planSha256,
           sourceSha256,
+          projectSha256: hash(guard.selected),
+          ...(plan.fixture ? { fixtureSha256: digest(plan.fixture) } : {}),
+          limits: {
+            seconds: 180,
+            diskBytes: 536870912,
+            memoryBytes: 805306368,
+            maxStatements: 128,
+            maxRows: 1024,
+          },
           image: p.image,
           imageId,
           daemon: daemon.id,
@@ -189,6 +198,14 @@ async function rehearseServerInternal(
           deadline,
         });
         for (let i = 0; i < 2; i++) {
+          const freshDaemon = await daemonObservation(call);
+          const freshImage = inspectServerImage(
+            JSON.parse(await call(["image", "inspect", p.image], 10000)),
+            p,
+          );
+          if (!freshDaemon.ready || freshDaemon.id !== daemon.id)
+            throw Error("SERVER_DAEMON_CHANGED");
+          if (freshImage !== imageId) throw Error("SERVER_IMAGE_UNVERIFIED");
           cleanup = "UNKNOWN";
           createUncertain = true;
           const id = (await call(commands[i]!, 15000)).trim();
@@ -221,6 +238,8 @@ async function rehearseServerInternal(
         });
         executionSha256 = await review("execute", {
           planSha256,
+          sourceSha256,
+          projectSha256: hash(guard.selected),
           targetSha256,
           targets,
           plan,
