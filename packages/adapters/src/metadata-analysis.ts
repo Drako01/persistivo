@@ -95,9 +95,12 @@ export async function ledgerSummary(
   config: string,
   file: string,
 ) {
-  const { report } = await analyzeProject(root, config);
   const raw = await readLocalJson(root, file);
-  const result = compareLedger(report.migrations, parseLedger(raw.value));
+  const ledger = parseLedger(raw.value);
+  const { report } = await analyzeProject(root, config);
+  const result = compareLedger(report.migrations, ledger);
+  if (digest((await readLocalJson(root, file)).bytes) !== digest(raw.bytes))
+    throw Error("LEDGER_CHANGED");
   const counts: Record<string, number> = {};
   for (const finding of result.findings)
     counts[finding.code] = (counts[finding.code] ?? 0) + 1;
@@ -105,6 +108,8 @@ export async function ledgerSummary(
     kind: "declared-ledger-comparison",
     ledgerSha256: digest(raw.bytes),
     counts,
+    localGaps: result.localGaps,
+    ledgerGaps: result.ledgerGaps,
     verdict: result.verdict,
     writes: result.writes,
   };

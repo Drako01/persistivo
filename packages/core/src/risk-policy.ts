@@ -31,8 +31,12 @@ export function reviewWaiver(
   if (
     !Number.isFinite(time) ||
     !Number.isFinite(expiry) ||
+    typeof waiver.owner !== "string" ||
+    typeof waiver.reason !== "string" ||
     !waiver.owner.trim() ||
     !waiver.reason.trim() ||
+    /[\u0000-\u001f\u007f]/.test(waiver.owner) ||
+    /[\u0000-\u001f\u007f]/.test(waiver.reason) ||
     waiver.owner.length > 128 ||
     waiver.reason.length > 500
   )

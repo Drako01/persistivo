@@ -8,6 +8,7 @@ import {
 } from "../../core/src/relational-risk.js";
 import { summarizeGrammar } from "../../core/src/postgres-grammar.js";
 import { staticRisks } from "../../core/src/risk-rules.js";
+import { riskGuidance } from "../../core/src/risk-guidance.js";
 import { resolveEngine } from "../../core/src/engine-registry.js";
 import { orderMigrations, limits } from "../../core/src/migrations.js";
 import { readBounded } from "./local-file.js";
@@ -93,6 +94,7 @@ export async function analyzeEngineDirectory(
       bytes: data.length,
       inspection,
       findings,
+      reviewChecks: [...new Set(findings.flatMap((f) => riskGuidance(f.id)))],
     });
   }
   if (JSON.stringify(await list()) !== JSON.stringify(names))

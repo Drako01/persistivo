@@ -81,7 +81,12 @@ export function evaluateWaiverPolicy(
   findings: readonly Finding[],
   policy: ReturnType<typeof parseWaiverPolicy>,
 ) {
-  if (findings.length > 20000) throw Error("POLICY_LIMIT");
+  if (findings.length > 20000 || policy.waivers.length > 1000)
+    throw Error("POLICY_LIMIT");
+  if (
+    new Set(policy.waivers.map(waiverScopeKey)).size !== policy.waivers.length
+  )
+    throw Error("DUPLICATE_WAIVER");
   const byKey = new Map<string, Finding[]>();
   for (const f of findings) {
     const k = waiverScopeKey({

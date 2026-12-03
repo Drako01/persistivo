@@ -7,6 +7,11 @@ import {
   evaluateWaiverPolicy,
 } from "../../core/src/waiver-contract.js";
 import { analyzeEngineDirectory } from "./engine-analysis.js";
+import { evaluatePolicy } from "../../core/src/risk-policy.js";
+import {
+  evaluateStaticGate,
+  type StaticGateMode,
+} from "../../core/src/static-policy-gate.js";
 import { readLocalJson } from "./local-file.js";
 import { rootGuard } from "./runtime-journal-store.js";
 const hash = (v: Buffer) => createHash("sha256").update(v).digest("hex");
@@ -31,25 +36,41 @@ export async function analyzeEngineProject(
   )
     throw Error("ENGINE_CONFIG_CHANGED");
   let policy = null;
+  let mode: StaticGateMode = "strict",
+    baseline: unknown = null;
+  const findings = report.migrations.flatMap((m) => m.findings);
+  let waivers: ReturnType<typeof parseWaiverPolicy>["waivers"] = [];
   if (waiver !== undefined) {
-    const data = await readLocalJson(guard.selected, waiver, 1024 * 1024),
-      v = exactRecord(data.value, [
-        "schemaVersion",
-        "engine",
-        "version",
-        "policy",
-      ]);
+    const data = await readLocalJson(guard.selected, waiver, 1024 * 1024);
+    const extended =
+      !!data.value &&
+      typeof data.value === "object" &&
+      Object.hasOwn(data.value, "mode");
+    const v = exactRecord(data.value, [
+      "schemaVersion",
+      "engine",
+      "version",
+      "policy",
+      ...(extended ? ["mode", "baseline"] : []),
+    ]);
     if (
-      v.schemaVersion !== 1 ||
+      v.schemaVersion !== (extended ? 2 : 1) ||
       v.engine !== profile.family ||
       v.version !== profile.version
     )
       throw Error("ENGINE_POLICY_BINDING");
+    if (extended) {
+      if (v.mode !== "strict" && v.mode !== "regression-only")
+        throw Error("ENGINE_POLICY_MODE");
+      mode = v.mode;
+      baseline = v.baseline;
+      if (mode === "strict" && baseline !== null)
+        throw Error("ENGINE_POLICY_BASELINE");
+    }
+    const parsed = parseWaiverPolicy(v.policy);
+    waivers = parsed.waivers;
     policy = {
-      ...evaluateWaiverPolicy(
-        report.migrations.flatMap((m) => m.findings),
-        parseWaiverPolicy(v.policy),
-      ),
+      ...evaluateWaiverPolicy(findings, parsed),
       policySha256: hash(data.bytes),
     };
     if (
@@ -58,11 +79,48 @@ export async function analyzeEngineProject(
     )
       throw Error("ENGINE_POLICY_CHANGED");
   }
+  const decision = evaluatePolicy(findings, waivers, new Date().toISOString());
+  const gateFindings = decision.decisions.map(({ finding: f, waived }) => ({
+    key: hash(
+      Buffer.from(
+        JSON.stringify([
+          f.ruleVersion,
+          f.id,
+          f.severity,
+          f.rationale,
+          f.sourceHash,
+          f.span.start,
+          f.span.end,
+        ]),
+      ),
+    ),
+    severity: f.severity,
+    waived,
+    nonWaivable: !f.waivable || f.id === "SQL-UNKNOWN" || f.id.startsWith("SEC-"),
+  }));
+  const staticGate = evaluateStaticGate(
+    mode,
+    hash(raw.bytes),
+    gateFindings,
+    profile.versionStatus !== "candidate" ||
+      report.duplicates.length > 0 ||
+      report.gaps.length > 0 ||
+      report.dependencies.unresolved > 0 ||
+      report.migrations.length === 0 ||
+      report.migrations.some((m) => m.inspection.status !== "partial"),
+    baseline,
+  );
+  if (
+    hash((await readLocalJson(guard.selected, file, 16384)).bytes) !==
+    hash(raw.bytes)
+  )
+    throw Error("ENGINE_CONFIG_CHANGED");
   await guard.verify();
   return {
     configSha256: hash(raw.bytes),
     report,
     policy,
+    staticGate,
     release: "INCONCLUSIVE" as const,
     executable: false as const,
   };

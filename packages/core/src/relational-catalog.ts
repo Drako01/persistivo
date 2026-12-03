@@ -201,28 +201,35 @@ export function compareRelationalCatalogs(a: unknown, b: unknown) {
     before.scopeSha256 === after.scopeSha256 &&
     before.sourceSha256 === after.sourceSha256 &&
     JSON.stringify(before.omissions) === JSON.stringify(after.omissions);
-  const changes: { key: string; kind: "added" | "removed" | "changed" }[] = [],
+  const changes: {
+      key: string;
+      kind: "added" | "removed" | "changed";
+      certainty: "declared-only" | "unknown";
+    }[] = [],
     componentChanges: {
       object: string;
       key: string;
       component: CatalogComponentKind;
       kind: "added" | "removed" | "changed";
+      certainty: "declared-only" | "unknown";
     }[] = [];
   if (comparable) {
     const left = new Map(before.objects.map((o) => [o.key, o])),
       right = new Map(after.objects.map((o) => [o.key, o]));
     for (const [key, value] of left) {
       const next = right.get(key);
-      if (!next) changes.push({ key, kind: "removed" });
+      if (!next)
+        changes.push({ key, kind: "removed", certainty: "unknown" });
       else if (
         value.digest !== next.digest ||
         JSON.stringify([...value.dependencies].sort()) !==
           JSON.stringify([...next.dependencies].sort())
       )
-        changes.push({ key, kind: "changed" });
+        changes.push({ key, kind: "changed", certainty: "declared-only" });
     }
     for (const key of right.keys())
-      if (!left.has(key)) changes.push({ key, kind: "added" });
+      if (!left.has(key))
+        changes.push({ key, kind: "added", certainty: "unknown" });
     for (const key of new Set([...left.keys(), ...right.keys()])) {
       const l = left.get(key),
         r = right.get(key);
@@ -237,6 +244,7 @@ export function compareRelationalCatalogs(a: unknown, b: unknown) {
             key: id,
             component: c.kind,
             kind: "removed",
+            certainty: "unknown",
           });
         else if (
           c.digest !== next.digest ||
@@ -248,6 +256,7 @@ export function compareRelationalCatalogs(a: unknown, b: unknown) {
             key: id,
             component: c.kind,
             kind: "changed",
+            certainty: "declared-only",
           });
       }
       for (const [id, c] of b)
@@ -257,6 +266,7 @@ export function compareRelationalCatalogs(a: unknown, b: unknown) {
             key: id,
             component: c.kind,
             kind: "added",
+            certainty: "unknown",
           });
     }
   }

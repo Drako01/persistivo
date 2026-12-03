@@ -9,6 +9,8 @@ import { historyCopy } from "./history-controls.js";
 import { dependencyView, type DependencyView } from "./dependency-view.js";
 import { messages, type Locale } from "./i18n.js";
 import type { Action } from "./actions.js";
+import { riskGuidance } from "../../core/src/risk-guidance.js";
+import { riskGuidanceCopy } from "./risk-guidance-copy.js";
 
 export type Cell = string | number | boolean;
 export type ProductTable = {
@@ -351,6 +353,48 @@ export function projectProductResult(
     ],
   );
   if (findings.length) tables[tables.length - 1]!.sourceLinked = true;
+  const guidance = riskGuidanceCopy[locale];
+  const rules = [...new Set(findings.map((f) => f.id))].filter(
+    (id) => riskGuidance(id).length > 0,
+  );
+  table(
+    guidance.heading,
+    [t.rule, guidance.preconditions],
+    rules.map((id) => ({ id })),
+    (x) => [
+      safeId(x.id),
+      riskGuidance(x.id)
+        .map((check) => guidance[check])
+        .join("; "),
+    ],
+  );
+  const gate = record(outer.staticGate);
+  if (gate.kind === "static-policy-gate") {
+    metrics.push([
+      guidance.gate,
+      allowed(gate.verdict, ["PASS", "FAIL", "INCONCLUSIVE"]),
+    ]);
+    metrics.push([
+      guidance.mode,
+      allowed(gate.mode, ["strict", "regression-only"]),
+    ]);
+    metric(guidance.blocking, gate.blocking);
+    metric(guidance.existing, gate.existing);
+    metric(guidance.introduced, gate.introduced);
+    table(
+      guidance.reasons,
+      [t.rule],
+      list(gate.reasons).map((reason) => ({ reason })),
+      (x) => [
+        allowed(x.reason, [
+          "INCOMPLETE_ANALYSIS",
+          "AMBIGUOUS_FINDINGS",
+          "BASELINE_NOT_COMPARABLE",
+          "BLOCKING_FINDINGS",
+        ]),
+      ],
+    );
+  }
   table(
     t.dependencies,
     [t.from, t.to, t.kind],
@@ -437,11 +481,11 @@ export function projectProductResult(
     ],
   );
   const driftKind = (x: Record<string, unknown>) =>
-    x.kind === "unknown"
-      ? x.difference === "only-before"
-        ? messages[locale].onlyBefore
-        : x.difference === "only-after"
-          ? messages[locale].onlyAfter
+    x.kind === "unknown" || x.certainty === "unknown"
+      ? x.difference === "only-before" || x.kind === "removed"
+        ? messages(locale).onlyBefore
+        : x.difference === "only-after" || x.kind === "added"
+          ? messages(locale).onlyAfter
           : t.unknown
       : allowed(x.kind, ["added", "removed", "changed"]);
   table(t.drift, [t.object, t.kind], list(r.changes), (x) => [
@@ -942,6 +986,7 @@ export function localizeProductResult(
     historyCopy,
     detailCopy,
     runtimeDetailCopy,
+    riskGuidanceCopy,
   ] as const;
   const pairs: readonly (readonly [
     Readonly<Record<string, string>>,
@@ -976,6 +1021,21 @@ export function localizeProductResult(
       ...table,
       title: translate(table.title),
       columns: table.columns.map(translate),
+      rows: table.rows.map((row) =>
+        table.title === riskGuidanceCopy[result.locale!].heading
+          ? [
+              row[0]!,
+              riskGuidance(row[0])
+                .map((check) => riskGuidanceCopy[locale][check])
+                .join("; "),
+            ]
+          : table.title === tableCopy[result.locale!].drift ||
+              table.title === tableCopy[result.locale!].components
+            ? row.map((cell) =>
+                typeof cell === "string" ? translate(cell) : cell,
+              )
+            : row,
+      ),
     })),
   };
 }
