@@ -101,6 +101,14 @@ test("PostgreSQL legacy schema summary uses exact-byte bound normalized inputs",
     const report = await schemaSummary(root, "before.json", "after.json");
     assert.equal(report.comparable, true);
     assert.equal(report.beforeSha256, report.afterSha256);
+    assert.deepEqual(report.changes, []);
+    assert.deepEqual(report.componentChanges, []);
+    assert.equal(report.driftSources.length, 2);
+    assert.ok(
+      report.driftSources.every((source) =>
+        /^[a-f0-9]{64}$/.test(source.sha256),
+      ),
+    );
     assert.equal(report.verdict, "INCONCLUSIVE");
     await verifyCatalogInputs(guard, inputs);
     await writeFile(join(root, "after.json"), raw);

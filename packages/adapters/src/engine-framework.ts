@@ -173,7 +173,11 @@ export async function analyzeEngineFramework(
   )
     throw Error("ENGINE_POLICY_BINDING");
   if (selection)
-    verifyStaticReviewFiles(file, selection, typeof waiver === "string" ? waiver : undefined);
+    verifyStaticReviewFiles(
+      file,
+      selection,
+      typeof waiver === "string" ? waiver : undefined,
+    );
   const dependencies = inspectFrameworkDependencies(manifest.entries),
     files = [];
   const refs: DependencyRef[] = [];

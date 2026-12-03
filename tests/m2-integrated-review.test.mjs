@@ -110,6 +110,17 @@ for (const [engine, version] of [
       assert.deepEqual(changed.integrated.ledgerDetails.findings, [
         { code: "NOT_LISTED_AS_APPLIED", ordinal: 1 },
       ]);
+      for (const locale of ["en", "es-AR", "pt-BR"]) {
+        const review = await analyzeEngineProject(root, "config.json");
+        const ui = projectProductResult(locale, "engineProject", review);
+        assert.ok(
+          ui.tables.some((table) =>
+            table.rows.some(
+              (row) => row[0] === "NOT_LISTED_AS_APPLIED" && row[1] === 1,
+            ),
+          ),
+        );
+      }
       assert.notEqual(
         changed.integrated.ledgerSha256,
         gate.integrated.ledgerSha256,

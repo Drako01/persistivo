@@ -47,7 +47,11 @@ export async function inspectSelectedProject(
           ? parseStaticReviewConfig(raw.value)
           : null;
       if (staticConfig?.evidence)
-        verifyStaticReviewFiles(file, staticConfig.evidence, staticConfig.policy ?? undefined);
+        verifyStaticReviewFiles(
+          file,
+          staticConfig.evidence,
+          staticConfig.policy ?? undefined,
+        );
       const config = staticConfig
         ? {
             ...staticConfig.project,

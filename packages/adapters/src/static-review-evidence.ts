@@ -39,7 +39,11 @@ export function verifyStaticReviewFiles(
   selection: Selection,
   policy?: string,
 ) {
-  const names = [file, ...Object.values(selection), ...(policy ? [policy] : [])];
+  const names = [
+    file,
+    ...Object.values(selection),
+    ...(policy ? [policy] : []),
+  ];
   if (new Set(names.map((name) => name.toLowerCase())).size !== names.length)
     throw Error("STATIC_REVIEW_DUPLICATE_INPUT");
 }
@@ -68,7 +72,11 @@ export function parseStaticReviewConfig(input: unknown): {
     typeof input !== "object" ||
     (input as { schemaVersion?: unknown }).schemaVersion !== 2
   )
-    return { project: parseEngineProjectConfig(input), evidence: null, policy: null };
+    return {
+      project: parseEngineProjectConfig(input),
+      evidence: null,
+      policy: null,
+    };
   const r = exactRecord(input, [
     "schemaVersion",
     "engine",
