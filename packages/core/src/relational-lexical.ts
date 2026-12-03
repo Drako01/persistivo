@@ -297,8 +297,7 @@ function classify(
     if (at(1, "INDEX")) return ddl("drop-index");
   }
   if (at(0, "TRUNCATE") && family !== "sqlite") return ddl("truncate", true);
-  if (at(0, "REINDEX") && family === "sqlite")
-    return ddl("rebuild-index");
+  if (at(0, "REINDEX") && family === "sqlite") return ddl("rebuild-index");
   if (at(0, "ALTER") && at(1, "TABLE")) {
     const outer = topLevelTokens(tokens);
     // Never classify only the first action of a compound ALTER. Engine
@@ -373,9 +372,9 @@ function classify(
   const filtered = outerWords.includes("WHERE");
   const outer = topLevelTokens(tokens);
   const targetHasComma = (boundary: number) =>
-    outer.slice(1, boundary).some(
-      (t) => t.kind === "symbol" && t.value === ",",
-    );
+    outer
+      .slice(1, boundary)
+      .some((t) => t.kind === "symbol" && t.value === ",");
   const boundary = (keyword: string) =>
     outer.findIndex((t) => t.kind === "word" && t.value === keyword);
   if (at(0, "UPDATE") && outerWords.includes("SET")) {

@@ -1,8 +1,6 @@
 {
   "version": "16",
-  "scope": [
-    "public"
-  ],
+  "scope": ["public"],
   "tables": [
     {
       "namespace": "public",
@@ -27,18 +25,14 @@
         {
           "name": "orders_pkey",
           "kind": "primary",
-          "columns": [
-            "id"
-          ],
+          "columns": ["id"],
           "validated": true
         }
       ],
       "indexes": [
         {
           "name": "orders_pkey",
-          "columns": [
-            "id"
-          ],
+          "columns": ["id"],
           "unique": true,
           "valid": true
         }

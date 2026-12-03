@@ -3,6 +3,7 @@
 Build: `pnpm install --frozen-lockfile && pnpm build`.
 
 Commands (the existing `pnpm analyze` is unchanged):
+
 ```sh
 pnpm persistivo validate fixtures persistivo.json
 pnpm persistivo analyze fixtures persistivo.json

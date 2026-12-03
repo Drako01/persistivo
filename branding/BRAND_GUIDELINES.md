@@ -10,20 +10,20 @@ Canonical 100×100 grid, navy rounded tile x2/y2/w96/h96/r22. Mint layer paths: 
 
 ## Palette
 
-| Token | Hex | Use |
-| --- | --- | --- |
-| forest | #112B2C | Dark tile and campaign |
-| mint | #66E0B5 | Integrity accent on dark |
-| gold | #F6C66B | Migration accent on dark |
-| lightMint | #14765C | Symbol on light |
-| lightAmber | #945B05 | Symbol on light |
-| ink | #153130 | Supporting surface/text |
-| slate | #47645D | Supporting surface/text |
-| muted | #A6C4BD | Supporting surface/text |
-| paper | #F2F7F5 | Light surface |
-| white | #F5FBF8 | Supporting surface/text |
+| Token      | Hex     | Use                      |
+| ---------- | ------- | ------------------------ |
+| forest     | #112B2C | Dark tile and campaign   |
+| mint       | #66E0B5 | Integrity accent on dark |
+| gold       | #F6C66B | Migration accent on dark |
+| lightMint  | #14765C | Symbol on light          |
+| lightAmber | #945B05 | Symbol on light          |
+| ink        | #153130 | Supporting surface/text  |
+| slate      | #47645D | Supporting surface/text  |
+| muted      | #A6C4BD | Supporting surface/text  |
+| paper      | #F2F7F5 | Light surface            |
+| white      | #F5FBF8 | Supporting surface/text  |
 
-Brand tokens do not replace state colors. Real webview uses --vscode-*; status includes text and icon. Check normal text contrast >=4.5:1, large text and meaningful non-text >=3:1; measure real themes. Use darker brand variants on paper. Typography Inter / Segoe UI / Arial fallback; no font bundled; code uses VS Code monospace. Titles 28–32, sections 18–20, body 13–16, metadata >=12px with zoom support. Spacing 4/8/12/16/24/32/48; radius 4/8/12. Calm surfaces, no decorative clutter, one primary action per state.
+Brand tokens do not replace state colors. Real webview uses --vscode-\*; status includes text and icon. Check normal text contrast >=4.5:1, large text and meaningful non-text >=3:1; measure real themes. Use darker brand variants on paper. Typography Inter / Segoe UI / Arial fallback; no font bundled; code uses VS Code monospace. Titles 28–32, sections 18–20, body 13–16, metadata >=12px with zoom support. Spacing 4/8/12/16/24/32/48; radius 4/8/12. Calm surfaces, no decorative clutter, one primary action per state.
 
 ## Applications
 

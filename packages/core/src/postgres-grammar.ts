@@ -132,7 +132,12 @@ function tokens(input: string): Token[] {
       const start = i++;
       while (i < input.length && /[0-9]/.test(input[i]!)) i++;
       if (i - start > 9) throw new Error("NUMBER_LIMIT");
-      result.push({ kind: "number", value: input.slice(start, i), start, end: i });
+      result.push({
+        kind: "number",
+        value: input.slice(start, i),
+        start,
+        end: i,
+      });
       continue;
     }
     if ("(),.;=+-[]".includes(c)) {
@@ -358,8 +363,7 @@ class Parser {
     } else if (this.keyword("unique")) {
       this.columnList();
       this.deferredConstraint();
-    }
-    else if (this.keyword("foreign")) {
+    } else if (this.keyword("foreign")) {
       this.require(this.keyword("key"));
       const arity = this.columnList();
       this.require(this.keyword("references"));
@@ -612,7 +616,10 @@ export function summarizeGrammar(
     let kind: StatementKind = "unsupported";
     let references: PostgresReference[] = [];
     try {
-      const parser = new Parser(tokens(sql.slice(span.start, span.end)), span.start);
+      const parser = new Parser(
+        tokens(sql.slice(span.start, span.end)),
+        span.start,
+      );
       kind = parser.parse();
       if (kind !== "unsupported") references = parser.references;
     } catch {

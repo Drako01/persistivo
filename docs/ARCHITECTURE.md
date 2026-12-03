@@ -17,17 +17,18 @@ flowchart TD
   App --> Report[Evidence / comparison / gates]
 ```
 
-| Módulo propuesto | Responsabilidad | Restricción |
-| --- | --- | --- |
-| packages/core | Modelos, reglas, diff, invariantes, veredictos | Sin IO/vscode/DB |
-| packages/application | Use cases analyze, plan, rehearse, recover, compare | No credenciales persistidas directas |
-| packages/adapters | Parsers, catálogo, drivers, Docker/SQLite, filesystem | No omitir policy |
-| packages/extension | Activación lazy, commands, SecretStorage y bridge | Nunca tokens a webview |
-| packages/ui | View models, i18n, accessibility y state | Sin red/SQL directo |
-| packages/cli | Comandos y exit codes | Mismo motor |
-| fixtures | APIs de catálogo y BD sintéticas versionadas | Sin PII |
+| Módulo propuesto     | Responsabilidad                                       | Restricción                          |
+| -------------------- | ----------------------------------------------------- | ------------------------------------ |
+| packages/core        | Modelos, reglas, diff, invariantes, veredictos        | Sin IO/vscode/DB                     |
+| packages/application | Use cases analyze, plan, rehearse, recover, compare   | No credenciales persistidas directas |
+| packages/adapters    | Parsers, catálogo, drivers, Docker/SQLite, filesystem | No omitir policy                     |
+| packages/extension   | Activación lazy, commands, SecretStorage y bridge     | Nunca tokens a webview               |
+| packages/ui          | View models, i18n, accessibility y state              | Sin red/SQL directo                  |
+| packages/cli         | Comandos y exit codes                                 | Mismo motor                          |
+| fixtures             | APIs de catálogo y BD sintéticas versionadas          | Sin PII                              |
 
 ## Entidades
+
 ProjectRef, MigrationSource (path relativo/hash/orden), EngineProfile (family/version/capabilities), SchemaSnapshot (scope, objects, provenance), StaticFinding (rule/source/severity/limitations), TargetIdentity (owned resource ID, nonce, image digest, endpoint), FixtureDefinition (seed, schema, assertions), ExecutionPlan (canonical digest, limits, permissions, expiresAt), RunJournal, EvidenceReport, BaselineRef, RecoveryPlan.
 
 ## Flujo

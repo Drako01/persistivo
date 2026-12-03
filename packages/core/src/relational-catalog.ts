@@ -237,8 +237,7 @@ export function compareRelationalCatalogs(a: unknown, b: unknown) {
       right = new Map(after.objects.map((o) => [o.key, o]));
     for (const [key, value] of left) {
       const next = right.get(key);
-      if (!next)
-        changes.push({ key, kind: "removed", certainty: "unknown" });
+      if (!next) changes.push({ key, kind: "removed", certainty: "unknown" });
       else if (
         value.digest !== next.digest ||
         JSON.stringify([...value.dependencies].sort()) !==

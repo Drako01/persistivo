@@ -11,7 +11,10 @@ import {
   type CatalogComponentKind,
 } from "../../core/src/relational-catalog.js";
 import type { SqliteSnapshot } from "./sqlite-catalog.js";
-import { describeTypeShape, type TypeShape } from "../../core/src/type-transition.js";
+import {
+  describeTypeShape,
+  type TypeShape,
+} from "../../core/src/type-transition.js";
 const hash = (v: unknown) =>
   createHash("sha256").update(JSON.stringify(v)).digest("hex");
 const key = (scope: string, name: string) => hash([scope, name]);

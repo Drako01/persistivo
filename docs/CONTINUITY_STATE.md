@@ -14,7 +14,6 @@ RF-15.2: direct policy evaluation now refuses ambiguous finding/waiver identitie
 
 Implementation checkpoint only, not a complete M2 delivery. New tests and qualification NOT_RUN: local Git checkout failed DNS resolution; pnpm unavailable. Continue reconciling RF-07–15, particularly engine-specific validation preconditions, partial metadata/drift, ledger semantics, UI/CLI and exact-head tests. No PR, no AutoMerge, no release; manifest remains 0.1.1. External F: plans unavailable; repository copies used. CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO.
 
-
 ### M2 — segundo checkpoint de implementación (2026-12-03 UTC)
 
 Código acumulado después de `710470accf2075d4ca32191192179464bc74180a`, en la misma rama. RF-07.1/RF-11.1: el análisis relacional no considera WHERE anidado un filtro de filas del target; ALTER compuesto ambiguo queda unsupported; backfill solo se reconoce con predicado simple explícito. DML-001 identifica DELETE sin filtro como crítico no eximible y UPDATE filtrado conserva riesgo de selectividad. RuleVersion 1.2.0: las reglas/waivers previos no se reinterpretan como vigentes; evidencia histórica permanece en su formato anterior (no se borra). El manifest sigue 0.1.1.
@@ -32,6 +31,7 @@ Regresiones incorporadas; pruebas exactas, formato, matriz y gates NOT_RUN por e
 ---
 
 # Persistivo — continuidad operativa
+
 Updated: 2026-12-02 UTC. Package 3/5 — Complete Product Experience.
 
 ## 0.1.1 — automatic release repair (2026-12-02)
@@ -176,8 +176,8 @@ Updated: 2026-12-02 UTC. Package 3/5 — Complete Product Experience.
   no `dist/persistivo-ui-*` profile. Before retrying, inspect current windows and owned profiles because
   termination of the agent wait alone does not attest cancellation of the IDE's pending command.
   Exact pending command: `node tools/vscode/preview-installed.mjs CODE_EXE
-  dist/persistivo-release-Sme5xe/persistivo.vsix
-  d87d5381e51ba74b541b6c8872309426ec7ab493c625e8c10fb49d5ccbadecef`.
+dist/persistivo-release-Sme5xe/persistivo.vsix
+d87d5381e51ba74b541b6c8872309426ec7ab493c625e8c10fb49d5ccbadecef`.
   `CODE_EXE` is the previously verified local VS Code executable. No background continuation promised.
 
 - Review correction 1: PostgreSQL `sourceCapture` now shares the host's Windows drive-letter
@@ -285,19 +285,23 @@ Code checkpoint: `1b4da59e61b832c23be657fd20b6dcce0deb0c7c`. Branch `feat/comple
 Validation commands: `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, `pnpm test:coverage:gate`, `pnpm test:benchmark`; required Quality matrix and existing engine harnesses. Previous complete baseline [Quality 46891382913](https://github.com/Drako01/persistivo/actions/runs/46891382913) at `0fbd88910b9806f6314b8b8a424296915a8f745c` passed all three platforms. Subsequent candidate typecheck failure was a widened history discriminator; fixed at `c88e72cf125b90e5a76f4047bf03817b7012d7ea`. Final code run [Quality 46898516020](https://github.com/Drako01/persistivo/actions/runs/46898516020) was in progress at checkpoint; not claimed PASS. Documentation successor must pass required CI as well. Owner-local real Extension Host/installed VSIX, Docker and visual/accessibility acceptance remain NOT RUN. Do not certify 100% functional acceptance or production readiness without evidence. PRODUCTION_GO=NO. No package #31 or scheduled automation.
 
 ## Next action
+
 Consolidate the final Quality results, fix any actual failures, complete the functional acceptance matrix and document any genuinely missing implementation separately from owner-local verification. Open the package PR only under the owner's full-scope delivery rule. No next package.
 
 <details><summary>Previous package checkpoint (historical)</summary>
 
 # Persistivo — continuidad operativa
+
 Updated: 2026-12-02 UTC. Package 2/5: Multi-Engine Architecture (PR #29).
 
 ## Git and owner gate
+
 - Branch: `feat/multi-engine-architecture-29`. Code checkpoint before this documentation update: `6ce9c220d3c9b9cab593516fbe8412a62f981aed`. Resolve current HEAD from GitHub; do not treat this checkpoint as a mutable branch reference.
 - Base PR #28 merged; preserve all PostgreSQL functionality. No PR #29 opened yet. Open only when A–J implementation and required CI are complete. AutoMerge only with protected integration and owner conditions; no bypass. Do not begin packages 3–5, publish, or schedule automation.
 - No claim of production readiness. `PRODUCTION_GO=NO`.
 
 ## Implemented
+
 - Separate MySQL 8.4, MariaDB 11.4, SQLite 3.x restricted dialect inspectors and capability profiles; PostgreSQL original runtime unchanged. Common four-engine operational registry preserving the native PostgreSQL contracts, exact engine binding and typed operational registry. Source span, destructive/implicit-commit risks, dependency and engine-bound policy/ledger/framework review.
 - MySQL and MariaDB: real InnoDB isolated disposable two-target containers, pinned image digest and exact version check, strict SQL modes, charset/collations, restricted runtime user, identity/daemon/network/resource verification, DDL implicit commits, persistent DML groups with savepoints and verified rollback, explicit down/forward, logical backup and independent restore, per-statement durable journal.
 - SQLite: canonical read-only source inspection, owned synthetic origin/destination identities, transactional DDL/DML, bounded PRAGMA, foreign keys, WAL/checkpoint and native independent backup, rollback, table rebuild primitives, exact data/schema hashes.
@@ -307,6 +311,7 @@ Updated: 2026-12-02 UTC. Package 2/5: Multi-Engine Architecture (PR #29).
 - CLI and central panel actions with safe actionable errors in EN/es-AR/pt-BR without changing PostgreSQL actions. SecretStorage opt-in for external metadata source credentials.
 
 ## Evidence and remaining gates
+
 - [Quality 46794700686](https://github.com/Drako01/persistivo/actions/runs/46794700686), exact code SHA `16403671f69c4f9c096d01e8e9c94f8045b27d75`: SUCCESS on Ubuntu, macOS, Windows. Ubuntu 776 passed, 0 failed, 0 skipped; Core lines 97.65%, branches 90.03%, functions 97.39%. Frozen install, typecheck, build, tests, coverage gate, benchmark and real PostgreSQL/MySQL/MariaDB harnesses passed. Native SQLite tests ran in the matrix. Real MySQL 8.4.4 and MariaDB 11.4.5 TLS metadata-only tests passed with pinned IP/CA/client, least privilege and denial checks. [Quality 46794300093](https://github.com/Drako01/persistivo/actions/runs/46794300093) also succeeded with real server disconnection, no replay and owned cleanup.
 - Code checkpoint `6ce9c220d3c9b9cab593516fbe8412a62f981aed`: [Quality 46795096928](https://github.com/Drako01/persistivo/actions/runs/46795096928). This is the final expanded code qualification (including native lock contention and localized failure taxonomy). Consult the actual run conclusion; do not infer PASS from its existence. The documentation-only successor must also satisfy the required matrix before integration.
 - Prior PostgreSQL PR #28 baseline: [Quality 46775512653](https://github.com/Drako01/persistivo/actions/runs/46775512653).
@@ -316,6 +321,7 @@ Updated: 2026-12-02 UTC. Package 2/5: Multi-Engine Architecture (PR #29).
 - Owner-only gates remain NOT RUN: actual owner-host Docker configuration, actual VS Code Extension Host interaction and installed VSIX. No production readiness or release certification follows from CI; PRODUCTION_GO=NO.
 
 ## Exact next action
+
 Verify final code run and documentation HEAD required checks; fix only actual regressions before opening the single PR #29. Inspect main protection and enable AutoMerge only through supported protected integration. Do not bypass, publish or start #30.
 
 </details>

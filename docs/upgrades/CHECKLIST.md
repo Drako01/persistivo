@@ -182,9 +182,9 @@ Cada registro de evidencia: ID | estado | fecha UTC | SHA exacto | PR/issue | co
 
 ## Registro de evidencia
 
-| ID | Estado | UTC | SHA | PR | Comando / prueba | Entorno y versión | Resultado / evidencia | Limitación / acción |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| — | POR_RECONCILIAR | — | — | — | — | — | — | — |
+| ID  | Estado          | UTC | SHA | PR  | Comando / prueba | Entorno y versión | Resultado / evidencia | Limitación / acción |
+| --- | --------------- | --- | --- | --- | ---------------- | ----------------- | --------------------- | ------------------- |
+| —   | POR_RECONCILIAR | —   | —   | —   | —                | —                 | —                     | —                   |
 
 ## Resumen de cierre
 

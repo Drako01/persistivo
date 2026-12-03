@@ -4,8 +4,8 @@ name: publish
 on:
   push:
     branches: [main]
-    tags: ['v*']
-    paths: ['package.json', 'release/acceptance.json']
+    tags: ["v*"]
+    paths: ["package.json", "release/acceptance.json"]
   workflow_dispatch:
     inputs:
       confirmation:
@@ -44,7 +44,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22.16.0'
+          node-version: "22.16.0"
       - id: plan
         name: Require exact merged tree, green platform/E2E checks and qualified artifact
         env:
@@ -71,7 +71,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22.16.0'
+          node-version: "22.16.0"
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Compile the inspection helpers (never repack the VSIX)
@@ -113,7 +113,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22.16.0'
+          node-version: "22.16.0"
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
@@ -143,7 +143,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22.16.0'
+          node-version: "22.16.0"
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333

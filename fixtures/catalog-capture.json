@@ -38,24 +38,18 @@
         {
           "name": "orders_pk",
           "kind": "primary",
-          "columns": [
-            "id"
-          ],
+          "columns": ["id"],
           "validated": true
         },
         {
           "name": "orders_fk",
           "kind": "foreign",
-          "columns": [
-            "customer_id"
-          ],
+          "columns": ["customer_id"],
           "validated": true,
           "references": {
             "namespace": "public",
             "table": "customers",
-            "columns": [
-              "id"
-            ],
+            "columns": ["id"],
             "onDelete": "restrict",
             "onUpdate": "no-action",
             "match": "simple"
@@ -65,15 +59,11 @@
       "indexes": [
         {
           "name": "orders_pk",
-          "columns": [
-            "id"
-          ],
+          "columns": ["id"],
           "unique": true,
           "valid": true,
           "method": "btree",
-          "order": [
-            "asc"
-          ]
+          "order": ["asc"]
         }
       ]
     },
@@ -95,9 +85,7 @@
         {
           "name": "customers_pk",
           "kind": "primary",
-          "columns": [
-            "id"
-          ],
+          "columns": ["id"],
           "validated": true
         }
       ],

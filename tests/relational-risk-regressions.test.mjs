@@ -90,11 +90,7 @@ test("migration cycles exclude downstream files and same-file references", () =>
   assert.deepEqual(result.cycles, [[1, 2]]);
   assert.equal(result.order, null);
   const ordered = reviewRelationalDependencies(
-    [
-      ref("defines", 1),
-      { ...ref("reads", 1), statement: 2 },
-      ref("reads", 2),
-    ],
+    [ref("defines", 1), { ...ref("reads", 1), statement: 2 }, ref("reads", 2)],
     [1, 2, 3],
   );
   assert.deepEqual(ordered.cycles, []);
@@ -116,9 +112,7 @@ test("complex DML targets remain unsupported and filtered writes require review"
       hash,
     );
     assert.ok(
-      findings.some(
-        (f) => f.id === "DML-001" && f.severity === "high",
-      ),
+      findings.some((f) => f.id === "DML-001" && f.severity === "high"),
     );
   }
 });

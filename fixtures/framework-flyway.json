@@ -15,9 +15,7 @@
       "id": "reference",
       "path": "frameworks/flyway/V2__add_reference.sql",
       "sha256": "2bd80b9cb8d6bb5d71f973c1806e380c17ec2c0471b7d70e1cab6f3600cabca7",
-      "dependsOn": [
-        "initial"
-      ]
+      "dependsOn": ["initial"]
     }
   ]
 }

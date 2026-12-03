@@ -320,7 +320,10 @@ test("catalog type shape changes and historical omissions stay distinguishable",
     delete component.typeShape;
   const partial = compareRelationalCatalogs(historical, before);
   assert.equal(partial.componentChanges[0].certainty, "unknown");
-  assert.equal(partial.componentChanges[0].typeTransition, "conversion-unknown");
+  assert.equal(
+    partial.componentChanges[0].typeTransition,
+    "conversion-unknown",
+  );
   const absent = compareRelationalCatalogs(before, { ...before, objects: [] });
   assert.equal(absent.changes[0].certainty, "unknown");
   assert.equal(absent.release, "INCONCLUSIVE");

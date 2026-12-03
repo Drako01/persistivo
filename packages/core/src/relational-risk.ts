@@ -17,12 +17,7 @@ function risks(s: DialectStatement): Rule[] {
   if (s.kind === "unsupported")
     return [rule("SQL-UNKNOWN", "high", "DIALECT_GRAMMAR_INCOMPLETE", false)];
   if (
-    [
-      "drop-table",
-      "drop-column",
-      "drop-sequence",
-      "truncate",
-    ].includes(s.kind)
+    ["drop-table", "drop-column", "drop-sequence", "truncate"].includes(s.kind)
   )
     out.push(
       rule("DDL-001", "critical", "IRREVERSIBLE_DATA_OR_OBJECT_LOSS", false),

@@ -160,9 +160,8 @@ test("DDL and DML categories never grant execution authority", () => {
 
 test("relational DML only treats outer predicates as target filters", () => {
   for (const inspect of [inspectMysql, inspectMariaDb, inspectSqlite]) {
-    const update = inspect(
-      "UPDATE t SET v=(SELECT v FROM other WHERE id=1);",
-    ).statements[0];
+    const update = inspect("UPDATE t SET v=(SELECT v FROM other WHERE id=1);")
+      .statements[0];
     assert.equal(update.kind, "unsupported");
     assert.ok(!update.features.includes("filter"));
     assert.ok(!update.features.includes("backfill"));
@@ -170,9 +169,8 @@ test("relational DML only treats outer predicates as target filters", () => {
     assert.equal(backfill.kind, "update-filtered");
     assert.ok(backfill.features.includes("filter"));
     assert.ok(backfill.features.includes("backfill"));
-    const assignment = inspect(
-      "UPDATE t SET v=(x IS NULL) WHERE id=1;",
-    ).statements[0];
+    const assignment = inspect("UPDATE t SET v=(x IS NULL) WHERE id=1;")
+      .statements[0];
     assert.ok(!assignment.features.includes("backfill"));
     const expression = inspect("UPDATE t SET v=0 WHERE abs(v) IS NULL;")
       .statements[0];

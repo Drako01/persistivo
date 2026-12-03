@@ -39,9 +39,15 @@ export function describeTypeShape(
     const name = int[1]!;
     if (
       family === "postgresql" &&
-      (!["smallint", "int", "integer", "bigint", "int2", "int4", "int8"].includes(
-        name,
-      ) ||
+      (![
+        "smallint",
+        "int",
+        "integer",
+        "bigint",
+        "int2",
+        "int4",
+        "int8",
+      ].includes(name) ||
         type.includes("(") ||
         int[2])
     )
@@ -102,7 +108,11 @@ export function parseTypeShape(value: unknown): TypeShape {
   if (kind === "character") {
     const r = exactRecord(value, ["kind", "length", "fixed"]);
     if (typeof r.fixed !== "boolean") throw Error("TYPE_SHAPE");
-    return { kind, length: boundedInteger(r.length, 1, 9999999), fixed: r.fixed };
+    return {
+      kind,
+      length: boundedInteger(r.length, 1, 9999999),
+      fixed: r.fixed,
+    };
   }
   throw Error("TYPE_SHAPE");
 }

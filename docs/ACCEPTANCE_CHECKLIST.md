@@ -108,56 +108,57 @@ Exact failure, command and next action: [continuity](CONTINUITY_STATE.md).
 
 Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, SHA, comando, entorno, resultado, enlace y limitación. Documentación, mockups y pruebas sintéticas aisladas no sustituyen E2E real.
 
-| ID | Estado | Gate mínimo | Hito |
-| --- | --- | --- | --- |
-| RF-01 Workspace isolation | Parcial / NOT RUN | Select a root/subproject, invalidate plans on switch, isolate history. | M1 |
-| RF-02 Migration discovery | Parcial / NOT RUN | Recognize explicit SQL directories and configured migration tools; list ordered files, exact hashes, gaps and duplicates. | M1 |
-| RF-03 Engine capabilities | Parcial / NOT RUN | Identify dialect/version from declared configuration or approved probe; unsupported features stay unknown. | M1 |
-| RF-04 SQL inspection | Parcial / NOT RUN | Parse statements with dialect-aware locations; flag unsupported constructs, never split on semicolons naively. | M1 |
-| RF-05 Schema snapshot | Parcial / NOT RUN | Normalize catalog objects with provenance, namespace, columns, constraints, indexes and supported metadata. | M1 |
-| RF-06 Control Center | Parcial / NOT RUN | One Activity Bar click opens/reveals central WebviewPanel, never sidebar; Vivativo benchmark. | M1 |
-| RF-07 Destructive DDL | Parcial / NOT RUN | Identify DROP, TRUNCATE, column removal and destructive transformations; distinguish static inference from observed effect. | M2 |
-| RF-08 Type and nullability changes | Parcial / NOT RUN | Identify narrowing, conversion, NOT NULL, defaults and validation requirements. | M2 |
-| RF-09 Constraint changes | Parcial / NOT RUN | Identify PK/FK/unique/check changes, referential actions and validation gaps. | M2 |
-| RF-10 Index and lock risks | Parcial / NOT RUN | Explain likely blocking/rewrite risk per engine/version; unknown when insufficient evidence. | M2 |
-| RF-11 Data migrations | Parcial / NOT RUN | Detect broad UPDATE/DELETE, backfills, unsafe assumptions and irreversible steps, without executing. | M2 |
-| RF-12 Schema drift | Parcial / NOT RUN | Compare expected and observed snapshots by object identity, dialect and scope; no silent normalization of semantic differences. | M2 |
-| RF-13 Migration ledger | Parcial / NOT RUN | Read approved ledger metadata; detect missing, duplicate, reordered, checksum-changed or unapplied migrations; never edit ledger. | M2 |
-| RF-14 Dependencies and ordering | Parcial / NOT RUN | Build evidence-backed object dependency and migration graph; detect cycles and unresolved links. | M2 |
-| RF-15 Risk policy | Parcial / NOT RUN | Versioned rules, severity, rationale, source span and explicit waivers with reason/expiry; no numeric certainty score. | M2 |
-| RF-16 Environment classification | Parcial / NOT RUN | Default offline; read-only source optional; execution restricted to tool-owned disposable target. | M3 |
-| RF-17 Disposable provisioning | Parcial / NOT RUN | Provision uniquely labeled local container or owned SQLite copy, isolated network, limits and cleanup manifest. | M3 |
-| RF-18 Plan and approval | Parcial / NOT RUN | Show exact statements, ordered files, tool versions, target identity, limits and cleanup; bind approval to immutable plan digest. | M3 |
-| RF-19 Synthetic fixtures | Parcial / NOT RUN | Seed deterministic test data with edge cases and expected invariants; never copy live rows implicitly. | M3 |
-| RF-20 Migration runner | Parcial / NOT RUN | Execute reviewed SQL in engine-specific sequence; journal per statement, stop on failure; handle nontransactional DDL. | M3 |
-| RF-21 Pre/post snapshots | Parcial / NOT RUN | Capture supported catalog and invariant observations before and after apply. | M3 |
-| RF-22 Cancellation and cleanup | Parcial / NOT RUN | Abort own operations, preserve partial outcome, only remove owned resources; show residual resources. | M3 |
-| RF-23 Rehearsal recovery | Parcial / NOT RUN | Persist minimal run journal, identify interrupted or stale runs, offer explicit safe cleanup. | M3 |
-| RF-24 Invariant DSL | Parcial / NOT RUN | Typed declarative checks of counts, nulls, uniqueness, FK integrity, ranges and aggregate reconciliation. | M4 |
-| RF-25 Data preservation | Parcial / NOT RUN | Compare synthetic fixture IDs, row counts and selected checksums/values according to explicit invariants. | M4 |
-| RF-26 Backfill verification | Parcial / NOT RUN | Measure completion, remaining nulls, duplicate and out-of-range counts on fixture. | M4 |
-| RF-27 Rollback rehearsal | Parcial / NOT RUN | Execute authored down migration only in disposable target; compare schema/data and state before/after. | M4 |
-| RF-28 Backup restore rehearsal | Parcial / NOT RUN | Create and restore backup of disposable fixture into second owned target; verify integrity and report limitations. | M4 |
-| RF-29 Forward recovery | Parcial / NOT RUN | Rehearse explicitly authored compensating migration on disposable target; never invent a rollback. | M4 |
-| RF-30 Expand/contract | Parcial / NOT RUN | Model compatibility windows, old/new consumers and staged backfill with explicit tests. | M4 |
-| RF-31 Failure injection | Parcial / NOT RUN | Test interruption, bad SQL and partial DDL in owned fixture; record recovery path and uncertainty. | M4 |
-| RF-32 Lock observations | Parcial / NOT RUN | Collect bounded actual timings/lock metadata from fixture; not extrapolate production downtime. | M4 |
-| RF-33 Evidence report | Parcial / NOT RUN | Versioned JSON, Markdown and JUnit, source hashes, target class, engine version, observations, verdicts and scope. | M5 |
-| RF-34 Baseline comparison | Parcial / NOT RUN | Compare semantically equivalent checks, fixture versions and engine; label new/existing/resolved/unknown. | M5 |
-| RF-35 Run history | Parcial / NOT RUN | Per-project bounded atomic persistence, retention, corruption recovery and import validation. | M5 |
-| RF-36 Release readiness gate | Parcial / NOT RUN | Policy distinguishes proven failure, unknown, unsupported, blocked and skip; no green when evidence required but absent. | M5 |
-| RF-37 Redaction and export | Parcial / NOT RUN | No raw rows or credentials by default; preview redacted reports, fail closed when unsafe. | M5 |
-| RF-38 Change review | Parcial / NOT RUN | Generate migration review summary linked to exact file/line and evidence; no automatic code edits. | M5 |
-| RF-39 CLI parity | Parcial / NOT RUN | validate, analyze, plan, rehearse, compare, report and gate share engine; documented exit codes. | M6 |
-| RF-40 CI integration | Parcial / NOT RUN | Offline analysis and opt-in disposable rehearsal with explicit limits; artifacts redacted, no production secrets. | M6 |
-| RF-41 Framework adapters | Parcial / NOT RUN | Support explicit SQL outputs/manifests from Flyway, Liquibase, Prisma, TypeORM, Alembic and Go migration tools incrementally; unsupported formats clear. | M6 |
-| RF-42 Ecosystem adapters | Parcial / NOT RUN | Optional evidence exchanges with Noditrivo, Probato PR, Orquestivo, Vinculivo, Contractivo and Vivativo. | M6 |
-| RF-43 Localization and onboarding | Parcial / NOT RUN | Complete EN/es-AR/pt-BR, synthetic demo, actionable setup and real screenshots. | M6 |
-| RF-44 Multi-engine parity | Parcial / final qualification pending | Qualify PostgreSQL, MySQL, MariaDB and SQLite separately with capability matrix and real fixtures. | M6 |
-| RF-45 SQL Server expansion | Pendiente | Versioned adapter, separate dialect/runtime/permission tests and acceptance. | M9 |
-| RF-46 Document databases | Pendiente | MongoDB schema/data evolution and validators as separate capability model; no fake SQL equivalence. | M9 |
+| ID                                 | Estado                                | Gate mínimo                                                                                                                                              | Hito |
+| ---------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| RF-01 Workspace isolation          | Parcial / NOT RUN                     | Select a root/subproject, invalidate plans on switch, isolate history.                                                                                   | M1   |
+| RF-02 Migration discovery          | Parcial / NOT RUN                     | Recognize explicit SQL directories and configured migration tools; list ordered files, exact hashes, gaps and duplicates.                                | M1   |
+| RF-03 Engine capabilities          | Parcial / NOT RUN                     | Identify dialect/version from declared configuration or approved probe; unsupported features stay unknown.                                               | M1   |
+| RF-04 SQL inspection               | Parcial / NOT RUN                     | Parse statements with dialect-aware locations; flag unsupported constructs, never split on semicolons naively.                                           | M1   |
+| RF-05 Schema snapshot              | Parcial / NOT RUN                     | Normalize catalog objects with provenance, namespace, columns, constraints, indexes and supported metadata.                                              | M1   |
+| RF-06 Control Center               | Parcial / NOT RUN                     | One Activity Bar click opens/reveals central WebviewPanel, never sidebar; Vivativo benchmark.                                                            | M1   |
+| RF-07 Destructive DDL              | Parcial / NOT RUN                     | Identify DROP, TRUNCATE, column removal and destructive transformations; distinguish static inference from observed effect.                              | M2   |
+| RF-08 Type and nullability changes | Parcial / NOT RUN                     | Identify narrowing, conversion, NOT NULL, defaults and validation requirements.                                                                          | M2   |
+| RF-09 Constraint changes           | Parcial / NOT RUN                     | Identify PK/FK/unique/check changes, referential actions and validation gaps.                                                                            | M2   |
+| RF-10 Index and lock risks         | Parcial / NOT RUN                     | Explain likely blocking/rewrite risk per engine/version; unknown when insufficient evidence.                                                             | M2   |
+| RF-11 Data migrations              | Parcial / NOT RUN                     | Detect broad UPDATE/DELETE, backfills, unsafe assumptions and irreversible steps, without executing.                                                     | M2   |
+| RF-12 Schema drift                 | Parcial / NOT RUN                     | Compare expected and observed snapshots by object identity, dialect and scope; no silent normalization of semantic differences.                          | M2   |
+| RF-13 Migration ledger             | Parcial / NOT RUN                     | Read approved ledger metadata; detect missing, duplicate, reordered, checksum-changed or unapplied migrations; never edit ledger.                        | M2   |
+| RF-14 Dependencies and ordering    | Parcial / NOT RUN                     | Build evidence-backed object dependency and migration graph; detect cycles and unresolved links.                                                         | M2   |
+| RF-15 Risk policy                  | Parcial / NOT RUN                     | Versioned rules, severity, rationale, source span and explicit waivers with reason/expiry; no numeric certainty score.                                   | M2   |
+| RF-16 Environment classification   | Parcial / NOT RUN                     | Default offline; read-only source optional; execution restricted to tool-owned disposable target.                                                        | M3   |
+| RF-17 Disposable provisioning      | Parcial / NOT RUN                     | Provision uniquely labeled local container or owned SQLite copy, isolated network, limits and cleanup manifest.                                          | M3   |
+| RF-18 Plan and approval            | Parcial / NOT RUN                     | Show exact statements, ordered files, tool versions, target identity, limits and cleanup; bind approval to immutable plan digest.                        | M3   |
+| RF-19 Synthetic fixtures           | Parcial / NOT RUN                     | Seed deterministic test data with edge cases and expected invariants; never copy live rows implicitly.                                                   | M3   |
+| RF-20 Migration runner             | Parcial / NOT RUN                     | Execute reviewed SQL in engine-specific sequence; journal per statement, stop on failure; handle nontransactional DDL.                                   | M3   |
+| RF-21 Pre/post snapshots           | Parcial / NOT RUN                     | Capture supported catalog and invariant observations before and after apply.                                                                             | M3   |
+| RF-22 Cancellation and cleanup     | Parcial / NOT RUN                     | Abort own operations, preserve partial outcome, only remove owned resources; show residual resources.                                                    | M3   |
+| RF-23 Rehearsal recovery           | Parcial / NOT RUN                     | Persist minimal run journal, identify interrupted or stale runs, offer explicit safe cleanup.                                                            | M3   |
+| RF-24 Invariant DSL                | Parcial / NOT RUN                     | Typed declarative checks of counts, nulls, uniqueness, FK integrity, ranges and aggregate reconciliation.                                                | M4   |
+| RF-25 Data preservation            | Parcial / NOT RUN                     | Compare synthetic fixture IDs, row counts and selected checksums/values according to explicit invariants.                                                | M4   |
+| RF-26 Backfill verification        | Parcial / NOT RUN                     | Measure completion, remaining nulls, duplicate and out-of-range counts on fixture.                                                                       | M4   |
+| RF-27 Rollback rehearsal           | Parcial / NOT RUN                     | Execute authored down migration only in disposable target; compare schema/data and state before/after.                                                   | M4   |
+| RF-28 Backup restore rehearsal     | Parcial / NOT RUN                     | Create and restore backup of disposable fixture into second owned target; verify integrity and report limitations.                                       | M4   |
+| RF-29 Forward recovery             | Parcial / NOT RUN                     | Rehearse explicitly authored compensating migration on disposable target; never invent a rollback.                                                       | M4   |
+| RF-30 Expand/contract              | Parcial / NOT RUN                     | Model compatibility windows, old/new consumers and staged backfill with explicit tests.                                                                  | M4   |
+| RF-31 Failure injection            | Parcial / NOT RUN                     | Test interruption, bad SQL and partial DDL in owned fixture; record recovery path and uncertainty.                                                       | M4   |
+| RF-32 Lock observations            | Parcial / NOT RUN                     | Collect bounded actual timings/lock metadata from fixture; not extrapolate production downtime.                                                          | M4   |
+| RF-33 Evidence report              | Parcial / NOT RUN                     | Versioned JSON, Markdown and JUnit, source hashes, target class, engine version, observations, verdicts and scope.                                       | M5   |
+| RF-34 Baseline comparison          | Parcial / NOT RUN                     | Compare semantically equivalent checks, fixture versions and engine; label new/existing/resolved/unknown.                                                | M5   |
+| RF-35 Run history                  | Parcial / NOT RUN                     | Per-project bounded atomic persistence, retention, corruption recovery and import validation.                                                            | M5   |
+| RF-36 Release readiness gate       | Parcial / NOT RUN                     | Policy distinguishes proven failure, unknown, unsupported, blocked and skip; no green when evidence required but absent.                                 | M5   |
+| RF-37 Redaction and export         | Parcial / NOT RUN                     | No raw rows or credentials by default; preview redacted reports, fail closed when unsafe.                                                                | M5   |
+| RF-38 Change review                | Parcial / NOT RUN                     | Generate migration review summary linked to exact file/line and evidence; no automatic code edits.                                                       | M5   |
+| RF-39 CLI parity                   | Parcial / NOT RUN                     | validate, analyze, plan, rehearse, compare, report and gate share engine; documented exit codes.                                                         | M6   |
+| RF-40 CI integration               | Parcial / NOT RUN                     | Offline analysis and opt-in disposable rehearsal with explicit limits; artifacts redacted, no production secrets.                                        | M6   |
+| RF-41 Framework adapters           | Parcial / NOT RUN                     | Support explicit SQL outputs/manifests from Flyway, Liquibase, Prisma, TypeORM, Alembic and Go migration tools incrementally; unsupported formats clear. | M6   |
+| RF-42 Ecosystem adapters           | Parcial / NOT RUN                     | Optional evidence exchanges with Noditrivo, Probato PR, Orquestivo, Vinculivo, Contractivo and Vivativo.                                                 | M6   |
+| RF-43 Localization and onboarding  | Parcial / NOT RUN                     | Complete EN/es-AR/pt-BR, synthetic demo, actionable setup and real screenshots.                                                                          | M6   |
+| RF-44 Multi-engine parity          | Parcial / final qualification pending | Qualify PostgreSQL, MySQL, MariaDB and SQLite separately with capability matrix and real fixtures.                                                       | M6   |
+| RF-45 SQL Server expansion         | Pendiente                             | Versioned adapter, separate dialect/runtime/permission tests and acceptance.                                                                             | M9   |
+| RF-46 Document databases           | Pendiente                             | MongoDB schema/data evolution and validators as separate capability model; no fake SQL equivalence.                                                      | M9   |
 
 ## RNF
+
 - [ ] RNF-01 — Isolation: No mutations on source databases; only disposable resources with verified ownership and identity.
 - [ ] RNF-02 — Privacy: Local-first, zero implicit network, no telemetry by default, SecretStorage and redaction.
 - [ ] RNF-03 — Architecture: Strict TypeScript; core does not import vscode, filesystem, shell or DB clients.
@@ -172,6 +173,7 @@ Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, S
 - [ ] RNF-12 — Supply chain: Frozen lockfile, pinned CI actions, SBOM, checksum, provenance and least privilege.
 
 ## Gates críticos adicionales
+
 - [ ] Fuente real/simulada rechaza todos los paths mutantes; target propio verificado antes de cada ejecución.
 - [ ] Nunca usar volumen, container, network o database ajeno ni eliminarlo por nombre/prefijo.
 - [ ] Clic único abre WebviewPanel central, sin dashboard lateral; cierre/reapertura, teclado, temas e i18n reales.
@@ -229,7 +231,6 @@ Local CLI and core tests added; no verified test results yet. Commands: `pnpm in
 - 2026-12-01 UTC, PR head `c163cbb3c3b1311d0106d428ef22ccdb4ef5bf17`, tested merge `42d26c4cb840ad2b5ba376e8a701b0726497250e`, [Quality 46729385973](https://github.com/Drako01/persistivo/actions/runs/46729385973): frozen install PASS on all three platforms; typecheck FAIL on all three; tests skipped. Linux/Windows logs confirm TS2739 at host.ts:56:64: VS Code showInputBox returns Thenable rather than native Promise.
 - Correction: accept PromiseLike at prompt boundary, preserve strict typing and awaited cancellation checks, add thenable regression and use thenable in mock host. New candidate NOT RUN until matrix completes; no gate bypass or RF closure.
 
-
 ### Verified PR #9 and PostgreSQL offline intelligence candidate
 
 - PR #9 corrected head `9ad7cd1090206522dc074f55693e666d2ba58afd`, squash main `99d4b0e8d6af1f0afc385ba1a667ab172846fad6`, [main Quality 46729992520](https://github.com/Drako01/persistivo/actions/runs/46729992520): frozen install, typecheck and tests PASS on Ubuntu, Windows and macOS; cumulative main validated. No real host/DB E2E implied.
@@ -237,36 +238,30 @@ Local CLI and core tests added; no verified test results yet. Commands: `pnpm in
 
 - PR #10 initial head `f253b7446d3375c3350575f8794612130eda6982`, [Quality 46730711914](https://github.com/Drako01/persistivo/actions/runs/46730711914): Ubuntu/macOS typecheck FAIL (TS2322, enum literal widening); tests skipped on failed jobs. Fix literal tuple inference for identity, FK match and index method. Corrected candidate NOT RUN at authoring. No bypass.
 
-
 ### Verified PR #10 and offline evidence baseline candidate
 
 - PR #10 head `c3ce48688309af6daea500498ef9e09a1a3a9944`, merged main `f03e80b454bfea0599a04fab35cbd08701b11cae`, [PR Quality 46730882619](https://github.com/Drako01/persistivo/actions/runs/46730882619) and [main Quality 46731028620](https://github.com/Drako01/persistivo/actions/runs/46731028620): frozen install, typecheck and tests PASS Ubuntu/Windows/macOS.
 - RF-33/34/36/37/38/39/43 partial: strict offline evidence import with exact field projection, count/order reconciliation, optional input digest pin, explicit external-unverified provenance, conservative source/finding baseline comparison, redacted CLI and central three-locale workflows. Shared offline foundation, not runtime regression qualification. Candidate NOT RUN; no RF closed, no live DB or execution.
-
 
 ### Verified PR #11 and PostgreSQL catalog capture candidate
 
 - PR #11 head `7d26cf0d3f5bfd4268cc71555e73951161ca7942`, merged main `634e577c19bc2749b15e128c4403144ef24083ed`, [PR Quality 46731982237](https://github.com/Drako01/persistivo/actions/runs/46731982237) and [main Quality 46733059151](https://github.com/Drako01/persistivo/actions/runs/46733059151): frozen install, typecheck and tests PASS on Ubuntu/Windows/macOS.
 - RF-03/05/12/14/16/37/39/43 partial: reviewed manual PostgreSQL metadata extraction script (fixed pg_catalog queries, read-only transaction, limits, omissions), strict external capture import, redacted SHA-256 summary, CLI and central workflow in three locales, explicit strongly connected dependency components and unresolved-dependent propagation. SQL script has NOT RUN against a real server; no source connector or permissions attestation, no engine qualification, no runtime/host E2E, no RF closed. Candidate CI NOT RUN.
 
-
 ### Verified PR #12 and offline rehearsal planning candidate
 
 - PR #12 head `340e952433e9d8e735d3156ff8183b21d3508418`, merged main `17b0accac35334e1534ed018c6d4e5e7bb6dad00`, [PR Quality 46733973552](https://github.com/Drako01/persistivo/actions/runs/46733973552) and [main Quality 46734145010](https://github.com/Drako01/persistivo/actions/runs/46734145010): frozen install, typecheck and tests PASS on Ubuntu/Windows/macOS.
 - RF-16/18/19/24/39/43 partial foundation: offline draft schema, fixed resource/isolation bounds, deterministic synthetic rows and expected aggregates, exact input/fixture/plan SHA-256, static blockers, offline declared target identity check, redacted CLI and central three-locale plan summary. No M3 execution gate advanced: source/runtime/real host qualification still pending; imported claims cannot authorize operations. Candidate NOT RUN; no RF closed.
-
 
 ### Verified PR #13 and journal recovery candidate
 
 - PR #13 head `026f304afb8adaf56c2fcdc76700eaaf18bdddf0`, merged main `bfbe48f0d4ad89f16ff693e029a5f0672ccfeaca`, [PR Quality 46736128898](https://github.com/Drako01/persistivo/actions/runs/46736128898) PASS; [main Quality 46736317287](https://github.com/Drako01/persistivo/actions/runs/46736317287) all three platform jobs PASS.
 - RF-20/22/23/35/37/39/43 partial: strict imported run journal event/state validation, interrupted/provisioning/statement/cancel/cleanup diagnostics, redacted review, explicit immutable archive, CLI and central three-locale inspection, transition and archive tests. No real runner, cancellation, cleanup, persistent runtime journal, retention or ownership attestation; external claims remain BLOCKED. Candidate NOT RUN; no RF closed.
 
-
 ### Verified PR #14 and synthetic integrity candidate
 
 - PR #14 head `19cb36f826145d3a5a25b0a7a94bb309d6612fee`, merged main `e536004706c07f2958d643bb41a650ea3500e079`, [PR Quality 46737000333](https://github.com/Drako01/persistivo/actions/runs/46737000333) and [main Quality 46737167521](https://github.com/Drako01/persistivo/actions/runs/46737167521) PASS.
 - RF-19/24/25/26/30/31/37/39/43 partial: strict synthetic-only assertion DSL, deterministic in-memory mutation scenarios, row count/identity/value preservation, null/empty/duplicate/FK/range/backfill checks, integer aggregate reconciliation, status transition, fail-closed partial simulation, redacted digest-bound summary, CLI and central three-locale workflow; good/regressed fixtures and tests. Assertion verdict is limited to in-memory simulation; database and release remain INCONCLUSIVE. No live runner, rollback, recovery or real M4 gate closure. Candidate NOT RUN.
-
 
 ### Verified PR #15 and synthetic recovery candidate
 
@@ -275,24 +270,20 @@ Local CLI and core tests added; no verified test results yet. Commands: `pnpm in
 
 - PR #16 initial head `e64180cf9751ce5ef034d70159bbc7d934b83667`, [Quality 46738860486](https://github.com/Drako01/persistivo/actions/runs/46738860486): Ubuntu frozen install/typecheck PASS, 327/328 tests PASS; the disabled-action test expected 11 instead of 12. Correction derives count from the operation allowlist and checks every action explicitly; no gate skipped. Corrected candidate NOT RUN at authoring.
 
-
 ### Verified PR #16 and local PostgreSQL qualification candidate
 
 - PR #16 head `d18ce8bf2a144ba85563ed654f07e161a05ed66f`, merged main `d7d5b328be99c46fe9fa0c9cf294ad59181df628`, [PR Quality 46739017504](https://github.com/Drako01/persistivo/actions/runs/46739017504) and [main Quality 46739157878](https://github.com/Drako01/persistivo/actions/runs/46739157878) PASS on Ubuntu/Windows/macOS; Ubuntu 328/328 tests.
 - RF-16–18/20–22/24–27/37/39/43 partial candidate: read-only local Linux Docker preflight, strict pinned PostgreSQL 16 image, daemon and container inspection, bounded fixed-argv transport, exact two-stage interactive approval, temporary owned container and fixed synthetic SQL qualification, live mount/network/process/cgroup checks, transaction rollback and backfill observations, exact-ID cleanup, redacted CLI and central preflight. Runtime candidate NOT RUN against Docker; mocked tests are not runtime qualification. Imported migrations, external sources, other engine versions, real host UX, physical restore, persistent journal and production/release gates remain blocked.
-
 
 ### Verified PR #17 and durable runtime evidence candidate
 
 - PR #17 head `f1c050e50043826e004554ab9004eb63e182caaf`, merged main `c38f7d86fb361ba390829c9b1106b93332c0afe3`, [PR Quality 46740756347](https://github.com/Drako01/persistivo/actions/runs/46740756347) and [main Quality 46740922010](https://github.com/Drako01/persistivo/actions/runs/46740922010) PASS on Ubuntu/Windows/macOS; Ubuntu 378/378 tests.
 - RF-18/20–23/25/29/31/33/35/37/39/43 partial: per-statement exact byte hashes and UTF-16 locations, multi-read manifest consistency and revalidation, immutable sequential local checkpoints with linked SHA-256 and strict replay, pre-mutation persistence, explicit interrupted-run review, fixed PostgreSQL catalog counts, constraint failure/subtransaction rollback and explicit compensation, CLI and localized central read-only workflows. Candidate NOT RUN at authoring. Real Docker/PostgreSQL qualification, imported migration execution, independent physical restore, automatic crash cleanup/resume, retention and production/release gates remain pending.
 
-
 ### Verified PR #18 and backup/evidence history candidate
 
 - PR #18 head `b8f22d301869cd971d421cedfd603764500b49ca`, merged main `7fa379e1f3e579858c2fc1729a022b29a57ce3a1`, [PR Quality 46741996500](https://github.com/Drako01/persistivo/actions/runs/46741996500) and [main Quality 46742214293](https://github.com/Drako01/persistivo/actions/runs/46742214293) PASS on Ubuntu/Windows/macOS; Ubuntu 407/407 tests.
 - RF-21/23/25/28/33–37/39/43 partial: fixed PostgreSQL logical archive/restore in distinct database within same owned container, exact approved argv, data/schema checks, journal v2 with v1 read compatibility, immutable terminal evidence bound to journal, strict check reconciliation, local bounded history, corruption/residual detection, comparison and JSON/Markdown/JUnit with mandatory inconclusive release gate, central three-locale review. Candidate NOT RUN at authoring. Independent second container restore, real PostgreSQL qualification, imported migrations, automatic retention/cleanup/resume and production/release gates remain pending.
-
 
 ### Verified PR #19 and independent recovery candidate
 
@@ -302,7 +293,6 @@ Local CLI and core tests added; no verified test results yet. Commands: `pnpm in
 - PR #20 initial head `c8ef3323e6015d70e597782f95ccef037e6db5b6`, [Quality 46744344669](https://github.com/Drako01/persistivo/actions/runs/46744344669): Ubuntu typecheck PASS, 432/435 tests PASS; three cleanup assertions failed because the fake Docker transport parsed `rm -f ID` as target `-f`. Correct mock to match exact real argv without weakening runtime controls; corrected candidate NOT RUN at authoring.
 
 - PR #20 head `35821bb5ed57a244914732ee92d0127b8591b85f`, [Quality 46744516158](https://github.com/Drako01/persistivo/actions/runs/46744516158): Ubuntu typecheck and 435/435 tests PASS; actual SQL smoke blocked by missing PostgreSQL 16 `initdb` (ENOENT). Pin Linux runner to Ubuntu 24.04 while preserving required matrix check name, explicitly install server/client 16 via distribution packages. No skip; new candidate NOT RUN at authoring.
-
 
 ### Verified PR #20 and typed migration safety candidate
 
@@ -319,24 +309,20 @@ Local CLI and core tests added; no verified test results yet. Commands: `pnpm in
 - PR #22 head `97c76d4aef0fd4bc906f5bd5c3c5a019a8790002`, merged main `02eb38ff3047631a94a4f8855e6ce379e57fd369`, [PR Quality 46747074454](https://github.com/Drako01/persistivo/actions/runs/46747074454) and [main Quality 46747242013](https://github.com/Drako01/persistivo/actions/runs/46747242013) PASS on Ubuntu/Windows/macOS; Ubuntu PR 487/487 and PostgreSQL 16.16 metadata-only role, catalog capture/import, six privilege-denial probes, typed journal and fixed restore PASS.
 - RF-02/13/14/33/34/37/38/39/41–43 partial candidate: seven explicit SQL-export framework profiles, exact source hashes and bounded path traversal checks, declared dependency graph, raw/native ledger reconciliation, versioned redacted ecosystem evidence envelope and import/compare, five CLI commands, grouped central workbench with three locales, fixtures and regression tests. Candidate NOT RUN at authoring. Native tool invocation/format ingestion, other-extension consumption contracts, external source, real Docker and Extension Host, other engines and release remain unqualified.
 
-
 ### Verified PR #23 and native/release engineering candidate
 
 - PR #23 head `b3fb9eecf01d69d188eb36cdd7cdedab38578686`, merged main `3ed8087687e92dc962a55f36e6aeb194d7929337`, [PR Quality 46748350499](https://github.com/Drako01/persistivo/actions/runs/46748350499) and [main Quality 46748596408](https://github.com/Drako01/persistivo/actions/runs/46748596408) completed SUCCESS. PR jobs offline-core Ubuntu, Windows and macOS verified SUCCESS. Candidate matrix NOT RUN at authoring.
 - RF-01/02/13/14/34/35/37/38/39/41/43 and RNF-11/12 partial: explicit native Flyway/Prisma/golang-migrate SQL selection; strict Liquibase native JSON SQL-file changesets; exact draft manifests; native Flyway/Prisma ledger projections; static version/digest comparison across disjoint project roots; conservative retention preview; four localized central actions; VSIX packaging/inspection candidate with packaged-file CycloneDX and SHA-256; positive/negative regression tests. See [NATIVE_RELEASE_ENGINEERING](NATIVE_RELEASE_ENGINEERING.md). No RF/RNF closed. Docker, actual Extension Host, VSIX package/install, consumer interoperability, runtime per-statement observation, other engines, deletion, signed provenance and release remain NOT RUN/unqualified. No publication.
-
 
 ### Verified PR #24 and runtime/product qualification candidate
 
 - PR #24 head `63ef2b54fbaf6e3205fd6042cd06314413f4faaf`, merged main `1483e90215ece05dee3df6e09368cbdae097f5bd`, [PR Quality 46750174376](https://github.com/Drako01/persistivo/actions/runs/46750174376) and [main Quality 46750401808](https://github.com/Drako01/persistivo/actions/runs/46750401808) completed SUCCESS. PR Ubuntu 556/556 tests and PostgreSQL 16.16 fixed SQL, logical archive and independent private cluster restore PASS; Windows/macOS jobs SUCCESS.
 - RF-02/13/18–23/25–29/31/33–35/37–43, RNF-01/06/07/11/12 partial candidate: immutable per-statement fixed program journal with persistent psql session and exact snapshots, actual private PostgreSQL smoke and disconnect rollback candidate, native Goose Up/Down and Go Migrate/Alembic/TypeORM metadata state, explicit redacted review removal, six-consumer evidence bundle, five central localized workflows, combined interactive Docker runtime/typed/independent recovery suite, exact installed VSIX inventory and real host smoke tooling. See [PRODUCT_QUALIFICATION](PRODUCT_QUALIFICATION.md). Candidate NOT RUN at authoring. No RF/RNF closed. Real Docker, installed VSIX and Extension Host, user-supplied SQL, general framework semantics, consumer interoperability, full runtime retention, other engines, signed provenance and release acceptance remain unqualified. No publication.
 
-
 ### Verified PR #25 and qualification hardening candidate
 
 - PR #25 head `99e26387325817a9660dd67a74465afc6faac0a9`, merged main `094a537b22fe22ade95a0b21e0bac191b8681503`, [PR Quality 46752512507](https://github.com/Drako01/persistivo/actions/runs/46752512507) and [main Quality 46752696180](https://github.com/Drako01/persistivo/actions/runs/46752696180) completed SUCCESS. All three PR matrix jobs passed. PR Ubuntu 599/599 tests; PostgreSQL 16.16 private cluster fixed program 59 steps, 118 records, seven snapshots, SQLSTATE 23502, real disconnect rollback and independent cluster restore PASS. Docker NOT RUN.
 - RF-01/02/06/13–15/18/20–23/33–43 and RNF-01/02/03/04/06/07/09–12 partial candidate: full source-set digest revalidation; strict exact-scope risk policy; shared bounded persistent psql transport and parent-bound per-statement Docker mode; native revision dependency sorting and Liquibase ledger; unified journal history, comparison/reporting; fail-closed dossier preparation/review; portfolio review; eight localized central actions; measured full-budget synthetic benchmark and native core coverage; exact build-to-VSIX inventory and stricter manifests. See [RELEASE_DOSSIER](RELEASE_DOSSIER.md). Candidate CI NOT RUN at authoring. No RF/RNF closed. Real Docker/VSIX/host, 80% branch and timing threshold, actual accessibility, source connector, arbitrary SQL, additional engines, signed provenance and publication remain independently gated.
-
 
 - Initial PR #26 run [46755695708](https://github.com/Drako01/persistivo/actions/runs/46755695708), Ubuntu: 664 PASS / 1 FAIL (legacy test expected four central operation groups; new release group makes five). The test is corrected to assert exact five group identities, rendered group count and every operation once. No runtime or trust gate changed. This initial run is not acceptance evidence for the candidate. Reported core coverage: lines 98.52%, branches 91.85%, functions 99.20%; one synthetic 5 MiB / 100-file / 2000-statement discovery sample 555.99 ms, target 5000 ms, Linux x64 Node 22.16.0, 4 logical CPUs. New CI pending.
 
@@ -384,11 +370,9 @@ Implemented bounded DML, atomic/segmented concurrent index execution, partial du
 - This qualifies the tested code and private-cluster integration, not Docker isolation/provisioning end-to-end, real Extension Host / installed VSIX, or production release. Those remain NOT RUN; PRODUCTION_GO=NO. RF/RNF statuses are not promoted without their complete evidence.
 - Branch-specific Quality push trigger allows pre-PR testing; original required check names and protections unchanged. No next engine until owner-approved qualification boundary.
 
-
 ### PR #29 — multi-engine acceptance evidence
 
 [Capability-by-engine matrix](MULTI_ENGINE_QUALIFICATION.md) maps code, tests, limitations and evidence. Checkpoint 725390b373c5f6533a33e671b927e053a3d1d2c5 / [Quality 46792168721](https://github.com/Drako01/persistivo/actions/runs/46792168721) passed required jobs and positive real-engine integrations. Expanded WAL test initially failed; fix and subsequent new real TLS/negative qualification are not declared PASS until exact HEAD results. See [continuity](CONTINUITY_STATE.md). RF/RNF gates remain open until complete acceptance; no changed thresholds or owner-only local accreditation claim.
-
 
 ## Package 2/5 — Multi-Engine Architecture (PR #29)
 

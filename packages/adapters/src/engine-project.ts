@@ -107,7 +107,8 @@ export async function analyzeEngineProject(
     ),
     severity: f.severity,
     waived,
-    nonWaivable: !f.waivable || f.id === "SQL-UNKNOWN" || f.id.startsWith("SEC-"),
+    nonWaivable:
+      !f.waivable || f.id === "SQL-UNKNOWN" || f.id.startsWith("SEC-"),
   }));
   const staticGate = evaluateStaticGate(
     mode,

@@ -15,9 +15,11 @@ persistivo report --input report.json --format junit --out result.xml
 validate/analyze/plan offline por defecto. Rehearse exige política explícita de provisioning/ejecución, allowlist de engine/image digest, límites y validación de identidad del recurso recién creado antes de SQL. En CI no prompts: aprobación declarativa limitada al plan y target verificado, no flag genérico que permita escritura en cualquier base. Descarga de imágenes opt-in aparte. No comando apply a origen, ni cleanup global, ni credenciales en args. Exit codes: 0 gate satisfecho; 1 FAIL funcional/policy; 2 config inválida; 3 error operativo/inconclusive obligatorio; 4 bloqueo de seguridad; 130 cancelación. Strict y regression-only distinguen unknown y baseline no comparable; cleanup pendiente obligatorio bloquea.
 
 ## CI
+
 Monorepo pnpm frozen lockfile, TypeScript strict, Prettier, ESLint, unit/integration/build. Scripts propuestos pnpm format:check, lint, typecheck, test, build, test:e2e, package, verify. Gates docs/brand: enlaces relativos, SVG seguro, PNG dimensions, JSON/CSS token parity. Pin actions SHA; permissions contents:read default, sin secretos en fork PRs, sin pull_request_target ejecutando código no confiable. Matrices con cache, timeouts y cancel-in-progress. Rehearsal jobs con runner aislado y fixtures; no credenciales reales. No reducir cobertura crítica para ahorrar costo.
 
 ## Release
+
 1. Checklist exact-SHA, changelog SemVer, manifest publisher armotusitio/name persistivo, engines comprobado.
 2. Construir VSIX único, checksum SHA-256, SBOM CycloneDX, provenance verificable. Instalar el mismo artifact y ejecutar smoke.
 3. Matrix real de motores/versiones, plataformas, CLI y Extension Host; manual UX, screenshots reales con synthetic fixture.
@@ -42,7 +44,6 @@ Offline evidence import and baseline comparison: `persistivo evidence ROOT FILE 
 
 `persistivo recovery ROOT FILE [SHA256]` evaluates an explicit synthetic recovery case; exit 3 for valid reports regardless of simulation result, 4 blocked imports, 2 invalid usage. No PostgreSQL connection, SQL, provisioning or cleanup. See [SYNTHETIC_RECOVERY](SYNTHETIC_RECOVERY.md).
 
-
 `persistivo runtime-preflight ROOT DRAFT` explicitly probes only the local Linux Docker socket and pinned local image; exit 4 until qualification. The separate interactive qualification harness is described in [POSTGRES_RUNTIME_QUALIFICATION](POSTGRES_RUNTIME_QUALIFICATION.md). No migration apply command.
 
 `persistivo execution-manifest ROOT CONFIG DRAFT` binds offline statement spans to SHA-256 and returns 4. `persistivo runtime-journal ROOT RUNID` validates local checkpoint chains and returns 4 even for structurally valid terminal claims. See [DURABLE_RUNTIME_EVIDENCE](DURABLE_RUNTIME_EVIDENCE.md).
@@ -57,12 +58,9 @@ Offline evidence import and baseline comparison: `persistivo evidence ROOT FILE 
 
 Framework commands: `framework-analyze ROOT MANIFEST`, `framework-ledger ROOT MANIFEST LEDGER`, `exchange-export ROOT MANIFEST CONSUMER`, `exchange-import ROOT FILE [SHA256]`, `exchange-compare ROOT BEFORE AFTER`. Exit 4, no execution authority; export to stdout only. See [FRAMEWORK_WORKBENCH](FRAMEWORK_WORKBENCH.md).
 
-
 See [NATIVE_RELEASE_ENGINEERING](NATIVE_RELEASE_ENGINEERING.md) for native ingestion, indexed project review, retention preview and explicit VSIX candidate tooling. Real packaging/install and signed build provenance remain pending.
 
-
 See [PRODUCT_QUALIFICATION](PRODUCT_QUALIFICATION.md) for the per-statement private-cluster candidate, native review, redacted evidence removal, combined interactive Docker qualification and exact installed VSIX/Extension Host checks. Candidate execution remains subject to the documented gates; no publication or production authority.
-
 
 See [RELEASE_DOSSIER](RELEASE_DOSSIER.md) for exact source revalidation, strict risk waivers, parent-bound statement Docker candidate, native revision projections, qualification history, fail-closed release dossier, measured offline performance/core coverage and unsigned build-to-VSIX inventory. Actual Docker and release acceptance remain independently gated.
 
@@ -71,7 +69,6 @@ See [RELEASE_DOSSIER](RELEASE_DOSSIER.md) for exact source revalidation, strict 
 `persistivo workspace-review ROOT CONFIG RUNID` reconstructs the current workspace plan, reads its immutable checkpoints and classifies the next recovery review step. A changed source, mismatched plan or invalid journal blocks the operation. Exit 4 is conservative; even a complete journal is local-unverified and requires final target verification. No connection, mutation, resume or release authorization is performed.
 
 For explicit independent workspace backup/restore: `pnpm build && node tools/postgres/qualify-independent.mjs ROOT DRAFT WORKSPACE_CONFIG`. Both owned container IDs and exact reviewed program are approved; no external archive imports. Evidence remains local-unverified until qualification.
-
 
 ## Implemented multi-engine CLI (package 2/5)
 

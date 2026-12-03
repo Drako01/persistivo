@@ -12,7 +12,9 @@ for (const [engine, version] of [
   ["sqlite", "3.49.1"],
 ])
   test("static gate CLI and reviewed baseline for " + engine, async () => {
-    const root = await realpath(await mkdtemp(join(tmpdir(), "persistivo-m2-")));
+    const root = await realpath(
+      await mkdtemp(join(tmpdir(), "persistivo-m2-")),
+    );
     try {
       await mkdir(join(root, "migrations"));
       const config = {
@@ -27,7 +29,11 @@ for (const [engine, version] of [
         join(root, "migrations", "1_init.sql"),
         "CREATE TABLE t (id INT); CREATE INDEX ix ON t(id);",
       );
-      const strict = await dispatch(["engine-static-gate", root, "engine.json"]);
+      const strict = await dispatch([
+        "engine-static-gate",
+        root,
+        "engine.json",
+      ]);
       assert.equal(strict.code, 1);
       const review = JSON.parse(strict.stdout);
       assert.equal(review.verdict, "FAIL");
@@ -52,10 +58,7 @@ for (const [engine, version] of [
       const same = await dispatch(args);
       assert.equal(same.code, 0);
       assert.equal(JSON.parse(same.stdout).verdict, "PASS");
-      await writeFile(
-        join(root, "migrations", "2_drop.sql"),
-        "DROP TABLE t;",
-      );
+      await writeFile(join(root, "migrations", "2_drop.sql"), "DROP TABLE t;");
       const regression = await dispatch(args);
       assert.equal(regression.code, 1);
       assert.equal(JSON.parse(regression.stdout).release, "INCONCLUSIVE");

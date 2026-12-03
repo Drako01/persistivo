@@ -60,8 +60,14 @@ test("unsigned ranges and unknown SQLite affinity remain conservative", () => {
   );
   assert.equal(describeTypeShape("postgresql", "int unsigned"), null);
   assert.equal(describeTypeShape("postgresql", "numeric(2,3)"), null);
-  assert.throws(() => parseTypeShape({ kind: "integer", bits: 7, unsigned: false }));
-  assert.throws(() => parseTypeShape({ kind: "decimal", precision: 1, scale: 2 }));
-  assert.throws(() => parseTypeShape({ kind: "character", length: 1, fixed: "yes" }));
+  assert.throws(() =>
+    parseTypeShape({ kind: "integer", bits: 7, unsigned: false }),
+  );
+  assert.throws(() =>
+    parseTypeShape({ kind: "decimal", precision: 1, scale: 2 }),
+  );
+  assert.throws(() =>
+    parseTypeShape({ kind: "character", length: 1, fixed: "yes" }),
+  );
   assert.throws(() => parseTypeShape({ kind: "custom", value: "CANARY" }));
 });

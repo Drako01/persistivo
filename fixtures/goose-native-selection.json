@@ -2,7 +2,5 @@
   "schemaVersion": 1,
   "kind": "goose-native-selection",
   "version": "16.16",
-  "paths": [
-    "native/001_goose.sql"
-  ]
+  "paths": ["native/001_goose.sql"]
 }
