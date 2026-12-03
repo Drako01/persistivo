@@ -205,6 +205,7 @@ function constraint(value: unknown): Constraint {
     validated: bool(row.validated),
   };
   if (Object.hasOwn(row, "deferrable")) result.deferrable = bool(row.deferrable);
+  if (kind === "check" && result.deferrable) throw Error("INVALID_DEFERRED_CONSTRAINT");
   if (Object.hasOwn(row, "initiallyDeferred")) {
     result.initiallyDeferred = bool(row.initiallyDeferred);
     if (result.initiallyDeferred && result.deferrable !== true)

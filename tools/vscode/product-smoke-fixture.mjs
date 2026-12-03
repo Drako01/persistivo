@@ -1,4 +1,5 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile, readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 /** New, isolated workspace only; never write into the operator's actual project. */
 export async function writeProductSmokeFixture(workspace) {
@@ -23,6 +24,41 @@ export async function writeProductSmokeFixture(workspace) {
   await writeFile(join(migrations, "002_drop.sql"), "DROP TABLE items;\n", {
     flag: "wx",
     mode: 0o600,
+  });
+  const sha = (v) => createHash("sha256").update(v).digest("hex");
+  const put = (file, value) =>
+    writeFile(join(workspace, file), JSON.stringify(value) + "\n", {
+      flag: "wx",
+      mode: 0o600,
+    });
+  const snapshot = {
+    schemaVersion: 1,
+    family: "sqlite",
+    version: "3.49.1",
+    scopeSha256: sha("scope"),
+    sourceSha256: sha("source"),
+    objects: [
+      { key: sha("items"), digest: sha("before"), dependencies: [sha("parent")] },
+      { key: sha("parent"), digest: sha("parent-content"), dependencies: [] },
+    ],
+    omissions: ["RAW_NAMES"],
+  };
+  await put("m2-integrated.json", {
+    schemaVersion: 2,
+    engine: "sqlite",
+    version: "3.49.1",
+    directory: "migrations",
+    mode: "offline",
+    evidence: { ledger: "m2-ledger.json", before: "m2-before.json", after: "m2-after.json" },
+  });
+  await put("m2-ledger.json", {
+    schemaVersion: 1, family: "sqlite", version: "3.49.1",
+    entries: [{ name: "001_init.sql", sha256: sha(await readFile(join(migrations, "001_init.sql"))) }],
+  });
+  await put("m2-before.json", snapshot);
+  await put("m2-after.json", {
+    ...snapshot,
+    objects: [{ ...snapshot.objects[0], digest: sha("after") }],
   });
 }
 

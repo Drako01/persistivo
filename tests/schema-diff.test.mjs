@@ -136,6 +136,7 @@ test("PostgreSQL metadata tracks constraint deferral, default digest and index r
   after.columns[0].defaultSha256 = "b".repeat(64);
   after.constraints[0].deferrable = true;
   after.constraints[0].initiallyDeferred = true;
+  after.indexes[0].valid = false;
   after.indexes[0].ready = false;
   after.indexes[0].nullsNotDistinct = true;
   after.indexes[0].nullOrder = ["first"];
@@ -144,7 +145,7 @@ test("PostgreSQL metadata tracks constraint deferral, default digest and index r
   assert.deepEqual(diff.differences.map((d) => d.fields), [
     ["defaultSha256"],
     ["deferrable", "initiallyDeferred"],
-    ["ready", "nullsNotDistinct", "nullOrder"],
+    ["valid", "ready", "nullsNotDistinct", "nullOrder"],
   ]);
   assert.ok(diff.differences.every((d) => d.certainty === "declared-only"));
   const legacy = structuredClone(before);
