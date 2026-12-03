@@ -151,6 +151,7 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
     provisionUnknown = false;
   let cleanup: "CLEANED" | "NOT_REQUIRED" | "UNKNOWN" | null = null;
   const visited: Stage[] = [];
+  let rollbackAttempted = false;
   const stageObservations: Partial<Record<Stage, number>> = {};
   const failures: Partial<Record<OperationFailure, number>> = {};
   const snapshotRefs: Record<
@@ -255,6 +256,14 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
         throw Error("RELATIONAL_JOURNAL_INTENT");
       if (strict) {
         const last = visited.at(-1);
+        if (snapshotRefs[e.stage + ":snapshot-after"])
+          throw Error("RELATIONAL_JOURNAL_STAGE_CLOSED");
+        if (failed || unknown) {
+          if (e.engine !== "sqlite" || e.stage !== last || rollbackAttempted ||
+            e.statementSha256 !== digest("ROLLBACK;"))
+            throw Error("RELATIONAL_JOURNAL_AFTER_FAILURE");
+          rollbackAttempted = true;
+        }
         if (e.stage !== last) {
           const next =
             last === undefined

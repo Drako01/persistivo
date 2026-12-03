@@ -1,3 +1,4 @@
+import { operationFailures, type OperationFailure } from "./operation-failure.js";
 import { exactRecord, sha256, boundedInteger } from "./rehearsal-contract.js";
 import { runtimeRunId } from "./runtime-journal.js";
 import { workspaceLimits } from "./workspace-sql.js";
@@ -11,6 +12,7 @@ export type WorkspaceEvent = {
   compiledSha256: string;
   result: "OK" | "FAIL" | "UNKNOWN" | null;
   sqlState: string | null;
+  failure?: OperationFailure;
 };
 export function parseWorkspaceEvent(raw: unknown): WorkspaceEvent {
   const r = exactRecord(raw, [
@@ -19,6 +21,9 @@ export function parseWorkspaceEvent(raw: unknown): WorkspaceEvent {
     "compiledSha256",
     "result",
     "sqlState",
+    ...(raw && typeof raw === "object" && Object.hasOwn(raw, "failure")
+      ? ["failure"]
+      : []),
   ]);
   if (r.phase !== "intent" && r.phase !== "observed") return fail();
   if (
@@ -40,12 +45,18 @@ export function parseWorkspaceEvent(raw: unknown): WorkspaceEvent {
   )
     return fail();
   if (r.result !== "FAIL" && r.sqlState !== null) return fail();
+  if (Object.hasOwn(r, "failure") &&
+    (!operationFailures.includes(r.failure as OperationFailure) ||
+      r.phase !== "observed" ||
+      (r.failure === "SQL" ? r.result !== "FAIL" : r.result !== "UNKNOWN")))
+    return fail();
   return {
     phase: r.phase,
     ordinal: boundedInteger(r.ordinal, 1, workspaceLimits.statements),
     compiledSha256: sha256(r.compiledSha256),
     result: r.result,
     sqlState: r.sqlState as string | null,
+    ...(Object.hasOwn(r, "failure") ? { failure: r.failure as OperationFailure } : {}),
   };
 }
 export function parseWorkspaceJournalRecord(raw: unknown) {
@@ -89,6 +100,7 @@ export function inspectWorkspaceJournal(
     pending = false,
     failed = false,
     unknown = false;
+  const failures: Partial<Record<OperationFailure, number>> = {};
   for (const [i, row] of records.entries()) {
     const r = parseWorkspaceJournalRecord(row.entry),
       s = steps[completed],
@@ -114,6 +126,7 @@ export function inspectWorkspaceJournal(
     }
     if (!pending) return fail();
     pending = false;
+    if (e.failure) failures[e.failure] = (failures[e.failure] ?? 0) + 1;
     if (e.result === "OK") completed++;
     else if (e.result === "FAIL") failed = true;
     else unknown = true;
@@ -129,6 +142,7 @@ export function inspectWorkspaceJournal(
     pending,
     failed,
     unknown,
+    ...(Object.keys(failures).length ? { failures } : {}),
     interrupted: completed !== steps.length && !failed && !unknown,
     claimedResult:
       completed === steps.length ? "PASS" : failed ? "FAIL" : "INCONCLUSIVE",
