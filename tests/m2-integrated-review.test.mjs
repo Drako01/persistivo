@@ -63,9 +63,9 @@ for (const [engine, version] of [
       await put(config.evidence.after, snapshot);
       const args = ["engine-static-gate", root, "config.json"];
       const first = await dispatch(args);
-      assert.equal(first.code, 3);
       const gate = JSON.parse(first.stdout);
-      assert.equal(gate.verdict, "INCONCLUSIVE");
+      assert.equal(first.code, gate.policyVerdict === "FAIL" ? 1 : 3);
+      assert.equal(gate.verdict, gate.policyVerdict === "FAIL" ? "FAIL" : "INCONCLUSIVE");
       assert.equal(gate.executable, false);
       assert.equal(gate.integrated.comparable, true);
       assert.equal(gate.integrated.fingerprintBound, true);

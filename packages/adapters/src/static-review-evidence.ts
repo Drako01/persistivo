@@ -20,6 +20,23 @@ const limit = 1024 * 1024;
 type Project = ReturnType<typeof parseEngineProjectConfig>;
 type Selection = { ledger: string; before: string; after: string };
 
+export function parseStaticReviewSelection(input: unknown): Selection {
+  const e = exactRecord(input, ["ledger", "before", "after"]);
+  const filename = (v: unknown) => {
+    if (typeof v !== "string" || !/^[A-Za-z0-9_-]{1,80}\.json$/.test(v))
+      throw Error("STATIC_REVIEW_INPUT");
+    return v;
+  };
+  const evidence = {
+    ledger: filename(e.ledger),
+    before: filename(e.before),
+    after: filename(e.after),
+  };
+  if (new Set(Object.values(evidence).map((v) => v.toLowerCase())).size !== 3)
+    throw Error("STATIC_REVIEW_DUPLICATE_INPUT");
+  return evidence;
+}
+
 // V2 is accepted only by offline static review, not runtime planning.
 export function parseStaticReviewConfig(input: unknown): {
   project: Project;
@@ -39,19 +56,7 @@ export function parseStaticReviewConfig(input: unknown): {
     "mode",
     "evidence",
   ]);
-  const e = exactRecord(r.evidence, ["ledger", "before", "after"]);
-  const filename = (v: unknown) => {
-    if (typeof v !== "string" || !/^[A-Za-z0-9_-]{1,80}\.json$/.test(v))
-      throw Error("STATIC_REVIEW_INPUT");
-    return v;
-  };
-  const evidence = {
-    ledger: filename(e.ledger),
-    before: filename(e.before),
-    after: filename(e.after),
-  };
-  if (new Set(Object.values(evidence).map((v) => v.toLowerCase())).size !== 3)
-    throw Error("STATIC_REVIEW_DUPLICATE_INPUT");
+  const evidence = parseStaticReviewSelection(r.evidence);
   return {
     project: parseEngineProjectConfig({
       schemaVersion: 1,
@@ -64,21 +69,15 @@ export function parseStaticReviewConfig(input: unknown): {
   };
 }
 
-export async function readStaticReviewEvidence(
-  guard: Awaited<ReturnType<typeof rootGuard>>,
-  project: Project,
-  selection: Selection,
+type Profile = Pick<Project, "engine" | "version">;
+type LedgerSummary = { ledgerCounts: Record<string, number>; ledgerIssues: number };
+
+export function reviewDeclaredLedger(
+  project: Profile,
   migrations: readonly LedgerEntry[],
-) {
-  const inputs = await Promise.all(
-    [selection.ledger, selection.before, selection.after].map(async (file) => {
-      await guard.verify();
-      const raw = await readLocalJson(guard.selected, file, limit);
-      return { file, value: raw.value, sha256: hash(raw.bytes) };
-    }),
-  );
-  const [ledger, before, after] = [inputs[0]!, inputs[1]!, inputs[2]!];
-  const r = exactRecord(ledger.value, [
+  input: unknown,
+): LedgerSummary {
+  const r = exactRecord(input, [
     "schemaVersion",
     "family",
     "version",
@@ -101,6 +100,25 @@ export async function readStaticReviewEvidence(
     comparison.findings.length +
     comparison.localGaps.length +
     comparison.ledgerGaps.length;
+  return { ledgerCounts, ledgerIssues };
+}
+
+export async function readStaticReviewEvidence<T extends LedgerSummary>(
+  guard: Awaited<ReturnType<typeof rootGuard>>,
+  project: Profile,
+  selection: Selection,
+  reviewLedger: (input: unknown) => T,
+) {
+  const inputs = await Promise.all(
+    [selection.ledger, selection.before, selection.after].map(async (file) => {
+      await guard.verify();
+      const raw = await readLocalJson(guard.selected, file, limit);
+      return { file, value: raw.value, sha256: hash(raw.bytes) };
+    }),
+  );
+  const [ledger, before, after] = [inputs[0]!, inputs[1]!, inputs[2]!];
+  const ledgerReview = reviewLedger(ledger.value);
+  const { ledgerCounts, ledgerIssues } = ledgerReview;
   let comparable: boolean;
   let fingerprintBound: boolean;
   let changes: number;
@@ -184,5 +202,5 @@ export async function readStaticReviewEvidence(
     await guard.verify();
   };
   await verify();
-  return { evidence, verify };
+  return { evidence, verify, ledgerReview };
 }

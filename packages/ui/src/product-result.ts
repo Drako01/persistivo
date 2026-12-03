@@ -445,7 +445,7 @@ export function projectProductResult(
   if (gate.kind === "static-policy-gate") {
     metrics.push([
       guidance.gate,
-      allowed(gate.verdict, ["PASS", "FAIL", "INCONCLUSIVE"]),
+      allowed(gate.policyVerdict ?? gate.verdict, ["PASS", "FAIL", "INCONCLUSIVE"]),
     ]);
     metrics.push([
       guidance.mode,
@@ -483,7 +483,7 @@ export function projectProductResult(
   }
   const integrated = record(gate.integrated);
   if (integrated.kind === "integrated-static-review") {
-    metrics.push([guidance.integratedReview, "INCONCLUSIVE"]);
+    metrics.push([guidance.integratedReview, allowed(gate.verdict, ["FAIL", "INCONCLUSIVE"])]);
     metrics.push([
       guidance.policyVerdict,
       allowed(gate.policyVerdict, ["PASS", "FAIL", "INCONCLUSIVE"]),

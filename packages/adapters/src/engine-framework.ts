@@ -1,3 +1,5 @@
+import { parseStaticReviewSelection, readStaticReviewEvidence } from "./static-review-evidence.js";
+import { reviewStaticPolicy } from "./static-review-policy.js";
 import { findingTargets, type FindingTarget } from "./finding-targets.js";
 import { createHash } from "node:crypto";
 import { exactRecord, sha256 } from "../../core/src/rehearsal-contract.js";
@@ -122,8 +124,39 @@ export async function analyzeEngineFramework(
 ) {
   const guard = await rootGuard(root),
     raw = await readLocalJson(guard.selected, file, 262144),
-    manifest = parseEngineFramework(raw.value),
+    v2 =
+      !!raw.value &&
+      typeof raw.value === "object" &&
+      (raw.value as { schemaVersion?: unknown }).schemaVersion === 2,
+    config = v2
+      ? exactRecord(raw.value, [
+          "schemaVersion", "kind", "framework", "engine", "version",
+          "entries", "evidence", "policy",
+        ])
+      : null,
+    manifest = parseEngineFramework(
+      config
+        ? {
+            schemaVersion: 1,
+            kind: config.kind,
+            framework: config.framework,
+            engine: config.engine,
+            version: config.version,
+            entries: config.entries,
+          }
+        : raw.value,
+    ),
+    selection = config ? parseStaticReviewSelection(config.evidence) : null,
     adapter = resolveEngine(manifest.profile.family);
+  if (selection && ledgerFile !== undefined)
+    throw Error("FRAMEWORK_LEDGER_BINDING");
+  const waiver = config?.policy;
+  if (
+    config &&
+    waiver !== null &&
+    (typeof waiver !== "string" || !/^[A-Za-z0-9_-]{1,80}\.json$/.test(waiver))
+  )
+    throw Error("ENGINE_POLICY_BINDING");
   const dependencies = inspectFrameworkDependencies(manifest.entries),
     files = [];
   const refs: DependencyRef[] = [];
@@ -158,25 +191,62 @@ export async function analyzeEngineFramework(
       findings: risks,
     });
   }
-  let ledger = null;
-  if (ledgerFile !== undefined) {
-    const input = await readLocalJson(guard.selected, ledgerFile, 262144),
-      r = exactRecord(input.value, [
-        "schemaVersion",
-        "engine",
-        "version",
-        "ledger",
-      ]);
+  const readLedger = (input: unknown) => {
+    const r = exactRecord(input, ["schemaVersion", "engine", "version", "ledger"]);
     if (
       r.schemaVersion !== 1 ||
       r.engine !== manifest.profile.family ||
       r.version !== manifest.profile.version
     )
       throw Error("FRAMEWORK_LEDGER_BINDING");
-    ledger = {
-      ...reviewEngineFrameworkLedger(manifest, r.ledger),
-      ledgerSha256: hash(input.bytes),
-    };
+    return reviewEngineFrameworkLedger(manifest, r.ledger);
+  };
+  const integrated = selection
+    ? await readStaticReviewEvidence(
+        guard,
+        { engine: manifest.profile.family, version: manifest.profile.version },
+        selection,
+        (input) => {
+          const report = readLedger(input);
+          const ledgerCounts: Record<string, number> = {};
+          if ("counts" in report) {
+            Object.assign(ledgerCounts, report.counts);
+            ledgerCounts.RANK_GAPS = report.rankGaps.length;
+          } else if ("dirty" in report) {
+            ledgerCounts.DIRTY = Number(report.dirty);
+            ledgerCounts.UNINITIALIZED = Number(report.uninitialized);
+            ledgerCounts.UNKNOWN_CURRENT = Number(
+              !report.matchedCurrent && !report.uninitialized,
+            );
+          } else if ("matchedHeads" in report) {
+            ledgerCounts.UNKNOWN_HEADS = report.unknownHeads;
+            ledgerCounts.MULTIPLE_HEADS = Number(
+              report.matchedHeads.length + report.unknownHeads > 1,
+            );
+            ledgerCounts.NO_HEADS = Number(
+              report.matchedHeads.length + report.unknownHeads === 0,
+            );
+          } else {
+            ledgerCounts.UNKNOWN_VERSIONS = report.unknownVersions;
+            ledgerCounts.REVERTED = report.revertedOrdinals.length;
+            ledgerCounts.NOT_LISTED = report.unlistedOrdinals.length;
+            ledgerCounts.RANK_GAPS = report.rankGaps.length;
+            ledgerCounts.BASELINE_NOT_OBSERVED = Number(!report.baselineObserved);
+          }
+          return {
+            report,
+            ledgerCounts,
+            ledgerIssues: Object.values(ledgerCounts).reduce((a, b) => a + b, 0),
+          };
+        },
+      )
+    : null;
+  let ledger = integrated
+    ? { ...integrated.ledgerReview.report, ledgerSha256: integrated.evidence.ledgerSha256 }
+    : null;
+  if (ledgerFile !== undefined) {
+    const input = await readLocalJson(guard.selected, ledgerFile, 262144);
+    ledger = { ...readLedger(input.value), ledgerSha256: hash(input.bytes) };
   }
   await verifyFrameworkInputs(guard, file, hash(raw.bytes), manifest.entries);
   if (
@@ -205,6 +275,21 @@ export async function analyzeEngineFramework(
     dependencies,
     sqlDependencies,
   );
+  const policyReview = integrated
+    ? await reviewStaticPolicy(
+        guard,
+        manifest.profile,
+        hash(raw.bytes),
+        files.map((f, i) => ({ ...f, relativePath: manifest.entries[i]!.path })),
+        manifest.profile.versionStatus !== "candidate" ||
+          dependencyAssessment.order === null,
+        typeof waiver === "string" ? waiver : undefined,
+      )
+    : null;
+  await integrated?.verify();
+  await policyReview?.verifyPolicy();
+  await verifyFrameworkInputs(guard, file, hash(raw.bytes), manifest.entries);
+  await guard.verify();
   onSources?.(
     findingTargets({
       dependencyAssessment,
@@ -227,6 +312,17 @@ export async function analyzeEngineFramework(
     dependencyAssessment,
     files,
     ledger,
+    ...(integrated && policyReview
+      ? {
+          policy: policyReview.policy,
+          staticGate: {
+            ...policyReview.staticGate,
+            integrated: integrated.evidence,
+            policyVerdict: policyReview.staticGate.verdict,
+            verdict: policyReview.staticGate.verdict === "FAIL" ? "FAIL" : "INCONCLUSIVE",
+          },
+        }
+      : {}),
     release: "INCONCLUSIVE" as const,
     executable: false as const,
   };

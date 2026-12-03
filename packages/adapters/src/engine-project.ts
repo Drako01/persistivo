@@ -1,24 +1,15 @@
 import {
   parseStaticReviewConfig,
   readStaticReviewEvidence,
+  reviewDeclaredLedger,
 } from "./static-review-evidence.js";
 import { createHash } from "node:crypto";
-import { exactRecord } from "../../core/src/rehearsal-contract.js";
 import { resolveEngine } from "../../core/src/engine-registry.js";
-import {
-  parseWaiverPolicy,
-  evaluateWaiverPolicy,
-} from "../../core/src/waiver-contract.js";
 import { readEngineDirectoryReview } from "./engine-analysis.js";
-import { evaluatePolicy } from "../../core/src/risk-policy.js";
-import {
-  evaluateStaticGate,
-  type StaticGateMode,
-} from "../../core/src/static-policy-gate.js";
+import { reviewStaticPolicy } from "./static-review-policy.js";
 import { readLocalJson } from "./local-file.js";
 import { rootGuard } from "./runtime-journal-store.js";
 const hash = (v: Buffer) => createHash("sha256").update(v).digest("hex");
-const policyBytes = 2 * 1024 * 1024;
 export async function analyzeEngineProject(
   root: string,
   file: string,
@@ -40,128 +31,40 @@ export async function analyzeEngineProject(
   )
     throw Error("ENGINE_CONFIG_CHANGED");
   const integrated = selection
-    ? await readStaticReviewEvidence(guard, r, selection, report.migrations)
+    ? await readStaticReviewEvidence(guard, r, selection, (input) =>
+        reviewDeclaredLedger(r, report.migrations, input),
+      )
     : null;
-  const evaluatedAt = new Date().toISOString();
-  let policy = null;
-  let mode: StaticGateMode = "strict",
-    baseline: unknown = null;
-  const sources = report.migrations.flatMap((m) =>
-    m.findings.map((finding) => ({
-      finding,
-      ordinal: m.ordinal,
-      relativePath: m.relativePath,
-    })),
-  );
-  const findings = sources.map((s) => s.finding);
-  let waivers: ReturnType<typeof parseWaiverPolicy>["waivers"] = [];
-  if (waiver !== undefined) {
-    const data = await readLocalJson(guard.selected, waiver, policyBytes);
-    const extended =
-      !!data.value &&
-      typeof data.value === "object" &&
-      Object.hasOwn(data.value, "mode");
-    const v = exactRecord(data.value, [
-      "schemaVersion",
-      "engine",
-      "version",
-      "policy",
-      ...(extended ? ["mode", "baseline"] : []),
-    ]);
-    if (
-      v.schemaVersion !== (extended ? 2 : 1) ||
-      v.engine !== profile.family ||
-      v.version !== profile.version
-    )
-      throw Error("ENGINE_POLICY_BINDING");
-    if (extended) {
-      if (v.mode !== "strict" && v.mode !== "regression-only")
-        throw Error("ENGINE_POLICY_MODE");
-      mode = v.mode;
-      baseline = v.baseline;
-      if (mode === "strict" && baseline !== null)
-        throw Error("ENGINE_POLICY_BASELINE");
-    }
-    const parsed = parseWaiverPolicy(v.policy);
-    waivers = parsed.waivers;
-    policy = {
-      ...evaluateWaiverPolicy(findings, parsed, evaluatedAt),
-      policySha256: hash(data.bytes),
-    };
-    if (
-      hash((await readLocalJson(guard.selected, waiver, policyBytes)).bytes) !==
-      hash(data.bytes)
-    )
-      throw Error("ENGINE_POLICY_CHANGED");
-  }
-  const decision = evaluatePolicy(findings, waivers, evaluatedAt);
-  const gateFindings = decision.decisions.map(({ finding: f, waived }, i) => ({
-    key: hash(
-      Buffer.from(
-        JSON.stringify([
-          sources[i]!.ordinal,
-          sources[i]!.relativePath,
-          f.ruleVersion,
-          f.id,
-          f.severity,
-          f.rationale,
-          f.sourceHash,
-          f.span.start,
-          f.span.end,
-        ]),
-      ),
-    ),
-    severity: f.severity,
-    waived,
-    nonWaivable:
-      !f.waivable || f.id === "SQL-UNKNOWN" || f.id.startsWith("SEC-"),
-  }));
-  const decisionGate = evaluateStaticGate(
-    mode,
-    hash(Buffer.from(JSON.stringify([guard.selected, hash(raw.bytes)]))),
-    gateFindings,
-    profile.versionStatus !== "candidate" ||
-      report.duplicates.length > 0 ||
-      report.gaps.length > 0 ||
-      report.dependencies.order === null ||
-      report.migrations.length === 0 ||
-      report.migrations.some(
-        (m) =>
-          m.inspection.status !== "partial" ||
-          m.inspection.statements.length === 0,
-      ),
-    baseline,
-  );
-  // Bind the gate to the exact ordered source identities and policy bytes.
-  // The clock is relevant only for policies containing time-bound exceptions.
-  const staticGate = {
-    ...decisionGate,
-    configSha256: hash(raw.bytes),
-    sourceSetSha256: hash(
-      Buffer.from(
-        JSON.stringify(
-          report.migrations.map((m) => [m.ordinal, m.relativePath, m.sha256]),
+  const { policy, staticGate: policyGate, verifyPolicy } =
+    await reviewStaticPolicy(
+      guard,
+      profile,
+      hash(raw.bytes),
+      report.migrations,
+      profile.versionStatus !== "candidate" ||
+        report.duplicates.length > 0 ||
+        report.gaps.length > 0 ||
+        report.dependencies.order === null ||
+        report.migrations.length === 0 ||
+        report.migrations.some(
+          (m) =>
+            m.inspection.status !== "partial" ||
+            m.inspection.statements.length === 0,
         ),
-      ),
-    ),
-    policySha256: policy?.policySha256 ?? null,
-    ...(policy ? { evaluatedAt } : {}),
+      waiver,
+    );
+  const staticGate = {
+    ...policyGate,
     ...(integrated
       ? {
           integrated: integrated.evidence,
-          policyVerdict: decisionGate.verdict,
-          verdict: decisionGate.verdict === "FAIL" ? "FAIL" : "INCONCLUSIVE",
+          policyVerdict: policyGate.verdict,
+          verdict: policyGate.verdict === "FAIL" ? "FAIL" : "INCONCLUSIVE",
         }
       : {}),
   };
   await verify();
-  if (
-    waiver !== undefined &&
-    policy &&
-    hash((await readLocalJson(guard.selected, waiver, policyBytes)).bytes) !==
-      policy.policySha256
-  )
-    throw Error("ENGINE_POLICY_CHANGED");
+  await verifyPolicy();
   if (
     hash((await readLocalJson(guard.selected, file, 16384)).bytes) !==
     hash(raw.bytes)
