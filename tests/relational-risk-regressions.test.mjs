@@ -74,3 +74,30 @@ test("multiple active and future definitions stay ambiguous", () => {
   assert.equal(result.unresolved, 3);
   assert.throws(() => reviewRelationalDependencies([ref("invalid", 1)]));
 });
+
+test("migration cycles exclude downstream files and same-file references", () => {
+  const other = "b".repeat(64);
+  const result = reviewRelationalDependencies(
+    [
+      { key: hash, role: "defines", ordinal: 1, statement: 1 },
+      { key: other, role: "reads", ordinal: 1, statement: 2 },
+      { key: other, role: "defines", ordinal: 2, statement: 1 },
+      { key: hash, role: "reads", ordinal: 2, statement: 2 },
+      { key: hash, role: "reads", ordinal: 3, statement: 1 },
+    ],
+    [1, 2, 3, 4],
+  );
+  assert.deepEqual(result.cycles, [[1, 2]]);
+  assert.equal(result.order, null);
+  const ordered = reviewRelationalDependencies(
+    [
+      ref("defines", 1),
+      { ...ref("reads", 1), statement: 2 },
+      ref("reads", 2),
+    ],
+    [1, 2, 3],
+  );
+  assert.deepEqual(ordered.cycles, []);
+  assert.deepEqual(ordered.order, [1, 3, 2]);
+  assert.equal(ordered.release, "INCONCLUSIVE");
+});

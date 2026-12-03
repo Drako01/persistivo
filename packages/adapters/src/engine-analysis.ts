@@ -121,7 +121,10 @@ export async function analyzeEngineDirectory(
     duplicates: order.duplicates,
     gaps: order.gaps,
     migrations,
-    dependencies: reviewRelationalDependencies(refs),
+    dependencies: reviewRelationalDependencies(
+      refs,
+      order.files.map((file) => file.ordinal),
+    ),
     verdict: "INCONCLUSIVE" as const,
     executable: false as const,
   };

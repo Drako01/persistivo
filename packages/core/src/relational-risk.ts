@@ -3,6 +3,7 @@ import type {
   DialectStatement,
 } from "./relational-lexical.js";
 import { RULE_VERSION, type Finding, type Rule } from "./risk-rules.js";
+import { dependencyCycles } from "./dependency-cycles.js";
 const rule = (
   id: string,
   severity: Rule["severity"],
@@ -119,8 +120,14 @@ export type DependencyRef = {
   ordinal: number;
   statement: number;
 };
-export function reviewRelationalDependencies(refs: readonly DependencyRef[]) {
-  if (refs.length > 20000) throw Error("DEPENDENCY_LIMIT");
+export function reviewRelationalDependencies(
+  refs: readonly DependencyRef[],
+  ordinals: readonly number[] = [],
+) {
+  if (refs.length > 20000 || ordinals.length > 10000)
+    throw Error("DEPENDENCY_LIMIT");
+  if (ordinals.some((n) => !Number.isSafeInteger(n) || n < 0))
+    throw Error("DEPENDENCY_SHAPE");
   const definitions = new Map<string, DependencyRef[]>(),
     consumed = new Map<string, number>(),
     active = new Map<string, DependencyRef[]>(),
@@ -180,9 +187,40 @@ export function reviewRelationalDependencies(refs: readonly DependencyRef[]) {
     });
     if (r.role === "drops" && kind === "resolved") active.delete(r.key);
   }
+  const nodes = [...new Set([...ordinals, ...refs.map((r) => r.ordinal)])]
+    .sort((a, b) => a - b)
+    .map(String);
+  const forward = new Map(nodes.map((n) => [n, [] as string[]])),
+    reverse = new Map(nodes.map((n) => [n, [] as string[]]));
+  for (const edge of edges) {
+    if (edge.to === null || edge.from === edge.to) continue;
+    const from = String(edge.from),
+      to = String(edge.to);
+    forward.get(to)!.push(from);
+    reverse.get(from)!.push(to);
+  }
+  const { components } = dependencyCycles(nodes, forward, reverse);
+  const cycles = components
+    .map((component) => component.map(Number).sort((a, b) => a - b))
+    .sort((a, b) => a[0]! - b[0]!);
+  const unresolved = edges.filter((e) => e.kind !== "resolved").length;
+  const pending = new Map(nodes.map((n) => [n, reverse.get(n)!.length]));
+  const queue = nodes.filter((n) => pending.get(n) === 0);
+  const ordered: number[] = [];
+  for (let i = 0; i < queue.length; i++) {
+    const node = queue[i]!;
+    ordered.push(Number(node));
+    for (const next of forward.get(node)!) {
+      const count = pending.get(next)! - 1;
+      pending.set(next, count);
+      if (count === 0) queue.push(next);
+    }
+  }
   return {
     edges,
-    unresolved: edges.filter((e) => e.kind !== "resolved").length,
+    unresolved,
+    cycles,
+    order: unresolved || cycles.length ? null : ordered,
     release: "INCONCLUSIVE" as const,
   };
 }
