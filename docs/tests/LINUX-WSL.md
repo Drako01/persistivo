@@ -82,7 +82,7 @@ stat -c '%F UID=%u GID=%g MODE=%a' "$target_dir/docker"
 )
 ~~~
 
-El hash se registra para comparar los bytes, no constituye una firma ni una certificación del proveedor. La confianza en la instalación origen es responsabilidad del administrador. Repetir la copia y la calificación tras actualizar Docker Desktop. No cambiar ni reemplazar /usr/bin/docker ni /run/docker.sock. No ejecutar los harnesses con sudo, ni modificar los permisos del socket. Si no hay copia, LOCAL_DOCKER_DESKTOP_CLI_REQUIRED es un bloqueo intencional. En otros tipos de enlaces o destinos, usar Docker Engine nativo en un entorno de pruebas. Esta alternativa es candidata hasta que los harnesses reales pasen en WSL; no garantiza por sí sola que Desktop satisfaga el aislamiento de los contenedores.
+El hash se registra para comparar los bytes, no constituye una firma ni una certificación del proveedor. La confianza en la instalación origen es responsabilidad del administrador. Repetir la copia y la calificación tras actualizar Docker Desktop. No cambiar ni reemplazar /usr/bin/docker ni /run/docker.sock. No ejecutar los harnesses con sudo, ni modificar los permisos del socket. Si no hay copia, LOCAL_DOCKER_DESKTOP_CLI_REQUIRED es un bloqueo intencional. En otros tipos de enlaces o destinos, usar Docker Engine nativo en un entorno de pruebas. La selección protegida y los controles de aislamiento del rehearsal MySQL 8.4.4 quedaron verificados en WSL 26.04 sobre el SHA 69f7912. La matriz completa y la captura TLS aún requieren calificación.
 
 ### Ubuntu 26.04 y NVM
 
@@ -418,5 +418,37 @@ Si falla el preflight, revisar primero el enlace exacto, la copia protegida y el
 ### Evidencia observada y pendiente
 
 - SHA 60076246bc36b9a4f6653b17e69c2e505490fe57: Windows y Linux offline, SQLite 3.49.1 y PostgreSQL 16.16 PASS según ejecución del owner. MySQL BLOCKED por LOCAL_DOCKER_UNVERIFIED; MariaDB y Linux Installed VSIX NOT_RUN. Daemon Docker Desktop 29.9.3: todos los controles de inspectDaemon PASS; el enlace de integración fue el bloqueante confirmado.
-- SHA 69f791214b6bbf72c469f6b483deb2085b737127: contiene la adaptación y cinco tests candidatos; resultado real pendiente de recibir del owner. No registrar PASS de la adaptación hasta recibir su salida.
+- SHA 69f791214b6bbf72c469f6b483deb2085b737127: evidencia del owner del 2026-12-03: typecheck/build PASS; regresiones Docker 5/5 PASS; copia CLI root:root 0755 con bytes cotejados; LOCAL_DOCKER, DAEMON_POLICY (7/7) y DOCKER_DESKTOP_COMPATIBILITY_PREFLIGHT PASS. MySQL 8.4.4 rehearsal PASS (setup/up/down/forward, backup/restauración, limpieza y escenarios negativos de rollback y efectos parciales); imagen sha256:23818b7d7de427096ab1427b2e3d9d5e14a5b933f9a4431a482d6414bc879091. Cliente nativo MySQL 8.4.13 instalado. MySQL TLS FAIL por ERROR 2002 (socket ausente durante creación de fixture), MariaDB NOT_RUN, matriz global no aprobada. Los FAIL intencionales de rehearsal negativo no son fallos del harness.
 - Cualquier SHA posterior, incluso documental, necesita su propia calificación cuando sea candidato a release. No abrir PR ni publicar por el mero resultado de un preflight.
+
+### ERROR 2002 al inicializar la fixture TLS
+
+El contenedor de captura TLS es independiente de los contenedores del rehearsal. La condición de readiness anterior (SELECT 1 por socket) podía aceptar el servidor temporal de inicialización de la imagen oficial, antes del arranque del servidor definitivo. El síntoma observado fue la desaparición del socket inmediatamente después del readiness. Es una causa probable, pendiente de confirmación mediante nueva ejecución real.
+
+Corrección candidata: esperar por socket autenticado hasta que @@GLOBAL.skip_networking sea 0 y @@GLOBAL.port coincida con el puerto publicado; timeout de 90 segundos y máximo de 3 segundos por sondeo. No se desactiva TLS ni se reintentan escrituras DDL ambiguas. Se añade regresión de bootstrap, socket intermitente, puerto incorrecto, timeout y argumentos inválidos. Los errores del harness no deben imprimir las credenciales sintéticas de los procesos hijos. Referencias: tools/relational/server-source-readiness.mjs y tests/server-source-readiness.test.mjs.
+
+Para reintentar únicamente la captura MySQL tras actualizar al SHA corregido, desde el checkout Linux limpio:
+
+~~~bash
+(
+set -eo pipefail
+cd "$HOME/persistivo-linux"
+source "$HOME/.nvm/nvm.sh"
+nvm use 22.16.0
+test -z "$(git status --porcelain)"
+pnpm typecheck
+pnpm build
+node --test tests/docker-binary.test.mjs tests/server-source-readiness.test.mjs
+docker pull docker.io/library/mysql:8.4.4
+ref="$(docker image inspect docker.io/library/mysql:8.4.4 --format '{{index .RepoDigests 0}}')"
+digest="${ref#*@}"
+[[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+echo "SOURCE_SHA=$(git rev-parse HEAD)"
+echo "IMAGE_DIGEST=$digest"
+mysql --version
+node tools/relational/test-server-source-real.mjs mysql 8.4.4 "$digest" "$(command -v mysql)"
+echo "MYSQL_TLS=PASS"
+)
+~~~
+
+No reinstalar la copia protegida Docker si la instalación y sus bytes no cambiaron. Si esta prueba pasa, ejecutar la sección 7 completa para validar ambos motores sobre el mismo SHA y luego el gate VSIX Linux. Si falla TLS_FIXTURE_NOT_READY, preservar el código de error y revisar inicialización y disponibilidad del puerto, sin publicar contraseñas ni ejecutar limpiezas globales de Docker.
