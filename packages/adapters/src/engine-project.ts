@@ -22,8 +22,11 @@ export async function analyzeEngineProject(
 ) {
   const guard = await rootGuard(root),
     raw = await readLocalJson(guard.selected, file, 16384),
-    { project: r, evidence: selection, policy: configuredPolicy } =
-      parseStaticReviewConfig(raw.value);
+    {
+      project: r,
+      evidence: selection,
+      policy: configuredPolicy,
+    } = parseStaticReviewConfig(raw.value);
   if (selection) {
     if (configuredPolicy && waiver !== undefined && waiver !== configuredPolicy)
       throw Error("ENGINE_POLICY_BINDING");

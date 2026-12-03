@@ -407,17 +407,17 @@ Desde esa evidencia se incorporaron `f04ecee3` (policy v2 configurada, scope est
 
 #### Trazabilidad de implementación M2 (candidato, no aceptación)
 
-| ID | Módulos y evidencia de pruebas |
-| --- | --- |
-| RF-07.1–07.2 | risk-rules, relational-risk, risk-descriptors, risk-guidance; tests de operaciones destructivas, comentarios, strings y clasificación conservadora |
-| RF-08.1–08.2 | type-transition, catalog, relational-catalog, schema-diff; tests de dominios, escalas, nulos y harnesses nativos |
-| RF-09.1–09.2 | postgres-grammar, risk-rules, relational-risk, dependencies; constraints compuestas, FK, nulos y fixtures de motores |
-| RF-10.1–10.2 | risk-rules, relational-risk, catalog-capture, workspace journals; índice inválido, commits parciales y contención SQLite |
-| RF-11.1–11.2 | postgres-grammar, relational-lexical, risk-guidance; DML, backfill, predicados ambiguos y pruebas negativas |
+| ID           | Módulos y evidencia de pruebas                                                                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| RF-07.1–07.2 | risk-rules, relational-risk, risk-descriptors, risk-guidance; tests de operaciones destructivas, comentarios, strings y clasificación conservadora                              |
+| RF-08.1–08.2 | type-transition, catalog, relational-catalog, schema-diff; tests de dominios, escalas, nulos y harnesses nativos                                                                |
+| RF-09.1–09.2 | postgres-grammar, risk-rules, relational-risk, dependencies; constraints compuestas, FK, nulos y fixtures de motores                                                            |
+| RF-10.1–10.2 | risk-rules, relational-risk, catalog-capture, workspace journals; índice inválido, commits parciales y contención SQLite                                                        |
+| RF-11.1–11.2 | postgres-grammar, relational-lexical, risk-guidance; DML, backfill, predicados ambiguos y pruebas negativas                                                                     |
 | RF-12.1–12.3 | schema-diff, relational-catalog, postgres-drift-projection, static-review-evidence, product-result, result-export; m2-drift-source, m2-postgres-capture-drift, m2-result-facets |
-| RF-13.1–13.2 | ledger, framework-ledger, native-framework, native-ledger-state, liquibase-ledger, engine-framework; m2-native-engine-ledger, m2-integrated-framework-matrix |
-| RF-14.1–14.2 | dependencies, dependency-cycles, framework-dependency-review, sql-dependencies, dependency-view; m2-integrated-framework y pruebas de grafo/orden/ciclo |
-| RF-15.1–15.2 | risk-descriptors, waiver-contract, static-policy-gate, static-review-policy; m2-static-gate-cli, static-policy-gate, waiver tests |
-| M2.G | engine-project, engine-framework, static-review-evidence, CLI y Control Center; m2-integrated-review, m2-integrated-framework-matrix, installed host smoke |
+| RF-13.1–13.2 | ledger, framework-ledger, native-framework, native-ledger-state, liquibase-ledger, engine-framework; m2-native-engine-ledger, m2-integrated-framework-matrix                    |
+| RF-14.1–14.2 | dependencies, dependency-cycles, framework-dependency-review, sql-dependencies, dependency-view; m2-integrated-framework y pruebas de grafo/orden/ciclo                         |
+| RF-15.1–15.2 | risk-descriptors, waiver-contract, static-policy-gate, static-review-policy; m2-static-gate-cli, static-policy-gate, waiver tests                                               |
+| M2.G         | engine-project, engine-framework, static-review-evidence, CLI y Control Center; m2-integrated-review, m2-integrated-framework-matrix, installed host smoke                      |
 
 Estado IMPLEMENTADO para el alcance acotado de código y pruebas, no PASS de aceptación. No declarar M2_CODE_COMPLETE o PRODUCTION_GO acreditados por la mera presencia del candidato. Gate de publicación bloqueado por acceptance.status=pending. No PR parcial.
