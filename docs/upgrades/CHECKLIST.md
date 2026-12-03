@@ -53,10 +53,10 @@ Cada registro de evidencia: ID | estado | fecha UTC | SHA exacto | PR/issue | co
 - [ ] **RF-12.3** — UI con filtros, severidad, navegación a origen y export; fixtures de drift real, metadata parcial y snapshots no comparables. | Estado: POR_RECONCILIAR
 - [ ] **RF-13.1** — Importar ledger o metadata read-only con semántica nativa de framework; reconciliar version, ordinal, checksum disponible, status/dirty y múltiples heads. | Estado: POR_RECONCILIAR
 - [ ] **RF-13.2** — Detectar pendientes, duplicados, reordered, checksum changed y gaps reales; no inventar checksum faltante ni editar ledger. Probar ledger parcial/corrupto y diferencias de herramientas. | Estado: POR_RECONCILIAR
-- [ ] **RF-14.1** — Construir grafo de FK, objetos y dependencias de migraciones con origen/resolución; detectar cycles, referencias no resueltas y alcance desconocido. | Estado: POR_RECONCILIAR
-- [ ] **RF-14.2** — Orden topológico solo cuando evidencia permite; bloqueo ante ciclo relevante. Vista grafo y alternativa tabular/teclado, source navigation y tests deterministas. | Estado: POR_RECONCILIAR
+- [ ] **RF-14.1** — Construir grafo de FK, objetos y dependencias de migraciones con origen/resolución; detectar cycles, referencias no resueltas y alcance desconocido. | Estado: PENDIENTE (correcciones implementadas; aceptación NOT_RUN; ver checkpoint)
+- [ ] **RF-14.2** — Orden topológico solo cuando evidencia permite; bloqueo ante ciclo relevante. Vista grafo y alternativa tabular/teclado, source navigation y tests deterministas. | Estado: PENDIENTE (correcciones implementadas; aceptación NOT_RUN; ver checkpoint)
 - [ ] **RF-15.1** — Registry versionado de rules/severity, rationale, confidence cualitativa y policy; waivers explícitos con owner, reason, expiry, rule/scope/hash. | Estado: POR_RECONCILIAR
-- [ ] **RF-15.2** — Nunca permitir waiver de seguridad/ownership; invalidar excepciones stale. Gate strict y regression-only trazable, tests de expiración y manipulación. | Estado: POR_RECONCILIAR
+- [ ] **RF-15.2** — Nunca permitir waiver de seguridad/ownership; invalidar excepciones stale. Gate strict y regression-only trazable, tests de expiración y manipulación. | Estado: PENDIENTE (correcciones implementadas; aceptación NOT_RUN; ver checkpoint)
 - [ ] **M2.G** — Salida: riesgo, ledger, diff y dependencia reproducibles; no ejecutar SQL, no confundir inferencia estática con prueba runtime. | Estado: POR_RECONCILIAR
 - [ ] **RF-16.1** — Tipos separados SourceReadOnly y OwnedDisposable; offline default, fuente metadata-only opcional; ningún path de escritura a origen, producción o compartido. | Estado: POR_RECONCILIAR
 - [ ] **RF-16.2** — Perfiles por proyecto/engine, aliases SecretStorage, aprobación separada DNS/conexión y TLS; sin auto-red, no SQL arbitrario en fuente. | Estado: POR_RECONCILIAR
@@ -195,3 +195,11 @@ Cada registro de evidencia: ID | estado | fecha UTC | SHA exacto | PR/issue | co
 - CODE_COMPLETE=NO hasta completar el alcance de código acordado y tests.
 - QUALIFICATION_GO=NO hasta checks y evidencia exigidos.
 - PRODUCTION_GO=NO hasta aceptación integral del alcance estable y autorización.
+
+## M2 / 0.2.0 — checkpoint 2026-12-03 UTC
+
+Base: `1af4281700248e355ea7f2fc7a19fc668903273e` (PR #34); branch: `feat/m2-static-intelligence-020`.
+RF-14.1/RF-14.2: shared iterative strongly connected component analysis corrects incomplete cycle membership in relational catalogs, with deterministic dependency-first ordering; regression tests for overlapping cycles, self-references and unresolved dependencies.
+RF-15.2: direct policy evaluation now refuses ambiguous finding/waiver identities and protects critical, unknown and security findings even if a caller supplies a waivable flag. Regression tests added. No execution authority or release verdict changes.
+
+Implementation checkpoint only, not a complete M2 delivery. New tests and qualification NOT_RUN: local Git checkout failed DNS resolution; pnpm unavailable. Continue reconciling RF-07–15, particularly engine-specific validation preconditions, partial metadata/drift, ledger semantics, UI/CLI and exact-head tests. No PR, no AutoMerge, no release; manifest remains 0.1.1. External F: plans unavailable; repository copies used. CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO.

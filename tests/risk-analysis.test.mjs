@@ -103,3 +103,35 @@ test("summary reports unknown files and severity without runtime claims", () => 
   assert.equal(result.unknownFiles, 1);
   assert.equal(result.verdict, "INCONCLUSIVE");
 });
+
+test("direct policy review never waives ambiguous source scopes", () => {
+  const f = staticRisks(summarizeGrammar("CREATE INDEX ix ON t(a);"), hash)[0];
+  const w = {
+    ruleId: f.id,
+    ruleVersion: f.ruleVersion,
+    sourceHash: hash,
+    start: f.span.start,
+    end: f.span.end,
+    owner: "reviewer",
+    reason: "reviewed fixture",
+    expiresAt: "2027-01-01T00:00:00.000Z",
+  };
+  const now = "2026-12-01T00:00:00.000Z";
+  assert.equal(evaluatePolicy([f], [w], now).decisions[0].waived, true);
+  assert.ok(
+    evaluatePolicy([f, { ...f }], [w], now).decisions.every((d) => !d.waived),
+  );
+  assert.equal(
+    evaluatePolicy([f], [w, { ...w }], now).decisions[0].waived,
+    false,
+  );
+  assert.equal(
+    reviewWaiver({ ...f, severity: "critical" }, w, now),
+    "forbidden",
+  );
+  for (const id of ["SQL-UNKNOWN", "SEC-001"])
+    assert.equal(
+      reviewWaiver({ ...f, id }, { ...w, ruleId: id }, now),
+      "forbidden",
+    );
+});

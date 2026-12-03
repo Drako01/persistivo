@@ -46,8 +46,25 @@ export function reviewWaiver(
     finding.span.end !== waiver.end
   )
     return "not-matched";
-  if (!finding.waivable) return "forbidden";
+  if (
+    !finding.waivable ||
+    finding.severity === "critical" ||
+    finding.id === "SQL-UNKNOWN" ||
+    finding.id.startsWith("SEC-")
+  )
+    return "forbidden";
   return expiry <= time ? "expired" : "active";
+}
+export function waiverScopeKey(
+  w: Pick<Waiver, "ruleId" | "ruleVersion" | "sourceHash" | "start" | "end">,
+) {
+  return JSON.stringify([
+    w.ruleId,
+    w.ruleVersion,
+    w.sourceHash,
+    w.start,
+    w.end,
+  ]);
 }
 export function evaluatePolicy(
   findings: readonly Finding[],
@@ -56,10 +73,35 @@ export function evaluatePolicy(
 ) {
   if (waivers.length > 1000 || findings.length > 20000)
     throw new Error("POLICY_LIMIT");
-  const decisions = findings.map((f) => ({
-    finding: f,
-    waived: waivers.some((w) => reviewWaiver(f, w, now) === "active"),
-  }));
+  const scopes = findings.map((f) =>
+    waiverScopeKey({
+      ruleId: f.id,
+      ruleVersion: f.ruleVersion,
+      sourceHash: f.sourceHash,
+      start: f.span.start,
+      end: f.span.end,
+    }),
+  );
+  const counts = new Map<string, number>();
+  for (const scope of scopes) counts.set(scope, (counts.get(scope) ?? 0) + 1);
+  const byScope = new Map<string, Waiver[]>();
+  for (const waiver of waivers) {
+    const scope = waiverScopeKey(waiver),
+      group = byScope.get(scope) ?? [];
+    group.push(waiver);
+    byScope.set(scope, group);
+  }
+  const decisions = findings.map((f, i) => {
+    const scope = scopes[i]!,
+      candidates = byScope.get(scope) ?? [];
+    return {
+      finding: f,
+      waived:
+        counts.get(scope) === 1 &&
+        candidates.length === 1 &&
+        reviewWaiver(f, candidates[0]!, now) === "active",
+    };
+  });
   return {
     decisions,
     release: "INCONCLUSIVE" as const,

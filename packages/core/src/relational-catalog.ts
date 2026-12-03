@@ -1,4 +1,5 @@
 import { resolveEngine, type EngineFamily } from "./engine-registry.js";
+import { dependencyCycles } from "./dependency-cycles.js";
 export type CatalogFamily = Exclude<EngineFamily, "postgresql">;
 export type CatalogRow = readonly string[];
 export type CatalogComponentKind =
@@ -152,36 +153,42 @@ export function catalogDependencies(input: unknown) {
   const s = parseRelationalCatalog(input),
     objects = new Map(s.objects.map((o) => [o.key, o])),
     unresolved = new Set<string>(),
-    visited = new Set<string>(),
-    visiting = new Set<string>(),
-    cycles = new Set<string>(),
-    order: string[] = [];
-  const stack: string[] = [];
-  const visit = (key: string) => {
-    if (visiting.has(key)) {
-      for (const x of stack.slice(stack.indexOf(key))) cycles.add(x);
-      return;
+    forward = new Map<string, string[]>(),
+    reverse = new Map<string, string[]>(),
+    pending = new Map<string, number>();
+  for (const key of objects.keys()) {
+    forward.set(key, []);
+    reverse.set(key, []);
+    pending.set(key, 0);
+  }
+  for (const object of s.objects) {
+    for (const dependency of [...object.dependencies].sort()) {
+      if (!objects.has(dependency)) {
+        unresolved.add(dependency);
+        continue;
+      }
+      forward.get(object.key)!.push(dependency);
+      reverse.get(dependency)!.push(object.key);
+      pending.set(object.key, pending.get(object.key)! + 1);
     }
-    if (visited.has(key)) return;
-    const object = objects.get(key);
-    if (!object) {
-      unresolved.add(key);
-      return;
+  }
+  const { cyclic } = dependencyCycles([...objects.keys()], forward, reverse);
+  const order = [...pending]
+    .filter(([, count]) => count === 0)
+    .map(([key]) => key)
+    .sort();
+  for (let i = 0; i < order.length; i++) {
+    for (const dependent of reverse.get(order[i]!)!) {
+      const count = pending.get(dependent)! - 1;
+      pending.set(dependent, count);
+      if (count === 0) order.push(dependent);
     }
-    visiting.add(key);
-    stack.push(key);
-    for (const dependency of object.dependencies) visit(dependency);
-    stack.pop();
-    visiting.delete(key);
-    visited.add(key);
-    order.push(key);
-  };
-  for (const o of s.objects) visit(o.key);
+  }
   return {
     objects: objects.size,
-    cycles: [...cycles].sort(),
+    cycles: [...cyclic].sort(),
     unresolved: [...unresolved].sort(),
-    order: cycles.size || unresolved.size ? null : order,
+    order: cyclic.size || unresolved.size ? null : order,
     release: "INCONCLUSIVE" as const,
   };
 }

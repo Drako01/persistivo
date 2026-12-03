@@ -249,3 +249,50 @@ test("field-level drift is independently identified while column names and defau
   forged.objects[0].components[0].flags.push("secret-data");
   assert.throws(() => parseRelationalCatalog(forged), /CATALOG_COMPONENT/);
 });
+
+test("overlapping relational cycles include every actual member, not dependents", () => {
+  const graph = catalog([
+    object("a", "1", ["b", "c"]),
+    object("b", "2", ["a"]),
+    object("c", "3", ["b"]),
+    object("d", "4", ["c"]),
+    object("e", "5", ["e"]),
+    object("f", "6"),
+  ]);
+  const report = catalogDependencies(graph);
+  assert.deepEqual(report.cycles, ["a", "b", "c", "e"].map(h));
+  assert.equal(report.order, null);
+  assert.deepEqual(report.unresolved, []);
+  const reversed = {
+    ...graph,
+    objects: [...graph.objects].reverse().map((o) => ({
+      ...o,
+      dependencies: [...o.dependencies].reverse(),
+    })),
+  };
+  assert.deepEqual(catalogDependencies(reversed), report);
+});
+
+test("acyclic relational order is deterministic and dependency-first", () => {
+  const graph = catalog([
+    object("a", "1", ["c", "b"]),
+    object("b", "2"),
+    object("c", "3"),
+    object("d", "4", ["a"]),
+  ]);
+  const report = catalogDependencies(graph);
+  assert.deepEqual(report.order, ["b", "c", "a", "d"].map(h));
+  assert.deepEqual(report.cycles, []);
+  const reversed = {
+    ...graph,
+    objects: [...graph.objects].reverse().map((o) => ({
+      ...o,
+      dependencies: [...o.dependencies].reverse(),
+    })),
+  };
+  assert.deepEqual(catalogDependencies(reversed), report);
+  assert.equal(
+    catalogDependencies(catalog([object("a", "1", ["b"])])).order,
+    null,
+  );
+});

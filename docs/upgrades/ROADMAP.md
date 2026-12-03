@@ -315,3 +315,11 @@ Cada ítem numerado es verificable; el checklist contiene exactamente los mismos
 Comandos reales observados en package.json: pnpm install --frozen-lockfile; pnpm format:check; pnpm typecheck; pnpm build; pnpm test; pnpm test:coverage:gate; pnpm test:benchmark. Para host, installed, package y release leer scripts y documentación vigente antes de ejecutar: requieren ejecutables/paths/digests explícitos. No inventar argumentos ni ejecutar contra recursos del usuario. En cada PR conservar evidencia de SHA exacto, plataforma/engine, comando, salida/resumen, enlaces y límites. Actualizar checklist externo y versión repo sin borrar historial ni marcar ítems por aproximación. Si cambia una especificación, ADR y sincronización explícita. Priorizar el cierre funcional/operativo real antes de sumar motores o publicar versiones.
 
 Fuentes de referencia versionadas: https://github.com/Drako01/persistivo/tree/main/docs ; https://github.com/Drako01/vivativo ; docs/MULTI_ENGINE_QUALIFICATION.md, docs/PRODUCTION_VALIDATION.md, docs/RELEASING.md y docs/CONTINUITY_STATE.md. Reconsultar al comenzar cada sesión.
+
+## M2 / 0.2.0 — checkpoint 2026-12-03 UTC
+
+Base: `1af4281700248e355ea7f2fc7a19fc668903273e` (PR #34); branch: `feat/m2-static-intelligence-020`.
+RF-14.1/RF-14.2: shared iterative strongly connected component analysis corrects incomplete cycle membership in relational catalogs, with deterministic dependency-first ordering; regression tests for overlapping cycles, self-references and unresolved dependencies.
+RF-15.2: direct policy evaluation now refuses ambiguous finding/waiver identities and protects critical, unknown and security findings even if a caller supplies a waivable flag. Regression tests added. No execution authority or release verdict changes.
+
+Implementation checkpoint only, not a complete M2 delivery. New tests and qualification NOT_RUN: local Git checkout failed DNS resolution; pnpm unavailable. Continue reconciling RF-07–15, particularly engine-specific validation preconditions, partial metadata/drift, ledger semantics, UI/CLI and exact-head tests. No PR, no AutoMerge, no release; manifest remains 0.1.1. External F: plans unavailable; repository copies used. CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO.
