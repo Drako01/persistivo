@@ -211,6 +211,7 @@ Ejecutar:
 ~~~bash
 (
 set -euo pipefail
+run_vsix() {
 cd "$HOME/persistivo-linux"
 export PATH="$HOME/.local/toolchains/node-v22.16.0-linux-x64/bin:$PATH"
 test "$(id -u)" -ne 0
@@ -240,10 +241,12 @@ cat dist/release/SHA256SUMS
 cat dist/release/qualification.json
 echo "SOURCE_SHA=$PERSISTIVO_SOURCE_SHA"
 echo "LINUX_INSTALLED_VSIX_E2E=PASS"
-) 2>&1 | tee "$HOME/persistivo-linux-vsix.log"
+}
+run_vsix 2>&1 | tee "$HOME/persistivo-linux-vsix.log"
+)
 ~~~
 
-Para este último bloque ejecutar previamente set -o pipefail en la terminal Bash, de modo que el pipeline externo conserve el error. El sandbox debe ser el binario descargado del host oficial, nunca un binario arbitrario. No usar --no-sandbox ni sudo para ejecutar Node o VS Code. Si WSL no permite el sandbox requerido, registrar el gate como FAIL/NOT_RUN según la evidencia y usar un runner Linux compatible. La calificación Linux no sustituye macOS, ni el workflow remoto, ni la autorización de release.
+El bloque utiliza pipefail para conservar el error del proceso de calificación. El sandbox debe ser el binario descargado del host oficial, nunca un binario arbitrario. No usar --no-sandbox ni sudo para ejecutar Node o VS Code. Si WSL no permite el sandbox requerido, registrar el gate como FAIL/NOT_RUN según la evidencia y usar un runner Linux compatible. La calificación Linux no sustituye macOS, ni el workflow remoto, ni la autorización de release.
 
 ## 6. Troubleshooting
 
