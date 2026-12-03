@@ -1,3 +1,9 @@
+## M3 — runners de validación local
+
+Se agregan `tools/validation/validate-m3-windows.sh`, `validate-m3-wsl.sh` y el helper `m3-common.sh` con logs fechados, etapa final, código de salida, SHA idéntico y opciones explícitas para formato y dependencias. Ver `docs/tests/M3-CANDIDATE.md`. Cambio de tooling/documentación únicamente; calificación pendiente sobre el nuevo HEAD. No se abrió PR ni se alteró la aceptación.
+
+---
+
 ## M3 — candidato 0.3.0 (2026-12-03)
 
 Rama activa: `feat/m3-isolated-rehearsal-030`. Base main: `88a07a7d6361c5379a53dfded16b746957ca1f14`. Último checkpoint de código antes de congelación: `8d8f4a3b895be494f211cf628f72fe62226b07d9`; el commit que introduce esta entrada cambia el manifest a 0.3.0 y mantiene release/acceptance.json pending. Obtener el SHA exacto del HEAD para calificar, o el descendiente de normalización mecánica de Prettier si fuese necesario. No transferir PASS histórico de `1a92ab984fc54cb4ffed74def0b120df817365cd`.

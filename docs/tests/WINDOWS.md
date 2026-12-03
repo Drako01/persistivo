@@ -164,3 +164,7 @@ node --test tests/m3-*.test.mjs
 Completar también la suite y gates anteriores. No reutilizar resultados históricos como calificación de otro SHA. Los casos de recuperación interrumpida sin autoridad verificable en Windows deben quedar bloqueados.
 
 La regresión M3 incluye bloqueo explícito de autoridad privada de cleanup interrumpido en Windows, cancelación, evidencia incompleta, journal y CLI. No intentar Docker recovery de Linux en Windows ni extrapolar PASS de un SHA anterior. `pnpm persistivo cleanup-review ROOT RUNID [ATTEMPTID]` es solo inspección offline.
+
+## M3 — scripts de calificación
+
+Para 0.3.0 utilizar `tools/validation/validate-m3-windows.sh` según [M3-CANDIDATE.md](M3-CANDIDATE.md). Los logs fechados permanecen fuera del repo. Los ejemplos históricos anteriores no sustituyen el runner M3.

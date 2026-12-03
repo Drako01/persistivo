@@ -1,78 +1,44 @@
-# Persistivo 0.3.0 — calificación definitiva del candidato M3
+# Persistivo 0.3.0 — calificación definitiva M3
 
-Rama: `feat/m3-isolated-rehearsal-030`. Usar el HEAD del commit de congelación que cambia el manifest a 0.3.0, o el descendiente que solo normalice formato. No usar logs de otro SHA. Mantener `release/acceptance.json` en pending hasta acreditar todos los gates. No publicar ni abrir PR durante esta ejecución.
+Rama: `feat/m3-isolated-rehearsal-030`. Validar Windows primero y WSL después, sobre el mismo SHA limpio. Mantener `release/acceptance.json` en pending. No publicar, abrir PR ni fusionar durante la calificación.
 
-## Windows — PowerShell (F:\\persistivo)
-
-Con el entorno existente, ejecutar:
-
-```powershell
-$ErrorActionPreference = 'Stop'
-Set-Location F:\\persistivo
-function Run([scriptblock]$Command) {
-  & $Command
-  if ($LASTEXITCODE -ne 0) { throw "Falló la validación ($LASTEXITCODE)" }
-}
-Run { git fetch origin }
-if (git status --porcelain) { throw 'Working tree no limpio' }
-Run { git switch feat/m3-isolated-rehearsal-030 }
-Run { git merge --ff-only origin/feat/m3-isolated-rehearsal-030 }
-Run { pnpm install --frozen-lockfile }
-# Solo normalización mecánica; no editar lógica para pasar tests.
-Run { pnpm format }
-Run { pnpm format:check }
-Run { pnpm typecheck }
-Run { pnpm build }
-Run { pnpm test }
-Run { pnpm test:coverage:gate }
-Run { pnpm test:benchmark }
-if (git status --porcelain) {
-  Run { git add -- packages tests package.json tsconfig.json }
-  Run { git commit -m 'style(m3): normalize candidate formatting' }
-  if (git status --porcelain) { throw 'Quedaron cambios sin registrar' }
-  Run { git push origin feat/m3-isolated-rehearsal-030 }
-}
-$env:PERSISTIVO_SOURCE_SHA = (git rev-parse HEAD).Trim()
-Run { pnpm test:release }
-Write-Host "M3_WINDOWS=PASS SOURCE_SHA=$env:PERSISTIVO_SOURCE_SHA"
-```
-
-Registrar stdout/stderr y el SHA. La normalización se hace una sola vez, si Prettier modifica archivos; la matriz WSL debe usar exactamente ese SHA. Si hay errores de compilación, tests o packaging, detenerse y conservar el log; no quitar assertions ni marcar aceptación.
-
-## Ubuntu / WSL
-
-En el checkout Linux ya preparado (Node 22.16.0, pnpm 10.11.0, PostgreSQL 16, clientes TLS y Docker local protegido), ejecutar:
+## 1. Windows — Bash / UCRT64
 
 ```bash
-set -euo pipefail
+cd /f/persistivo
+test -z "$(git status --porcelain)" &&
+  git fetch origin &&
+  git checkout --detach origin/feat/m3-isolated-rehearsal-030 &&
+  bash tools/validation/validate-m3-windows.sh --normalize-format
+```
+
+La opción `--normalize-format` permite únicamente la normalización mecánica de Prettier. Si cambia archivos y pasa la calidad, crea y sube un commit de formato a la misma rama antes de calificar el VSIX. Sin esa opción, el script solo verifica el formato y no realiza commits ni push. No se modifican los gates. Si falla con cambios pendientes, conservar el log y el working tree: no hacer reset.
+
+Copiar el valor final de `SOURCE_SHA` después de `M3_WINDOWS=PASS` para WSL.
+
+## 2. Ubuntu / WSL
+
+Usar el checkout Linux separado, Node 22.16.0, pnpm 10.11.0 y el Docker local protegido ya preparado según [LINUX-WSL.md](LINUX-WSL.md).
+
+```bash
 cd "$HOME/persistivo-linux"
-git fetch origin
-test -z "$(git status --porcelain)"
-git switch feat/m3-isolated-rehearsal-030
-git merge --ff-only origin/feat/m3-isolated-rehearsal-030
-export PERSISTIVO_SOURCE_SHA="$(git rev-parse HEAD)"
-pnpm install --frozen-lockfile
-pnpm format:check
-pnpm typecheck
-pnpm build
-pnpm test
-pnpm test:coverage:gate
-pnpm test:benchmark
+test -z "$(git status --porcelain)" &&
+  git fetch origin &&
+  git checkout --detach origin/feat/m3-isolated-rehearsal-030 &&
+  bash tools/validation/validate-m3-wsl.sh SHA_WINDOWS --install-clients --pull-images
 ```
 
-Verificar previamente la identidad/digest de las imágenes oficiales instaladas (postgres:16.16, mysql:8.4.4, mariadb:11.4.5). No usar digests desconocidos. Con los tres digests exactos en variables `POSTGRES_DIGEST`, `MYSQL_DIGEST` y `MARIADB_DIGEST`:
+Sustituir SHA_WINDOWS por el SHA completo de Windows. El runner lo exige y rechaza cualquier discrepancia. Las opciones autorizan explícitamente instalación secuencial de clientes TLS (APT puede sustituir MySQL por MariaDB) y descarga de imágenes oficiales faltantes. Si ambas dependencias ya están preparadas, se pueden omitir. No utilizar un entorno de producción. No se usa Docker remoto ni se ejecuta prune.
 
-```bash
-pnpm test:m3:docker "$POSTGRES_DIGEST" "$MYSQL_DIGEST" "$MARIADB_DIGEST"
-```
+## 3. Evidencias
 
-Completar la validación TLS real de MySQL y MariaDB en [LINUX-WSL.md](LINUX-WSL.md), sección 7, usando los clientes ya preparados y los mismos digests. La prueba PostgreSQL TLS está incluida en test-fixed-sql. Finalmente:
+Los scripts guardan stdout y stderr en archivos nuevos con fecha y hora fuera del repo:
 
-```bash
-xvfb-run -a pnpm test:release
-test "$(git rev-parse HEAD)" = "$PERSISTIVO_SOURCE_SHA"
-test -z "$(git status --porcelain)"
-printf 'M3_WSL=PASS SOURCE_SHA=%s\n' "$PERSISTIVO_SOURCE_SHA"
-```
+- Windows: `$HOME/persistivo-m3-windows-*.log`.
+- WSL: `$HOME/persistivo-m3-wsl-*.log`.
 
-El VSIX debe instalarse y pasar E2E en VS Code 1.147.0 y 1.149.0. Guardar el artefacto y los reportes/manifest/checksums generados por el pipeline; no reconstruir ni publicar un artefacto distinto como si fuera el calificado. Los cuatro checks de PR siguen obligatorios. El owner registra aceptación después de PASS y solo entonces se prepara el PR acumulativo. No habilitar AutoMerge ni publicación anticipada.
+Imprimen LOG al inicio y al final, EXIT_CODE, LAST_STAGE y FINAL_SOURCE_SHA aun si una etapa falla. Un fallo se propaga a la consola aunque tee termine correctamente. No se omiten los gates siguientes ni se declara PASS si la ejecución se detiene. Adjuntar ambos logs, incluso si fallan; revisar que no contengan datos sensibles antes de compartirlos.
+
+El runner comprueba Node/pnpm, versión, aceptación pendiente, formato, TypeScript, build, regresiones M3, suite completa, cobertura, benchmark y SQLite real. WSL agrega Docker protegido, la matriz real PostgreSQL/MySQL/MariaDB, fallos de provisioning y recuperación, TLS y VSIX mediante Xvfb. Ambos califican el VSIX instalado en VS Code 1.147.0 y 1.149.0. Guardar también `dist/release/qualification.json`, artefacto y checksums; el log no sustituye la evidencia del artefacto.
+
+Esperado: M3_WINDOWS=PASS, M3_DOCKER_MATRIX=PASS, MYSQL_TLS=PASS, MARIADB_TLS=PASS y M3_WSL=PASS. El mismo SHA es obligatorio. La aceptación y el PR solo se gestionan después de revisar toda la evidencia; ningún script autoriza publicación.

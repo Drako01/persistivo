@@ -547,3 +547,7 @@ pnpm test:m3:docker "$POSTGRES_DIGEST" "$MYSQL_DIGEST" "$MARIADB_DIGEST"
 ```
 
 La matriz ejecuta SQL PostgreSQL local, los servicios productivos PostgreSQL en Docker (rehearsal, down/forward, restore independiente), MySQL/MariaDB reales, abrupt exit y pérdida de respuesta de create en ambos límites. No descarga imágenes. No reemplaza las pruebas TLS de fuente ni el VSIX instalado. No ejecutar sobre un proyecto productivo.
+
+## M3 — scripts de calificación
+
+Para 0.3.0 utilizar `tools/validation/validate-m3-wsl.sh` según [M3-CANDIDATE.md](M3-CANDIDATE.md). Los logs fechados permanecen fuera del repo. Los ejemplos históricos anteriores no sustituyen el runner M3.
