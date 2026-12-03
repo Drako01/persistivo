@@ -985,6 +985,12 @@ export function projectProductResult(
     metric(detail.uninitialized, frameworkLedger.uninitialized);
     metric(detail.baselineObserved, frameworkLedger.baselineObserved);
     metric(t.observed, frameworkLedger.observedRows);
+    table(
+      detail.rankGaps,
+      [t.from, t.to],
+      list(frameworkLedger.rankGaps),
+      (x) => [bounded(x.after), bounded(x.before)],
+    );
     metric(t.unknown, frameworkLedger.unknownVersions);
     for (const [label, ordinals] of [
       [detail.appliedOrdinals, frameworkLedger.appliedOrdinals],
