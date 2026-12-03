@@ -1,6 +1,10 @@
 export const riskGuidanceCopy = {
   en: {
     heading: "Manual static risk review",
+    ruleDetails: "Rule details",
+    ruleVersion: "Rule version",
+    rationale: "Reason code",
+    confidence: "Static confidence",
     typeTransition: "Declared type-domain change",
     preconditions: "Checks required in owned synthetic rehearsal",
     gate: "Static policy only",
@@ -30,6 +34,10 @@ export const riskGuidanceCopy = {
   },
   "es-AR": {
     heading: "Revisión manual de riesgos estáticos",
+    ruleDetails: "Detalle de reglas",
+    ruleVersion: "Versión de regla",
+    rationale: "Código de motivo",
+    confidence: "Confianza estática",
     typeTransition: "Cambio del dominio de tipo declarado",
     preconditions: "Comprobaciones requeridas en ensayo sintético propio",
     gate: "Solo política estática",
@@ -59,6 +67,10 @@ export const riskGuidanceCopy = {
   },
   "pt-BR": {
     heading: "Revisão manual de riscos estáticos",
+    ruleDetails: "Detalhes das regras",
+    ruleVersion: "Versão da regra",
+    rationale: "Código do motivo",
+    confidence: "Confiança estática",
     typeTransition: "Alteração do domínio de tipo declarado",
     preconditions: "Verificações exigidas em ensaio sintético próprio",
     gate: "Somente política estática",

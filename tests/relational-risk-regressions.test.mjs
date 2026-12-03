@@ -142,7 +142,7 @@ test("DDL metadata options and nullability changes require explicit review", () 
       "ALTER TABLE t COLLATE=utf8mb4_bin;",
     ]) {
       const report = inspect(sql);
-      assert.equal(report.statements[0].kind, "rebuild-table");
+      assert.equal(report.statements[0].kind, "alter-table-options");
       assert.ok(relationalRisks(report, hash).some((f) => f.id === "DDL-005"));
     }
     const report = inspect("ALTER TABLE t MODIFY x INT NULL;");

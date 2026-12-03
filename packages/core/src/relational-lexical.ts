@@ -422,7 +422,7 @@ function classify(
           option.join(" "),
         )
       )
-        return ddl("rebuild-table");
+        return ddl("alter-table-options");
     }
   }
   if (
@@ -493,7 +493,8 @@ function features(
     kind === "alter-column" ||
     kind === "change-column-definition" ||
     kind === "add-constraint-or-index" ||
-    kind === "rebuild-table";
+    kind === "rebuild-table" ||
+    kind === "alter-table-options";
   if (schema && pair("PRIMARY", "KEY")) result.add("primary-key");
   if (schema && (pair("FOREIGN", "KEY") || has("REFERENCES"))) result.add("foreign-key");
   if (schema && has("UNIQUE")) result.add("unique");

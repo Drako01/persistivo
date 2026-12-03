@@ -10,6 +10,7 @@ import { dependencyView, type DependencyView } from "./dependency-view.js";
 import { messages, type Locale } from "./i18n.js";
 import type { Action } from "./actions.js";
 import { riskGuidance } from "../../core/src/risk-guidance.js";
+import { riskDescriptor } from "../../core/src/risk-descriptors.js";
 import { riskGuidanceCopy } from "./risk-guidance-copy.js";
 
 export type Cell = string | number | boolean;
@@ -372,6 +373,29 @@ export function projectProductResult(
       .map((f) => allowed(f.severity, riskLevels));
   }
   const guidance = riskGuidanceCopy[locale];
+  const descriptors = [
+    ...new Map(
+      findings
+        .map(riskDescriptor)
+        .filter((descriptor) => descriptor !== null)
+        .map((descriptor) => [JSON.stringify(descriptor), descriptor] as const),
+    ).values(),
+  ];
+  table(
+    guidance.ruleDetails,
+    [t.rule, guidance.ruleVersion, guidance.rationale, guidance.confidence],
+    descriptors,
+    (x) => [
+      safeId(x.id),
+      allowed(x.ruleVersion, descriptors.map((d) => d.ruleVersion)),
+      allowed(x.rationale, descriptors.map((d) => d.rationale)),
+      allowed(x.confidence, [
+        "explicit-syntax",
+        "context-dependent",
+        "unknown-grammar",
+      ]),
+    ],
+  );
   const rules = [...new Set(findings.map((f) => f.id))].filter(
     (id) => riskGuidance(id).length > 0,
   );

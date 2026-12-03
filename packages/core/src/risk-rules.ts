@@ -9,7 +9,7 @@ export type Rule = {
   rationale: string;
   waivable: boolean;
 };
-const rule = (
+export const defineRiskRule = (
   id: string,
   severity: Severity,
   rationale: string,
@@ -17,72 +17,88 @@ const rule = (
 ): Rule => ({ id, severity, rationale, waivable });
 export const rules: Readonly<Partial<Record<StatementKind, readonly Rule[]>>> =
   {
-    "drop-table": [rule("DDL-001", "critical", "POTENTIAL_TABLE_LOSS", false)],
+    "drop-table": [defineRiskRule("DDL-001", "critical", "POTENTIAL_TABLE_LOSS", false)],
     truncate: [
-      rule("DDL-001", "critical", "POTENTIAL_ROW_LOSS", false),
-      rule("DDL-005", "high", "LOCK_RISK"),
+      defineRiskRule("DDL-001", "critical", "POTENTIAL_ROW_LOSS", false),
+      defineRiskRule("DDL-005", "high", "LOCK_RISK"),
     ],
     "drop-column": [
-      rule("DDL-001", "critical", "POTENTIAL_COLUMN_LOSS", false),
+      defineRiskRule("DDL-001", "critical", "POTENTIAL_COLUMN_LOSS", false),
     ],
-    "add-column": [rule("DDL-003", "medium", "EXISTING_ROWS_REQUIRE_REVIEW")],
+    "add-column": [defineRiskRule("DDL-003", "medium", "EXISTING_ROWS_REQUIRE_REVIEW")],
     "alter-type": [
-      rule("DDL-002", "high", "CONVERSION_OR_NARROWING_UNKNOWN"),
-      rule("DDL-005", "high", "REWRITE_OR_LOCK_UNKNOWN"),
+      defineRiskRule("DDL-002", "high", "CONVERSION_OR_NARROWING_UNKNOWN"),
+      defineRiskRule("DDL-005", "high", "REWRITE_OR_LOCK_UNKNOWN"),
     ],
     "set-not-null": [
-      rule("DDL-003", "high", "EXISTING_NULLS_REQUIRE_VALIDATION"),
+      defineRiskRule("DDL-003", "high", "EXISTING_NULLS_REQUIRE_VALIDATION"),
     ],
     "drop-not-null": [
-      rule("DDL-003", "medium", "NULLABILITY_CONTRACT_CHANGED"),
+      defineRiskRule("DDL-003", "medium", "NULLABILITY_CONTRACT_CHANGED"),
     ],
     "add-constraint": [
-      rule("DDL-004", "high", "EXISTING_DATA_VALIDATION_REQUIRED"),
+      defineRiskRule("DDL-004", "high", "EXISTING_DATA_VALIDATION_REQUIRED"),
     ],
-    "drop-constraint": [rule("DDL-004", "high", "INTEGRITY_CONTRACT_REMOVED")],
+    "drop-constraint": [defineRiskRule("DDL-004", "high", "INTEGRITY_CONTRACT_REMOVED")],
     "validate-constraint": [
-      rule("DDL-004", "medium", "VALIDATION_WORK_REQUIRED"),
+      defineRiskRule("DDL-004", "medium", "VALIDATION_WORK_REQUIRED"),
     ],
-    "create-index": [rule("DDL-005", "high", "INDEX_LOCK_RISK")],
+    "create-index": [defineRiskRule("DDL-005", "high", "INDEX_LOCK_RISK")],
     "create-index-concurrently": [
-      rule("DDL-005", "medium", "CONCURRENT_INDEX_RUNTIME_UNKNOWN"),
+      defineRiskRule("DDL-005", "medium", "CONCURRENT_INDEX_RUNTIME_UNKNOWN"),
     ],
-    "drop-index": [rule("DDL-005", "medium", "INDEX_REMOVAL_IMPACT_UNKNOWN")],
+    "drop-index": [defineRiskRule("DDL-005", "medium", "INDEX_REMOVAL_IMPACT_UNKNOWN")],
     "drop-index-concurrently": [
-      rule("DDL-005", "medium", "CONCURRENT_INDEX_RUNTIME_UNKNOWN"),
+      defineRiskRule("DDL-005", "medium", "CONCURRENT_INDEX_RUNTIME_UNKNOWN"),
     ],
-    reindex: [rule("DDL-005", "high", "INDEX_REBUILD_RUNTIME_UNKNOWN")],
+    reindex: [defineRiskRule("DDL-005", "high", "INDEX_REBUILD_RUNTIME_UNKNOWN")],
     "reindex-concurrently": [
-      rule("DDL-005", "medium", "CONCURRENT_INDEX_RUNTIME_UNKNOWN"),
+      defineRiskRule("DDL-005", "medium", "CONCURRENT_INDEX_RUNTIME_UNKNOWN"),
     ],
     "update-unfiltered": [
-      rule("DML-001", "high", "UNFILTERED_UPDATE"),
-      rule("DML-002", "medium", "BACKFILL_COMPLETENESS_UNKNOWN"),
+      defineRiskRule("DML-001", "high", "UNFILTERED_UPDATE"),
+      defineRiskRule("DML-002", "medium", "BACKFILL_COMPLETENESS_UNKNOWN"),
     ],
     "delete-unfiltered": [
-      rule("DML-001", "critical", "UNFILTERED_DELETE", false),
+      defineRiskRule("DML-001", "critical", "UNFILTERED_DELETE", false),
     ],
-    "set-default": [rule("DDL-003", "medium", "DEFAULT_CONTRACT_CHANGED")],
-    "drop-default": [rule("DDL-003", "medium", "DEFAULT_CONTRACT_REMOVED")],
+    "set-default": [defineRiskRule("DDL-003", "medium", "DEFAULT_CONTRACT_CHANGED")],
+    "drop-default": [defineRiskRule("DDL-003", "medium", "DEFAULT_CONTRACT_REMOVED")],
     "rename-table": [
-      rule("DDL-001", "high", "TABLE_CONSUMER_COMPATIBILITY_UNKNOWN"),
+      defineRiskRule("DDL-001", "high", "TABLE_CONSUMER_COMPATIBILITY_UNKNOWN"),
     ],
     "rename-column": [
-      rule("DDL-001", "high", "COLUMN_CONSUMER_COMPATIBILITY_UNKNOWN"),
+      defineRiskRule("DDL-001", "high", "COLUMN_CONSUMER_COMPATIBILITY_UNKNOWN"),
     ],
     "rename-constraint": [
-      rule("DDL-004", "medium", "CONSTRAINT_CONSUMER_COMPATIBILITY_UNKNOWN"),
+      defineRiskRule("DDL-004", "medium", "CONSTRAINT_CONSUMER_COMPATIBILITY_UNKNOWN"),
     ],
     "update-null-filtered": [
-      rule("DML-002", "medium", "BACKFILL_COMPLETENESS_UNKNOWN"),
-      rule("DML-001", "high", "FILTER_SELECTIVITY_UNKNOWN"),
+      defineRiskRule("DML-002", "medium", "BACKFILL_COMPLETENESS_UNKNOWN"),
+      defineRiskRule("DML-001", "high", "FILTER_SELECTIVITY_UNKNOWN"),
     ],
     "delete-null-filtered": [
-      rule("DML-001", "high", "FILTERED_DELETE_IMPACT_UNKNOWN", false),
+      defineRiskRule("DML-001", "high", "FILTERED_DELETE_IMPACT_UNKNOWN", false),
     ],
-    unsupported: [rule("SQL-UNKNOWN", "high", "GRAMMAR_INCOMPLETE", false)],
+    unsupported: [defineRiskRule("SQL-UNKNOWN", "high", "GRAMMAR_INCOMPLETE", false)],
   };
+export type RiskConfidence =
+  | "explicit-syntax"
+  | "context-dependent"
+  | "unknown-grammar";
+
+// Confidence describes syntax, never the probability of production impact.
+export function riskConfidence(rule: Rule): RiskConfidence {
+  if (rule.id === "SQL-UNKNOWN") return "unknown-grammar";
+  if (
+    rule.severity === "critical" ||
+    rule.rationale === "UNFILTERED_UPDATE"
+  )
+    return "explicit-syntax";
+  return "context-dependent";
+}
 export type Finding = Rule & {
+  confidence?: RiskConfidence;
   ruleVersion: string;
   sourceHash: string;
   span: Span;
@@ -98,6 +114,7 @@ export function staticRisks(
   return report.statements.flatMap((statement) =>
     (rules[statement.kind] ?? []).map((r) => ({
       ...r,
+      confidence: riskConfidence(r),
       ruleVersion: RULE_VERSION,
       sourceHash,
       span: statement.span,

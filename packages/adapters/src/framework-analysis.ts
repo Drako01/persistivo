@@ -133,6 +133,9 @@ export async function analyzeFramework(
       findings: m.findings.map((f) => ({
         id: f.id,
         severity: f.severity,
+        rationale: f.rationale,
+        ruleVersion: f.ruleVersion,
+        confidence: f.confidence,
         line: f.line,
         column: f.column,
       })),

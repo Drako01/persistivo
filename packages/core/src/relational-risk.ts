@@ -2,46 +2,51 @@ import type {
   DialectInspection,
   DialectStatement,
 } from "./relational-lexical.js";
-import { RULE_VERSION, type Finding, type Rule } from "./risk-rules.js";
+import {
+  RULE_VERSION,
+  defineRiskRule as rule,
+  riskConfidence,
+  type Finding,
+  type Rule,
+} from "./risk-rules.js";
 import { dependencyCycles } from "./dependency-cycles.js";
-const rule = (
-  id: string,
-  severity: Rule["severity"],
-  rationale: string,
-  waivable = true,
-): Rule => ({ id, severity, rationale, waivable });
+
+export const relationalRuleRegistry = {
+  unknown: rule("SQL-UNKNOWN", "high", "DIALECT_GRAMMAR_INCOMPLETE", false),
+  loss: rule("DDL-001", "critical", "IRREVERSIBLE_DATA_OR_OBJECT_LOSS", false),
+  deleteAll: rule("DML-001", "critical", "UNFILTERED_DELETE", false),
+  deleteFiltered: rule("DML-001", "high", "FILTERED_DELETE_IMPACT_UNKNOWN", false),
+  updateAll: rule("DML-001", "high", "UNFILTERED_UPDATE"),
+  updateFiltered: rule("DML-001", "high", "FILTER_SELECTIVITY_UNKNOWN"),
+  backfill: rule("DML-002", "medium", "NULL_BACKFILL_COMPLETENESS_UNPROVEN"),
+  preserve: rule("DML-002", "medium", "UPDATE_PRESERVATION_UNPROVEN"),
+  conversion: rule("DDL-002", "high", "TYPE_CONVERSION_OR_NARROWING_UNKNOWN"),
+  nullability: rule("DDL-003", "high", "NULLABILITY_AND_EXISTING_ROWS_UNKNOWN"),
+  rowsHigh: rule("DDL-003", "high", "EXISTING_ROWS_OR_DEFAULT_CONTRACT_REQUIRE_REVIEW"),
+  rowsMedium: rule("DDL-003", "medium", "EXISTING_ROWS_OR_DEFAULT_CONTRACT_REQUIRE_REVIEW"),
+  constraint: rule("DDL-004", "high", "CONSTRAINT_VALIDATION_OR_REMOVAL_UNKNOWN"),
+  implicit: rule("DDL-005", "high", "IMPLICIT_COMMIT_AND_LOCK_RISK"),
+  lock: rule("DDL-005", "high", "ENGINE_LOCK_OR_REWRITE_UNKNOWN"),
+  rename: rule("DDL-001", "high", "CONSUMER_COMPATIBILITY_UNKNOWN"),
+} as const;
 function risks(s: DialectStatement): Rule[] {
-  const out: Rule[] = [];
+  const out: Rule[] = [],
+    r = relationalRuleRegistry;
   const has = (name: NonNullable<DialectStatement["features"]>[number]) =>
     s.features?.includes(name) === true;
-  if (s.kind === "unsupported")
-    return [rule("SQL-UNKNOWN", "high", "DIALECT_GRAMMAR_INCOMPLETE", false)];
+  if (s.kind === "unsupported") return [r.unknown];
   if (
     ["drop-table", "drop-column", "drop-sequence", "truncate"].includes(s.kind)
   )
-    out.push(
-      rule("DDL-001", "critical", "IRREVERSIBLE_DATA_OR_OBJECT_LOSS", false),
-    );
-  if (s.kind === "delete-unfiltered")
-    out.push(rule("DML-001", "critical", "UNFILTERED_DELETE", false));
-  if (s.kind === "delete-filtered")
-    out.push(rule("DML-001", "high", "FILTERED_DELETE_IMPACT_UNKNOWN", false));
-  if (s.kind === "update-unfiltered")
-    out.push(rule("DML-001", "high", "UNFILTERED_UPDATE"));
-  if (s.kind === "update-filtered")
-    out.push(rule("DML-001", "high", "FILTER_SELECTIVITY_UNKNOWN"));
+    out.push(r.loss);
+  if (s.kind === "delete-unfiltered") out.push(r.deleteAll);
+  if (s.kind === "delete-filtered") out.push(r.deleteFiltered);
+  if (s.kind === "update-unfiltered") out.push(r.updateAll);
+  if (s.kind === "update-filtered") out.push(r.updateFiltered);
   if (s.kind.startsWith("update"))
-    out.push(
-      rule(
-        "DML-002",
-        "medium",
-        has("backfill")
-          ? "NULL_BACKFILL_COMPLETENESS_UNPROVEN"
-          : "UPDATE_PRESERVATION_UNPROVEN",
-      ),
-    );
+    out.push(has("backfill") ? r.backfill : r.preserve);
   if (s.kind === "change-column-definition" || has("type-change"))
-    out.push(rule("DDL-002", "high", "TYPE_CONVERSION_OR_NARROWING_UNKNOWN"));
+    out.push(r.conversion);
   if (
     s.kind === "add-column" ||
     s.kind === "alter-column" ||
@@ -51,13 +56,11 @@ function risks(s: DialectStatement): Rule[] {
     has("nullability-change")
   )
     out.push(
-      rule(
-        "DDL-003",
-        has("not-null") || has("nullability-change") ? "high" : "medium",
-        has("nullability-change")
-          ? "NULLABILITY_AND_EXISTING_ROWS_UNKNOWN"
-          : "EXISTING_ROWS_OR_DEFAULT_CONTRACT_REQUIRE_REVIEW",
-      ),
+      has("nullability-change")
+        ? r.nullability
+        : has("not-null")
+          ? r.rowsHigh
+          : r.rowsMedium,
     );
   if (
     s.kind === "add-constraint-or-index" ||
@@ -69,31 +72,21 @@ function risks(s: DialectStatement): Rule[] {
     has("referential-action") ||
     has("deferred-constraint")
   )
-    out.push(
-      rule("DDL-004", "high", "CONSTRAINT_VALIDATION_OR_REMOVAL_UNKNOWN"),
-    );
+    out.push(r.constraint);
   if (
     s.kind === "create-index" ||
     s.kind === "drop-index" ||
     s.kind === "rebuild-index" ||
     s.kind === "rebuild-table" ||
+    s.kind === "alter-table-options" ||
     s.durability === "implicit-commit" ||
     has("online-ddl") ||
     has("storage-engine") ||
     has("collation") ||
     has("charset")
   )
-    out.push(
-      rule(
-        "DDL-005",
-        "high",
-        s.durability === "implicit-commit"
-          ? "IMPLICIT_COMMIT_AND_LOCK_RISK"
-          : "ENGINE_LOCK_OR_REWRITE_UNKNOWN",
-      ),
-    );
-  if (s.kind === "rename")
-    out.push(rule("DDL-001", "high", "CONSUMER_COMPATIBILITY_UNKNOWN"));
+    out.push(s.durability === "implicit-commit" ? r.implicit : r.lock);
+  if (s.kind === "rename") out.push(r.rename);
   return out;
 }
 export function relationalRisks(
@@ -104,6 +97,7 @@ export function relationalRisks(
   return report.statements.flatMap((s) =>
     risks(s).map((r) => ({
       ...r,
+      confidence: riskConfidence(r),
       ruleVersion: RULE_VERSION,
       sourceHash,
       span: s.span,
