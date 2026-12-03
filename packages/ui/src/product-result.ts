@@ -839,6 +839,21 @@ export function projectProductResult(
   }
   if (frameworkLedger.kind === "native-state-review") {
     metric(detail.completeHistory, frameworkLedger.completeHistory);
+    metric(detail.uninitialized, frameworkLedger.uninitialized);
+    metric(detail.baselineObserved, frameworkLedger.baselineObserved);
+    metric(t.observed, frameworkLedger.observedRows);
+    metric(t.unknown, frameworkLedger.unknownVersions);
+    for (const [label, ordinals] of [
+      [detail.appliedOrdinals, frameworkLedger.appliedOrdinals],
+      [detail.revertedOrdinals, frameworkLedger.revertedOrdinals],
+      [detail.unlistedOrdinals, frameworkLedger.unlistedOrdinals],
+    ] as const)
+      table(
+        label,
+        [t.ordinal],
+        list(ordinals).map((ordinal) => ({ ordinal })),
+        (x) => [bounded(x.ordinal)],
+      );
     metric(detail.dirty, frameworkLedger.dirty);
     metric(detail.matchedCurrent, frameworkLedger.matchedCurrent);
     metric(detail.currentOrdinal, frameworkLedger.currentOrdinal);
@@ -1014,6 +1029,11 @@ const detailCopy = {
     snapshots: "Synthetic recovery snapshots",
     ledgerMatched: "Checksum matches in declared ledger",
     completeHistory: "Complete ledger history",
+    uninitialized: "No current migration version",
+    baselineObserved: "Initial ledger row observed",
+    appliedOrdinals: "Listed as applied",
+    revertedOrdinals: "Listed as reverted",
+    unlistedOrdinals: "Not listed (unknown state)",
     dirty: "Dirty migration state",
     matchedCurrent: "Current version matched",
     currentOrdinal: "Current migration ordinal",
@@ -1032,6 +1052,11 @@ const detailCopy = {
     snapshots: "Snapshots sintéticos de recuperación",
     ledgerMatched: "Checksums coincidentes en el registro declarado",
     completeHistory: "Historial completo del registro",
+    uninitialized: "Sin versión de migración actual",
+    baselineObserved: "Fila inicial del registro observada",
+    appliedOrdinals: "Registradas como aplicadas",
+    revertedOrdinals: "Registradas como revertidas",
+    unlistedOrdinals: "No registradas (estado desconocido)",
     dirty: "Estado de migración inconsistente",
     matchedCurrent: "Versión actual identificada",
     currentOrdinal: "Ordinal de migración actual",
@@ -1050,6 +1075,11 @@ const detailCopy = {
     snapshots: "Snapshots sintéticos de recuperação",
     ledgerMatched: "Checksums correspondentes no registro declarado",
     completeHistory: "Histórico completo do registro",
+    uninitialized: "Sem versão de migração atual",
+    baselineObserved: "Linha inicial do registro observada",
+    appliedOrdinals: "Registradas como aplicadas",
+    revertedOrdinals: "Registradas como revertidas",
+    unlistedOrdinals: "Não registradas (estado desconhecido)",
     dirty: "Estado de migração inconsistente",
     matchedCurrent: "Versão atual identificada",
     currentOrdinal: "Ordinal da migração atual",

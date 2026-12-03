@@ -6,6 +6,7 @@ import {
   parseNativeSelection,
   compareMigrationVersions,
   normalizeNativeLedger,
+  nativeVersion,
 } from "../../core/src/native-framework.js";
 import { parseFrameworkManifest } from "../../core/src/framework-manifest.js";
 import { compareFrameworkLedger } from "../../core/src/framework-ledger.js";
@@ -110,6 +111,11 @@ export async function nativeLedgerReview(
   const guard = await rootGuard(root),
     a = await verifiedManifest(guard.selected, file),
     raw = await readLocalJson(guard.selected, ledgerFile, 262144);
+  const framework = a.manifest.framework;
+  if (framework === "flyway" || framework === "prisma")
+    for (const entry of a.manifest.entries)
+      if (entry.id !== nativeVersion(framework, entry.path))
+        throw Error("FRAMEWORK_NATIVE_IDENTITY");
   const ledger =
     a.manifest.framework === "liquibase"
       ? normalizeLiquibaseLedger(raw.value)
@@ -138,6 +144,10 @@ export async function nativeStateReview(
   const guard = await rootGuard(root),
     a = await verifiedManifest(guard.selected, file),
     raw = await readLocalJson(guard.selected, stateFile, 262144);
+  if (a.manifest.framework === "go-migrate")
+    for (const entry of a.manifest.entries)
+      if (entry.id !== nativeVersion("go-migrate", entry.path))
+        throw Error("FRAMEWORK_NATIVE_IDENTITY");
   const review = reviewNativeState(a.manifest, raw.value);
   await verifyFrameworkInputs(guard, file, a.digest, a.manifest.entries);
   if (

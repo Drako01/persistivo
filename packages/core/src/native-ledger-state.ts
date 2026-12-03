@@ -6,6 +6,7 @@ import {
 } from "./framework-manifest.js";
 import { limits } from "./migrations.js";
 import { compareFrameworkLedger } from "./framework-ledger.js";
+import { gooseVersion } from "./goose-native.js";
 function fail(): never {
   throw Error("INVALID_NATIVE_LEDGER_STATE");
 }
@@ -34,9 +35,67 @@ export function reviewNativeState(
     return {
       kind: "native-state-review",
       framework: r.framework,
-      matchedCurrent: ordinal >= 0,
-      currentOrdinal: ordinal < 0 ? null : ordinal + 1,
+      uninitialized: id === "-1",
+      matchedCurrent: ordinal >= 0 && id !== "-1",
+      currentOrdinal: ordinal < 0 || id === "-1" ? null : ordinal + 1,
       dirty: s.dirty,
+      completeHistory: false,
+      verdict: "INCONCLUSIVE",
+      executable: false,
+    } as const;
+  }
+  if (r.framework === "goose") {
+    // The exported rows are observations, not proof of a complete event history.
+    const s = exactRecord(r.state, ["rows"]);
+    if (!Array.isArray(s.rows) || s.rows.length > limits.files) return fail();
+    const positions = new Map(
+      manifest.entries.map((e, i) => {
+        if (e.id !== gooseVersion(e.path) || e.id === "0") return fail();
+        return [e.id, i + 1] as const;
+      }),
+    );
+    if (positions.size !== manifest.entries.length) return fail();
+    const rows = s.rows
+      .map((raw) => {
+        const e = exactRecord(raw, ["id", "version_id", "is_applied"]);
+        if (
+          typeof e.version_id !== "string" ||
+          !/^\d{1,18}$/.test(e.version_id) ||
+          typeof e.is_applied !== "boolean"
+        )
+          return fail();
+        return {
+          rank: boundedInteger(e.id, 1, Number.MAX_SAFE_INTEGER),
+          version: BigInt(e.version_id).toString(),
+          applied: e.is_applied,
+        };
+      })
+      .sort((a, b) => a.rank - b.rank);
+    if (new Set(rows.map((e) => e.rank)).size !== rows.length) return fail();
+    const latest = new Map<string, boolean>();
+    for (const row of rows) latest.set(row.version, row.applied);
+    const baselineObserved = latest.get("0") === true;
+    latest.delete("0");
+    const appliedOrdinals: number[] = [],
+      revertedOrdinals: number[] = [],
+      unlistedOrdinals: number[] = [];
+    let unknownVersions = 0;
+    for (const [version, applied] of latest) {
+      const ordinal = positions.get(version);
+      if (ordinal === undefined) unknownVersions++;
+      else (applied ? appliedOrdinals : revertedOrdinals).push(ordinal);
+    }
+    for (const [version, ordinal] of positions)
+      if (!latest.has(version)) unlistedOrdinals.push(ordinal);
+    return {
+      kind: "native-state-review",
+      framework: r.framework,
+      baselineObserved,
+      observedRows: rows.length,
+      appliedOrdinals: appliedOrdinals.sort((a, b) => a - b),
+      revertedOrdinals: revertedOrdinals.sort((a, b) => a - b),
+      unlistedOrdinals,
+      unknownVersions,
       completeHistory: false,
       verdict: "INCONCLUSIVE",
       executable: false,

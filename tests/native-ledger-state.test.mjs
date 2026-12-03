@@ -88,3 +88,49 @@ test("TypeORM metadata history preserves rank, no invented checksum", () => {
     ),
   );
 });
+
+test("golang-migrate sentinel is not an applied migration", () => {
+  const manifest = m("go-migrate", [["1", "1_a.up.sql"]]);
+  const r = reviewNativeState(
+    manifest,
+    s("go-migrate", { version: "-1", dirty: false }),
+  );
+  assert.equal(r.uninitialized, true);
+  assert.equal(r.currentOrdinal, null);
+  assert.equal(r.matchedCurrent, false);
+  assert.equal(r.completeHistory, false);
+});
+
+test("Goose latest observed state never invents missing history or checksums", () => {
+  const manifest = m("goose", [
+    ["1", "001_a.sql"],
+    ["2", "002_b.sql"],
+    ["3", "003_c.sql"],
+  ]);
+  const rows = [
+    { id: 5, version_id: "2", is_applied: false },
+    { id: 1, version_id: "0", is_applied: true },
+    { id: 3, version_id: "2", is_applied: true },
+    { id: 2, version_id: "01", is_applied: true },
+    { id: 6, version_id: "9", is_applied: true },
+  ];
+  const review = (rows) =>
+    reviewNativeState(manifest, s("goose", { rows }));
+  const r = review(rows);
+  assert.equal(r.baselineObserved, true);
+  assert.deepEqual(r.appliedOrdinals, [1]);
+  assert.deepEqual(r.revertedOrdinals, [2]);
+  assert.deepEqual(r.unlistedOrdinals, [3]);
+  assert.equal(r.unknownVersions, 1);
+  assert.equal(r.completeHistory, false);
+  assert.equal(r.executable, false);
+  assert.deepEqual(review([...rows].reverse()), r);
+  assert.throws(() => review([...rows, rows[0]]));
+  assert.throws(() => review([{ ...rows[0], password: "CANARY" }]));
+  assert.throws(() =>
+    reviewNativeState(
+      m("goose", [["2", "001_a.sql"]]),
+      s("goose", { rows }),
+    ),
+  );
+});

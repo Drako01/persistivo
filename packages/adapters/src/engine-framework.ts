@@ -18,6 +18,7 @@ import {
 } from "../../core/src/native-framework.js";
 import { normalizeLiquibaseLedger } from "../../core/src/liquibase-ledger.js";
 import { reviewNativeState } from "../../core/src/native-ledger-state.js";
+import { gooseVersion } from "../../core/src/goose-native.js";
 import { inspectFrameworkDependencies } from "../../core/src/framework-dependencies.js";
 import { relationalRisks } from "../../core/src/relational-risk.js";
 import { summarizeGrammar } from "../../core/src/postgres-grammar.js";
@@ -91,6 +92,10 @@ export function reviewEngineFrameworkLedger(
       if (entry.id !== nativeVersion(framework, entry.path))
         throw Error("FRAMEWORK_NATIVE_IDENTITY");
   }
+  if (framework === "goose")
+    for (const entry of manifest.entries)
+      if (entry.id !== gooseVersion(entry.path))
+        throw Error("FRAMEWORK_NATIVE_IDENTITY");
   if (kind === "native-state-projection")
     return reviewNativeState(manifest, input);
   if (kind !== "native-ledger-projection")
