@@ -76,3 +76,32 @@ test("environment labels never conflate source and owned rehearsals", () => {
   assert.equal(environmentKind("manageCredential"), "offline");
   assert.equal(projectRecommendation("local", undefined), "selectProject");
 });
+
+test("integrated v2 selection remains offline and conflicts with legacy runtime config", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "m2-selected-")));
+  try {
+    const base = {
+      schemaVersion: 1,
+      engine: "postgresql",
+      version: "16.16",
+      directory: "migrations",
+      mode: "offline",
+    };
+    const config = {
+      ...base,
+      schemaVersion: 2,
+      evidence: { ledger: "ledger.json", before: "before.json", after: "after.json" },
+    };
+    await writeFile(join(root, "persistivo-engine.json"), JSON.stringify(config));
+    assert.equal((await inspectSelectedProject(root)).status, "configured");
+    await writeFile(join(root, "persistivo.json"), JSON.stringify(base));
+    assert.deepEqual(await inspectSelectedProject(root), { status: "conflict" });
+    await rm(join(root, "persistivo.json"));
+    await writeFile(join(root, "persistivo-engine.json"), JSON.stringify({
+      ...config, evidence: { ...config.evidence, after: "BEFORE.json" },
+    }));
+    assert.deepEqual(await inspectSelectedProject(root), { status: "invalid" });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

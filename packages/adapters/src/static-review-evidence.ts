@@ -100,10 +100,9 @@ export function reviewDeclaredLedger(
   const ledgerCounts: Record<string, number> = {};
   for (const finding of comparison.findings)
     ledgerCounts[finding.code] = (ledgerCounts[finding.code] ?? 0) + 1;
-  const ledgerIssues =
-    comparison.findings.length +
-    comparison.localGaps.length +
-    comparison.ledgerGaps.length;
+  ledgerCounts.LOCAL_GAPS = comparison.localGaps.length;
+  ledgerCounts.LEDGER_GAPS = comparison.ledgerGaps.length;
+  const ledgerIssues = Object.values(ledgerCounts).reduce((a, b) => a + b, 0);
   return { ledgerCounts, ledgerIssues };
 }
 

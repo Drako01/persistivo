@@ -275,6 +275,7 @@ export function sourceCaptureResult(raw: string, profile: SourceProfile) {
     profile.role, profile.scope, profile.caSha256,
   ]));
   const capture = { ...input, schemaVersion: 2, sourceSha256 };
+  if (Buffer.byteLength(JSON.stringify(capture)) > 5 * 1024 * 1024) return fail();
   const snapshot = normalizePostgresReviewSnapshot(capture);
   return {
     capture,
