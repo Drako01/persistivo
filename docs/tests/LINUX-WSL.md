@@ -11,7 +11,7 @@ wsl --list --verbose
 wsl -d Ubuntu
 ~~~
 
-Usar Ubuntu 24.04 (WSL 2), equivalente en distribución al CI. Si Ubuntu ya está instalado, comprobar /etc/os-release antes de instalar otra distribución. Si se necesita una distribución separada:
+Usar WSL 2. Ubuntu 24.04 coincide con CI; Ubuntu 26.04 es la distribución del entorno local del owner y no requiere reinstalación. La compatibilidad Docker Desktop aún está pendiente de calificación real. Comprobar /etc/os-release antes de instalar otra distribución. Solo si se necesita una distribución separada:
 
 ~~~powershell
 wsl --install -d Ubuntu-24.04
@@ -96,7 +96,7 @@ corepack enable
 corepack prepare pnpm@10.11.0 --activate
 ~~~
 
-Mantener Node 24 u otras versiones para otros proyectos. En los bloques de esta guía seleccionar la toolchain NVM de Node 22.16.0 en vez de exportar la ruta del tarball (no mezclar versiones). Para PostgreSQL 16, si no está en APT, instalar postgresql-common y usar el asistente oficial PGDG /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh; después instalar postgresql-16 y postgresql-client-16. En Ubuntu 26.04 el paquete cliente MySQL es mysql-client-core, en vez de mysql-client-core-8.0. Mantener las versiones de servidores Docker del workflow. No se requiere instalar otra distribución. La evidencia de WSL 26.04 se distingue del runner Ubuntu 24.04 de CI.
+Mantener Node 24 u otras versiones para otros proyectos. Los bloques siguientes seleccionan NVM si está disponible y, en caso contrario, el tarball local de Node 22.16.0. No mezclar versiones. Para PostgreSQL 16, si no está en APT, instalar postgresql-common y usar el asistente oficial PGDG /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh; después instalar postgresql-16 y postgresql-client-16. En Ubuntu 26.04 el paquete cliente MySQL es mysql-client-core, en vez de mysql-client-core-8.0. Mantener las versiones de servidores Docker del workflow. No se requiere instalar otra distribución. La evidencia de WSL 26.04 se distingue del runner Ubuntu 24.04 de CI.
 
 ## 2. Dependencias (Ubuntu 24.04 amd64)
 
@@ -157,7 +157,15 @@ Ejecutar como usuario normal, no root. El harness de PostgreSQL crea y elimina s
 (
 set -euo pipefail
 cd "$HOME/persistivo-linux"
-export PATH="$HOME/.local/toolchains/node-v22.16.0-linux-x64/bin:$PATH"
+if [ -s "$HOME/.nvm/nvm.sh" ]; then
+  export NVM_DIR="$HOME/.nvm"
+  set +u
+  source "$NVM_DIR/nvm.sh"
+  nvm use 22.16.0
+  set -u
+else
+  export PATH="$HOME/.local/toolchains/node-v22.16.0-linux-x64/bin:$PATH"
+fi
 LOG="$HOME/persistivo-linux-validation.log"
 
 run_validation() {
@@ -221,7 +229,11 @@ run_validation() {
     node tools/relational/test-server-real.mjs "$engine" "$version" "$digest"
 
     if [[ "$engine" == mysql ]]; then
-      sudo apt-get install -y --no-install-recommends mysql-client-core-8.0
+      if [ "$(. /etc/os-release; echo "$VERSION_ID")" = 26.04 ]; then
+        sudo apt-get install -y --no-install-recommends mysql-client-core
+      else
+        sudo apt-get install -y --no-install-recommends mysql-client-core-8.0
+      fi
       client="$(command -v mysql)"
     else
       sudo apt-get install -y --no-install-recommends mariadb-client-core
@@ -269,7 +281,15 @@ Ejecutar:
 set -euo pipefail
 run_vsix() {
 cd "$HOME/persistivo-linux"
-export PATH="$HOME/.local/toolchains/node-v22.16.0-linux-x64/bin:$PATH"
+if [ -s "$HOME/.nvm/nvm.sh" ]; then
+  export NVM_DIR="$HOME/.nvm"
+  set +u
+  source "$NVM_DIR/nvm.sh"
+  nvm use 22.16.0
+  set -u
+else
+  export PATH="$HOME/.local/toolchains/node-v22.16.0-linux-x64/bin:$PATH"
+fi
 test "$(id -u)" -ne 0
 test -z "$(git status --porcelain)"
 pnpm install --frozen-lockfile
@@ -314,3 +334,89 @@ El bloque utiliza pipefail para conservar el error del proceso de calificación.
 - Memoria/disco: ejecutar motores secuencialmente; comprobar free -h y df -h.
 - Fallo de VSIX: comprobar dependencias de Electron y sandbox. No reducir controles.
 - Si cambia el SHA, volver a calificar; no trasladar PASS históricos a un commit nuevo.
+
+## 7. Reutilización: preflight Docker y reintento de motores
+
+La instalación de la toolchain, PostgreSQL y la copia protegida del CLI se realiza una vez por entorno. No reinstalar Ubuntu ni Docker Desktop para cada versión. Tras una actualización del CLI de Desktop, verificar la fuente y renovar la copia mediante el procedimiento de la sección 1. No copiar automáticamente un binario no verificado.
+
+Para cada revisión nueva, actualizar el checkout limpio y seleccionar el SHA exacto a validar. Conservar logs separados por SHA. El bloque siguiente comprueba únicamente la regresión Docker y los motores MySQL/MariaDB: sirve para diagnosticar/reintentar sin repetir inmediatamente los tests offline. No sustituye la calificación integral de la revisión ni permite trasladar evidencia de otro SHA.
+
+~~~bash
+(
+set -eo pipefail
+cd "$HOME/persistivo-linux"
+if [ -s "$HOME/.nvm/nvm.sh" ]; then
+  source "$HOME/.nvm/nvm.sh"
+  nvm use 22.16.0
+else
+  export PATH="$HOME/.local/toolchains/node-v22.16.0-linux-x64/bin:$PATH"
+fi
+test "$(node --version)" = v22.16.0
+test "$(pnpm --version)" = 10.11.0
+test "$(id -u)" -ne 0
+test -z "$(git status --porcelain)"
+SOURCE_SHA="$(git rev-parse HEAD)"
+LOG="$HOME/persistivo-engines-$SOURCE_SHA.log"
+
+run_engines() {
+  echo "SOURCE_SHA=$SOURCE_SHA"
+  cat /etc/os-release
+  docker --version
+  pnpm install --frozen-lockfile
+  pnpm typecheck
+  pnpm build
+  node --test tests/docker-binary.test.mjs
+
+  node --input-type=module <<'NODE'
+import { withLocalDocker } from './dist/packages/adapters/src/docker-local.js';
+import { daemonObservation } from './dist/packages/adapters/src/runtime-preflight.js';
+await withLocalDocker(async (run) => {
+  console.log('LOCAL_DOCKER=PASS');
+  const daemon = await daemonObservation(run);
+  console.log(JSON.stringify(daemon, null, 2));
+  if (!daemon.ready) throw Error('SERVER_DAEMON_BLOCKED');
+  console.log('DAEMON_POLICY=PASS');
+});
+NODE
+
+  for spec in mysql:8.4.4 mariadb:11.4.5; do
+    engine="${spec%%:*}"
+    version="${spec#*:}"
+    docker pull "docker.io/library/$spec"
+    ref="$(docker image inspect "docker.io/library/$spec" --format '{{index .RepoDigests 0}}')"
+    digest="${ref#*@}"
+    [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+    printf 'ENGINE=%s VERSION=%s IMAGE_DIGEST=%s\n' "$engine" "$version" "$digest"
+    node tools/relational/test-server-real.mjs "$engine" "$version" "$digest"
+    if [ "$engine" = mysql ]; then
+      if [ "$(. /etc/os-release; echo "$VERSION_ID")" = 26.04 ]; then
+        sudo apt-get install -y --no-install-recommends mysql-client-core
+      else
+        sudo apt-get install -y --no-install-recommends mysql-client-core-8.0
+      fi
+      client="$(command -v mysql)"
+    else
+      sudo apt-get install -y --no-install-recommends mariadb-client-core
+      client="$(command -v mariadb)"
+    fi
+    "$client" --version
+    node tools/relational/test-server-source-real.mjs "$engine" "$version" "$digest" "$client"
+    echo "${engine^^}_REAL=PASS"
+  done
+
+  test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+  test -z "$(git status --porcelain)"
+  echo "MYSQL_MARIADB_MATRIX=PASS"
+}
+
+run_engines 2>&1 | tee "$LOG"
+)
+~~~
+
+Si falla el preflight, revisar primero el enlace exacto, la copia protegida y el socket. Si pasa el preflight pero el rehearsal devuelve BLOCKED, no asumir que el problema es el mismo: el adapter también valida imagen, daemon y aislamiento de cada contenedor. Conservar el log y no relajar los controles. Si se requiere reintentar un motor, ejecutar sus dos harnesses con la misma versión y digest. Un PASS de rehearsal sin captura TLS no acredita ese motor completo.
+
+### Evidencia observada y pendiente
+
+- SHA 60076246bc36b9a4f6653b17e69c2e505490fe57: Windows y Linux offline, SQLite 3.49.1 y PostgreSQL 16.16 PASS según ejecución del owner. MySQL BLOCKED por LOCAL_DOCKER_UNVERIFIED; MariaDB y Linux Installed VSIX NOT_RUN. Daemon Docker Desktop 29.9.3: todos los controles de inspectDaemon PASS; el enlace de integración fue el bloqueante confirmado.
+- SHA 69f791214b6bbf72c469f6b483deb2085b737127: contiene la adaptación y cinco tests candidatos; resultado real pendiente de recibir del owner. No registrar PASS de la adaptación hasta recibir su salida.
+- Cualquier SHA posterior, incluso documental, necesita su propia calificación cuando sea candidato a release. No abrir PR ni publicar por el mero resultado de un preflight.
