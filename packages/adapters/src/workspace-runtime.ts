@@ -1,3 +1,4 @@
+import { workspaceCatalogQuery, type persistWorkspaceRehearsalSnapshot } from "./workspace-rehearsal-snapshot.js";
 import { ownedDisposable, useOwned } from "./runtime-authority.js";
 import type { RecordOwnership } from "./workspace-owned-recovery.js";
 import {
@@ -32,6 +33,7 @@ export type WorkspaceRuntimeOptions = {
   plan: WorkspacePlan;
   recovery?: Awaited<ReturnType<typeof buildWorkspaceRecovery>>;
   recordOwnership?: RecordOwnership;
+  snapshot?: (binding: {runId: string; planSha256: string; targetSha256: string}, point: "before" | "after", query: (sql: string) => Promise<string>) => ReturnType<typeof persistWorkspaceRehearsalSnapshot>;
   session: DockerWorkspaceOpen;
   current: () => Promise<boolean>;
   open: (
@@ -75,6 +77,7 @@ export function workspaceReviewProgram(
     setup: plan.manifest.stage === "up" ? workspaceSetup : [],
     roleProbe: workspaceRoleProbe,
     snapshot: workspaceSnapshotQuery,
+    catalogSnapshot: workspaceCatalogQuery,
     baselineDataQueries: plan.baseline.data.map(workspaceDataQuery),
     dataQueries: plan.data.map(workspaceDataQuery),
     lockProbe: workspaceLockQuery,
@@ -180,6 +183,9 @@ export async function executeWorkspaceRuntime(
       },
       plan,
     );
+    const snapshotBinding = { runId: child.runId, planSha256: plan.planSha256, targetSha256: binding };
+    const ownedBefore = options.snapshot ? await options.snapshot(snapshotBinding, "before", query) : null;
+    if (ownedBefore && !ownedBefore.complete) throw Error("WORKSPACE_SNAPSHOT_INCOMPLETE");
     const locks: { total: number; waiting: number }[] = [];
     let lockObservationIncomplete = false,
       extraSamples = 0;
@@ -261,8 +267,11 @@ export async function executeWorkspaceRuntime(
       if (after.matched && execution.result === "PASS")
         data = await observeWorkspaceData(plan.data, query);
     } catch {}
+    const ownedAfter = options.snapshot ? await options.snapshot(snapshotBinding, "after", query).catch(() => null) : null;
+    const evidenceComplete = !options.snapshot || !!(ownedBefore?.complete && ownedAfter?.complete);
+    const observedEffect = !ownedBefore || !ownedAfter ? "UNKNOWN" : ownedBefore.schemaSha256 === ownedAfter.schemaSha256 && ownedBefore.dataSha256 === ownedAfter.dataSha256 ? "UNCHANGED" : "CHANGED";
     const result =
-      execution.result === "PASS" && after?.matched && data?.matched
+      execution.result === "PASS" && after?.matched && data?.matched && evidenceComplete
         ? ("PASS" as const)
         : execution.result === "FAIL" ||
             (execution.result === "PASS" &&
@@ -280,6 +289,9 @@ export async function executeWorkspaceRuntime(
       locks,
       lockObservationIncomplete,
       rollbackVerified,
+      ownedBefore,
+      ownedAfter,
+      observedEffect,
       execution,
       result,
       release: "INCONCLUSIVE" as const,

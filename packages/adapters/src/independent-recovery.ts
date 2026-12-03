@@ -1,3 +1,5 @@
+import { type persistWorkspaceRehearsalSnapshot } from "./workspace-rehearsal-snapshot.js";
+import { ownedDisposable, useOwned } from "./runtime-authority.js";
 import type { RecordOwnership } from "./workspace-owned-recovery.js";
 import {
   workspaceBackupProgram,
@@ -75,6 +77,7 @@ type Snapshot = ReturnType<typeof parseFixtureSnapshot>;
 export type IndependentWorkspace = {
   plan: WorkspacePlan;
   recordOwnership?: RecordOwnership;
+  snapshot?: (binding: {runId: string; planSha256: string; targetSha256: string}, point: "before" | "after", query: (sql: string) => Promise<string>) => ReturnType<typeof persistWorkspaceRehearsalSnapshot>;
   session: DockerWorkspaceOpen;
   open: (binding: {
     planSha256: string;
@@ -122,6 +125,8 @@ export async function qualifyIndependentRecovery(
     result: RecoveryResult = "BLOCKED",
     journalPersisted = true;
   let workspaceRunId: string | null = null;
+  let ownedBefore: Awaited<ReturnType<typeof persistWorkspaceRehearsalSnapshot>> | null = null;
+  let ownedAfter: Awaited<ReturnType<typeof persistWorkspaceRehearsalSnapshot>> | null = null;
   let workspaceExecution: Awaited<
     ReturnType<typeof runWorkspaceStatements>
   > | null = null;
@@ -407,13 +412,24 @@ export async function qualifyIndependentRecovery(
           configSha256,
         });
       workspaceRunId = child.runId;
+      const binding = { runId: child.runId, planSha256: workspace.plan.planSha256, targetSha256: hash(target) };
+      const authority = await ownedDisposable(binding.targetSha256, async () => {
+        await verify("origin", true);
+        if (!(await role())) throw Error("WORKSPACE_ROLE_BLOCKED");
+      });
+      const query = (q: string) => useOwned(authority, binding.targetSha256, () => restricted("origin", q));
+      if (workspace.snapshot) {
+        ownedBefore = await workspace.snapshot(binding, "before", query);
+        if (!ownedBefore.complete) throw Error("WORKSPACE_SNAPSHOT_INCOMPLETE");
+      }
       workspaceExecution = await runWorkspaceStatements(
         workspace.plan,
         {
           open: async (allowed) => {
             await verify("origin", true);
             if (!(await role())) throw Error("WORKSPACE_ROLE_BLOCKED");
-            return workspace.session(target, allowed);
+            const session = await workspace.session(target, allowed);
+            return { execute: (sql, ms) => useOwned(authority, binding.targetSha256, () => session.execute(sql, ms)), abort: () => session.abort?.(), close: () => session.close(), failureReason: () => session.failureReason?.() };
           },
           current: async () => {
             await verify("origin", true);
@@ -425,10 +441,12 @@ export async function qualifyIndependentRecovery(
         },
         child.append,
       );
+      if (workspace.snapshot) ownedAfter = await workspace.snapshot(binding, "after", query).catch(() => null);
       if (workspaceExecution.result !== "PASS") {
         if (workspaceExecution.result === "FAIL") result = "FAIL";
         throw Error("WORKSPACE_BACKUP_EXECUTION_FAILED");
       }
+      if (workspace.snapshot && !ownedAfter?.complete) throw Error("WORKSPACE_SNAPSHOT_INCOMPLETE");
     } else
       for (const step of fixtureProgram) {
         if ((await sql("origin", step.sql)).trim() !== step.expected) {
@@ -630,6 +648,8 @@ export async function qualifyIndependentRecovery(
       ? {
           workspaceRunId,
           workspaceExecution,
+          ownedBefore,
+          ownedAfter,
           workspacePlanSha256: workspace.plan.planSha256,
         }
       : {}),

@@ -1,3 +1,4 @@
+import { reviewWorkspaceRehearsalSnapshots } from "./workspace-rehearsal-snapshot.js";
 import { workspaceDurability } from "../../core/src/workspace-sql.js";
 import {
   buildWorkspacePlan,
@@ -133,6 +134,7 @@ export async function reviewBoundWorkspace(
     parentClaimedResult: p.claimedResult,
     parentChainSha256: p.chainSha256,
     bindingSha256: hash(raw.bytes),
+    rehearsalSnapshots: await reviewWorkspaceRehearsalSnapshots(selected, {runId: id, planSha256: b.planSha256, targetSha256: b.targetSha256}).then((v) => ({ completeness: v.completeness, effect: v.effect, beforeSha256: v.before.artifactSha256, afterSha256: v.after.artifactSha256, comparable: v.drift.comparable, differences: v.drift.differences.length })).catch(() => null),
     release: "INCONCLUSIVE" as const,
     executable: false as const,
   };
@@ -238,6 +240,7 @@ export async function reviewIndependentWorkspace(
     parentClaimedResult: parent.claimedResult,
     parentChainSha256: parent.chainSha256,
     bindingSha256: hash(raw.bytes),
+    rehearsalSnapshots: await reviewWorkspaceRehearsalSnapshots(selected, {runId: id, planSha256: plan.planSha256, targetSha256: sha256(r.targetSha256)}).then((v) => ({ completeness: v.completeness, effect: v.effect, beforeSha256: v.before.artifactSha256, afterSha256: v.after.artifactSha256, comparable: v.drift.comparable, differences: v.drift.differences.length })).catch(() => null),
     release: "INCONCLUSIVE" as const,
   };
 }

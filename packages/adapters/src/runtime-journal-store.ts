@@ -122,7 +122,7 @@ export async function publishRuntimeArtifact(
   const snapshot =
     /^relational-snapshot-[a-f0-9]{32}-(?:setup|up|down|forward)-snapshot-(?:before|after)\.json$/.test(
       file,
-    );
+    ) || /^workspace-snapshot-[a-f0-9]{32}-(?:before|after)\.json$/.test(file);
   const maxBytes = snapshot ? 1048576 : 65536;
   if (
     (!snapshot &&

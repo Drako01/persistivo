@@ -1,3 +1,4 @@
+import { persistWorkspaceRehearsalSnapshot } from "./workspace-rehearsal-snapshot.js";
 import { withOwnedRun } from "./owned-run.js";
 import { progressCounter, type RuntimeObserver } from "./operation-progress.js";
 import { ownershipRecorder } from "./workspace-owned-recovery.js";
@@ -97,6 +98,7 @@ async function executeOwnedWorkspaceInternal(o: Options) {
         session,
         current,
         recordOwnership,
+        snapshot: (binding, point, query) => persistWorkspaceRehearsalSnapshot(o.root, binding, point, query),
         open: (binding, stage) =>
           bindWorkspaceRuntime(o.root, parent.runId, stage, binding),
       },
@@ -180,6 +182,7 @@ async function executeIndependentWorkspaceInternal(o: Options) {
         plan,
         session,
         recordOwnership,
+        snapshot: (binding, point, query) => persistWorkspaceRehearsalSnapshot(o.root, binding, point, query),
         open: async (binding) => {
           const j = await createWorkspaceJournal(
             o.root,
