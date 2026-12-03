@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { appendFile, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -10,7 +10,7 @@ import {
 } from "../dist/packages/adapters/src/workspace-rehearsal-snapshot.js";
 
 test("owned PostgreSQL snapshot uses M2 catalog comparison and binds observed data", async () => {
-  const root = await mkdtemp(join(tmpdir(), "persistivo-m3-pg-"));
+  const root = await mkdtemp(join(await realpath(tmpdir()), "persistivo-m3-pg-"));
   const binding = { runId: "a".repeat(32), planSha256: "b".repeat(64), targetSha256: "c".repeat(64) };
   let rows = [];
   const query = async (sql) => {
@@ -30,14 +30,18 @@ test("owned PostgreSQL snapshot uses M2 catalog comparison and binds observed da
     assert.match(workspaceCatalogQuery, /BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY/);
     const before = await persistWorkspaceRehearsalSnapshot(root, binding, "before", query);
     rows = [{ id: 1 }];
-    const after = await persistWorkspaceRehearsalSnapshot(root, binding, "after", query);
-    const review = await reviewWorkspaceRehearsalSnapshots(root, binding);
+    const chain = "e".repeat(64);
+    const after = await persistWorkspaceRehearsalSnapshot(root, binding, "after", query, chain);
+    const review = await reviewWorkspaceRehearsalSnapshots(root, binding, chain);
     assert.equal(review.completeness, "SUPPORTED_SUBSET");
     assert.equal(review.effect, "CHANGED");
     assert.equal(review.drift.differences.length, 0);
     assert.equal(review.before.artifactSha256, before.artifactSha256);
     assert.equal(review.after.artifactSha256, after.artifactSha256);
-    await assert.rejects(reviewWorkspaceRehearsalSnapshots(root, {...binding, targetSha256: "d".repeat(64)}), /SNAPSHOT_BINDING/);
+    await assert.rejects(reviewWorkspaceRehearsalSnapshots(root, {...binding, targetSha256: "d".repeat(64)}, chain), /SNAPSHOT_BINDING/);
+    await assert.rejects(reviewWorkspaceRehearsalSnapshots(root, binding, "f".repeat(64)), /SNAPSHOT_CHAIN/);
+    await appendFile(join(root, "workspace-snapshot-" + binding.runId + "-before.json"), "\n");
+    await assert.rejects(reviewWorkspaceRehearsalSnapshots(root, binding, chain), /SNAPSHOT_CHAIN/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
