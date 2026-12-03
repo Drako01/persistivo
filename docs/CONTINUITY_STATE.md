@@ -1,3 +1,11 @@
+## M3 — segunda calificación local y bloqueo TLS (2026-12-03)
+
+SHA evaluado: `76fbe7690b42e47e056dfe0de52ea3d40750d589`. Evidencia del owner: Windows 1040 tests (1035 PASS, 0 FAIL, 5 SKIP), regresiones M3 41 PASS/3 SKIP, cobertura gate 97.90/92.22/97.14, benchmark mediana 359.47 ms, SQLite 3.49.1 PASS, VSIX 0.3.0 calificado 1.147.0/1.149.0, sha256 cb1cd502bd5f8b57e2338b9c66d1b0f002cb6a2c1aa158761ae88b9d903606c8. M3_WINDOWS=PASS. WSL 1040 tests (1037 PASS, 0 FAIL, 3 SKIP), regresiones M3 43 PASS/1 SKIP, cobertura 97.91/92.24/97.14, benchmark mediana 358.21 ms, SQLite real PASS, PostgreSQL 16.16, MySQL 8.4.4 y MariaDB 11.4.5 y recuperación real (incluyendo los dos límites de create) PASS. M3_DOCKER_MATRIX=PASS. MySQL TLS: servidor definitivo y constraints PASS, captureServerSource bloqueó con SERVER_METADATA_BLOCKED_TLS, cliente 8.4.13-0ubuntu0.26.04.2. El log no contiene la razón nativa exacta; no se atribuye causa definitiva. MariaDB TLS y VSIX WSL NOT_RUN.
+
+Se mejora el fixture (extensiones X.509 explícitas, verificación estricta de cadena/IP, diagnóstico sintético sin stderr crudo) y se agrega revalidación selectiva TLS/VSIX que verifica el diff desde el SHA anterior. No se cambia código del producto, no se debilita TLS, no se aprueba aceptación. Los logs nuevos deben confirmar ambos TLS y VSIX. No hay PR, automerge ni publicación hasta acreditar los gates pendientes.
+
+---
+
 ## M3 — primera validación local del candidato (2026-12-03)
 
 SHA evaluado: `e4c17179138490f122e9026ad0da8bb5eea9e9e7`. Windows: Node/pnpm, dependencias y Prettier tras normalizar PASS; TypeScript FAIL TS2353 en relational-command.ts (observer suministrado al adaptador de fuente, no a recovery). WSL: primer intento argumento SHA literal inválido; segundo intento toolchain y dependencias PASS, formato FAIL en 56 archivos no publicados por el fallo Windows. No se ejecutó build, suite, Docker ni VSIX en estos logs.

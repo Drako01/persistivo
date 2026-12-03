@@ -20,13 +20,14 @@ image_digest() {
 }
 
 validate() {
-  local expected="${1:-}" install_clients=false pull_images=false arg
-  [[ "$expected" =~ ^[a-f0-9]{40}$ ]] || fail "Uso: bash tools/validation/validate-m3-wsl.sh SHA_WINDOWS [--install-clients] [--pull-images]"
+  local expected="${1:-}" install_clients=false pull_images=false resume_tls=false arg
+  [[ "$expected" =~ ^[a-f0-9]{40}$ ]] || fail "Uso: bash tools/validation/validate-m3-wsl.sh SHA_WINDOWS [--install-clients] [--pull-images] [--resume-tls]"
   shift
   for arg in "$@"; do
     case "$arg" in
       --install-clients) install_clients=true ;;
       --pull-images) pull_images=true ;;
+      --resume-tls) resume_tls=true ;;
       *) fail "Opción desconocida: $arg" ;;
     esac
   done
@@ -44,8 +45,25 @@ validate() {
   cat /etc/os-release
   uname -a
   preflight linux
-  [[ "$PERSISTIVO_SOURCE_SHA" == "$expected" ]] || fail "El SHA debe coincidir con Windows"
-  quality check
+  if [[ "$resume_tls" == true ]]; then
+    stage "03. REVALIDACIÓN SELECTIVA TLS/VSIX"
+    git merge-base --is-ancestor "$expected" "$PERSISTIVO_SOURCE_SHA" ||
+      fail "El SHA anterior debe ser ancestro del candidato"
+    git diff --quiet "$expected" "$PERSISTIVO_SOURCE_SHA" -- . \
+      ':(exclude)tools/relational/test-server-source-real.mjs' \
+      ':(exclude)tools/validation/validate-m3-wsl.sh' \
+      ':(exclude)docs/tests/M3-CANDIDATE.md' \
+      ':(exclude)docs/CONTINUITY_STATE.md' ||
+      fail "Cambió código o tooling fuera del alcance TLS; ejecutar matriz completa"
+    printf 'PRIOR_VALIDATED_SHA=%s\nVALIDATION_SCOPE=TLS_AND_VSIX_ONLY\n' "$expected"
+    pnpm install --frozen-lockfile
+    pnpm format:check
+    pnpm typecheck
+    pnpm build
+  else
+    [[ "$PERSISTIVO_SOURCE_SHA" == "$expected" ]] || fail "El SHA debe coincidir con Windows"
+    quality check
+  fi
   clean_tree
 
   stage "12. DOCKER PREFLIGHT"
@@ -77,8 +95,13 @@ NODE
   mysql_digest="$(image_digest mysql 8.4.4)"
   mariadb_digest="$(image_digest mariadb 11.4.5)"
   printf 'POSTGRES_DIGEST=%s\nMYSQL_DIGEST=%s\nMARIADB_DIGEST=%s\n' "$postgres_digest" "$mysql_digest" "$mariadb_digest"
-  stage "14. MATRIZ REAL M3"
-  pnpm test:m3:docker "$postgres_digest" "$mysql_digest" "$mariadb_digest"
+  if [[ "$resume_tls" == true ]]; then
+    stage "14. MATRIZ REAL M3 — EVIDENCIA PREVIA REQUERIDA"
+    echo "M3_DOCKER_MATRIX=NOT_RUN_IN_RESUME"
+  else
+    stage "14. MATRIZ REAL M3"
+    pnpm test:m3:docker "$postgres_digest" "$mysql_digest" "$mariadb_digest"
+  fi
 
   stage "15. MYSQL TLS"
   if [[ "$install_clients" == true ]]; then
@@ -110,7 +133,11 @@ NODE
   check_head
   clean_tree
   git status --short
-  printf 'SOURCE_SHA=%s\nM3_WSL=PASS\n' "$PERSISTIVO_SOURCE_SHA"
+  if [[ "$resume_tls" == true ]]; then
+    printf 'SOURCE_SHA=%s\nM3_WSL_TLS_VSIX=PASS\n' "$PERSISTIVO_SOURCE_SHA"
+  else
+    printf 'SOURCE_SHA=%s\nM3_WSL=PASS\n' "$PERSISTIVO_SOURCE_SHA"
+  fi
 }
 
 run_logged wsl "$@"

@@ -16,7 +16,13 @@ import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { captureServerSource } from "../../dist/packages/adapters/src/server-source.js";
+import {
+  captureServerSource,
+  parseServerSource,
+  serverSourceArguments,
+  serverSourceOptions,
+  serverClientFailure,
+} from "../../dist/packages/adapters/src/server-source.js";
 import { waitForServerSource } from "./server-source-readiness.mjs";
 const exec = promisify(execFile),
   hash = (b) => createHash("sha256").update(b).digest("hex");
@@ -70,6 +76,11 @@ try {
     "/CN=Persistivo CI CA",
     "-addext",
     "basicConstraints=critical,CA:TRUE",
+    "-addext",
+    "keyUsage=critical,keyCertSign,cRLSign",
+    "-addext",
+    "subjectKeyIdentifier=hash",
+    "-sha256",
     "-keyout",
     join(root, "ca.key"),
     "-out",
@@ -89,7 +100,10 @@ try {
   ]);
   await writeFile(
     join(root, "extensions.cnf"),
-    "subjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth\n",
+    "basicConstraints=critical,CA:FALSE\n" +
+      "keyUsage=critical,digitalSignature,keyEncipherment\n" +
+      "subjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid,issuer\n" +
+      "subjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth\n",
   );
   await openssl([
     "x509",
@@ -101,6 +115,7 @@ try {
     "-CAkey",
     join(root, "ca.key"),
     "-CAcreateserial",
+    "-sha256",
     "-days",
     "1",
     "-extfile",
@@ -108,6 +123,14 @@ try {
     "-out",
     join(tls, "server.pem"),
   ]);
+  // Qualify the generated certificate before connecting, never lower client policy.
+  console.log("TLS_FIXTURE_OPENSSL " + (await openssl(["version"])));
+  await openssl([
+    "verify", "-x509_strict", "-purpose", "sslserver",
+    "-verify_ip", "127.0.0.1", "-CAfile", join(tls, "ca.pem"),
+    join(tls, "server.pem"),
+  ]);
+  console.log("TLS_FIXTURE_CERTIFICATE_CHAIN_AND_IP=PASS");
   await chmod(join(tls, "server.key"), 0o644);
   await writeFile(join(root, "root.pem"), await readFile(join(tls, "ca.pem")));
   const env =
@@ -288,7 +311,52 @@ try {
     },
     password: async () => secret,
   };
-  const result = await captureServerSource(opts);
+  // The production adapter intentionally redacts native stderr. On failure only,
+  // diagnose the synthetic fixture with the same client, options and pinned CA.
+  // This is not a retry that can turn a failed acceptance into PASS.
+  let result;
+  try {
+    result = await captureServerSource(opts);
+  } catch (error) {
+    if (error?.message === "SERVER_METADATA_BLOCKED_TLS") {
+      const diagnostic = join(root, "diagnostic");
+      await mkdir(diagnostic, { mode: 0o700 });
+      try {
+        const parsed = parseServerSource(profile);
+        await writeFile(join(diagnostic, "root.pem"), await readFile(join(root, "root.pem")), {flag:"wx", mode:0o600});
+        await writeFile(join(diagnostic, "client.cnf"), serverSourceOptions(parsed, secret), {flag:"wx", mode:0o600});
+        try {
+          const probe = await exec(client, [
+            ...serverSourceArguments(parsed, diagnostic),
+            "-e", "SHOW SESSION STATUS WHERE Variable_name IN ('Ssl_cipher','Ssl_version');",
+          ], {
+            cwd: diagnostic,
+            env: {PATH:"",HOME:diagnostic,USERPROFILE:diagnostic,APPDATA:diagnostic,
+              MYSQL_TEST_LOGIN_FILE:join(diagnostic,"absent-login.cnf"),LANG:"C",LC_ALL:"C"},
+            timeout: 10000, maxBuffer: 65536,
+          });
+          if (probe.stderr.trim()) throw Object.assign(Error("TLS_PROBE_STDERR"), {stderr:probe.stderr});
+          console.log("TLS_FIXTURE_NATIVE_PROBE=PASS_ORIGINAL_FAILURE_PRESERVED");
+        } catch (native) {
+          const stderr = String(native?.stderr ?? "").slice(0,65536);
+          const code = /^ERROR (\\d{4})\\b/m.exec(stderr)?.[1] ?? "UNKNOWN";
+          const reason =
+            /not yet valid|not valid yet/i.test(stderr) ? "CERTIFICATE_NOT_YET_VALID" :
+            /expired/i.test(stderr) ? "CERTIFICATE_EXPIRED" :
+            /ip address mismatch|hostname mismatch|identity|does not match/i.test(stderr) ? "CERTIFICATE_IDENTITY" :
+            /unable to get.*issuer|self.signed|unknown ca|not trusted/i.test(stderr) ? "CERTIFICATE_CHAIN" :
+            /certificate verify|certificate verification|certificate validation/i.test(stderr) ? "CERTIFICATE_VERIFY" :
+            /protocol version|wrong version number|no shared cipher|handshake failure/i.test(stderr) ? "TLS_PROTOCOL_OR_CIPHER" :
+            /secure connection|authentication plugin/i.test(stderr) ? "TLS_AUTHENTICATION" :
+            "TLS_REASON_UNCLASSIFIED";
+          console.log(JSON.stringify({kind:"TLS_FIXTURE_NATIVE_DIAGNOSTIC",engine,version,code,reason,category:serverClientFailure(stderr,native?.code)}));
+        }
+      } finally {
+        await rm(diagnostic, {recursive:true,force:true});
+      }
+    }
+    throw error;
+  }
   assert.equal(result.readOnlyVerified, true);
   assert.equal(result.tls, "ip-identity-verified");
   assert.deepEqual(phases, ["dns", "connect"]);

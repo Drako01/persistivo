@@ -42,3 +42,15 @@ Imprimen LOG al inicio y al final, EXIT_CODE, LAST_STAGE y FINAL_SOURCE_SHA aun 
 El runner comprueba Node/pnpm, versión, aceptación pendiente, formato, TypeScript, build, regresiones M3, suite completa, cobertura, benchmark y SQLite real. WSL agrega Docker protegido, la matriz real PostgreSQL/MySQL/MariaDB, fallos de provisioning y recuperación, TLS y VSIX mediante Xvfb. Ambos califican el VSIX instalado en VS Code 1.147.0 y 1.149.0. Guardar también `dist/release/qualification.json`, artefacto y checksums; el log no sustituye la evidencia del artefacto.
 
 Esperado: M3_WINDOWS=PASS, M3_DOCKER_MATRIX=PASS, MYSQL_TLS=PASS, MARIADB_TLS=PASS y M3_WSL=PASS. El mismo SHA es obligatorio. La aceptación y el PR solo se gestionan después de revisar toda la evidencia; ningún script autoriza publicación.
+
+## Revalidación selectiva tras un fallo TLS
+
+Solo si los logs previos acreditan todos los gates anteriores y no cambió el código del producto ni el tooling de las pruebas ya aprobadas. Con el checkout limpio y sincronizado, ejecutar:
+
+```bash
+bash tools/validation/validate-m3-wsl.sh SHA_VALIDADO_ANTERIOR --install-clients --resume-tls
+```
+
+El runner verifica que el SHA anterior sea ancestro y que el diff se limite al harness TLS, al propio runner y a la documentación de diagnóstico. Recompila y ejecuta preflight, TLS de ambos motores y VSIX Linux. Registra `M3_WSL_TLS_VSIX=PASS` únicamente al completar ese subconjunto; no declara PASS de la matriz anterior ni de una calificación integral. Conservar ambos logs completos y cotejar los digests de imágenes. La aceptación final requiere revisar la evidencia previa y la selectiva, además de los gates CI; no se habilita publicación por el runner.
+
+El fixture ahora explicita extensiones X.509, verifica estrictamente cadena e IP antes del arranque y, si el adapter bloquea TLS, emite una categoría diagnóstica acotada usando el mismo cliente y las mismas opciones. Conserva el fallo original aun si el sondeo diagnóstico pasa. No imprime stderr crudo, secretos ni relaja VERIFY_IDENTITY.
