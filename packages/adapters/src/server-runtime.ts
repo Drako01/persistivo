@@ -28,7 +28,6 @@ import {
   verifyServerSessionPolicy,
 } from "../../core/src/server-runtime-policy.js";
 import {
-  ownsContainer,
   type OwnedTarget,
 } from "../../core/src/docker-inspection.js";
 import {
@@ -513,11 +512,13 @@ async function rehearseServerInternal(
                 "RELEASE SAVEPOINT persistivo_group",
                 "COMMIT",
               ];
-              const handle = await openServer(p, origin.id, [
+              const token = authority.get(origin.id);
+              if (!token) throw Error("SERVER_AUTHORITY_BLOCKED");
+              const handle = await useOwned(token, digest(origin), () => openServer(p, origin.id, [
                 ...preamble,
                 ...transaction,
                 ...group.map((x) => x.sql),
-              ]);
+              ]));
               let closed = false,
                 committed = false;
               const runStatement = async (statement: string) => {
@@ -527,10 +528,10 @@ async function rehearseServerInternal(
                 signal?.addEventListener("abort", abort, { once: true });
                 if (signal?.aborted) abort();
                 try {
-                  const r = await handle.execute(
+                  const r = await useOwned(token, digest(origin), () => handle.execute(
                     statement,
                     Math.max(1, Math.min(15000, deadline - Date.now())),
-                  );
+                  ));
                   if (r.kind === "sql-error")
                     throw new DockerSqlError(r.sqlState);
                   if (r.kind !== "success")
@@ -723,14 +724,11 @@ async function rehearseServerInternal(
         let clean = targets.length > 0 && !createUncertain;
         for (const t of targets) {
           try {
-            if (
-              (await daemonObservation(run)).id !== daemon.id ||
-              !ownsContainer(
-                JSON.parse(await run(["container", "inspect", t.id], 10000)),
-                t,
-              )
-            )
+            const cleanupDaemon = await daemonObservation(run);
+            if (!cleanupDaemon.ready || cleanupDaemon.id !== daemon.id)
               throw Error("SERVER_CLEANUP_OWNERSHIP");
+            // The validator throws on changed isolation; both running and stopped are eligible.
+            verifyServerTarget(JSON.parse(await run(["container", "inspect", t.id], 10000)), t, p);
             await run(["container", "rm", "-f", t.id], 15000);
             if (
               (

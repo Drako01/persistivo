@@ -21,7 +21,6 @@ import {
   exactContainerId,
   runtimePolicyVersion,
   versionNumber,
-  runtimeMounts,
   socketMount,
   type RuntimeConfig,
 } from "../../core/src/runtime-contract.js";
@@ -29,9 +28,6 @@ import {
   inspectContainer,
   inspectLiveIsolation,
   inspectLiveBudgets,
-  ownsContainer,
-  one,
-  record,
   type OwnedTarget,
 } from "../../core/src/docker-inspection.js";
 import { DockerSqlError, type DockerCommand } from "./docker-local.js";
@@ -506,18 +502,8 @@ export async function qualifyRuntime(
       try {
         await assertDaemon(clean);
         const inspected = await inspect(clean);
-        if (!ownsContainer(inspected, target))
+        if (!inspectContainer(inspected, target, config, startupCommand(config)).ready)
           throw new Error("CLEANUP_OWNERSHIP_UNVERIFIED");
-        const mounts = one(inspected).Mounts;
-        const knownMounts =
-          Array.isArray(mounts) &&
-          mounts.every((v) => {
-            const m = record(v);
-            return (
-              m.Type === "tmpfs" &&
-              runtimeMounts.some((path) => path === m.Destination)
-            );
-          });
         await clean(["container", "rm", "-f", target.id], 10000);
         await assertDaemon(clean);
         const left = await clean(
@@ -531,7 +517,7 @@ export async function qualifyRuntime(
           ],
           5000,
         );
-        if (left.trim() === "" && knownMounts) cleanup = "CLEANED";
+        if (left.trim() === "") cleanup = "CLEANED";
       } catch {
         cleanup = "UNKNOWN";
       }

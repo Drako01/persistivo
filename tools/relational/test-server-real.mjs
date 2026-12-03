@@ -292,6 +292,23 @@ try {
   } finally {
     await rm(lostRoot, { recursive: true, force: true });
   }
+  // Real M3 shared synthetic commerce, including native DECIMAL and FK checks.
+  for (const profile of ["commerce", "duplicate-reference"]) {
+    const commercePlan = {
+      ...plan,
+      fixture: { schemaVersion: 1, seed: 123, rows: 8, clock: "2026-01-02T03:04:05.000Z", profile },
+      setup: [],
+      up: [{ kind: "create-index", table: "m3_orders", index: "m3_unique_reference", columns: ["reference"], unique: true }],
+      down: [], forward: [], beforeChecks: [], afterChecks: [],
+    };
+    await writeFile(join(dir, "plan.json"), JSON.stringify(commercePlan));
+    const observed = await rehearseServer(dir, "plan.json", imageDigest, async () => true);
+    assert.equal(observed.result, profile === "commerce" ? "PASS" : "FAIL");
+    assert.equal(observed.cleanup, "CLEANED");
+    assert.equal(observed.stages[0].checks.length, 12);
+    if (profile === "duplicate-reference") assert.equal(observed.backupVerified, false);
+  }
+  await writeFile(join(dir, "plan.json"), JSON.stringify(plan));
   const denied = await rehearseServer(
     dir,
     "plan.json",

@@ -35,7 +35,6 @@ import {
 } from "../../core/src/independent-recovery-contract.js";
 import {
   exactContainerId,
-  runtimeMounts,
   socketMount,
   versionNumber,
   type RuntimeConfig,
@@ -44,9 +43,6 @@ import {
   inspectContainer,
   inspectLiveIsolation,
   inspectLiveBudgets,
-  ownsContainer,
-  one,
-  record,
   type OwnedTarget,
 } from "../../core/src/docker-inspection.js";
 import {
@@ -589,21 +585,11 @@ export async function qualifyIndependentRecovery(
         try {
           await assertDaemon(clean);
           const d = await inspect(side, clean);
-          if (!ownsContainer(d, target)) throw new Error("OWNERSHIP_CHANGED");
-          const mounts = one(d).Mounts,
-            known =
-              Array.isArray(mounts) &&
-              mounts.every((v) => {
-                const m = record(v);
-                return (
-                  m.Type === "tmpfs" &&
-                  runtimeMounts.some((p) => p === m.Destination)
-                );
-              });
+          if (!inspectContainer(d, target, config, startupCommand(config)).ready)
+            throw Error("OWNERSHIP_CHANGED");
           await clean(["container", "rm", "-f", target.id], 10000);
           await assertDaemon(clean);
           if (
-            known &&
             (
               await clean(
                 [
