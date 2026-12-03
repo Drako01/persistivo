@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { importCatalogCapture } from "../../core/src/catalog-capture.js";
 import { readLocalJson } from "./local-file.js";
-import { loadCatalog } from "./metadata-analysis.js";
+import { loadCatalog, verifyCatalogInputs } from "./metadata-analysis.js";
 import { catalogDependencies } from "../../core/src/dependencies.js";
 import { compareSchemas, type Difference } from "../../core/src/schema-diff.js";
 import type { Snapshot } from "../../core/src/catalog.js";
@@ -56,9 +56,12 @@ export function projectPostgresCatalog(snapshot: Snapshot) {
   };
 }
 export async function postgresCatalogView(root: string, file: string) {
-  const c = await loadCatalog(root, file);
+  const guard = await rootGuard(root);
+  const c = await loadCatalog(guard.selected, file);
+  const projected = projectPostgresCatalog(c.snapshot);
+  await verifyCatalogInputs(guard, [{ file, inputSha256: c.inputSha256 }]);
   return {
-    ...projectPostgresCatalog(c.snapshot),
+    ...projected,
     normalizedSha256: c.normalizedSha256,
   };
 }
@@ -72,12 +75,10 @@ export async function postgresDriftView(
     a = await loadCatalog(guard.selected, before),
     b = await loadCatalog(guard.selected, after),
     diff = compareSchemas(a.snapshot, b.snapshot);
-  if (
-    (await loadCatalog(guard.selected, before)).inputSha256 !== a.inputSha256 ||
-    (await loadCatalog(guard.selected, after)).inputSha256 !== b.inputSha256
-  )
-    throw Error("CATALOG_CHANGED");
-  await guard.verify();
+  await verifyCatalogInputs(guard, [
+    { file: before, inputSha256: a.inputSha256 },
+    { file: after, inputSha256: b.inputSha256 },
+  ]);
   const inputs = [
     snapshotSource(before, "before", a.inputSha256, a.inputBytes),
     snapshotSource(after, "after", b.inputSha256, b.inputBytes),
@@ -120,10 +121,16 @@ export async function postgresDriftView(
 }
 
 export async function postgresCaptureView(root: string, file: string) {
-  const raw = await readLocalJson(root, file, 5 * 1024 * 1024),
+  const guard = await rootGuard(root);
+  const raw = await readLocalJson(guard.selected, file, 5 * 1024 * 1024),
     capture = importCatalogCapture(raw.value);
+  const projected = projectPostgresCatalog(capture.snapshot);
+  await guard.verify();
+  if (!(await readLocalJson(guard.selected, file, 5 * 1024 * 1024)).bytes.equals(raw.bytes))
+    throw Error("CATALOG_CHANGED");
+  await guard.verify();
   return {
-    ...projectPostgresCatalog(capture.snapshot),
+    ...projected,
     normalizedSha256: hash({
       snapshot: capture.snapshot,
       omitted: capture.omitted,
