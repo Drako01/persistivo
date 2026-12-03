@@ -22,7 +22,7 @@ export function driftReviewPriority(change: {
     change.component === "foreign-key" ||
     change.component === "rule" ||
     change.fields?.some((f) =>
-      ["nullable", "validated", "unique", "valid", "references"].includes(f),
+      ["nullable", "validated", "unique", "valid", "references", "ready", "live", "deferrable", "initiallyDeferred", "nullsNotDistinct", "collation"].includes(f),
     )
   )
     return "high";

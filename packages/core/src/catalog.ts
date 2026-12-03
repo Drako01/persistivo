@@ -16,6 +16,8 @@ export type Constraint = {
   kind: "primary" | "unique" | "foreign" | "check";
   columns: string[];
   validated: boolean;
+  deferrable?: boolean;
+  initiallyDeferred?: boolean;
   references?: {
     namespace: string;
     table: string;
@@ -36,6 +38,10 @@ export type Index = {
   columns: string[];
   unique: boolean;
   valid: boolean;
+  ready?: boolean;
+  live?: boolean;
+  nullsNotDistinct?: boolean;
+  nullOrder?: ("first" | "last")[];
   method?: "btree" | "hash" | "gist" | "spgist" | "gin" | "brin";
   order?: ("asc" | "desc" | "not-applicable")[];
 };
@@ -179,7 +185,7 @@ function constraint(value: unknown): Constraint {
   const row = record(
     value,
     ["name", "kind", "columns", "validated"],
-    ["references"],
+    ["references", "deferrable", "initiallyDeferred"],
   );
   const kind = row.kind;
   if (
@@ -198,6 +204,12 @@ function constraint(value: unknown): Constraint {
     columns,
     validated: bool(row.validated),
   };
+  if (Object.hasOwn(row, "deferrable")) result.deferrable = bool(row.deferrable);
+  if (Object.hasOwn(row, "initiallyDeferred")) {
+    result.initiallyDeferred = bool(row.initiallyDeferred);
+    if (result.initiallyDeferred && result.deferrable !== true)
+      throw Error("INVALID_DEFERRED_CONSTRAINT");
+  }
   if (kind === "foreign") {
     const ref = record(
       row.references,
@@ -236,7 +248,7 @@ function index(value: unknown): Index {
   const row = record(
     value,
     ["name", "columns", "unique", "valid"],
-    ["method", "order"],
+    ["method", "order", "ready", "live", "nullsNotDistinct", "nullOrder"],
   );
   const columns = names(row.columns);
   if (!columns.length) throw new Error("EMPTY_INDEX");
@@ -246,6 +258,9 @@ function index(value: unknown): Index {
     unique: bool(row.unique),
     valid: bool(row.valid),
   };
+  for (const field of ["ready", "live", "nullsNotDistinct"] as const)
+    if (Object.hasOwn(row, field)) result[field] = bool(row[field]);
+  if (result.nullsNotDistinct && !result.unique) throw Error("INVALID_INDEX_NULLS");
   if (Object.hasOwn(row, "method"))
     result.method = enumeration(row.method, [
       "btree",
@@ -261,6 +276,13 @@ function index(value: unknown): Index {
     );
     if (result.order.length !== columns.length)
       throw new Error("INDEX_ORDER_ARITY");
+  }
+  if (Object.hasOwn(row, "nullOrder")) {
+    result.nullOrder = list(row.nullOrder, 256).map((v) =>
+      enumeration(v, ["first", "last"] as const),
+    );
+    if (result.method !== "btree" || result.nullOrder.length !== columns.length)
+      throw Error("INVALID_INDEX_NULL_ORDER");
   }
   return result;
 }
