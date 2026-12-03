@@ -1,3 +1,5 @@
+import { createCleanupAttempt } from "./cleanup-attempt.js";
+import type { RuntimeObserver } from "./operation-progress.js";
 import { withOwnedRun } from "./owned-run.js";
 import { createHash } from "node:crypto";
 import {
@@ -334,6 +336,7 @@ type Options = {
   runId: string;
   current: () => boolean;
   signal: AbortSignal;
+  observer?: RuntimeObserver;
   approve: (review: {
     digest: string;
     details: unknown;
@@ -405,7 +408,9 @@ async function recoverRelationalOwnershipInternal(o: Options) {
     chainSha256: journal.chainSha256,
     expiresAt,
   };
+  const beginAttempt = (approvalSha256:string) => createCleanupAttempt(guard.selected,{runId:id, receiptSha256:saved.sha256,parentChainSha256:sha256(journal.chainSha256),approvalSha256},o.observer);
   let approvalSha256: string, removed: number;
+  let cleanupEvidence: Awaited<ReturnType<Awaited<ReturnType<typeof createCleanupAttempt>>["finish"]>>;
   if (r.ownership.kind === "server" && policy) {
     const ownership = r.ownership;
     const result = await withLocalDocker(async (run) => {
@@ -467,6 +472,7 @@ async function recoverRelationalOwnershipInternal(o: Options) {
           present: before[i],
         })),
       });
+      const attempt=await beginAttempt(approvalSha256);
       let removed = 0;
       if (digest(await discover()) !== digest(pending)) throw Error("OWNERSHIP_TARGET_CHANGED");
       for (const [i, t] of targets.entries()) {
@@ -474,16 +480,17 @@ async function recoverRelationalOwnershipInternal(o: Options) {
         const found = await present(t);
         if (found !== before[i]) throw Error("OWNERSHIP_TARGET_CHANGED");
         if (found) {
-          await call(["container", "rm", "-f", t.id]);
+          await attempt.remove("container",hash(t.id),async()=>{await active();if(!(await present(t)))throw Error("OWNERSHIP_TARGET_CHANGED");await call(["container","rm","-f",t.id]);},async()=>!(await present(t)));
           removed++;
         }
         if (await present(t)) throw Error("OWNERSHIP_RESIDUAL");
       }
       if (await discover()) throw Error("OWNERSHIP_RESIDUAL");
-      return { approvalSha256, removed };
+      return { approvalSha256, removed, cleanupEvidence:await attempt.finish(journal.targetSha256===null?"PARTIAL":"CLEANED") };
     });
     approvalSha256 = result.approvalSha256;
     removed = result.removed;
+    cleanupEvidence=result.cleanupEvidence;
   } else if (r.ownership.kind === "sqlite") {
     const ownership = r.ownership;
     if (dirname(ownership.directory.name) !== guard.selected)
@@ -520,6 +527,7 @@ async function recoverRelationalOwnershipInternal(o: Options) {
       action: "remove-exact-owned-sqlite-files",
       files: before.map((f) => f.name),
     });
+    const attempt=await beginAttempt(approvalSha256);
     if (digest(await inspect()) !== digest(before))
       throw Error("OWNERSHIP_TARGET_CHANGED");
     removed = 0;
@@ -527,19 +535,21 @@ async function recoverRelationalOwnershipInternal(o: Options) {
       await active();
       if (digest(await identity(file.name, false)) !== digest(file))
         throw Error("OWNERSHIP_FILE_CHANGED");
-      await unlink(file.name);
+      await attempt.remove("file",digest(file),async()=>{await active();if(digest(await identity(file.name,false))!==digest(file))throw Error("OWNERSHIP_FILE_CHANGED");await unlink(file.name);},async()=>!(await exists(file.name)));
       removed++;
     }
     if (await exists(ownership.directory.name)) {
       if ((await inspect()).length) throw Error("OWNERSHIP_RESIDUAL");
-      await rmdir(ownership.directory.name);
+      await attempt.remove("directory",digest(ownership.directory),async()=>{await active();if((await inspect()).length)throw Error("OWNERSHIP_RESIDUAL");await rmdir(ownership.directory.name);},async()=>!(await exists(ownership.directory.name)));
     }
+    cleanupEvidence=await attempt.finish(journal.targetSha256===null?"PARTIAL":"CLEANED");
   } else throw Error("OWNERSHIP_RECOVERY_BLOCKED");
   const report = {
     schemaVersion: 1,
     kind: "relational-ownership-cleanup",
     ...common,
     approvalSha256,
+    ...cleanupEvidence,
     removed,
     // An unbound provisioning journal may contain an unobserved creation.
     // Removal of the recorded identities is not proof that every target is gone.

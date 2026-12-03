@@ -173,7 +173,7 @@ export async function qualifyIndependentRecovery(
   ) => {
     await verify(side, true);
     const id = targets[side]!.id;
-    return call(
+    return useTarget(side, () => call(
       [
         "container",
         "exec",
@@ -183,7 +183,7 @@ export async function qualifyIndependentRecovery(
       ],
       config.budgets.statementSeconds * 1000,
       input,
-    );
+    ));
   };
   const useTarget = <T>(side: RecoverySide, operation: () => Promise<T>) => {
     const token=authorities[side], target=targets[side];

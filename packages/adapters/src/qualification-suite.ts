@@ -133,7 +133,7 @@ async function qualifyDockerSuiteInternal(
     },
     undefined,
     undefined,
-    await ownershipRecorder(root,parent.runId,configSha256),
+    process.platform === "linux" ? await ownershipRecorder(root,parent.runId,configSha256) : undefined,
   );
   if (runtime.journalPersisted)
     await persistRuntimeEvidence(root, parent.runId, runtime);
@@ -165,7 +165,7 @@ async function qualifyDockerSuiteInternal(
     j.append,
     undefined,
     undefined,
-    await ownershipRecorder(root,j.runId,configSha256),
+    process.platform === "linux" ? await ownershipRecorder(root,j.runId,configSha256) : undefined,
   );
   if (!independent.journalPersisted || independent.result !== "PASS")
     return {

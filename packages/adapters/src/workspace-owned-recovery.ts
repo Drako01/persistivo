@@ -1,3 +1,5 @@
+import { createCleanupAttempt } from "./cleanup-attempt.js";
+import type { RuntimeObserver } from "./operation-progress.js";
 import { withOwnedRun } from "./owned-run.js";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
@@ -254,6 +256,7 @@ type CleanupOptions = {
   approve: (r: CleanupReview) => Promise<boolean>;
   current: () => boolean;
   cancelled: () => boolean;
+  observer?: RuntimeObserver;
 };
 async function recoverOwnedWorkspaceInternal(o: CleanupOptions) {
   const { selected, verify: verifyRoot } = await rootGuard(o.root),
@@ -394,10 +397,10 @@ async function recoverOwnedWorkspaceInternal(o: CleanupOptions) {
       !(await current())
     )
       throw Error("CLEANUP_NOT_APPROVED");
+    const attempt=await createCleanupAttempt(selected,{runId,receiptSha256,parentChainSha256:prior.chain,approvalSha256:digest},o.observer);
     if (receipt.target.id === null && (await discover()) !== target.id) throw Error("CLEANUP_INTENT_CHANGED");
     if (present) {
-      await verifyTarget();
-      await call(["container", "rm", "-f", target.id], 10000);
+      await attempt.remove("container",hash(target.id),async()=>{await verifyTarget();await call(["container","rm","-f",target.id],10000);},async()=>!(await listed()));
     }
     if (await listed() || (receipt.target.id === null && (await discover()) !== null)) throw Error("CLEANUP_RESIDUAL");
     const result = {
@@ -408,6 +411,7 @@ async function recoverOwnedWorkspaceInternal(o: CleanupOptions) {
       receiptSha256,
       parentChainSha256: prior.chain,
       approvalSha256: digest,
+      ...(await attempt.finish("CLEANED")),
       targetSha256: hash(target.id),
       outcome: present ? "CLEANED" : "ALREADY_ABSENT",
       at: new Date().toISOString(),
