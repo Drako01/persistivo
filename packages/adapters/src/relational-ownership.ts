@@ -1,3 +1,4 @@
+import { withOwnedRun } from "./owned-run.js";
 import { createHash } from "node:crypto";
 import {
   lstat,
@@ -282,7 +283,7 @@ type Options = {
     expiresAt: number;
   }) => Promise<boolean>;
 };
-export async function recoverRelationalOwnership(o: Options) {
+async function recoverRelationalOwnershipInternal(o: Options) {
   const guard = await rootGuard(o.root),
     id = runtimeRunId(o.runId),
     saved = await readReceipt(id),
@@ -475,4 +476,8 @@ export async function recoverRelationalOwnership(o: Options) {
     JSON.stringify(report) + "\n",
   );
   return report;
+}
+
+export async function recoverRelationalOwnership(o: Options) {
+  return withOwnedRun(o.root, () => recoverRelationalOwnershipInternal(o));
 }

@@ -212,6 +212,15 @@ function parse(input: unknown): Evidence {
     throw Error("RELATIONAL_EVIDENCE_CONTRADICTION");
   return { ...r, stages } as Evidence;
 }
+function terminalResult(result: Outcome) {
+  return result === "PASS"
+    ? "OK"
+    : result === "FAIL"
+      ? "FAIL"
+      : result === "BLOCKED"
+        ? "BLOCKED"
+        : "UNKNOWN";
+}
 export async function persistRelationalEvidence(root: string, report: Report) {
   const journal = await reviewRelationalJournal(root, report.runId);
   if (
@@ -221,7 +230,8 @@ export async function persistRelationalEvidence(root: string, report: Report) {
     !report.journalPersisted ||
     journal.planSha256 !== report.planSha256 ||
     journal.engine !== report.engine ||
-    journal.targetSha256 !== report.targetSha256
+    journal.targetSha256 !== report.targetSha256 ||
+    journal.terminalResult !== terminalResult(report.result)
   )
     throw Error("RELATIONAL_EVIDENCE_UNBOUND");
   const evidence = parse({
@@ -278,14 +288,7 @@ export async function readRelationalEvidence(root: string, id: string) {
     evidence.chainSha256 === journal.chainSha256 &&
     journal.terminal &&
     !journal.pending;
-  const terminal =
-    evidence.result === "PASS"
-      ? "OK"
-      : evidence.result === "FAIL"
-        ? "FAIL"
-        : evidence.result === "BLOCKED"
-          ? "BLOCKED"
-          : "UNKNOWN";
+  const terminal = terminalResult(evidence.result);
   if (!bound || terminal !== journal.terminalResult)
     throw Error("RELATIONAL_EVIDENCE_UNBOUND");
   return {

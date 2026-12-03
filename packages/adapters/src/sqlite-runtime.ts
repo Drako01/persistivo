@@ -1,3 +1,5 @@
+import { withOwnedRun } from "./owned-run.js";
+import { ownedApproval } from "./owned-approval.js";
 import { progressCounter, type RuntimeObserver } from "./operation-progress.js";
 import {
   recordRelationalOwnership,
@@ -136,7 +138,7 @@ function checkPlan(plan: RelationalPlan) {
   if (plan.engine !== "sqlite" || !/^3\.(?:4[5-9]|5[0-9])\./.test(plan.version))
     throw Error("SQLITE_VERSION_UNSUPPORTED");
 }
-export async function rehearseSqlite(
+async function rehearseSqliteInternal(
   root: string,
   file: string,
   approve: Approve,
@@ -207,16 +209,7 @@ export async function rehearseSqlite(
     if (signal?.aborted || Date.now() >= deadline)
       throw Error("SQLITE_RUN_INTERRUPTED");
   };
-  const review = async (phase: "provision" | "execute", details: unknown) => {
-    const sha256 = digest(details);
-    await active();
-    if (
-      !(await approve({ phase, digest: sha256, details, expiresAt: deadline }))
-    )
-      throw Error("SQLITE_APPROVAL_DENIED");
-    await active();
-    return sha256;
-  };
+  const review = ownedApproval(journal.runId, deadline, approve, active);
   const statement = async (stage: Stage, sql: string, requireActive = true) => {
     const statementSha256 = hash(sql),
       base = { stage, targetSha256, statementSha256 };
@@ -225,6 +218,11 @@ export async function rehearseSqlite(
     let outcome: "OK" | "FAIL" | "UNKNOWN" = "UNKNOWN";
     try {
       if (requireActive) await active();
+      else {
+        await guard.verify();
+        await dirGuard?.verify();
+        for (const file of owned) await verifyFile(file);
+      }
       db!.exec(sql);
       outcome = "OK";
     } catch (e) {
@@ -277,12 +275,24 @@ export async function rehearseSqlite(
         // Rollback on the existing handle only; no automatic replay or reconnection.
         if (transaction) {
           if (persisted) await statement(stageName, "ROLLBACK;", false);
-          else db!.exec("ROLLBACK;");
+          else {
+            await guard.verify();
+            await dirGuard?.verify();
+            for (const file of owned) await verifyFile(file);
+            db!.exec("ROLLBACK;");
+          }
           rollbackVerified =
             digest(snapshot(db!)) === digest(before) && integrity(db!);
         }
       } catch {}
-      after = null;
+      // Preserve the observed post-failure state, not the uncommitted snapshot.
+      try {
+        await dirGuard?.verify();
+        for (const file of owned) await verifyFile(file);
+        after = snapshot(db!);
+      } catch {
+        after = null;
+      }
     }
     stages.push({
       stage: stageName,
@@ -555,4 +565,10 @@ export async function rehearseSqlite(
     result,
     release: "INCONCLUSIVE" as const,
   };
+}
+
+export async function rehearseSqlite(
+  ...args: Parameters<typeof rehearseSqliteInternal>
+) {
+  return withOwnedRun(args[0], () => rehearseSqliteInternal(...args));
 }

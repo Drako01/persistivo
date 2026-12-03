@@ -1,3 +1,5 @@
+import { withOwnedRun } from "./owned-run.js";
+import { ownedApproval } from "./owned-approval.js";
 import { progressCounter, type RuntimeObserver } from "./operation-progress.js";
 import { recordRelationalOwnership } from "./relational-ownership.js";
 import { createHash, randomBytes } from "node:crypto";
@@ -45,7 +47,7 @@ const session =
   "SET SESSION sql_mode='STRICT_ALL_TABLES,NO_BACKSLASH_ESCAPES,NO_ENGINE_SUBSTITUTION'; SET SESSION foreign_key_checks=1; SET SESSION autocommit=1; ";
 const provision =
   "CREATE DATABASE persistivo_fixture CHARACTER SET utf8mb4 COLLATE utf8mb4_bin; CREATE USER 'persistivo_runner'@'localhost'; GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES ON persistivo_fixture.* TO 'persistivo_runner'@'localhost';";
-export async function rehearseServer(
+async function rehearseServerInternal(
   root: string,
   file: string,
   imageDigest: string,
@@ -79,6 +81,7 @@ export async function rehearseServer(
     backupVerified = false,
     backupSha256: string | null = null;
   const targets: OwnedTarget[] = [];
+  let createUncertain = false;
   const stages: {
     stage: Stage;
     result: Result;
@@ -116,17 +119,10 @@ export async function rehearseServer(
       sourceSha256
     )
       throw Error("SERVER_PLAN_CHANGED");
+    if (signal?.aborted || Date.now() >= deadline)
+      throw Error("SERVER_INTERRUPTED");
   };
-  const review = async (phase: "provision" | "execute", details: unknown) => {
-    await active();
-    const sha256 = digest(details);
-    if (
-      !(await approve({ phase, digest: sha256, details, expiresAt: deadline }))
-    )
-      throw Error("SERVER_APPROVAL_DENIED");
-    await active();
-    return sha256;
-  };
+  const review = ownedApproval(journal.runId, deadline, approve, active);
   await append({
     stage: "provision",
     phase: "start",
@@ -193,10 +189,12 @@ export async function rehearseServer(
         });
         for (let i = 0; i < 2; i++) {
           cleanup = "UNKNOWN";
+          createUncertain = true;
           const id = (await call(commands[i]!, 15000)).trim();
           if (!/^[a-f0-9]{64}$/.test(id)) throw Error("SERVER_CREATE_ID");
           const t = { id, imageId, nonce: nonces[i]! };
           targets.push(t);
+          createUncertain = false;
           await verify(t, false);
         }
         targetSha256 = digest(targets);
@@ -333,6 +331,7 @@ export async function rehearseServer(
           await append({ ...base, phase: "intent", result: null });
           let outcome: "OK" | "FAIL" | "UNKNOWN" = "UNKNOWN";
           try {
+            await active();
             await operation();
             outcome = "OK";
           } catch (e) {
@@ -511,7 +510,8 @@ export async function rehearseServer(
               rollbackVerified =
                 groupRollbacks > 0 && !partialEffects && implicitCommits === 0;
             } catch {
-              partialEffects = acknowledged > 0 || implicitCommits > 0;
+              // Missing observations cannot prove an unsuccessful statement had no effect.
+              partialEffects = true;
             }
           } finally {
             stages.push({
@@ -596,7 +596,7 @@ export async function rehearseServer(
         }
       } finally {
         // Cleanup is independent of cancellation and never acts on imported journal identifiers.
-        let clean = targets.length === 2;
+        let clean = targets.length > 0 && !createUncertain;
         for (const t of targets) {
           try {
             if (
@@ -678,4 +678,10 @@ export async function rehearseServer(
     result: outcome(),
     release: "INCONCLUSIVE" as const,
   };
+}
+
+export async function rehearseServer(
+  ...args: Parameters<typeof rehearseServerInternal>
+) {
+  return withOwnedRun(args[0], () => rehearseServerInternal(...args));
 }

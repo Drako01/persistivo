@@ -1,3 +1,4 @@
+import { withOwnedRun } from "./owned-run.js";
 import { progressCounter, type RuntimeObserver } from "./operation-progress.js";
 import { ownershipRecorder } from "./workspace-owned-recovery.js";
 import {
@@ -43,7 +44,7 @@ const equalRecovery = (
     a.up.planSha256 === b.up.planSha256 &&
     a.down.planSha256 === b.down.planSha256 &&
     a.forward.planSha256 === b.forward.planSha256);
-export async function executeOwnedWorkspace(o: Options) {
+async function executeOwnedWorkspaceInternal(o: Options) {
   const recovery = o.selection
       ? await buildWorkspaceRecovery(o.root, o.project, o.selection)
       : undefined,
@@ -135,7 +136,7 @@ export async function executeOwnedWorkspace(o: Options) {
     );
   return evidence;
 }
-export async function executeIndependentWorkspace(o: Options) {
+async function executeIndependentWorkspaceInternal(o: Options) {
   if (o.selection) throw Error("INDEPENDENT_SELECTION_BLOCKED");
   const plan = await buildWorkspacePlan(o.root, o.project),
     { config, configSha256 } = await loadRuntimeConfig(o.root, o.draft);
@@ -225,4 +226,12 @@ export async function executeIndependentWorkspace(o: Options) {
       JSON.stringify(evidence) + "\n",
     );
   return evidence;
+}
+
+export async function executeOwnedWorkspace(o: Options) {
+  return withOwnedRun(o.root, () => executeOwnedWorkspaceInternal(o));
+}
+
+export async function executeIndependentWorkspace(o: Options) {
+  return withOwnedRun(o.root, () => executeIndependentWorkspaceInternal(o));
 }

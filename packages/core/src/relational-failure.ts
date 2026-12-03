@@ -46,6 +46,7 @@ export function relationalFailure(error: unknown): RelationalFailure {
       "CATALOG_CHANGED",
       "FINDING_SOURCE_CHANGED",
       "WORKSPACE_STALE",
+      "OWNED_APPROVAL_STALE",
     ].includes(m)
   )
     return "STALE";
@@ -54,6 +55,7 @@ export function relationalFailure(error: unknown): RelationalFailure {
       "SERVER_APPROVAL_DENIED",
       "SQLITE_APPROVAL_DENIED",
       "OWNERSHIP_RECOVERY_DENIED",
+      "OWNED_APPROVAL_DENIED",
     ].includes(m)
   )
     return "APPROVAL_DENIED";
