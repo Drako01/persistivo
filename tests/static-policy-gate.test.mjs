@@ -117,3 +117,12 @@ test("manual checks remain fixed and localized in the product view", () => {
     assert.doesNotMatch(JSON.stringify(result), /CANARY/);
   }
 });
+
+test("an incomplete baseline cannot authorize a regression-only static gate", () => {
+  const baseline = evaluateStaticGate("strict", scope, [], true).baseline;
+  assert.equal(baseline.complete, false);
+  assert.equal(
+    evaluateStaticGate("regression-only", scope, [], false, baseline).verdict,
+    "INCONCLUSIVE",
+  );
+});

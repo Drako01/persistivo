@@ -1,6 +1,7 @@
 export const riskGuidanceCopy = {
   en: {
     heading: "Manual static risk review",
+    typeTransition: "Declared type-domain change",
     preconditions: "Checks required in owned synthetic rehearsal",
     gate: "Static policy only",
     mode: "Static policy mode",
@@ -29,6 +30,7 @@ export const riskGuidanceCopy = {
   },
   "es-AR": {
     heading: "Revisión manual de riesgos estáticos",
+    typeTransition: "Cambio del dominio de tipo declarado",
     preconditions: "Comprobaciones requeridas en ensayo sintético propio",
     gate: "Solo política estática",
     mode: "Modo de política estática",
@@ -57,6 +59,7 @@ export const riskGuidanceCopy = {
   },
   "pt-BR": {
     heading: "Revisão manual de riscos estáticos",
+    typeTransition: "Alteração do domínio de tipo declarado",
     preconditions: "Verificações exigidas em ensaio sintético próprio",
     gate: "Somente política estática",
     mode: "Modo da política estática",

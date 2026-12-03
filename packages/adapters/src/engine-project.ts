@@ -100,14 +100,18 @@ export async function analyzeEngineProject(
   }));
   const staticGate = evaluateStaticGate(
     mode,
-    hash(raw.bytes),
+    hash(Buffer.from(JSON.stringify([guard.selected, hash(raw.bytes)]))),
     gateFindings,
     profile.versionStatus !== "candidate" ||
       report.duplicates.length > 0 ||
       report.gaps.length > 0 ||
       report.dependencies.unresolved > 0 ||
       report.migrations.length === 0 ||
-      report.migrations.some((m) => m.inspection.status !== "partial"),
+      report.migrations.some(
+        (m) =>
+          m.inspection.status !== "partial" ||
+          m.inspection.statements.length === 0,
+      ),
     baseline,
   );
   if (

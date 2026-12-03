@@ -1,5 +1,11 @@
 import { resolveEngine, type EngineFamily } from "./engine-registry.js";
 import { dependencyCycles } from "./dependency-cycles.js";
+import {
+  compareTypeShapes,
+  parseTypeShape,
+  type TypeShape,
+  type TypeTransition,
+} from "./type-transition.js";
 export type CatalogFamily = Exclude<EngineFamily, "postgresql">;
 export type CatalogRow = readonly string[];
 export type CatalogComponentKind =
@@ -15,6 +21,7 @@ export type CatalogComponent = {
   key: string;
   digest: string;
   flags: readonly string[];
+  typeShape?: TypeShape;
 };
 export type CatalogObject = {
   key: string;
@@ -110,7 +117,13 @@ export function parseRelationalCatalog(input: unknown): CatalogSnapshot {
       if (total > 20000) throw Error("CATALOG_COMPONENT_LIMIT");
       const components = o.components.map((value) => {
         const c = record(value);
-        keys(c, ["kind", "key", "digest", "flags"]);
+        keys(c, [
+          "kind",
+          "key",
+          "digest",
+          "flags",
+          ...(Object.hasOwn(c, "typeShape") ? ["typeShape"] : []),
+        ]);
         if (
           typeof c.kind !== "string" ||
           !componentKinds.includes(c.kind) ||
@@ -121,7 +134,9 @@ export function parseRelationalCatalog(input: unknown): CatalogSnapshot {
           c.flags.some(
             (f) => typeof f !== "string" || !/^[A-Z_]{1,32}$/.test(f),
           ) ||
-          new Set(c.flags).size !== c.flags.length
+          new Set(c.flags).size !== c.flags.length ||
+          (Object.hasOwn(c, "typeShape") &&
+            (c.kind !== "column" || family === "sqlite"))
         )
           throw Error("CATALOG_COMPONENT");
         return {
@@ -129,6 +144,9 @@ export function parseRelationalCatalog(input: unknown): CatalogSnapshot {
           key: c.key,
           digest: c.digest,
           flags: [...c.flags].sort() as string[],
+          ...(Object.hasOwn(c, "typeShape")
+            ? { typeShape: parseTypeShape(c.typeShape) }
+            : {}),
         };
       });
       if (new Set(components.map((c) => c.key)).size !== components.length)
@@ -212,6 +230,7 @@ export function compareRelationalCatalogs(a: unknown, b: unknown) {
       component: CatalogComponentKind;
       kind: "added" | "removed" | "changed";
       certainty: "declared-only" | "unknown";
+      typeTransition?: TypeTransition;
     }[] = [];
   if (comparable) {
     const left = new Map(before.objects.map((o) => [o.key, o])),
@@ -249,7 +268,8 @@ export function compareRelationalCatalogs(a: unknown, b: unknown) {
         else if (
           c.digest !== next.digest ||
           c.kind !== next.kind ||
-          JSON.stringify(c.flags) !== JSON.stringify(next.flags)
+          JSON.stringify(c.flags) !== JSON.stringify(next.flags) ||
+          JSON.stringify(c.typeShape) !== JSON.stringify(next.typeShape)
         )
           componentChanges.push({
             object: key,
@@ -257,6 +277,16 @@ export function compareRelationalCatalogs(a: unknown, b: unknown) {
             component: c.kind,
             kind: "changed",
             certainty: "declared-only",
+            ...(c.kind === "column" &&
+            next.kind === "column" &&
+            JSON.stringify(c.typeShape) !== JSON.stringify(next.typeShape)
+              ? {
+                  typeTransition: compareTypeShapes(
+                    c.typeShape ?? null,
+                    next.typeShape ?? null,
+                  ),
+                }
+              : {}),
           });
       }
       for (const [id, c] of b)

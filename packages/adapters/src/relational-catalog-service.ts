@@ -11,6 +11,7 @@ import {
   type CatalogComponentKind,
 } from "../../core/src/relational-catalog.js";
 import type { SqliteSnapshot } from "./sqlite-catalog.js";
+import { describeTypeShape, type TypeShape } from "../../core/src/type-transition.js";
 const hash = (v: unknown) =>
   createHash("sha256").update(JSON.stringify(v)).digest("hex");
 const key = (scope: string, name: string) => hash([scope, name]);
@@ -19,11 +20,13 @@ const component = (
   identity: unknown,
   metadata: unknown,
   flags: string[] = [],
+  typeShape: TypeShape | null = null,
 ): CatalogComponent => ({
   kind,
   key: hash([kind, identity]),
   digest: hash(metadata),
   flags,
+  ...(typeShape ? { typeShape } : {}),
 });
 export function normalizeSqliteCatalog(
   s: SqliteSnapshot,
@@ -129,11 +132,17 @@ export function normalizeServerCatalog(
           ...columns
             .filter((r) => r[0] === name)
             .map((r) =>
-              component("column", r[1], r, [
-                ...(r[4] === "NO" ? ["NOT_NULL"] : []),
-                ...(r[6] === "PRI" ? ["PRIMARY"] : []),
-                ...(r[5] !== "NULL" ? ["DEFAULT"] : []),
-              ]),
+              component(
+                "column",
+                r[1],
+                r,
+                [
+                  ...(r[4] === "NO" ? ["NOT_NULL"] : []),
+                  ...(r[6] === "PRI" ? ["PRIMARY"] : []),
+                  ...(r[5] !== "NULL" ? ["DEFAULT"] : []),
+                ],
+                describeTypeShape(family, r[3] ?? ""),
+              ),
             ),
           ...constraints
             .filter((r) => r[0] === name)

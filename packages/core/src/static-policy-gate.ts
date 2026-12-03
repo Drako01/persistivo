@@ -13,6 +13,7 @@ export type StaticBaseline = {
   kind: "static-policy-baseline";
   ruleVersion: string;
   scopeSha256: string;
+  complete: boolean;
   findings: string[];
 };
 
@@ -22,6 +23,7 @@ export function parseStaticBaseline(input: unknown): StaticBaseline {
     "kind",
     "ruleVersion",
     "scopeSha256",
+    "complete",
     "findings",
   ]);
   if (
@@ -29,6 +31,7 @@ export function parseStaticBaseline(input: unknown): StaticBaseline {
     r.kind !== "static-policy-baseline" ||
     typeof r.ruleVersion !== "string" ||
     !/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(r.ruleVersion) ||
+    typeof r.complete !== "boolean" ||
     !Array.isArray(r.findings) ||
     r.findings.length > 20000
   )
@@ -41,6 +44,7 @@ export function parseStaticBaseline(input: unknown): StaticBaseline {
     kind: "static-policy-baseline",
     ruleVersion: r.ruleVersion,
     scopeSha256: sha256(r.scopeSha256),
+    complete: r.complete,
     findings,
   };
 }
@@ -66,6 +70,7 @@ export function evaluateStaticGate(
   const comparable =
     mode === "regression-only" &&
     baseline !== null &&
+    baseline.complete &&
     baseline.scopeSha256 === scopeSha256 &&
     baseline.ruleVersion === RULE_VERSION;
   const prior = new Set(comparable ? baseline.findings : []);
@@ -117,6 +122,7 @@ export function evaluateStaticGate(
       kind: "static-policy-baseline" as const,
       scopeSha256,
       ruleVersion: RULE_VERSION,
+      complete: !incomplete && unique.size === keys.length,
       findings: [...unique].sort(),
     },
     provenance: "local-unverified" as const,

@@ -1,10 +1,16 @@
 import type { Snapshot, Table } from "./catalog.js";
+import {
+  compareTypeShapes,
+  describeTypeShape,
+  type TypeTransition,
+} from "./type-transition.js";
 export type Difference = {
   object: "table" | "column" | "constraint" | "index";
   identity: string[];
   kind: "metadata-changed" | "only-before" | "only-after";
   fields: string[];
   certainty: "declared-only" | "unknown";
+  typeTransition?: TypeTransition;
 };
 const key = (namespace: string, name: string) =>
   JSON.stringify([namespace, name]);
@@ -16,6 +22,7 @@ function compareMembers<T extends { name: string }>(
   object: Difference["object"],
   table: Table,
   fields: (a: T, b: T) => string[],
+  typeTransition?: (a: T, b: T) => TypeTransition,
 ): Difference[] {
   const old = new Map(before.map((x) => [x.name, x])),
     next = new Map(after.map((x) => [x.name, x]));
@@ -40,6 +47,9 @@ function compareMembers<T extends { name: string }>(
           identity,
           kind: "metadata-changed",
           fields: changed,
+          ...(typeTransition && changed.includes("type")
+            ? { typeTransition: typeTransition(a, b) }
+            : {}),
           certainty:
             changed.some((k) => !Object.hasOwn(a, k) || !Object.hasOwn(b, k)) ||
             (changed.includes("references") &&
@@ -87,18 +97,28 @@ export function compareSchemas(before: Snapshot, after: Snapshot) {
         continue;
       }
       differences.push(
-        ...compareMembers(a.columns, b.columns, "column", a, (x, y) =>
-          [
-            "ordinal",
-            "type",
-            "nullable",
-            "defaultPresent",
-            "collation",
-            "identity",
-            "generated",
-          ].filter(
-            (k) => !same(x[k as keyof typeof x], y[k as keyof typeof y]),
-          ),
+        ...compareMembers(
+          a.columns,
+          b.columns,
+          "column",
+          a,
+          (x, y) =>
+            [
+              "ordinal",
+              "type",
+              "nullable",
+              "defaultPresent",
+              "collation",
+              "identity",
+              "generated",
+            ].filter(
+              (k) => !same(x[k as keyof typeof x], y[k as keyof typeof y]),
+            ),
+          (x, y) =>
+            compareTypeShapes(
+              describeTypeShape("postgresql", x.type),
+              describeTypeShape("postgresql", y.type),
+            ),
         ),
       );
       differences.push(

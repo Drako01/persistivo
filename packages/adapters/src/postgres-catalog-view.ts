@@ -87,6 +87,7 @@ export async function postgresDriftView(
         key: hash(d.identity),
         component: d.object,
         kind: kind(d),
+        ...(d.typeTransition ? { typeTransition: d.typeTransition } : {}),
         difference: d.kind,
         certainty: d.certainty,
       })),

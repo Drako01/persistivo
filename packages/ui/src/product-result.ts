@@ -494,7 +494,7 @@ export function projectProductResult(
   ]);
   table(
     t.components,
-    [t.object, t.component, t.kind],
+    [t.object, t.component, t.kind, guidance.typeTransition],
     list(r.componentChanges),
     (x) => [
       hash(x.object),
@@ -508,6 +508,13 @@ export function projectProductResult(
         "definition",
       ]),
       driftKind(x),
+      allowed(x.typeTransition, [
+        "narrowing",
+        "widening",
+        "mixed",
+        "equivalent",
+        "conversion-unknown",
+      ]),
     ],
   );
   const caps = record(p.capabilities ?? r.capabilities);
