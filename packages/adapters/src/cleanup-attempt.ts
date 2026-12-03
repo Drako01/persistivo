@@ -29,7 +29,8 @@ function validate(e: Event) {
 export async function createCleanupAttempt(root: string, input: Binding, observer?: RuntimeObserver) {
   const b = binding(input), guard = await rootGuard(root), attemptId = randomBytes(16).toString("hex");
   const notify = progressCounter(observer);
-  let seq=0, previous: string|null=null, blocked=false, complete=false;
+  let seq=0, previous: string|null=null, blocked=false, complete=false, removing=false;
+  const targets = new Set<string>();
   const append = async (e: Event) => {
     if (blocked || complete || seq >= 12) throw Error("CLEANUP_JOURNAL_BLOCKED");
     validate(e);
@@ -45,6 +46,9 @@ export async function createCleanupAttempt(root: string, input: Binding, observe
     attemptId,
     async remove(action: Action,targetSha256: string,operation:()=>Promise<void>,absent:()=>Promise<boolean>) {
       sha256(targetSha256);
+      if (removing || blocked || complete || targets.has(targetSha256)) throw Error("CLEANUP_JOURNAL_BLOCKED");
+      removing = true;
+      targets.add(targetSha256);
       await append({phase:"intent",targetSha256,action,outcome:null});
       try {
         await operation();
@@ -55,8 +59,10 @@ export async function createCleanupAttempt(root: string, input: Binding, observe
         throw error;
       }
       await append({phase:"observed",targetSha256,action,outcome:"ABSENT"});
+      removing = false;
     },
     async finish(outcome:"CLEANED"|"PARTIAL") {
+      if (removing || blocked || complete) throw Error("CLEANUP_JOURNAL_BLOCKED");
       await append({phase:"completed",targetSha256:null,action:null,outcome});
       complete=true;
       return {cleanupAttemptId:attemptId,cleanupChainSha256:previous!};
@@ -76,6 +82,7 @@ export async function reviewCleanupAttempt(root:string,runId:string,attemptId:st
   if(!names.length)throw Error("CLEANUP_JOURNAL_MISSING");
   names.sort();
   let previous:string|null=null, pending:Event|null=null, completed=false, uncertain=false, removed=0, identity:string|null=null;
+  const targets = new Set<string>();
   for(const [i,name] of names.entries()){
     if(name!==filename(runId,attemptId,i+1)||completed||uncertain)throw Error("CLEANUP_JOURNAL_CHAIN");
     const raw=await readLocalJson(guard.selected,name,8192),r=exactRecord(raw.value,["schemaVersion","kind","runId","receiptSha256","parentChainSha256","approvalSha256","attemptId","sequence","previousSha256","event"]);
@@ -87,7 +94,8 @@ export async function reviewCleanupAttempt(root:string,runId:string,attemptId:st
     validate(event);
     if(i===0?event.phase!=="approved":event.phase==="approved")throw Error("CLEANUP_JOURNAL_CHAIN");
     if(event.phase==="intent"){
-      if(pending)throw Error("CLEANUP_JOURNAL_CHAIN");
+      if(pending || targets.has(event.targetSha256!))throw Error("CLEANUP_JOURNAL_CHAIN");
+      targets.add(event.targetSha256!);
       pending=event;
     }else if(event.phase==="observed"){
       if(!pending||pending.action!==event.action||pending.targetSha256!==event.targetSha256)throw Error("CLEANUP_JOURNAL_CHAIN");
@@ -102,4 +110,23 @@ export async function reviewCleanupAttempt(root:string,runId:string,attemptId:st
   }
   await guard.verify();
   return {runId,attemptId,chainSha256:previous,removed,completed,pending:!!pending,uncertain,provenance:"local-unverified" as const,release:"INCONCLUSIVE" as const,resumeAuthorized:false as const,cleanupAuthorized:false as const};
+}
+
+/** Offline review only: no imported attempt can authorize any deletion. */
+export async function reviewCleanupAttempts(root: string, runId: string) {
+  const guard = await rootGuard(root);
+  const prefix = "cleanup-" + runtimeRunId(runId) + "-";
+  const attempts = new Set<string>();
+  let count = 0;
+  for await (const item of await opendir(guard.selected)) {
+    if (++count > 10000) throw Error("CLEANUP_JOURNAL_LIMIT");
+    if (!item.name.startsWith(prefix)) continue;
+    const match = /^([a-f0-9]{32})-\d{2}\.json$/.exec(item.name.slice(prefix.length));
+    if (!match || !item.isFile() || item.isSymbolicLink()) throw Error("CLEANUP_JOURNAL_INVALID");
+    attempts.add(match[1]!);
+    if (attempts.size > 32) throw Error("CLEANUP_JOURNAL_LIMIT");
+  }
+  const result = await Promise.all([...attempts].sort().map(id => reviewCleanupAttempt(guard.selected, runId, id)));
+  await guard.verify();
+  return result;
 }

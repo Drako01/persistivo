@@ -287,6 +287,9 @@ export async function qualifyIndependentRecovery(
       );
     }
     if (!ready) throw new Error("POSTGRES_NOT_READY");
+    // The token is restricted to the freshly approved and verified container.
+    // No fixture or migration runs until the live isolation checks pass.
+    authorities[side] = await ownedDisposable(hash(targets[side]!.id), () => verify(side, true));
     const live = inspectLiveIsolation(
       await exec(side, ["cat", "/proc/self/mountinfo"]),
       await exec(side, ["ls", "-1", "/sys/class/net"]),
@@ -398,7 +401,6 @@ export async function qualifyIndependentRecovery(
     if (!distinctNamespaces(await n("origin"), await n("destination")))
       throw new Error("SHARED_NAMESPACE");
     checks.push("namespace-isolation");
-    for (const side of ["origin","destination"] as const) authorities[side] = await ownedDisposable(hash(targets[side]!.id), () => verify(side,true));
     await mark("fixture");
     if (input.commerceFixture) {
       const spec = input.commerceFixture;
