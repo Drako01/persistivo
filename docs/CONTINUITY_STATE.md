@@ -1,3 +1,11 @@
+## M2 — cierre bajo mandato del owner
+
+Rama acumulativa: `feat/m2-static-intelligence-020`. Base del paquete: `1af4281700248e355ea7f2fc7a19fc668903273e`. Checkpoint previo: `78e420728e5928d98595787db01fda84ad7b955e`.
+
+Owner exige cierre integral, no PR parcial. CODE_COMPLETE, QUALIFICATION_GO y PRODUCTION_GO no son intercambiables; PRODUCTION_GO sigue sujeto a los gates M8 del prompt maestro. PR_CREATED y AUTOMERGE solo se acreditan después de crear el PR y habilitar AutoMerge realmente; no pueden ser precondiciones literales de la creación del mismo PR. No se autoriza release ni bypass de checks.
+
+Correcciones de esta sesión: DML relacional con JOIN/USING/FROM o varios targets queda unsupported; UPDATE filtrado mantiene riesgo alto de selectividad no demostrada (también PostgreSQL); revisión de política y gate usan el mismo instante actual, no se reactivan excepciones expiradas mediante asOf histórico, y un asOf futuro se rechaza en el gate actual. Standalone policy-review histórico conserva semántica determinista. Pruebas de regresión agregadas, NOT_RUN. Checkout reintentado: DNS de github.com sigue fallando, pnpm no disponible. CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO; PR_CREATED=NO; AUTOMERGE=NO.
+
 ## M2 / 0.2.0 — checkpoint 2026-12-03 UTC
 
 Base: `1af4281700248e355ea7f2fc7a19fc668903273e` (PR #34); branch: `feat/m2-static-intelligence-020`.

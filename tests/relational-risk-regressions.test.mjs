@@ -101,3 +101,24 @@ test("migration cycles exclude downstream files and same-file references", () =>
   assert.deepEqual(ordered.order, [1, 3, 2]);
   assert.equal(ordered.release, "INCONCLUSIVE");
 });
+
+test("complex DML targets remain unsupported and filtered writes require review", () => {
+  for (const inspect of [inspectMysql, inspectMariaDb, inspectSqlite]) {
+    for (const sql of [
+      "UPDATE t JOIN u ON t.id=u.id SET t.x=1 WHERE u.id=2;",
+      "UPDATE t,u SET t.x=1 WHERE u.id=2;",
+      "UPDATE t SET x=1 FROM u WHERE t.id=u.id;",
+      "DELETE FROM t USING u WHERE t.id=u.id;",
+    ])
+      assert.equal(inspect(sql).status, "unsupported", sql);
+    const findings = relationalRisks(
+      inspect("UPDATE t SET x=1 WHERE 1=1;"),
+      hash,
+    );
+    assert.ok(
+      findings.some(
+        (f) => f.id === "DML-001" && f.severity === "high",
+      ),
+    );
+  }
+});

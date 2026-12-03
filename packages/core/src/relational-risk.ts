@@ -34,7 +34,7 @@ function risks(s: DialectStatement): Rule[] {
   if (s.kind === "update-unfiltered")
     out.push(rule("DML-001", "high", "UNFILTERED_UPDATE"));
   if (s.kind === "update-filtered")
-    out.push(rule("DML-001", "medium", "FILTER_SELECTIVITY_UNKNOWN"));
+    out.push(rule("DML-001", "high", "FILTER_SELECTIVITY_UNKNOWN"));
   if (s.kind.startsWith("update"))
     out.push(
       rule(

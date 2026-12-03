@@ -80,7 +80,11 @@ export function parseWaiverPolicy(raw: unknown) {
 export function evaluateWaiverPolicy(
   findings: readonly Finding[],
   policy: ReturnType<typeof parseWaiverPolicy>,
+  evaluatedAt = policy.asOf,
 ) {
+  const evaluationTime = utc(evaluatedAt);
+  if (Date.parse(policy.asOf) > Date.parse(evaluationTime))
+    throw Error("POLICY_FUTURE_AS_OF");
   if (findings.length > 20000 || policy.waivers.length > 1000)
     throw Error("POLICY_LIMIT");
   if (
@@ -116,7 +120,7 @@ export function evaluateWaiverPolicy(
         ? "not-matched"
         : list.length !== 1
           ? "ambiguous"
-          : reviewWaiver(list[0]!, w, policy.asOf);
+          : reviewWaiver(list[0]!, w, evaluationTime);
     statuses[status]++;
     if (status === "active") waived.add(list[0]!);
     return { ordinal: i + 1, status };
@@ -127,6 +131,7 @@ export function evaluateWaiverPolicy(
     kind: "risk-waiver-review" as const,
     ruleVersion: RULE_VERSION,
     asOf: policy.asOf,
+    ...(evaluationTime !== policy.asOf ? { evaluatedAt: evaluationTime } : {}),
     decisions,
     statuses,
     findings: findings.length,

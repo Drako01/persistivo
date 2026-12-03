@@ -144,3 +144,15 @@ test("policy-review CLI binds reviewed project and raw policy digests; no owner 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("current evaluation cannot resurrect an expired historical waiver", () => {
+  const input = parseWaiverPolicy(policy([waiver(findings[0])]));
+  const current = evaluateWaiverPolicy(findings, input, expiresAt);
+  assert.equal(current.statuses.expired, 1);
+  assert.equal(current.waived, 0);
+  assert.equal(current.evaluatedAt, expiresAt);
+  assert.throws(
+    () => evaluateWaiverPolicy(findings, input, "2026-11-30T00:00:00.000Z"),
+    /POLICY_FUTURE_AS_OF/,
+  );
+});

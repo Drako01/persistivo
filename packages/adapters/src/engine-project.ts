@@ -36,6 +36,7 @@ export async function analyzeEngineProject(
     hash(raw.bytes)
   )
     throw Error("ENGINE_CONFIG_CHANGED");
+  const evaluatedAt = new Date().toISOString();
   let policy = null;
   let mode: StaticGateMode = "strict",
     baseline: unknown = null;
@@ -78,7 +79,7 @@ export async function analyzeEngineProject(
     const parsed = parseWaiverPolicy(v.policy);
     waivers = parsed.waivers;
     policy = {
-      ...evaluateWaiverPolicy(findings, parsed),
+      ...evaluateWaiverPolicy(findings, parsed, evaluatedAt),
       policySha256: hash(data.bytes),
     };
     if (
@@ -87,7 +88,7 @@ export async function analyzeEngineProject(
     )
       throw Error("ENGINE_POLICY_CHANGED");
   }
-  const decision = evaluatePolicy(findings, waivers, new Date().toISOString());
+  const decision = evaluatePolicy(findings, waivers, evaluatedAt);
   const gateFindings = decision.decisions.map(({ finding: f, waived }, i) => ({
     key: hash(
       Buffer.from(

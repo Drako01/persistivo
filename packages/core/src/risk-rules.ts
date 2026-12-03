@@ -75,7 +75,7 @@ export const rules: Readonly<Partial<Record<StatementKind, readonly Rule[]>>> =
     ],
     "update-null-filtered": [
       rule("DML-002", "medium", "BACKFILL_COMPLETENESS_UNKNOWN"),
-      rule("DML-001", "medium", "FILTER_SELECTIVITY_UNKNOWN"),
+      rule("DML-001", "high", "FILTER_SELECTIVITY_UNKNOWN"),
     ],
     "delete-null-filtered": [
       rule("DML-001", "high", "FILTERED_DELETE_IMPACT_UNKNOWN", false),

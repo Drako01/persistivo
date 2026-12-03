@@ -43,7 +43,7 @@ for (const [engine, version] of [
         policy: {
           schemaVersion: 1,
           kind: "risk-waiver-policy",
-          asOf: "2026-12-03T00:00:00.000Z",
+          asOf: "2020-01-01T00:00:00.000Z",
           waivers: [],
         },
       };

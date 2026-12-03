@@ -371,10 +371,30 @@ function classify(
     .filter((t) => t.kind === "word")
     .map((t) => t.value);
   const filtered = outerWords.includes("WHERE");
-  if (at(0, "UPDATE") && outerWords.includes("SET"))
+  const outer = topLevelTokens(tokens);
+  const targetHasComma = (boundary: number) =>
+    outer.slice(1, boundary).some(
+      (t) => t.kind === "symbol" && t.value === ",",
+    );
+  const boundary = (keyword: string) =>
+    outer.findIndex((t) => t.kind === "word" && t.value === keyword);
+  if (at(0, "UPDATE") && outerWords.includes("SET")) {
+    if (
+      ["JOIN", "FROM", "USING"].some((word) => outerWords.includes(word)) ||
+      targetHasComma(boundary("SET"))
+    )
+      return unknown;
     return dml(filtered ? "update-filtered" : "update-unfiltered", !filtered);
-  if (at(0, "DELETE") && at(1, "FROM"))
+  }
+  if (at(0, "DELETE") && at(1, "FROM")) {
+    const where = boundary("WHERE");
+    if (
+      ["JOIN", "USING"].some((word) => outerWords.includes(word)) ||
+      targetHasComma(where < 0 ? outer.length : where)
+    )
+      return unknown;
     return dml(filtered ? "delete-filtered" : "delete-unfiltered", !filtered);
+  }
   return unknown;
 }
 function features(
