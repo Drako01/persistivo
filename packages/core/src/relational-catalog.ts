@@ -1,5 +1,6 @@
 import { resolveEngine, type EngineFamily } from "./engine-registry.js";
 import { dependencyCycles } from "./dependency-cycles.js";
+import { driftReviewPriority } from "./drift-priority.js";
 import {
   compareTypeShapes,
   parseTypeShape,
@@ -304,10 +305,14 @@ export function compareRelationalCatalogs(a: unknown, b: unknown) {
   }
   return {
     comparable,
-    changes: changes.sort((x, y) => x.key.localeCompare(y.key)),
-    componentChanges: componentChanges.sort(
-      (x, y) => x.object.localeCompare(y.object) || x.key.localeCompare(y.key),
-    ),
+    changes: changes
+      .sort((x, y) => x.key.localeCompare(y.key))
+      .map((change) => ({ ...change, priority: driftReviewPriority(change) })),
+    componentChanges: componentChanges
+      .sort(
+        (x, y) => x.object.localeCompare(y.object) || x.key.localeCompare(y.key),
+      )
+      .map((change) => ({ ...change, priority: driftReviewPriority(change) })),
     before: catalogDependencies(before),
     after: catalogDependencies(after),
     release: "INCONCLUSIVE" as const,

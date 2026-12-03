@@ -54,3 +54,22 @@ test("unrecognized grammar never exports partial dependency references", () => {
   assert.equal(report.statements[0].references, undefined);
   assert.doesNotMatch(JSON.stringify(report), /secret/);
 });
+
+test("table rename emits the old and new identities without guessing schema", () => {
+  const sql = "ALTER TABLE old_name RENAME TO new_name;";
+  const report = summarizeGrammar(sql);
+  assert.deepEqual(
+    report.statements[0].references.map((r) => [
+      r.role,
+      sql.slice(r.span.start, r.span.end),
+    ]),
+    [
+      ["drops", "old_name"],
+      ["defines", "new_name"],
+    ],
+  );
+  assert.equal(
+    summarizeGrammar("ALTER TABLE s.t RENAME TO u;").status,
+    "unsupported",
+  );
+});

@@ -375,7 +375,7 @@ function classify(
     }
     if (at(pos, "RENAME")) {
       if (at(pos + 1, "TO"))
-        return isIdentifier(pos + 2) && pos + 3 === body.length
+        return pos === 3 && isIdentifier(pos + 2) && pos + 3 === body.length
           ? ddl("rename")
           : unknown;
       if (

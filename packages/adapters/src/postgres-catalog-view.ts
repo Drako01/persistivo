@@ -5,6 +5,8 @@ import { loadCatalog } from "./metadata-analysis.js";
 import { catalogDependencies } from "../../core/src/dependencies.js";
 import { compareSchemas, type Difference } from "../../core/src/schema-diff.js";
 import type { Snapshot } from "../../core/src/catalog.js";
+import { driftReviewPriority } from "../../core/src/drift-priority.js";
+import { rootGuard } from "./runtime-journal-store.js";
 
 const hash = (value: unknown) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -63,14 +65,16 @@ export async function postgresDriftView(
   before: string,
   after: string,
 ) {
-  const a = await loadCatalog(root, before),
-    b = await loadCatalog(root, after),
+  const guard = await rootGuard(root),
+    a = await loadCatalog(guard.selected, before),
+    b = await loadCatalog(guard.selected, after),
     diff = compareSchemas(a.snapshot, b.snapshot);
   if (
-    (await loadCatalog(root, before)).inputSha256 !== a.inputSha256 ||
-    (await loadCatalog(root, after)).inputSha256 !== b.inputSha256
+    (await loadCatalog(guard.selected, before)).inputSha256 !== a.inputSha256 ||
+    (await loadCatalog(guard.selected, after)).inputSha256 !== b.inputSha256
   )
     throw Error("CATALOG_CHANGED");
+  await guard.verify();
   const kind = (d: Difference) =>
     d.certainty === "unknown" ? "unknown" : "changed";
   return {
@@ -84,6 +88,7 @@ export async function postgresDriftView(
         kind: kind(d),
         difference: d.kind,
         certainty: d.certainty,
+        priority: driftReviewPriority(d),
       })),
     componentChanges: diff.differences
       .filter((d) => d.object !== "table")
@@ -95,6 +100,8 @@ export async function postgresDriftView(
         ...(d.typeTransition ? { typeTransition: d.typeTransition } : {}),
         difference: d.kind,
         certainty: d.certainty,
+        fields: d.fields,
+        priority: driftReviewPriority({ ...d, component: d.object }),
       })),
     beforeSha256: a.normalizedSha256,
     afterSha256: b.normalizedSha256,

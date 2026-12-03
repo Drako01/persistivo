@@ -67,3 +67,22 @@ test("standalone framework ledger exposes native failures", () => {
     result.tables.some((t) => t.rows.some((r) => r.includes("UNKNOWN_STATE"))),
   );
 });
+
+test("drift review priority is visible without promoting uncertain absence", () => {
+  const result = projectProductResult("en", "relationalDrift", {
+    changes: [
+      {
+        key: "a".repeat(64),
+        kind: "removed",
+        certainty: "unknown",
+        priority: "high",
+      },
+    ],
+  });
+  assert.deepEqual(result.tables[0].rowFilters, ["unknown"]);
+  assert.deepEqual(result.tables[0].rowPriorities, ["high"]);
+  const html = render("en", { kind: "product", result }, "a".repeat(32));
+  assert.match(html, /data-result-priority="high"/);
+  assert.match(html, /<option value="high">/);
+  assert.notEqual(result.tables[0].rows[0][1], "removed");
+});

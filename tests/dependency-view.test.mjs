@@ -80,3 +80,22 @@ test("framework and dialect dependencies have a single bounded graph contract", 
     }).truncated,
   );
 });
+
+test("unvalidated PostgreSQL references remain unresolved in the graph", () => {
+  const a = "a".repeat(64);
+  const b = "b".repeat(64);
+  const graph = dependencyView({
+    objects: [
+      { key: a, dependencies: [] },
+      { key: b, dependencies: [] },
+    ],
+    dependencyIssues: [
+      { from: a, to: b, status: "unvalidated-target" },
+      { from: a, to: "c".repeat(64), status: "missing-table" },
+    ],
+  });
+  assert.deepEqual(graph.edges, [
+    { from: 1, to: null, status: "ambiguous" },
+    { from: 1, to: null, status: "missing" },
+  ]);
+});

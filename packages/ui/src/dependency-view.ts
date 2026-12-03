@@ -136,6 +136,32 @@ export function dependencyView(value: unknown): DependencyView | undefined {
         });
       }
     }
+    // Unresolved PostgreSQL catalog references must remain visible in the
+    // accessible edge list even when no valid graph target can be asserted.
+    const issues = list(snapshot.dependencyIssues ?? r.dependencyIssues);
+    for (const raw of issues.slice(0, 120)) {
+      const issue = record(raw);
+      if (!isHash(issue.from) || !isHash(issue.to)) continue;
+      const from = ids.get(issue.from);
+      if (from === undefined) {
+        if (all.has(issue.from)) graph.truncated = true;
+        continue;
+      }
+      if (graph.edges.length >= 120) {
+        graph.truncated = true;
+        break;
+      }
+      const status =
+        issue.status === "missing-table"
+          ? "missing"
+          : issue.status === "missing-column" ||
+              issue.status === "unvalidated-target"
+            ? "ambiguous"
+            : null;
+      if (!status) continue;
+      graph.edges.push({ from, to: null, status });
+    }
+    graph.truncated ||= issues.length > 120;
   } else {
     const dependencies = record(r.dependencies),
       refs = list(dependencies.edges),

@@ -19,6 +19,7 @@ export type ProductTable = {
   rows: readonly (readonly Cell[])[];
   truncated: boolean;
   rowFilters?: readonly string[];
+  rowPriorities?: readonly string[];
   sourceLinked?: boolean;
   historyLinked?: boolean;
 };
@@ -113,6 +114,7 @@ export const tableCopy = {
     status: "Status",
     rule: "Rule",
     severity: "Severity",
+    reviewPriority: "Review priority",
     line: "Line",
     column: "Column",
     from: "From",
@@ -164,6 +166,7 @@ export const tableCopy = {
     status: "Estado",
     rule: "Regla",
     severity: "Severidad",
+    reviewPriority: "Prioridad de revisión",
     line: "Línea",
     column: "Columna",
     from: "Desde",
@@ -215,6 +218,7 @@ export const tableCopy = {
     status: "Estado",
     rule: "Regra",
     severity: "Severidade",
+    reviewPriority: "Prioridade de revisão",
     line: "Linha",
     column: "Coluna",
     from: "De",
@@ -508,21 +512,34 @@ export function projectProductResult(
     componentRows = list(r.componentChanges);
   const driftFilter = (x: unknown) => {
     const item = record(x);
-    return item.certainty === "unknown"
+    return item.certainty === "unknown" || item.kind === "unknown"
       ? "unknown"
       : allowed(item.kind, ["added", "removed", "changed"]);
   };
-  table(t.drift, [t.object, t.kind], driftRows, (x) => [
+  const priority = (x: unknown) =>
+    allowed(record(x).priority, ["high", "medium", "low"]);
+  const bindDriftFilters = (rows: unknown[]) => {
+    if (!rows.length) return;
+    const target = tables[tables.length - 1]!;
+    target.rowFilters = rows.slice(0, 200).map(driftFilter);
+    target.rowPriorities = rows.slice(0, 200).map(priority);
+  };
+  table(t.drift, [t.object, t.kind, t.reviewPriority], driftRows, (x) => [
     hash(x.key),
     driftKind(x),
+    priority(x),
   ]);
-  if (driftRows.length)
-    tables[tables.length - 1]!.rowFilters = driftRows
-      .slice(0, 200)
-      .map(driftFilter);
+  bindDriftFilters(driftRows);
   table(
     t.components,
-    [t.object, t.id, t.component, t.kind, guidance.typeTransition],
+    [
+      t.object,
+      t.id,
+      t.component,
+      t.kind,
+      guidance.typeTransition,
+      t.reviewPriority,
+    ],
     componentRows,
     (x) => [
       hash(x.object),
@@ -544,12 +561,10 @@ export function projectProductResult(
         "equivalent",
         "conversion-unknown",
       ]),
+      priority(x),
     ],
   );
-  if (componentRows.length)
-    tables[tables.length - 1]!.rowFilters = componentRows
-      .slice(0, 200)
-      .map(driftFilter);
+  bindDriftFilters(componentRows);
   const caps = record(p.capabilities ?? r.capabilities);
   const known = [
     "metadataOnly",

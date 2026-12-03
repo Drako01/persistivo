@@ -656,7 +656,8 @@ export function render(
                 (value) =>
                   state.kind === "product" &&
                   state.result.tables.some((table) =>
-                    table.rowFilters?.includes(value),
+                    table.rowFilters?.includes(value) ||
+                    table.rowPriorities?.includes(value),
                   ),
               )
               .map(
@@ -697,6 +698,8 @@ export function render(
                   (row, i) =>
                     '<tr data-result-facet="' +
                     e(table.rowFilters?.[i] ?? "") +
+                    '" data-result-priority="' +
+                    e(table.rowPriorities?.[i] ?? "") +
                     '">' +
                     row
                       .map(
