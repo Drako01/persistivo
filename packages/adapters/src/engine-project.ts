@@ -6,7 +6,7 @@ import {
   parseWaiverPolicy,
   evaluateWaiverPolicy,
 } from "../../core/src/waiver-contract.js";
-import { analyzeEngineDirectory } from "./engine-analysis.js";
+import { readEngineDirectoryReview } from "./engine-analysis.js";
 import { evaluatePolicy } from "../../core/src/risk-policy.js";
 import {
   evaluateStaticGate,
@@ -25,7 +25,7 @@ export async function analyzeEngineProject(
     raw = await readLocalJson(guard.selected, file, 16384),
     r = parseEngineProjectConfig(raw.value);
   const profile = resolveEngine(r.engine).describe(r.version);
-  const report = await analyzeEngineDirectory(
+  const { report, verify } = await readEngineDirectoryReview(
     guard.selected,
     r.engine,
     r.version,
@@ -110,7 +110,7 @@ export async function analyzeEngineProject(
     nonWaivable:
       !f.waivable || f.id === "SQL-UNKNOWN" || f.id.startsWith("SEC-"),
   }));
-  const staticGate = evaluateStaticGate(
+  const decisionGate = evaluateStaticGate(
     mode,
     hash(Buffer.from(JSON.stringify([guard.selected, hash(raw.bytes)]))),
     gateFindings,
@@ -126,6 +126,33 @@ export async function analyzeEngineProject(
       ),
     baseline,
   );
+  // Bind the gate to the exact ordered source identities and policy bytes.
+  // The clock is relevant only for policies containing time-bound exceptions.
+  const staticGate = {
+    ...decisionGate,
+    configSha256: hash(raw.bytes),
+    sourceSetSha256: hash(
+      Buffer.from(
+        JSON.stringify(
+          report.migrations.map((m) => [
+            m.ordinal,
+            m.relativePath,
+            m.sha256,
+          ]),
+        ),
+      ),
+    ),
+    policySha256: policy?.policySha256 ?? null,
+    ...(policy ? { evaluatedAt } : {}),
+  };
+  await verify();
+  if (
+    waiver !== undefined &&
+    policy &&
+    hash((await readLocalJson(guard.selected, waiver, policyBytes)).bytes) !==
+      policy.policySha256
+  )
+    throw Error("ENGINE_POLICY_CHANGED");
   if (
     hash((await readLocalJson(guard.selected, file, 16384)).bytes) !==
     hash(raw.bytes)

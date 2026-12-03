@@ -21,6 +21,22 @@ export async function analyzeEngineDirectory(
   version: string,
   directory: string,
 ) {
+  const { report } = await readEngineDirectoryReview(
+    root,
+    family,
+    version,
+    directory,
+  );
+  return report;
+}
+
+// The verifier is a local closure and never serialized into a review or capability.
+export async function readEngineDirectoryReview(
+  root: string,
+  family: string,
+  version: string,
+  directory: string,
+) {
   const adapter = resolveEngine(family),
     profile = adapter.describe(version);
   if (!/^[A-Za-z0-9_-]{1,80}$/.test(directory))
@@ -97,22 +113,26 @@ export async function analyzeEngineDirectory(
       reviewChecks: [...new Set(findings.flatMap((f) => riskGuidance(f.id)))],
     });
   }
-  if (JSON.stringify(await list()) !== JSON.stringify(names))
-    throw Error("SOURCE_SET_CHANGED");
-  for (const [i, item] of order.files.entries()) {
-    const path = join(folder.selected, item.name),
-      prior = migrations[i]!;
-    if (
-      (await realpath(path)) !== path ||
-      createHash("sha256")
-        .update(await readBounded(path, prior.bytes))
-        .digest("hex") !== prior.sha256
-    )
-      throw Error("SOURCE_CHANGED");
-  }
-  if (JSON.stringify(await list()) !== JSON.stringify(names))
-    throw Error("SOURCE_SET_CHANGED");
-  return {
+  const verify = async () => {
+    if (JSON.stringify(await list()) !== JSON.stringify(names))
+      throw Error("SOURCE_SET_CHANGED");
+    for (const [i, item] of order.files.entries()) {
+      await folder.verify();
+      const path = join(folder.selected, item.name),
+        prior = migrations[i]!;
+      if (
+        (await realpath(path)) !== path ||
+        createHash("sha256")
+          .update(await readBounded(path, prior.bytes))
+          .digest("hex") !== prior.sha256
+      )
+        throw Error("SOURCE_CHANGED");
+    }
+    if (JSON.stringify(await list()) !== JSON.stringify(names))
+      throw Error("SOURCE_SET_CHANGED");
+  };
+  await verify();
+  const report = {
     schemaVersion: 1,
     profile,
     totalBytes,
@@ -135,4 +155,5 @@ export async function analyzeEngineDirectory(
     verdict: "INCONCLUSIVE" as const,
     executable: false as const,
   };
+  return { report, verify };
 }
