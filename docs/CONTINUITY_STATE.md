@@ -489,3 +489,32 @@ Owner evidence for a2829112532e42f3f91f9441c7c2803d89e0da05: MariaDB 11.4.5 buil
 ### WSL — installed VSIX qualification evidence (2026-12-03)
 
 Owner evidence for a2829112532e42f3f91f9441c7c2803d89e0da05: Linux Installed VSIX E2E and artifact integrity PASS. persistivo-0.1.1.vsix SHA256 521d116c28a8f9d2197df24017fa072fcab3671d07ad702305b98ce500a04711. VS Code 1.147.0 (Node 24.22.1, SQLite 3.53.4) and 1.149.0 (Node 24.22.3, SQLite 3.54.1), sandbox checks PASS, 279 verified installed files per host, manifestMatched true, hostSmoke PASS, runtime/backupRestore/downForward/denial/failure/cancellation/cleanup PASS and sourcePreserved true. SHA256SUMS verified, unchanged clean source SHA. Scope excludes physical clicks, visual UX and server Docker qualification; release INCONCLUSIVE and publicationAuthorized false. Local infrastructure now has successful historical Windows/WSL evidence, all four real engines, and installed VSIX on both OSes; evidence spans multiple SHAs and is not complete release qualification. Next: implement/reconcile remaining RF-07–15/M2.G, freeze 0.2.0 candidate only after code closure, then qualify exact SHA on Windows, Linux and required CI. Documentation only; no PR, version bump, merge or publication. M2_IMPLEMENTATION_COMPLETE=NO; M2_CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO.
+
+### M2 — integración offline de evidencia, frameworks y scope (2026-12-03)
+
+Rama `feat/m2-static-intelligence-020`; HEAD inicial `f675ac4d9eb7cddfc5e0b430dcb4fe13fc431280`; último SHA de código `f3cc3e8a48161481eb267f1a59a0ff4e331e8aad`. Commits publicados sin reescribir historia:
+
+- `f1b0cbf`: revisión integrada de ledger, snapshots y dependencias de catálogo en cuatro perfiles; vinculación de bytes, motor/versión y fingerprint. Correcciones de revalidación de schemaSummary y engine-ledger.
+- `5400eb9`: política estática común para migraciones de directorio y frameworks, y proyecciones nativas; estados dirty, múltiples heads, gaps, ausencia y discrepancias.
+- `74fc0d5`: slots privados de navegación a snapshots y selección del proyecto offline; scope de baseline de framework estable ante cambios de SQL y del listado de migraciones.
+- `d9c6ab3`: detalle de drift redactado, filtros de la UI, conteos de ledger y comando CI engine-framework-gate.
+- `f3cc3e8`: wrapper de política v3 vinculado al scope para excepciones integradas; legacy-unverified y partial no permiten inferir NOT_APPLIED, solo NOT_LISTED. Se conserva lectura de v1/v2 y declaración explícita declared-complete.
+
+RF-12.1–12.3, RF-13.1–13.2, RF-14.1–14.2, RF-15.1–15.2 y M2.G: ampliaciones de implementación concretas. Los módulos de riesgo RF-07–11 preexistentes permanecen integrados. Nuevas pruebas `tests/m2-integrated-review.test.mjs` y `tests/m2-integrated-framework.test.mjs`, más regresiones de ledger legacy. No se afirma aceptación ni cobertura exhaustiva. No se traslada PASS de SHAs históricos.
+
+Validaciones de este SHA: formato, typecheck, build, tests, coverage, benchmark, CI, matriz real, host/VSIX = NOT_RUN. El checkout directo del entorno asistente está bloqueado por DNS, pero el desarrollo remoto se efectuó mediante el conector. La infraestructura histórica del owner sigue intacta. No se pide volver a configurar ni probar paquetes intermedios.
+
+Pendiente de implementación/reconciliación: cerrar explícitamente la cobertura de casos nativos restantes de todos los frameworks en el gate integrado (incluyendo fixture de Prisma, TypeORM y Liquibase por dialecto), integrar capturas PostgreSQL con identidad de origen demostrable sin inventar fingerprint, y reconciliar exhaustivamente RF-07–15/M2.G. Después congelar versión/manifests/CHANGELOG/README/metadata 0.2.0; la calificación local definitiva es independiente. No se declara cierre antes de resolver estas brechas.
+
+```ini
+ENVIRONMENT_READY=YES
+TEST_DOCUMENTATION_COMPLETE=YES
+M2_IMPLEMENTATION_COMPLETE=NO
+M2_CODE_COMPLETE=NO
+VERSION_TARGET=0.2.0
+RELEASE_CANDIDATE_READY_FOR_QUALIFICATION=NO
+QUALIFICATION_GO=NO
+PRODUCTION_GO=NO
+PUBLICATION_AUTHORIZED=NO
+PR_CREATED=NO
+```

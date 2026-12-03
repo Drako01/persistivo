@@ -167,3 +167,60 @@ Estado: IMPLEMENTED para los cambios descritos, no VALIDATED. Formato, compilaci
 Código de referencia: `a5f013e1feb82fde078909e7d400f9be0e683fe7`, rama acumulativa sin PR. RF-08.1/12.2: `catalog.ts` permite escalas negativas exclusivamente en descriptores NUMERIC/DECIMAL acotados de PostgreSQL, integrando la comparación de tipos con snapshots normalizados sin ampliar el parser ejecutable; regresión en `schema-diff.test.mjs`. RF-12.1/12.3/M2.G: `metadata-analysis.ts` comparte revalidación de bytes y root con resumen legacy y vista central PostgreSQL; `postgres-catalog-view.ts` verifica también capturas importadas después de proyectar. Regresión en `m2-drift-source.test.mjs` comprueba que bytes diferentes con mismo hash normalizado no sustituyan el binding original.
 
 Estado IMPLEMENTED para estos cambios; validaciones NOT_RUN. No se afirma cierre integral de M2 ni se promueve ninguna evidencia histórica al nuevo SHA. Planes externos F: no accesibles; sin cambio de versión, PR, merge ni publicación. M2_IMPLEMENTATION_COMPLETE=NO; M2_CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO.
+
+### M2 — integración offline de evidencia, frameworks y scope (2026-12-03)
+
+Rama `feat/m2-static-intelligence-020`; HEAD inicial `f675ac4d9eb7cddfc5e0b430dcb4fe13fc431280`; último SHA de código `f3cc3e8a48161481eb267f1a59a0ff4e331e8aad`. Commits publicados sin reescribir historia:
+
+- `f1b0cbf`: revisión integrada de ledger, snapshots y dependencias de catálogo en cuatro perfiles; vinculación de bytes, motor/versión y fingerprint. Correcciones de revalidación de schemaSummary y engine-ledger.
+- `5400eb9`: política estática común para migraciones de directorio y frameworks, y proyecciones nativas; estados dirty, múltiples heads, gaps, ausencia y discrepancias.
+- `74fc0d5`: slots privados de navegación a snapshots y selección del proyecto offline; scope de baseline de framework estable ante cambios de SQL y del listado de migraciones.
+- `d9c6ab3`: detalle de drift redactado, filtros de la UI, conteos de ledger y comando CI engine-framework-gate.
+- `f3cc3e8`: wrapper de política v3 vinculado al scope para excepciones integradas; legacy-unverified y partial no permiten inferir NOT_APPLIED, solo NOT_LISTED. Se conserva lectura de v1/v2 y declaración explícita declared-complete.
+
+RF-12.1–12.3, RF-13.1–13.2, RF-14.1–14.2, RF-15.1–15.2 y M2.G: ampliaciones de implementación concretas. Los módulos de riesgo RF-07–11 preexistentes permanecen integrados. Nuevas pruebas `tests/m2-integrated-review.test.mjs` y `tests/m2-integrated-framework.test.mjs`, más regresiones de ledger legacy. No se afirma aceptación ni cobertura exhaustiva. No se traslada PASS de SHAs históricos.
+
+Validaciones de este SHA: formato, typecheck, build, tests, coverage, benchmark, CI, matriz real, host/VSIX = NOT_RUN. El checkout directo del entorno asistente está bloqueado por DNS, pero el desarrollo remoto se efectuó mediante el conector. La infraestructura histórica del owner sigue intacta. No se pide volver a configurar ni probar paquetes intermedios.
+
+Pendiente de implementación/reconciliación: cerrar explícitamente la cobertura de casos nativos restantes de todos los frameworks en el gate integrado (incluyendo fixture de Prisma, TypeORM y Liquibase por dialecto), integrar capturas PostgreSQL con identidad de origen demostrable sin inventar fingerprint, y reconciliar exhaustivamente RF-07–15/M2.G. Después congelar versión/manifests/CHANGELOG/README/metadata 0.2.0; la calificación local definitiva es independiente. No se declara cierre antes de resolver estas brechas.
+
+```ini
+ENVIRONMENT_READY=YES
+TEST_DOCUMENTATION_COMPLETE=YES
+M2_IMPLEMENTATION_COMPLETE=NO
+M2_CODE_COMPLETE=NO
+VERSION_TARGET=0.2.0
+RELEASE_CANDIDATE_READY_FOR_QUALIFICATION=NO
+QUALIFICATION_GO=NO
+PRODUCTION_GO=NO
+PUBLICATION_AUTHORIZED=NO
+PR_CREATED=NO
+```
+
+
+#### Contrato de revisión integrada offline v2
+
+El fichero de proyecto acepta schemaVersion 2 exclusivamente en el análisis:
+
+```json
+{
+  "schemaVersion": 2,
+  "engine": "postgresql",
+  "version": "16.16",
+  "directory": "migrations",
+  "mode": "offline",
+  "evidence": {
+    "ledger": "ledger.json",
+    "before": "before.json",
+    "after": "after.json"
+  }
+}
+```
+
+Los tres archivos son JSON locales, nombres distintos sin directorios, límite individual 1 MiB. Ledger de directorio: schemaVersion 1, family, version y entries de name/sha256. Snapshots PostgreSQL: version/scope/tables y sourceSha256 opcional declarado; otros motores: formato relacional v1 con family/version/scopeSha256/sourceSha256/objects/omissions. Se usan los bytes exactos, y se rechazan entradas cambiadas o incompatibles con el motor/versión declarado. Los fingerprints no autentican una base real.
+
+Framework: manifest framework-sql-export v1 más schemaVersion 2, evidence y policy (null o nombre JSON local). Ledger: wrapper schemaVersion 1, engine, version, ledger (export/proyección nativa soportada). No se permite un segundo ledger como argumento. El manifest v1 conserva la interfaz anterior. Los comandos existentes engine-project, engine-policy y engine-framework muestran la revisión; engine-static-gate ROOT CONFIG [POLICY] y engine-framework-gate ROOT MANIFEST devuelven el gate. En modo integrado, código 1 ante política FAIL, 3 ante resultado INCONCLUSIVE y 4 ante insumo bloqueado; nunca autoriza ejecución SQL.
+
+La política integrada admite wrapper v1/v2 sin excepciones; una excepción requiere wrapper v3 con mode, baseline, scopeSha256 (copiado del baseline.scopeSha256 emitido por el gate) y policy de waivers v1. Las reglas, hashes, spans, owner, reason, expiry y protección de hallazgos no exceptuables conservan sus controles. El scope vincula root y configuración; para frameworks incluye identidad de manifest, framework, perfil y selección de evidencia, no los hashes cambiantes del conjunto de migraciones. Los resultados distinguen policyVerdict y veredicto integrado. Los conteos de discrepancias agregan categorías, no número de eventos únicos. Los snapshots y ledger son declaraciones parciales: aun sin diferencias, release sigue INCONCLUSIVE y executable=false.
+
+Control Center: selección de proyecto v2 offline, métricas y tablas redacted, filtros de drift, slots privados limitados de navegación a fuentes, traducciones EN/es-AR/pt-BR y exportación de la proyección. No se serializan rutas de snapshots ni se permite que el Webview suministre rutas arbitrarias. La configuración v2 no se acepta en el parser de runtime.
