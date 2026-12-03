@@ -295,7 +295,16 @@ export function runtimeProductDetails(locale: Locale, input: unknown) {
   table(t.failures,[t.result,t.entries],operationFailures.filter(k=>Object.hasOwn(failures,k)).map(k=>[k,count(failures[k])]));
   table(t.trace,[t.stage,t.pointer,t.source,t.compiled,t.result],arr(r.sourceTrace).slice(0,128).map(raw=>{
     const step=obj(raw), ref=obj(step.sourceRef), pointer=ref.pointer;
-    return [stage(step.stage),typeof pointer === "string" && /^\\/(?:setup|up|down|forward|fixture\\/generated)\\/[0-9]{1,3}$/.test(pointer)?pointer:"—",digest(ref.sourceSha256),digest(step.statementSha256),outcome(step.result)];
+    return [stage(step.stage),typeof pointer === "string" && /^\/(?:setup|up|down|forward|fixture\/generated)\/[0-9]{1,3}$/.test(pointer)?pointer:"—",digest(ref.sourceSha256),digest(step.statementSha256),outcome(step.result)];
+  }));
+  const code = (v:unknown): Cell => choose(v,["23000","23505","23503","23502","1555","787","1299"]);
+  table(t.checks,[t.compiled,t.expected,t.actual,t.result],arr(r.rejectionProbes).map(raw=>{
+    const probe=obj(raw);
+    return [digest(probe.statementSha256),code(probe.expectedCode),code(probe.observedCode),outcome(probe.result)];
+  }));
+  table(t.cleanup,[t.digest,t.completed,t.pending,t.unknown],arr(r.cleanupAttempts).map(raw=>{
+    const attempt=obj(raw);
+    return [digest(attempt.chainSha256),bool(attempt.completed),bool(attempt.pending),bool(attempt.uncertain)];
   }));
   metric(t.archive, r.archiveSha256 ?? obj(r.archive).sha256, digest);
   const origin = obj(r.originSnapshot),

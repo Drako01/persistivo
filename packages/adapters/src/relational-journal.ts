@@ -149,7 +149,7 @@ function validate(raw: unknown): Entry {
   if (Object.hasOwn(r, "planArtifactSha256") && (r.phase !== "start" || !hex(r.planArtifactSha256))) throw Error("RELATIONAL_PLAN_BINDING");
   if (Object.hasOwn(r, "sourceRef")) {
     const v = r.sourceRef as Record<string, unknown> | null;
-    if (!v || typeof v !== "object" || Object.keys(v).length !== 2 || !hex(v.sourceSha256) || typeof v.pointer !== "string" || !["intent","observed"].includes(String(r.phase)) || !["setup","up","down","forward"].includes(String(r.stage)) || !new RegExp("^/" + r.stage + "/(?:0|[1-9][0-9]{0,2})$").test(v.pointer) && !(r.stage === "setup" && /^\\/fixture\\/generated\\/(?:0|[1-9][0-9]?)$/.test(v.pointer))) throw Error("RELATIONAL_SOURCE_REF");
+    if (!v || typeof v !== "object" || Object.keys(v).length !== 2 || !hex(v.sourceSha256) || typeof v.pointer !== "string" || !["intent","observed"].includes(String(r.phase)) || !["setup","up","down","forward"].includes(String(r.stage)) || !new RegExp("^/" + r.stage + "/(?:0|[1-9][0-9]{0,2})$").test(v.pointer) && !(r.stage === "setup" && /^\/fixture\/generated\/(?:0|[1-9][0-9]?)$/.test(v.pointer))) throw Error("RELATIONAL_SOURCE_REF");
   }
   return raw as Entry;
 }

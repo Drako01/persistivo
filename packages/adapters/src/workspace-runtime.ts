@@ -71,6 +71,11 @@ export function workspaceReviewProgram(
   }
   return {
     policy: workspaceRuntimePolicy,
+    risks: [...new Set(plan.steps.flatMap(step=>[
+      ...(/\bCONCURRENTLY\b/.test(step.sql)?["NONTRANSACTIONAL_DDL","PARTIAL_COMMIT"]:[]),
+      ...(/^(ALTER|DROP|CREATE)\b/.test(step.sql)?["SCHEMA_CHANGE","LOCK_OR_CONSTRAINT_REJECTION"]:[]),
+      ...(/^(INSERT|UPDATE|DELETE)\b/.test(step.sql)?["DATA_CHANGE"]:[]),
+    ]))].sort(),
     planSha256: plan.planSha256,
     manifest: plan.manifest,
     statements: plan.steps.map((s) => s.sql),

@@ -581,6 +581,14 @@ export function compileRelationalPlan(input: unknown) {
     forward,
     beforeChecks: checks(r.beforeChecks),
     afterChecks: checks(r.afterChecks),
+    risks: [...new Set([...setup,...up,...down,...forward].flatMap(step => [
+      ...(step.durability === "implicit-commit" ? ["IMPLICIT_COMMIT"] : []),
+      ...(/^(drop-|rename-)/.test(step.operation) ? ["SCHEMA_CHANGE"] : []),
+      ...(step.operation === "create-index" ? ["INDEX_LOCK_OR_CONSTRAINT_REJECTION"] : []),
+      ...(["insert","update","delete","backfill"].some(kind=>step.operation.startsWith(kind)) ? ["DATA_CHANGE"] : []),
+    ]))].sort(),
+    cleanupPolicy: "exact-owned-identity-only" as const,
+    recoveryPolicy: "fresh-approval-no-replay" as const,
     policy: "typed-synthetic-v1" as const,
     source: "owned-synthetic-only" as const,
   };
