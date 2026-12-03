@@ -97,3 +97,19 @@ test("different metadata omissions make declared snapshots noncomparable", () =>
   assert.equal(compareSchemas(before, after).comparable, false);
   assert.deepEqual(compareSchemas(before, after).differences, []);
 });
+
+test("PostgreSQL declared numeric scale drift is classified through normalized snapshots", () => {
+  const before = table("a");
+  before.columns[0].type = "numeric(2,-3)";
+  const after = table("a");
+  after.columns[0].type = "numeric(5,0)";
+  const result = compareSchemas(snap([before], "16.16"), snap([after], "16.16"));
+  assert.equal(result.comparable, true);
+  assert.equal(result.differences[0].typeTransition, "widening");
+  assert.equal(result.verdict, "INCONCLUSIVE");
+  for (const type of ["numeric(2,-1001)", "varchar(5,-1)", "numeric(2,-3); DROP TABLE a"]) {
+    const invalid = table("a");
+    invalid.columns[0].type = type;
+    assert.throws(() => snap([invalid], "16.16"), /INVALID_TYPE/);
+  }
+});
