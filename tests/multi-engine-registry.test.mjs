@@ -163,7 +163,7 @@ test("relational DML only treats outer predicates as target filters", () => {
     const update = inspect(
       "UPDATE t SET v=(SELECT v FROM other WHERE id=1);",
     ).statements[0];
-    assert.equal(update.kind, "update-unfiltered");
+    assert.equal(update.kind, "unsupported");
     assert.ok(!update.features.includes("filter"));
     assert.ok(!update.features.includes("backfill"));
     const backfill = inspect("UPDATE t SET v=0 WHERE v IS NULL;").statements[0];
@@ -174,6 +174,9 @@ test("relational DML only treats outer predicates as target filters", () => {
       "UPDATE t SET v=(x IS NULL) WHERE id=1;",
     ).statements[0];
     assert.ok(!assignment.features.includes("backfill"));
+    const expression = inspect("UPDATE t SET v=0 WHERE abs(v) IS NULL;")
+      .statements[0];
+    assert.ok(!expression.features.includes("backfill"));
     assert.equal(
       inspect("ALTER TABLE t ADD COLUMN a INT, DROP COLUMN b;").status,
       "unsupported",

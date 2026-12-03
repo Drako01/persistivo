@@ -367,15 +367,9 @@ function classify(
     .map((t) => t.value);
   const filtered = outerWords.includes("WHERE");
   if (at(0, "UPDATE") && outerWords.includes("SET"))
-    return dml(
-      filtered ? "update-filtered" : "update-unfiltered",
-      !filtered,
-    );
+    return dml(filtered ? "update-filtered" : "update-unfiltered", !filtered);
   if (at(0, "DELETE") && at(1, "FROM"))
-    return dml(
-      filtered ? "delete-filtered" : "delete-unfiltered",
-      !filtered,
-    );
+    return dml(filtered ? "delete-filtered" : "delete-unfiltered", !filtered);
   return unknown;
 }
 function features(
@@ -403,11 +397,13 @@ function features(
   if (kind === "update-filtered" || kind === "delete-filtered") {
     result.add("filter");
     const outer = topLevelTokens(tokens),
-      where = outer.findIndex((t) => t.kind === "word" && t.value === "WHERE"),
-      predicate = outer.slice(where + 1).filter((t) => t.value !== ";");
+      where = outer.find((t) => t.kind === "word" && t.value === "WHERE"),
+      predicate = where
+        ? tokens.slice(tokens.indexOf(where) + 1).filter((t) => t.value !== ";")
+        : [];
     if (
       kind === "update-filtered" &&
-      where >= 0 &&
+      where !== undefined &&
       predicate.length === 3 &&
       ["word", "quoted"].includes(predicate[0]!.kind) &&
       predicate[1]!.kind === "word" &&
