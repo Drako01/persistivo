@@ -4,6 +4,7 @@ import { mkdtemp, realpath, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
+import { normalizeLiquibaseLedger } from "../dist/packages/core/src/liquibase-ledger.js";
 import { analyzeEngineFramework } from "../dist/packages/adapters/src/engine-framework.js";
 import { dispatch } from "../dist/packages/cli/src/commands.js";
 import { projectProductResult } from "../dist/packages/ui/src/product-result.js";
@@ -117,4 +118,28 @@ test("duplicate or absent ledger identities cannot hide failed native states", (
   assert.equal(r.counts.FAILED, 1);
   assert.equal(r.counts.UNKNOWN_STATE, 1);
   assert.equal(r.counts.MISSING_LOCAL, 1);
+});
+
+test("Liquibase rank discontinuities are observations, not missing history proof", () => {
+  const rows = [
+    { id: "b", author: "dev", orderexecuted: 7, md5sum: null, exectype: "MARK_RAN" },
+    { id: "a", author: "dev", orderexecuted: 2, md5sum: null, exectype: "EXECUTED" },
+  ];
+  const ledger = normalizeLiquibaseLedger({
+    schemaVersion: 2, kind: "native-ledger-projection", framework: "liquibase",
+    coverage: "partial", rows,
+  });
+  const review = compareFrameworkLedger({
+    framework: "liquibase",
+    entries: ["dev.a", "dev.b", "dev.c"].map((id) => ({ id, sha256: "a".repeat(64) })),
+  }, ledger);
+  assert.deepEqual(review.rankGaps, [{ after: 2, before: 7 }]);
+  assert.equal(review.counts.NOT_LISTED, 1);
+  assert.equal(review.counts.UNKNOWN_STATE, 1);
+  assert.equal(review.completeHistory, false);
+  assert.equal(review.verdict, "INCONCLUSIVE");
+  assert.throws(() => normalizeLiquibaseLedger({
+    schemaVersion: 2, kind: "native-ledger-projection", framework: "liquibase",
+    coverage: "partial", rows: [...rows, { ...rows[0], id: "c" }],
+  }), /AMBIGUOUS_LEDGER_ORDER/);
 });
