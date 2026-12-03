@@ -438,7 +438,7 @@ export async function capturePostgresSource(options: SourceOptions) {
       ]);
     const binding = hash(JSON.stringify([start.profileSha256, programSha256, addresses]));
     const authority = await sourceReadOnly(binding, async () => {
-      if (!current() || (await checked()).profileSha256 !== start.profileSha256) return fail();
+      if (!current() || (await checked()).profileSha256 !== start.profileSha256 || JSON.stringify(await resolveSource(p)) !== JSON.stringify(addresses) || !current()) return fail();
     });
     const stdout = await readSource(authority, binding, () => new Promise<string>((ok, no) => {
       const child = execFile(

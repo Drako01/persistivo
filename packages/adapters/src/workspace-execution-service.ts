@@ -23,7 +23,7 @@ import {
   createIndependentJournal,
   readIndependentJournal,
 } from "./independent-journal-store.js";
-import { createWorkspaceJournal } from "./workspace-journal-store.js";
+import { createWorkspaceJournal, readWorkspaceJournal } from "./workspace-journal-store.js";
 type Options = {
   root: string;
   project: string;
@@ -98,7 +98,12 @@ async function executeOwnedWorkspaceInternal(o: Options) {
         session,
         current,
         recordOwnership,
-        snapshot: (binding, point, query) => persistWorkspaceRehearsalSnapshot(o.root, binding, point, query),
+        snapshot: async (binding, point, query) => {
+          const stage = [plan, recovery?.down, recovery?.forward].find((p) => p?.planSha256 === binding.planSha256);
+          if (!stage) throw Error("WORKSPACE_SNAPSHOT_PLAN");
+          const chain = point === "after" ? (await readWorkspaceJournal(o.root, binding.runId, stage.planSha256, stage.steps)).chainSha256 : undefined;
+          return persistWorkspaceRehearsalSnapshot(o.root, binding, point, query, chain);
+        },
         open: (binding, stage) =>
           bindWorkspaceRuntime(o.root, parent.runId, stage, binding),
       },
@@ -182,7 +187,11 @@ async function executeIndependentWorkspaceInternal(o: Options) {
         plan,
         session,
         recordOwnership,
-        snapshot: (binding, point, query) => persistWorkspaceRehearsalSnapshot(o.root, binding, point, query),
+        snapshot: async (binding, point, query) => {
+          if (binding.planSha256 !== plan.planSha256) throw Error("WORKSPACE_SNAPSHOT_PLAN");
+          const chain = point === "after" ? (await readWorkspaceJournal(o.root, binding.runId, plan.planSha256, plan.steps)).chainSha256 : undefined;
+          return persistWorkspaceRehearsalSnapshot(o.root, binding, point, query, chain);
+        },
         open: async (binding) => {
           const j = await createWorkspaceJournal(
             o.root,

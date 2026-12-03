@@ -606,7 +606,7 @@ export async function captureServerSource(o: Options) {
       ]);
     const binding = hash(JSON.stringify([initial.profileSha256, hash(program), addresses]));
     const authority = await sourceReadOnly(binding, async () => {
-      if (!current() || (await checked()).profileSha256 !== initial.profileSha256) return fail();
+      if (!current() || (await checked()).profileSha256 !== initial.profileSha256 || JSON.stringify(await resolveSource(p)) !== JSON.stringify(addresses) || !current()) return fail();
     });
     const output = await readSource(authority, binding, () => new Promise<string>((ok, no) => {
       const child = execFile(
