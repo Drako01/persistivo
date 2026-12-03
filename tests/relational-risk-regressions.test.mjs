@@ -168,3 +168,18 @@ test("malformed and multi-target DDL never receive a complete classification", (
     assert.ok(!relationalRisks(report, hash).some((f) => f.id === "DDL-003"));
   }
 });
+
+test("ambiguous insert conflicts and incomplete DML never receive partial classification", () => {
+  for (const inspect of [inspectMysql, inspectMariaDb, inspectSqlite]) {
+    for (const sql of [
+      "CREATE TABLE t ();",
+      "ALTER TABLE t ADD COLUMN;",
+      "ALTER TABLE t DROP COLUMN;",
+      "UPDATE t SET;",
+      "DELETE FROM;",
+      "INSERT INTO t VALUES ();",
+      "INSERT INTO t VALUES (1) ON CONFLICT DO UPDATE SET x=2;",
+      "INSERT INTO t VALUES (1) ON DUPLICATE KEY UPDATE x=2;",
+    ]) assert.equal(inspect(sql).status, "unsupported", sql);
+  }
+});

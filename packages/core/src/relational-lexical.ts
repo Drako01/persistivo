@@ -39,6 +39,7 @@ export type DialectFeature =
 export type DialectReference = {
   role: "defines" | "reads" | "mutates" | "drops";
   span: Span;
+  objectKind?: "index" | "sequence";
 };
 export type DialectStatement = {
   kind: string;
@@ -298,8 +299,14 @@ function classify(
   if (at(0, "CREATE")) {
     if (at(1, "SEQUENCE"))
       return family === "mariadb" ? ddl("create-sequence") : unknown;
-    if (at(1, "TABLE") && tokens.some((t) => t.value === "("))
+    if (at(1, "TABLE")) {
+      const start = at(2, "IF") && at(3, "NOT") && at(4, "EXISTS") ? 5 : 2;
+      const end = targetEnd(start);
+      if (end < 0 || body[end]?.value !== "(" ||
+          !isIdentifier(end + 1) || body[end + 2]?.value === ")")
+        return unknown;
       return ddl("create-table");
+    }
     if (at(1, "INDEX") || (at(1, "UNIQUE") && at(2, "INDEX")))
       return ddl("create-index");
   }
@@ -365,7 +372,10 @@ function classify(
       ) {
         return family === "sqlite" ? unknown : ddl("add-constraint-or-index");
       }
-      return ddl("add-column");
+      const column = at(pos + 1, "COLUMN") ? pos + 2 : pos + 1;
+      return isIdentifier(column) && body[column + 1]?.kind === "word"
+        ? ddl("add-column")
+        : unknown;
     }
     if (at(pos, "DROP")) {
       if (
@@ -374,7 +384,10 @@ function classify(
         )
       )
         return family === "sqlite" ? unknown : ddl("drop-constraint-or-index");
-      return ddl("drop-column", true);
+      const column = at(pos + 1, "COLUMN") ? pos + 2 : pos + 1;
+      return isIdentifier(column) && column + 1 === body.length
+        ? ddl("drop-column", true)
+        : unknown;
     }
     if (at(pos, "RENAME")) {
       if (at(pos + 1, "TO"))
@@ -394,8 +407,15 @@ function classify(
       return unknown;
     }
     if (family !== "sqlite" && at(pos, "FORCE")) return ddl("rebuild-table");
-    if (family !== "sqlite" && (at(pos, "MODIFY") || at(pos, "CHANGE")))
-      return ddl("change-column-definition", true);
+    if (family !== "sqlite" && (at(pos, "MODIFY") || at(pos, "CHANGE"))) {
+      const column = at(pos + 1, "COLUMN") ? pos + 2 : pos + 1;
+      const type = column + (at(pos, "CHANGE") ? 2 : 1);
+      return isIdentifier(column) &&
+        (!at(pos, "CHANGE") || isIdentifier(column + 1)) &&
+        body[type]?.kind === "word"
+        ? ddl("change-column-definition", true)
+        : unknown;
+    }
     if (family !== "sqlite" && at(pos, "ALTER")) {
       const column = at(pos + 1, "COLUMN") ? pos + 2 : pos + 1;
       if (
@@ -441,8 +461,18 @@ function classify(
       durability: "transactional",
       risk: "unknown",
     };
-  if (at(0, "INSERT") && at(1, "INTO") && w.includes("VALUES"))
+  if (at(0, "INSERT") && at(1, "INTO")) {
+    const end = targetEnd(2);
+    const outer = topLevelTokens(body);
+    const valueIndex = body.findIndex((t, i) => i >= end && t.kind === "word" && t.value === "VALUES");
+    if (end < 0 || valueIndex < end || body[valueIndex + 1]?.value !== "(" ||
+        body[valueIndex + 2]?.value === ")" ||
+        outer.some((t) => t.kind === "word" &&
+          ["ON", "CONFLICT", "DUPLICATE", "RETURNING", "REPLACE", "UPDATE"].includes(t.value)))
+      return unknown;
+    if (body.at(-1)?.value !== ")") return unknown;
     return dml("insert", false);
+  }
   const outerWords = topLevelTokens(tokens)
     .filter((t) => t.kind === "word")
     .map((t) => t.value);
@@ -457,7 +487,11 @@ function classify(
   if (at(0, "UPDATE") && outerWords.includes("SET")) {
     if (
       ["JOIN", "FROM", "USING"].some((word) => outerWords.includes(word)) ||
-      targetHasComma(boundary("SET"))
+      targetHasComma(boundary("SET")) ||
+      targetEnd(1) < 0 ||
+      !outer.slice(boundary("SET") + 1, filtered ? boundary("WHERE") : outer.length)
+        .some((t) => t.value === "=") ||
+      (filtered && boundary("WHERE") >= outer.length - 2)
     )
       return unknown;
     return dml(filtered ? "update-filtered" : "update-unfiltered", !filtered);
@@ -466,7 +500,9 @@ function classify(
     const where = boundary("WHERE");
     if (
       ["JOIN", "USING"].some((word) => outerWords.includes(word)) ||
-      targetHasComma(where < 0 ? outer.length : where)
+      targetHasComma(where < 0 ? outer.length : where) ||
+      targetEnd(2) < 0 ||
+      (filtered && where >= outer.length - 2)
     )
       return unknown;
     return dml(filtered ? "delete-filtered" : "delete-unfiltered", !filtered);
@@ -560,14 +596,14 @@ function features(
   if (kind === "transaction-control") result.add("transaction-control");
   return [...result];
 }
-function references(tokens: Token[], kind: string): DialectReference[] {
+function references(tokens: Token[], kind: string, family: RelationalFamily): DialectReference[] {
   if (kind === "unsupported") return [];
   const result: DialectReference[] = [];
   const at = (i: number, v: string) =>
     tokens[i]?.kind === "word" && tokens[i]?.value === v;
   const identifier = (i: number) =>
     ["word", "quoted"].includes(tokens[i]?.kind ?? "");
-  const read = (i: number, role: DialectReference["role"]) => {
+  const read = (i: number, role: DialectReference["role"], objectKind?: DialectReference["objectKind"]) => {
     if (at(i, "IF") && at(i + 1, "NOT") && at(i + 2, "EXISTS")) i += 3;
     else if (at(i, "IF") && at(i + 1, "EXISTS")) i += 2;
     if (!identifier(i)) return;
@@ -575,11 +611,14 @@ function references(tokens: Token[], kind: string): DialectReference[] {
     if (tokens[i + 1]?.value === "." && identifier(i + 2)) end = i + 2;
     result.push({
       role,
+      ...(objectKind ? { objectKind } : {}),
       span: { start: tokens[i]!.start, end: tokens[end]!.end },
     });
   };
   if (kind === "create-table") read(2, "defines");
   else if (kind === "drop-table") read(2, "drops");
+  else if (kind === "create-sequence") read(2, "defines", "sequence");
+  else if (kind === "drop-sequence") read(2, "drops", "sequence");
   else if (kind === "truncate") read(at(1, "TABLE") ? 2 : 1, "mutates");
   else if (kind === "insert") read(2, "mutates");
   else if (kind.startsWith("update")) read(1, "mutates");
@@ -596,6 +635,9 @@ function references(tokens: Token[], kind: string): DialectReference[] {
       (t, i) => i > 1 && t.kind === "word" && t.value === "ON",
     );
     if (on >= 0) read(on + 1, "mutates");
+    if (family === "sqlite")
+      read(kind === "create-index" && at(1, "UNIQUE") ? 3 : 2,
+        kind === "create-index" ? "defines" : "drops", "index");
   }
   if (kind === "create-table" || at(0, "ALTER"))
     for (const [i, t] of tokens.entries())
@@ -625,7 +667,7 @@ function inspect(sql: string, policy: Policy): DialectInspection {
       statements.push({
         ...classification,
         features: features(tokens, classification.kind, policy.family),
-        references: references(tokens, classification.kind),
+        references: references(tokens, classification.kind, policy.family),
         span: { start, end: tokens.at(-1)!.end },
         line,
         column,

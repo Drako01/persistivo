@@ -38,6 +38,7 @@ export type StatementKind =
 export type PostgresReference = {
   role: "defines" | "reads" | "mutates" | "drops";
   span: Span;
+  objectKind?: "index" | "sequence";
 };
 export type StatementSummary = {
   kind: StatementKind;
@@ -242,13 +243,14 @@ class Parser {
       throw new Error("IDENTIFIER");
     return t.value;
   }
-  private qualified(role?: PostgresReference["role"]): void {
+  private qualified(role?: PostgresReference["role"], objectKind?: PostgresReference["objectKind"]): void {
     const start = this.input[this.cursor]?.start;
     this.identifier();
     if (this.symbol(".")) this.identifier();
     if (role && start !== undefined)
       this.references.push({
         role,
+        ...(objectKind ? { objectKind } : {}),
         span: {
           start: start + this.offset,
           end: this.input[this.cursor - 1]!.end + this.offset,
@@ -473,7 +475,7 @@ class Parser {
       this.require(this.keyword("not"));
       this.require(this.keyword("exists"));
     }
-    this.identifier();
+    this.qualified("defines", "index");
     this.require(this.keyword("on"));
     this.qualified("mutates");
     if (this.columnList(true) > 1) this.features.add("composite-key");
@@ -619,7 +621,7 @@ class Parser {
     if (this.keyword("reindex")) {
       this.require(this.keyword("index"));
       const concurrent = this.keyword("concurrently");
-      this.qualified();
+      this.qualified("mutates", "index");
       this.end();
       return concurrent ? "reindex-concurrently" : "reindex";
     }
@@ -628,7 +630,7 @@ class Parser {
         const concurrent = this.keyword("concurrently");
         if (this.keyword("if")) this.require(this.keyword("exists"));
         do {
-          this.qualified();
+          this.qualified("drops", "index");
         } while (this.symbol(","));
         if (!this.keyword("cascade")) this.keyword("restrict");
         this.end();

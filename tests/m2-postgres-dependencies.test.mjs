@@ -73,3 +73,15 @@ test("table rename emits the old and new identities without guessing schema", ()
     "unsupported",
   );
 });
+
+test("index lifecycle has a separate identity from table references", () => {
+  const sql = "CREATE INDEX ix ON t(id); REINDEX INDEX ix; DROP INDEX ix;";
+  const report = summarizeGrammar(sql);
+  assert.equal(report.status, "partial");
+  assert.deepEqual(report.statements.flatMap(s => s.references.map(r => [r.role, r.objectKind ?? "table", sql.slice(r.span.start, r.span.end)])), [
+    ["defines", "index", "ix"],
+    ["mutates", "table", "t"],
+    ["mutates", "index", "ix"],
+    ["drops", "index", "ix"],
+  ]);
+});

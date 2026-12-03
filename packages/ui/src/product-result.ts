@@ -459,6 +459,13 @@ export function projectProductResult(
       ],
     );
   }
+  const waiverReview = record(outer.policy ?? (r.kind === "risk-waiver-review" ? r : null));
+  if (waiverReview.kind === "risk-waiver-review") {
+    table(guidance.waiverDecisions, [t.ordinal, t.status], list(waiverReview.decisions), (w) => [
+      bounded(w.ordinal),
+      allowed(w.status, ["active", "expired", "not-matched", "forbidden", "invalid", "ambiguous"]),
+    ]);
+  }
   const dependencyReview = record(r.dependencyAssessment ?? r.dependencies);
   const dependencyRows = list(dependencyReview.edges);
   table(
