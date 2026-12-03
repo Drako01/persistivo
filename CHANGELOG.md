@@ -7,6 +7,11 @@
 - Add deterministic commerce fixtures for SQLite, MySQL and MariaDB.
 - Add explicit digest challenges for CLI rehearsals, including PostgreSQL workspace execution.
 - Persist bounded per-stage schema snapshots and reconcile observed drift with M2.
+- Separate opaque source and disposable authorities; exclude same-host concurrent processes.
+- Persist per-resource private provisioning intents and recover exact nonce-bound targets only with fresh consent.
+- Extend commerce fixtures to PostgreSQL and use native decimal checks on server engines.
+- Bind PostgreSQL stage snapshots to statement journal chains and trace relational statements to source pointers.
+- Add adversarial recovery, concurrency and tampering regressions.
 - Development branch only: implementation incomplete and qualification not run.
 
 ## [0.2.0] — 2026-12-03

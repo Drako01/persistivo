@@ -1,22 +1,22 @@
 # M3 — Isolated Migration Rehearsal (development)
 
-Target version: 0.3.0. Branch-only implementation; no release qualification. The authoritative pending criteria remain in [the master checklist](upgrades/CHECKLIST.md). See [continuity](CONTINUITY_STATE.md) for exact code SHA and remaining work.
+Target version: 0.3.0. Branch-only implementation, qualification pending. See [master checklist](upgrades/CHECKLIST.md) and [continuity](CONTINUITY_STATE.md).
 
 ## Execution and authority
 
-- Keep source access metadata-only, offline by default. Rehearsals are disposable-owned targets only; the implementation does not accept an external database as an execution target.
-- Provisioning and execution are separately approved; reject stale or altered plans. The process-local exclusion prevents overlapping operations on the same root. No automatic replay or retry after an unknown effect.
-- Docker requires a trusted local daemon and approved image digest; no implicit pull or reconnect. Ownership is rechecked before cleanup. Partial provisioning without a complete receipt remains unknown, not authority to delete.
-- SQLite uses fresh owned file identities. Interrupted cleanup on Windows remains blocked.
+- SourceReadOnly and OwnedDisposable are distinct opaque process-local authorities. Source access is metadata-only; DNS/profile is revalidated before connecting. Rehearsal uses only verified disposable targets.
+- Provision and execute are separately approved. Exact digests, expiry and one-use approval bind the plan. Root claims exclude concurrent local processes in the same host/PID namespace; dead claims are not cleanup authority. No automatic replay or retry.
+- Docker requires a trusted local daemon, pinned image digest and verified isolation. No implicit pull/reconnect. Private per-resource intents precede creation; final receipts record exact identities. Recovery revalidates receipts, project/plan, daemon and ownership; when a create response is lost, only an exact unique nonce-bound candidate is eligible after new approval. Unknown residue is never marked clean.
+- SQLite uses fresh owned file identities and per-resource checkpoints. Unbound partial provisioning can clean only verified identities; the outcome remains partial. Interrupted cleanup on Windows remains blocked.
 
 ## Fixtures and observations
 
-For the SQLite/MySQL/MariaDB relational plan, an optional `fixture` has schemaVersion 1, a seed, UTC clock, 8–20 rows and profile `commerce` or `duplicate-reference`. It generates only synthetic tenants, orders, payments and invariants. Monetary values are integer minor units; native decimal qualification and PostgreSQL fixture parity remain pending.
+Optional commerce fixture: schemaVersion 1, seed, UTC clock, 8–20 rows and profile commerce or duplicate-reference. It generates synthetic tenants, orders, payments, FKs, nulls, duplicates and invariants. PostgreSQL has an optional commerceFixture on its config; MySQL/MariaDB/SQLite use fixture on their relational plan. PostgreSQL/MySQL/MariaDB use native DECIMAL(12,2); SQLite uses exact integer minor units. No production rows or dumps.
 
-Journal v2 records provisioning intent/result, per-statement intent/observation, snapshot hashes and cleanup start/result. Historical v1 remains readable without granting cleanup authority. Snapshot artifacts are bounded, scope-bound and contain redacted catalog and data digests, not raw business rows. The M2 catalog comparator provides observed drift, not a prediction or proof of complete effects. Evidence reader verifies artifact bytes and stage digests; incomplete observations cannot qualify a successful rehearsal.
+Journal v2 records provisioning intent/result, per-statement intent/observation, source SHA and pointer for relational operations, bounded failures, snapshot hashes and cleanup start/result. Historical journals remain readable but do not grant authority. PostgreSQL snapshot artifacts bind the baseline and exact child statement journal chain. Snapshots use bounded catalog/data digests, not raw rows, and the M2 comparator for observed drift. Incomplete observations cannot qualify a successful rehearsal.
 
-The CLI supports explicit digest challenges with `--approval-stdin` for rehearsal commands. A caller must explicitly approve the exact digest displayed for each phase; no approve-all flag. PostgreSQL workspace commands reuse the existing owned workspace runner. New CLI and runtime contracts are not yet qualified.
+The CLI supports explicit digest challenges with --approval-stdin for rehearsal commands, never approve-all. PostgreSQL workspace commands reuse the owned workspace runner. Recovery always requires fresh consent and does not replay SQL.
 
 ## Qualification
 
-After code completion, follow [Linux/WSL](tests/LINUX-WSL.md) and the Windows guide in that directory. Run the new regression suite after `pnpm build`, then the complete real-engine matrix, quality, installed VSIX and exact artifact verification. Do not use live production credentials or dumps. All new gates are NOT_RUN; publication is not authorized.
+After code completion follow [Linux/WSL](tests/LINUX-WSL.md) and [Windows](tests/WINDOWS.md). Run new regression suite, complete real-engine matrix, quality and installed VSIX on exact clean SHA. New code remains NOT_RUN; publication not authorized. Historical owner results and outstanding integration/verification are recorded in continuity.

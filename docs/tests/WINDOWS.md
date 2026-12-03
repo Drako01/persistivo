@@ -152,3 +152,13 @@ Si el push es rechazado por non-fast-forward, no forzar: actualizar y reconcilia
 - VSIX_PACKAGE_FAILED o QUALIFICATION_FAILED: conservar la salida del subprocess; revisar dependencia, descarga y empaquetado antes de volver a ejecutar.
 - No usar versiones de Node/pnpm de Windows en WSL ni compartir node_modules.
 - Windows no acredita PostgreSQL/MySQL/MariaDB reales en Linux ni macOS. Continuar con [Linux / WSL](LINUX-WSL.md).
+
+## M3 — regresiones
+
+Sobre el SHA limpio final de feat/m3-isolated-rehearsal-030, después del build:
+
+```bash
+node --test tests/m3-*.test.mjs
+```
+
+Completar también la suite y gates anteriores. No reutilizar resultados históricos como calificación de otro SHA. Los casos de recuperación interrumpida sin autoridad verificable en Windows deben quedar bloqueados.

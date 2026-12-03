@@ -426,3 +426,7 @@ Estado IMPLEMENTADO para el alcance acotado de código y pruebas, no PASS de ace
 ## Registro M3 — 2026-12-03 UTC
 
 RF-17.1/17.3, RF-18.1–18.3, RF-19.1–19.2, RF-20.1–20.3, RF-21.1–21.2, RF-22.1–22.3 y RF-23.1–23.3 | EN_CURSO | 37da7d1d1497ff6bbbc44d20ecb172a822298268 | sin PR | tests/m3-*.test.mjs | cuatro engines, Windows/Linux: NOT_RUN | sin PASS ni artefacto calificado. Ver [checkpoint](../CONTINUITY_STATE.md) y [contratos M3](../M3_ISOLATED_REHEARSAL.md). RF-16 y M3.G permanecen sin cierre.
+
+## M3 — checkpoint posterior a validación local (2026-12-03)
+
+Código `00b76d031b37c1602a6af4c35232c9cf8254369e` (ver [continuidad](../CONTINUITY_STATE.md)): RF-16–23 EN_CURSO, incorporados autoridad separada, intents/receipts por recurso, fixtures cuatro motores con precisión decimal nativa en servidores, snapshots PostgreSQL enlazados, clasificación de errores, exclusión interproceso, recuperación y trazabilidad. Nuevas regresiones NOT_RUN. No marcar PASS ni cerrar M3.G, no incrementar manifest ni abrir PR parcial.

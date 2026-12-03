@@ -506,9 +506,9 @@ run_mariadb 2>&1 | tee "$HOME/persistivo-mariadb-$SOURCE_SHA.log"
 No marcar el gate global de motores a partir de resultados de SHAs diferentes. Conservar los logs como evidencia histórica y repetir la matriz en el SHA final de release.
 
 
-## M3 — regressões em desenvolvimento
+## M3 — regresiones en desarrollo
 
-No checkout da rama M3, después de completar la implementación y congelar el SHA, ejecutar primero el build y las regresiones nuevas:
+En el checkout de la rama M3, después de completar la implementación y congelar el SHA, ejecutar primero el build y las regresiones nuevas:
 
 ```bash
 pnpm build

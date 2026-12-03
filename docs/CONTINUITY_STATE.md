@@ -1,3 +1,28 @@
+## M3 — checkpoint acumulativo posterior a validación del owner (2026-12-03)
+
+Rama `feat/m3-isolated-rehearsal-030`. Código previo validado por owner: `ce92f90ab885fd894720c4174662a8cca3c75425`, con correcciones de README/formato en `1a92ab984fc54cb4ffed74def0b120df817365cd`. Owner informó Windows suite PASS y cobertura 97.81/92.20/97.10%, WSL typecheck/build y 15/15 regresiones M3; luego indicó Linux correcto. No se recibieron logs separados de MySQL/MariaDB para ese SHA. No extrapolar al nuevo código.
+
+Checkpoint de código: `00b76d031b37c1602a6af4c35232c9cf8254369e`. Implementación efectiva adicional:
+
+- 2073a571: checkpoints privados por recurso y recuperación parcial de provisioning.
+- 49c9d673: tipos opacos SourceReadOnly/OwnedDisposable y pruebas de intercambio.
+- 27e84162: snapshots PostgreSQL por etapa, datos digeridos y comparación M2.
+- ab967c10: fixture comercio PostgreSQL y precisión DECIMAL nativa; SQLite unidades enteras.
+- 595cacf7: clasificación durable de fallo SQL/transporte/cancelación, stop estricto.
+- 95d71967: snapshots ligados a cadena de journal y revalidación DNS/perfil.
+- 9d86478a: exclusión interproceso local y regresiones de PID muerto y concurrencia.
+- 1e4b7c14: revalidación de aislamiento antes de cleanup y harness real de fixtures de servidores.
+- 9676e3f8: pruebas de interrupción abrupta, consentimiento nuevo y tampering.
+- e195d399: intent privado PostgreSQL previo a create, resolución de candidato por nonce exacto.
+- e7624738: intents MySQL/MariaDB por recurso y resolución conservadora de candidato exacto.
+- 00b76d03: trazabilidad source SHA/JSON pointer de statements relacionales.
+
+Continuar integración y regresiones de todos los entrypoints, cobertura adversarial y reconciliación de snapshots/journal. No afirmar cierre integral sin revisión de contratos y pruebas de código. Exclusión interproceso se limita a mismo host/namespace de PID; Windows interrupted cleanup sigue bloqueado. No recuperar autoridad de journals importados; nunca replay. No se ejecutó typecheck, build, Prettier, tests ni VSIX para el nuevo SHA; las regresiones nuevas son NOT_RUN. No abrir PR parcial. Manifest permanece 0.2.0 hasta completar M3; owner ejecutará calificación final en local.
+
+M3_IMPLEMENTATION_COMPLETE=NO; M3_CODE_COMPLETE=NO; VERSION_TARGET=0.3.0; RELEASE_CANDIDATE_READY_FOR_QUALIFICATION=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO; PUBLICATION_AUTHORIZED=NO; PR_CREATED=NO; AUTOMERGE=NO.
+
+---
+
 ## M3 — implementación acumulativa (2026-12-03)
 
 Rama: `feat/m3-isolated-rehearsal-030`. Base main: `88a07a7d6361c5379a53dfded16b746957ca1f14`. Último checkpoint de código: `37da7d1d1497ff6bbbc44d20ecb172a822298268`; el commit documental posterior no cambia el código. Resolver HEAD exacto antes de calificar.
