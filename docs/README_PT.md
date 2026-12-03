@@ -41,7 +41,7 @@ Credenciais ficam no SecretStorage e não são enviadas ao painel. Migrações n
 recursos de terceiros nunca são removidos. Consulte a [matriz](https://github.com/Drako01/persistivo/blob/main/docs/MULTI_ENGINE_QUALIFICATION.md),
 as [evidências](https://github.com/Drako01/persistivo/blob/main/docs/PRODUCTION_VALIDATION.md) e o [modelo de segurança](https://github.com/Drako01/persistivo/blob/main/docs/SECURITY_PRIVACY.md).
 
-## Inteligência estática — M2 (desenvolvimento 0.2.0)
+## Inteligência estática — M2 (0.2.0)
 
 Revisão integrada de riscos versionados, precondições e alternativas manuais, históricos
 de migrações, drift de esquema e grafos de dependências anteriores e atuais.
@@ -53,6 +53,7 @@ Configure um `persistivo-engine.json` v2 com `mode: "offline"` e uma seção
 `evidence` com os arquivos JSON locais `ledger`, `before` e `after`. Selecione
 **Analisar projeto selecionado offline**. Revise filtros de riscos e drift, grafos,
 histórico e navegação a fontes verificadas; exporte evidências com dados sensíveis omitidos.
+O campo opcional `policy` seleciona uma política JSON vinculada ao mesmo escopo na CLI e na central.
 Configurações v1 continuam compatíveis.
 
 ```bash
@@ -64,7 +65,7 @@ Os gates integrados retornam 1 para risco bloqueante, 3 para evidência inconclu
 4 para entradas bloqueadas e 2 para argumentos inválidos. Políticas strict e
 regression-only aceitam exceções vinculadas a escopo, hash, versão e expiração.
 Nenhum resultado estático autoriza executar SQL ou qualifica um banco de produção.
-Consulte os [contratos M2](https://github.com/Drako01/persistivo/blob/feat/m2-static-intelligence-020/docs/M2_STATIC_INTELLIGENCE.md).
+Consulte os [contratos M2](https://github.com/Drako01/persistivo/blob/main/docs/M2_STATIC_INTELLIGENCE.md).
 
 ## Licença
 

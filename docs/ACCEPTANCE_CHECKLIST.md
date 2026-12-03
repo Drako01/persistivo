@@ -600,3 +600,25 @@ Code head `335791f1d64cbb2cddfb207cf40824c5f94d484e`: PostgreSQL capture v2 and 
 PostgreSQL source fingerprint binds the exact approved TLS profile (host, pinned IP, port, database, role, schema and CA digest), not a certified server identity. External capture v2 is declared/unverified; imported v1 remains supported. Capture snapshots allow up to 5 MiB; ledger and other integrated snapshots retain 1 MiB. Captures preserve omission counts in the comparison contract. Field-level drift and source links remain redacted in the panel. No new execution authority.
 
 Tests implemented for integrated matrix, metadata changes, source binding, localized projection, alternative guidance and installed host. They are NOT_RUN for this revision. Direct checkout remains unavailable because of DNS. No historical PASS is promoted. Version remains 0.1.1; do not mark qualified or publish. Reconcile exact-head compile/format and remaining functional gaps before freezing release metadata. No PR or merge.
+
+### M2 — evidencia local y candidato 0.2.0 (2026-12-03)
+
+Rama `feat/m2-static-intelligence-020`. Evidencia del owner sobre `44f12e5a6f1cfea7a18a3128758b211740179691` (manifest 0.1.1), no sobre el nuevo candidato:
+
+- Windows x64, Node 24.22.3: formato corregido y publicado por el owner, diff check, typecheck, build, suite y coverage PASS. 991 tests: 989 PASS, 0 FAIL, 2 SKIP de plataforma (terminación SQLite y receipt POSIX); cobertura core 97.50% líneas, 92.09% ramas, 97.05% funciones; benchmark mediana 355.76 ms, máximo 361.58 ms, objetivo 5000 ms. Matriz 4 motores x 7 frameworks: 28/28 PASS. Installed VSIX Windows de este SHA no acreditado.
+- Ubuntu 26.04/WSL 2, Node 22.16.0 y pnpm 10.11.0: LINUX_QUALITY=PASS, LINUX_COVERAGE=PASS, LINUX_BENCHMARK=PASS y LINUX_ENGINE_MATRIX=PASS (PostgreSQL 16.x, SQLite 3.49.1, MySQL 8.4.4 y MariaDB 11.4.5, rehearsals y TLS nativos). Sustitución secuencial de clientes APT esperada. Evidencia recibida como salida de terminal del owner.
+- Installed VSIX Linux del mismo SHA: persistivo-0.1.1.vsix, SHA256 `eb7c9ed5bb2c34548e5095953bedeacbed870726022875d781de29554230eb92`, 281 archivos verificados por host, manifestMatched true, 1.147.0 y 1.149.0; runtime/backupRestore/downForward/denial/failure/cancellation/cleanup PASS, sourcePreserved true. Alcance: lifecycle central, análisis offline y SQLite sintético. Release INCONCLUSIVE/publicationAuthorized false. No acredita clic físico ni calificación visual nueva.
+
+Cambios posteriores: `f04ecee3d66438cdfdeabe29cc6ff719a1f6f346` integra policy opcional en configuración v2 de directorio, scope semántico independiente del nombre de policy, evita colisiones de entradas y agrega ledgerDetails redactado. `f27b75648b3a7a4dc0a960de66688dbafb284f8f` agrega tablas por ordinal, discontinuidades y estados nativos en panel, comparabilidad integrada exige fingerprint y proyección de drift PostgreSQL común con CLI. `314989bb3fed6b93f3b39bba54e4b82d11457bf8` amplía regresiones de UI/CLI. La política v2 de directorio anterior a 0.2.0 usaba hash de config cruda: regenerar baseline scoped antes de aceptar excepciones en el candidato. V1 conserva su binding anterior. No se habilita ejecución SQL.
+
+Se prepara 0.2.0 como candidato, acceptance.status=pending. RF-07–15 y M2.G tienen código y pruebas integrados para los contratos acotados documentados. La aceptación exhaustiva y ausencia de regresiones del candidato no están acreditadas; no afirmar PASS integral. El formato, typecheck, nuevas pruebas, matriz, host/VSIX exactos, revisión humana y CI del nuevo candidato están pendientes. Checkout asistente bloqueado por DNS, pnpm ausente; planes F: inaccesibles, copias versionadas preservadas. No abrir PR antes de calificación del owner, no merge ni publicar ni cambiar permisos.
+
+```ini
+VERSION_TARGET=0.2.0
+RELEASE_CANDIDATE_READY_FOR_QUALIFICATION=YES
+M2_CODE_ACCEPTANCE=NOT_RUN
+QUALIFICATION_GO=NO
+PRODUCTION_GO=NO
+PUBLICATION_AUTHORIZED=NO
+PR_CREATED=NO
+```

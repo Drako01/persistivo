@@ -16,7 +16,7 @@ Analyze configured SQL migrations offline: order, exact hashes, destructive chan
 schema differences and migration ledgers. Open findings in their verified source files.
 Static findings describe potential risks, separately from observed execution outcomes.
 
-## Static Intelligence — M2 (0.2.0 development)
+## Static Intelligence — M2 (0.2.0)
 
 Review versioned risk rules with severity, qualitative confidence, source positions, manual
 validation preconditions and alternatives. Compare declared schemas, inspect dependency graphs
@@ -48,8 +48,8 @@ To use the integrated directory review, create a local `persistivo-engine.json`:
 
 Select **Analyze selected project offline**. Review the risk and ledger tables, before/after
 catalog graphs, drift filters, verified source navigation and redacted exports. The three
-JSON evidence files must follow the documented engine-specific contracts. Existing v1
-configurations remain supported; v2 is exclusively for offline review.
+JSON evidence files must follow the documented engine-specific contracts. An optional `policy` JSON filename applies the same scoped policy in the CLI and Control Center.
+Existing v1 configurations remain supported; v2 is exclusively for offline review.
 
 From a built repository, use:
 
@@ -61,7 +61,7 @@ pnpm persistivo engine-framework-gate . manifest.json
 Integrated gate exit codes: 1 = blocking risk policy; 3 = inconclusive static evidence;
 4 = blocked input; 2 = invalid invocation. An offline policy-only PASS is not production
 qualification. No SQL is executed by these gates. See the
-[M2 contracts](https://github.com/Drako01/persistivo/blob/feat/m2-static-intelligence-020/docs/M2_STATIC_INTELLIGENCE.md)
+[M2 contracts](https://github.com/Drako01/persistivo/blob/main/docs/M2_STATIC_INTELLIGENCE.md)
 for evidence formats, policy wrappers, baselines and security boundaries.
 
 ## Rehearse and verify recovery
