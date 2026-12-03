@@ -1,3 +1,4 @@
+import { abortableDockerCommand } from "./abortable-docker.js";
 import { publishPrivateReceipt, verifyPrivateReceiptLinks } from "./private-receipt-publication.js";
 import { createCleanupAttempt } from "./cleanup-attempt.js";
 import type { RuntimeObserver } from "./operation-progress.js";
@@ -311,7 +312,7 @@ async function recoverOwnedWorkspaceInternal(o: CleanupOptions) {
     const call: DockerCommand = (args, ms) => {
       const timeout = Math.min(ms, deadline - Date.now());
       if (timeout < 1 || o.cancelled()) throw Error("CLEANUP_EXPIRED");
-      return run(args, timeout);
+      return abortableDockerCommand(run, args, timeout, o.cancelled);
     };
     const daemon = async () => {
       const d = await daemonObservation(call);
@@ -393,7 +394,7 @@ async function recoverOwnedWorkspaceInternal(o: CleanupOptions) {
     const attempt=await createCleanupAttempt(selected,{runId,receiptSha256,parentChainSha256:prior.chain,approvalSha256:digest},o.observer);
     if (receipt.target.id === null && (await discover()) !== target.id) throw Error("CLEANUP_INTENT_CHANGED");
     if (present) {
-      await attempt.remove("container",hash(target.id),async()=>{await verifyTarget();await call(["container","rm","-f",target.id],10000);},async()=>!(await listed()));
+      await attempt.remove("container",hash(target.id),async()=>{await verifyTarget();if (!(await current())) throw Error("CLEANUP_STALE");await call(["container","rm","-f",target.id],10000);},async()=>!(await listed()));
     }
     if (await listed() || (receipt.target.id === null && (await discover()) !== null)) throw Error("CLEANUP_RESIDUAL");
     const result = {

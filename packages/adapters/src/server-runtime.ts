@@ -304,13 +304,13 @@ async function rehearseServerInternal(
             result: "OK",
           });
         }
-        targetSha256 = digest(targets);
+        const preparedTargetSha256 = digest(targets);
         await recordRelationalOwnership(
           guard.selected,
           journal.runId,
           sourceSha256,
           planSha256,
-          targetSha256,
+          preparedTargetSha256,
           {
             kind: "server",
             daemonSha256: hash(daemon.id),
@@ -321,10 +321,11 @@ async function rehearseServerInternal(
         await append({
           stage: "provision",
           phase: "target",
-          targetSha256,
+          targetSha256: preparedTargetSha256,
           statementSha256: null,
           result: null,
         });
+        targetSha256 = preparedTargetSha256;
         executionSha256 = await review("execute", {
           planSha256,
           sourceSha256,

@@ -463,14 +463,14 @@ async function rehearseSqliteInternal(
       dev: String(o.dev),
       ino: String(o.ino),
     }));
-    targetSha256 = digest(identities);
+    const preparedTargetSha256 = digest(identities);
     if (process.platform !== "win32")
       interruptedRecoveryAvailable = await recordRelationalOwnership(
         guard.selected,
         journal.runId,
         sourceSha256,
         planSha256,
-        targetSha256,
+        preparedTargetSha256,
         {
           kind: "sqlite",
           directory: directory!,
@@ -480,10 +480,11 @@ async function rehearseSqliteInternal(
     await append({
       stage: "provision",
       phase: "target",
-      targetSha256,
+      targetSha256: preparedTargetSha256,
       statementSha256: null,
       result: null,
     });
+    targetSha256 = preparedTargetSha256;
     executionSha256 = await review("execute", {
       planSha256,
       sourceSha256,
