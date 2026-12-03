@@ -21,15 +21,14 @@ async function run(operation) {
         phase,
         result,
         statementSha256,
-        targetSha256: phase === "start" || phase.startsWith("provision-") ? null : target,
+        targetSha256:
+          phase === "start" || phase.startsWith("provision-") ? null : target,
       });
     await append("provision", "start");
     await append("provision", "provision-intent", null, sql);
     await append("provision", "provision-result", "OK", sql);
     await append("provision", "target");
-    await operation(append, () =>
-      reviewRelationalJournal(root, journal.runId),
-    );
+    await operation(append, () => reviewRelationalJournal(root, journal.runId));
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -79,10 +78,12 @@ test("journal validates exact order with and without recovery stages", async () 
   ]) {
     await run(async (append, review) => {
       for (const stage of stages) {
-        if (stage !== "backup") await append(stage, "snapshot-before", "OK", sql);
+        if (stage !== "backup")
+          await append(stage, "snapshot-before", "OK", sql);
         await append(stage, "intent", null, sql);
         await append(stage, "observed", "OK", sql);
-        if (stage !== "backup") await append(stage, "snapshot-after", "OK", sql);
+        if (stage !== "backup")
+          await append(stage, "snapshot-after", "OK", sql);
       }
       await append("cleanup", "cleanup-start");
       await append("cleanup", "cleanup-result", "OK");
@@ -118,15 +119,25 @@ test("a crash after durable provisioning intent has no execution authority", asy
     const journal = await createRelationalJournal(root, "mysql", plan);
     const base = { stage: "provision", targetSha256: null, result: null };
     await journal.append({ ...base, phase: "start", statementSha256: null });
-    await journal.append({ ...base, phase: "provision-intent", statementSha256: sql });
+    await journal.append({
+      ...base,
+      phase: "provision-intent",
+      statementSha256: sql,
+    });
     const pending = await reviewRelationalJournal(root, journal.runId);
     assert.equal(pending.pending, true);
     assert.equal(pending.residual, true);
     assert.equal(pending.lifecycle, "UNKNOWN");
     assert.equal(pending.cleanupAuthority, false);
-    await assert.rejects(journal.append({
-      ...base, phase: "target", statementSha256: null, targetSha256: target,
-    }), /RELATIONAL_JOURNAL_TARGET/);
+    await assert.rejects(
+      journal.append({
+        ...base,
+        phase: "target",
+        statementSha256: null,
+        targetSha256: target,
+      }),
+      /RELATIONAL_JOURNAL_TARGET/,
+    );
   } finally {
     await rm(root, { recursive: true, force: true });
   }

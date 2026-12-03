@@ -351,17 +351,22 @@ export function runtimeProductDetails(locale: Locale, input: unknown) {
   table(
     t.snapshotDrift,
     [t.stage, t.beforeSchema, t.afterSchema, t.comparable, t.changes, t.result],
-    arr(outer.rehearsalSnapshots).slice(0, 4).map((raw) => {
-      const snapshot = obj(raw), drift = obj(snapshot.drift);
-      return [
-        stage(snapshot.stage),
-        digest(obj(snapshot.before).schemaSha256),
-        digest(obj(snapshot.after).schemaSha256),
-        bool(drift.comparable),
-        drift.comparable === true ? arr(drift.changes).length : "—",
-        snapshot.completeness === "SUPPORTED_SUBSET" ? t.subset : t.incomplete,
-      ];
-    }),
+    arr(outer.rehearsalSnapshots)
+      .slice(0, 4)
+      .map((raw) => {
+        const snapshot = obj(raw),
+          drift = obj(snapshot.drift);
+        return [
+          stage(snapshot.stage),
+          digest(obj(snapshot.before).schemaSha256),
+          digest(obj(snapshot.after).schemaSha256),
+          bool(drift.comparable),
+          drift.comparable === true ? arr(drift.changes).length : "—",
+          snapshot.completeness === "SUPPORTED_SUBSET"
+            ? t.subset
+            : t.incomplete,
+        ];
+      }),
   );
   const observedStages = arr(r.stages).slice(0, 8);
   table(

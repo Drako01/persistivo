@@ -57,7 +57,8 @@ export async function readOwnedServerCatalog(
   const constraints = rows(
     await query(
       "SELECT TABLE_NAME,CONSTRAINT_NAME,CONSTRAINT_TYPE FROM information_schema.TABLE_CONSTRAINTS WHERE " +
-        scope + " ORDER BY TABLE_NAME,CONSTRAINT_NAME LIMIT 2049",
+        scope +
+        " ORDER BY TABLE_NAME,CONSTRAINT_NAME LIMIT 2049",
     ),
     3,
   );
@@ -96,7 +97,8 @@ export async function ownedServerSnapshot(
 ) {
   const catalog = await readOwnedServerCatalog(query, family);
   const data = [];
-  let totalRows = 0, totalBytes = Buffer.byteLength(JSON.stringify(catalog));
+  let totalRows = 0,
+    totalBytes = Buffer.byteLength(JSON.stringify(catalog));
   if (totalBytes > 1048576) throw Error("SERVER_SNAPSHOT_BUDGET");
   for (const [table] of catalog.tables) {
     const name = identifier(table!),
@@ -129,7 +131,8 @@ export async function ownedServerSnapshot(
     );
     totalRows += records.length;
     totalBytes += Buffer.byteLength(JSON.stringify(records));
-    if (totalRows > 1024 || totalBytes > 1048576) throw Error("SERVER_SNAPSHOT_BUDGET");
+    if (totalRows > 1024 || totalBytes > 1048576)
+      throw Error("SERVER_SNAPSHOT_BUDGET");
     data.push({ name, rows: records.length, sha256: hash(records) });
   }
   return {
@@ -137,10 +140,20 @@ export async function ownedServerSnapshot(
     dataSha256: hash(data),
     tables: catalog.tables.length,
     rows: data.reduce((n, r) => n + r.rows, 0),
-    ...(context ? { catalog: normalizeServerCatalog(family, context.version, "persistivo_fixture", context.identity, {
-      ...catalog,
-      constraints: catalog.constraints,
-      foreignKeys: catalog.foreignKeys,
-    }) } : {}),
+    ...(context
+      ? {
+          catalog: normalizeServerCatalog(
+            family,
+            context.version,
+            "persistivo_fixture",
+            context.identity,
+            {
+              ...catalog,
+              constraints: catalog.constraints,
+              foreignKeys: catalog.foreignKeys,
+            },
+          ),
+        }
+      : {}),
   };
 }

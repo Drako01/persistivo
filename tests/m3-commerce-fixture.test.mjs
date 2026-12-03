@@ -17,7 +17,9 @@ const fixture = {
   profile: "commerce",
 };
 const db = new DatabaseSync(":memory:");
-const sqliteVersion = db.prepare("SELECT sqlite_version() AS version").get().version;
+const sqliteVersion = db
+  .prepare("SELECT sqlite_version() AS version")
+  .get().version;
 db.close();
 function plan(engine, version, profile = "commerce") {
   return {
@@ -45,7 +47,10 @@ function plan(engine, version, profile = "commerce") {
 test("commerce fixtures are deterministic, bounded and typed for each relational engine", () => {
   const first = relationalCommerceFixture(fixture);
   assert.deepEqual(first, relationalCommerceFixture({ ...fixture }));
-  assert.notDeepEqual(first, relationalCommerceFixture({ ...fixture, seed: 124 }));
+  assert.notDeepEqual(
+    first,
+    relationalCommerceFixture({ ...fixture, seed: 124 }),
+  );
   assert.equal(first.manifest.materializedRows, 18);
   assert.equal(first.manifest.precision, "integer-minor-units-2");
   for (const [engine, version] of [
@@ -86,11 +91,19 @@ test("real SQLite applies the synthetic commerce fixture only to its owned targe
         JSON.stringify(plan("sqlite", sqliteVersion, profile)),
       );
       const approvals = [];
-      const result = await rehearseRelational(root, "plan.json", undefined, async (r) => {
-        approvals.push(r);
-        return true;
-      });
-      assert.deepEqual(approvals.map((r) => r.phase), ["provision", "execute"]);
+      const result = await rehearseRelational(
+        root,
+        "plan.json",
+        undefined,
+        async (r) => {
+          approvals.push(r);
+          return true;
+        },
+      );
+      assert.deepEqual(
+        approvals.map((r) => r.phase),
+        ["provision", "execute"],
+      );
       assert.equal(result.cleanup, "CLEANED");
       assert.equal(result.evidencePersisted, true);
       assert.equal(result.stages[0].checks.length, 10);
@@ -103,7 +116,10 @@ test("real SQLite applies the synthetic commerce fixture only to its owned targe
       if (profile === "commerce") {
         const file = `relational-snapshot-${result.runId}-up-snapshot-after.json`;
         await appendFile(join(root, file), "\n");
-        await assert.rejects(readRelationalEvidence(root, result.runId), /REHEARSAL_SNAPSHOT_UNBOUND/);
+        await assert.rejects(
+          readRelationalEvidence(root, result.runId),
+          /REHEARSAL_SNAPSHOT_UNBOUND/,
+        );
       }
       if (profile === "duplicate-reference") {
         assert.equal(result.stages[1].rollbackVerified, true);

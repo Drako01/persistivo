@@ -158,7 +158,21 @@ async function readReceipt(runId: string, side: OwnedSide) {
     await verify();
     const after = await h.stat({ bigint: true });
     const named = await lstat(path, { bigint: true });
-    if (bytes.length !== Number(s.size) || [after, named].some((v) => v.dev !== s.dev || v.ino !== s.ino || v.size !== s.size || v.mtimeNs !== s.mtimeNs || v.ctimeNs !== s.ctimeNs || v.uid !== s.uid || v.nlink !== 1n || !v.isFile() || (v.mode & 0o077n) !== 0n))
+    if (
+      bytes.length !== Number(s.size) ||
+      [after, named].some(
+        (v) =>
+          v.dev !== s.dev ||
+          v.ino !== s.ino ||
+          v.size !== s.size ||
+          v.mtimeNs !== s.mtimeNs ||
+          v.ctimeNs !== s.ctimeNs ||
+          v.uid !== s.uid ||
+          v.nlink !== 1n ||
+          !v.isFile() ||
+          (v.mode & 0o077n) !== 0n,
+      )
+    )
       throw Error("OWNERSHIP_RECEIPT_CHANGED");
     return {
       receipt: parseReceipt(parseStrictJson(bytes.toString("utf8"))),

@@ -230,7 +230,12 @@ export async function qualifyIndependentRecovery(
       remaining() < 1 ||
       guard.cancelled() ||
       !(await guard.current()) ||
-      !(await approve({ phase: kind, digest, details: reviewed, expiresAt: deadline })) ||
+      !(await approve({
+        phase: kind,
+        digest,
+        details: reviewed,
+        expiresAt: deadline,
+      })) ||
       hash(JSON.stringify(reviewed)) !== digest ||
       !(await guard.current()) ||
       remaining() < 1 ||

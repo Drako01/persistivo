@@ -75,4 +75,4 @@ Consultá los [contratos M2](https://github.com/Drako01/persistivo/blob/main/doc
 
 ### Desarrollo: M3 (sin publicar)
 
-La rama de desarrollo 0.3.0 amplía las aprobaciones del ensayo descartable, fixtures sintéticas, evidencia de ciclo de vida y drift observado. No está calificada ni forma parte de 0.2.0 publicada. Ver [contratos M3](M3_ISOLATED_REHEARSAL.md).
+La rama de desarrollo 0.3.0 amplía las aprobaciones del ensayo descartable, fixtures sintéticas, evidencia de ciclo de vida y drift observado. No está calificada ni forma parte de 0.2.0 publicada. Ver [contratos M3](https://github.com/Drako01/persistivo/blob/main/docs/M3_ISOLATED_REHEARSAL.md).

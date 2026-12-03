@@ -188,7 +188,12 @@ export async function qualifyRuntime(
       remaining() > 0 &&
       !guard.cancelled() &&
       (await guard.current()) &&
-      (await approve({ phase, digest, details: reviewed, expiresAt: deadline })) &&
+      (await approve({
+        phase,
+        digest,
+        details: reviewed,
+        expiresAt: deadline,
+      })) &&
       hash(JSON.stringify(reviewed)) === digest &&
       remaining() > 0 &&
       !guard.cancelled() &&

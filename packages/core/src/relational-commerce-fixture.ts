@@ -57,7 +57,9 @@ export function relationalCommerceFixture(input: unknown) {
   });
   const day = spec.clock.slice(0, 10);
   const second =
-    time.getUTCHours() * 3600 + time.getUTCMinutes() * 60 + time.getUTCSeconds();
+    time.getUTCHours() * 3600 +
+    time.getUTCMinutes() * 60 +
+    time.getUTCSeconds();
   const orders = generated.orders.map((order) => ({
     ...order,
     tenantId: (order.customerId % 2) + 1,
@@ -86,7 +88,9 @@ export function relationalCommerceFixture(input: unknown) {
         field("created_day", "text"),
         field("created_second"),
       ],
-      foreignKeys: [foreignKey("m3_order_tenant_fk", "tenant_id", "m3_tenants")],
+      foreignKeys: [
+        foreignKey("m3_order_tenant_fk", "tenant_id", "m3_tenants"),
+      ],
     },
     {
       kind: "create-table",
@@ -103,23 +107,40 @@ export function relationalCommerceFixture(input: unknown) {
     ...orders.map((o) =>
       insert(
         "m3_orders",
-        ["id", "tenant_id", "amount_cents", "reference", "created_day", "created_second"],
+        [
+          "id",
+          "tenant_id",
+          "amount_cents",
+          "reference",
+          "created_day",
+          "created_second",
+        ],
         [o.id, o.tenantId, o.amountCents, o.reference, day, second],
       ),
     ),
     ...orders.map((o) =>
-      insert("m3_payments", ["id", "order_id", "amount_cents"], [
-        o.id,
-        o.id,
-        o.amountCents,
-      ]),
+      insert(
+        "m3_payments",
+        ["id", "order_id", "amount_cents"],
+        [o.id, o.id, o.amountCents],
+      ),
     ),
   ];
   const total = orders.reduce((sum, o) => sum + o.amountCents, 0);
   const checks = [
     { id: "m3_tenants", kind: "count", table: "m3_tenants", expected: 2 },
-    { id: "m3_orders", kind: "count", table: "m3_orders", expected: orders.length },
-    { id: "m3_payments", kind: "count", table: "m3_payments", expected: orders.length },
+    {
+      id: "m3_orders",
+      kind: "count",
+      table: "m3_orders",
+      expected: orders.length,
+    },
+    {
+      id: "m3_payments",
+      kind: "count",
+      table: "m3_payments",
+      expected: orders.length,
+    },
     {
       id: "m3_order_sum",
       kind: "sum",

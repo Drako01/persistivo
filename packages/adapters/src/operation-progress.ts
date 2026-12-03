@@ -19,7 +19,7 @@ export function progressCounter(observer?: RuntimeObserver) {
           ? "provision"
           : checkpoint === "execution-approval" ||
               checkpoint === "execute-review" ||
-            checkpoint === "provision:target"
+              checkpoint === "provision:target"
             ? "execute"
             : checkpoint === "preflight" || checkpoint === "provision:start"
               ? "preparing"

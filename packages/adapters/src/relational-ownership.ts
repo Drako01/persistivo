@@ -256,13 +256,20 @@ async function readReceipt(runId: string) {
     const named = await lstat(path, { bigint: true });
     if (
       BigInt(bytes.length) !== s.size ||
-      [after, named].some((v) =>
-        v.dev !== s.dev || v.ino !== s.ino || v.size !== s.size ||
-        v.mtimeNs !== s.mtimeNs || v.ctimeNs !== s.ctimeNs ||
-        v.uid !== s.uid || v.nlink !== 1n || !v.isFile() ||
-        (v.mode & 0o077n) !== 0n
+      [after, named].some(
+        (v) =>
+          v.dev !== s.dev ||
+          v.ino !== s.ino ||
+          v.size !== s.size ||
+          v.mtimeNs !== s.mtimeNs ||
+          v.ctimeNs !== s.ctimeNs ||
+          v.uid !== s.uid ||
+          v.nlink !== 1n ||
+          !v.isFile() ||
+          (v.mode & 0o077n) !== 0n,
       )
-    ) throw Error("OWNERSHIP_RECEIPT_CHANGED");
+    )
+      throw Error("OWNERSHIP_RECEIPT_CHANGED");
     return {
       receipt: parseReceipt(parseStrictJson(bytes.toString("utf8"))),
       sha256: hash(bytes),

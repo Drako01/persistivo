@@ -1,5 +1,8 @@
 import { normalizeSqliteCatalog } from "./relational-catalog-service.js";
-import { recordRehearsalSnapshot, snapshotDigest } from "./rehearsal-snapshot.js";
+import {
+  recordRehearsalSnapshot,
+  snapshotDigest,
+} from "./rehearsal-snapshot.js";
 import type { OperationFailure } from "../../core/src/operation-failure.js";
 import { withOwnedRun } from "./owned-run.js";
 import { ownedApproval } from "./owned-approval.js";
@@ -94,7 +97,8 @@ function metric(db: DatabaseSync, check: CompiledCheck) {
 }
 function snapshot(db: DatabaseSync, identity?: string) {
   const catalog = readSqliteCatalog(db);
-  let totalRows = 0, totalBytes = Buffer.byteLength(JSON.stringify(catalog));
+  let totalRows = 0,
+    totalBytes = Buffer.byteLength(JSON.stringify(catalog));
   if (totalBytes > 1048576) throw Error("SQLITE_SNAPSHOT_BUDGET");
   const rows = catalog.tables.map((t) => {
     if (
@@ -121,7 +125,8 @@ function snapshot(db: DatabaseSync, identity?: string) {
       .all();
     totalRows += data.length;
     totalBytes += Buffer.byteLength(JSON.stringify(data));
-    if (totalRows > 1024 || totalBytes > 1048576) throw Error("SQLITE_SNAPSHOT_BUDGET");
+    if (totalRows > 1024 || totalBytes > 1048576)
+      throw Error("SQLITE_SNAPSHOT_BUDGET");
     return { table: t.name, count: data.length, digest: digest(data) };
   });
   // The compiler never creates triggers, virtual tables, CHECK expressions or expression indexes.
@@ -238,9 +243,19 @@ async function rehearseSqliteInternal(
       if ((e as NodeJS.ErrnoException).code === "ERR_SQLITE_ERROR") {
         outcome = "FAIL";
         failure = "SQL";
-      } else failure = signal?.aborted ? "CANCELLED" : Date.now() >= deadline ? "TIMEOUT" : "UNKNOWN";
+      } else
+        failure = signal?.aborted
+          ? "CANCELLED"
+          : Date.now() >= deadline
+            ? "TIMEOUT"
+            : "UNKNOWN";
     }
-    await append({ ...base, phase: "observed", result: outcome, ...(failure ? { failure } : {}) });
+    await append({
+      ...base,
+      phase: "observed",
+      result: outcome,
+      ...(failure ? { failure } : {}),
+    });
     if (outcome !== "OK")
       throw Error(
         outcome === "FAIL"
@@ -263,8 +278,19 @@ async function rehearseSqliteInternal(
     const began = performance.now(),
       before = capture(db!),
       observations: ReturnType<typeof metric>[] = [];
-    const binding = { runId: journal.runId, planSha256, targetSha256: targetSha256! };
-    await recordRehearsalSnapshot(guard.selected, binding, stageName, "snapshot-before", before, append);
+    const binding = {
+      runId: journal.runId,
+      planSha256,
+      targetSha256: targetSha256!,
+    };
+    await recordRehearsalSnapshot(
+      guard.selected,
+      binding,
+      stageName,
+      "snapshot-before",
+      before,
+      append,
+    );
     let stageResult: Outcome = "INCONCLUSIVE",
       rollbackVerified = false,
       transaction = false,
@@ -306,7 +332,8 @@ async function rehearseSqliteInternal(
             db!.exec("ROLLBACK;");
           }
           rollbackVerified =
-            snapshotDigest(capture(db!)) === snapshotDigest(before) && integrity(db!);
+            snapshotDigest(capture(db!)) === snapshotDigest(before) &&
+            integrity(db!);
         }
       } catch {}
       // Preserve the observed post-failure state, not the uncommitted snapshot.
@@ -319,7 +346,14 @@ async function rehearseSqliteInternal(
       }
     }
     try {
-      await recordRehearsalSnapshot(guard.selected, binding, stageName, "snapshot-after", after, append);
+      await recordRehearsalSnapshot(
+        guard.selected,
+        binding,
+        stageName,
+        "snapshot-after",
+        after,
+        append,
+      );
     } catch {
       stageResult = "INCONCLUSIVE";
     }
@@ -366,7 +400,10 @@ async function rehearseSqliteInternal(
     const provision = {
       stage: "provision" as const,
       targetSha256: null,
-      statementSha256: digest({ runId: journal.runId, action: "create-owned-file-pair" }),
+      statementSha256: digest({
+        runId: journal.runId,
+        action: "create-owned-file-pair",
+      }),
     };
     await append({ ...provision, phase: "provision-intent", result: null });
     cleanup = "UNKNOWN";
@@ -478,7 +515,8 @@ async function rehearseSqliteInternal(
           throw Error("SQLITE_RESTORE_JOURNAL");
         restored.exec("PRAGMA query_only=ON;");
         backupVerified =
-          integrity(restored) && snapshotDigest(capture(restored)) === snapshotDigest(up);
+          integrity(restored) &&
+          snapshotDigest(capture(restored)) === snapshotDigest(up);
       } finally {
         restored.close();
       }

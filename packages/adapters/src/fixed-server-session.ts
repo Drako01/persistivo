@@ -97,7 +97,12 @@ export function fixedServerSession(
         sqlFailure = true;
         finish({ kind: "sql-error", sqlState: state });
       } else {
-        failure = /(?:server closed the connection|connection (?:reset|lost|refused)|ERROR (?:2002|2003|2006|2013|2055))/i.test(stderr) ? "DISCONNECTED" : "UNKNOWN";
+        failure =
+          /(?:server closed the connection|connection (?:reset|lost|refused)|ERROR (?:2002|2003|2006|2013|2055))/i.test(
+            stderr,
+          )
+            ? "DISCONNECTED"
+            : "UNKNOWN";
         finish(unknown());
       }
     }
@@ -125,7 +130,11 @@ export function fixedServerSession(
       failure = undefined;
       return new Promise((resolve) => {
         const marker = "persistivo_ack_" + randomBytes(16).toString("hex");
-        pending = { marker, resolve, timer: setTimeout(() => invalidate("TIMEOUT"), timeoutMs) };
+        pending = {
+          marker,
+          resolve,
+          timer: setTimeout(() => invalidate("TIMEOUT"), timeoutMs),
+        };
         try {
           child.stdin.write(sql + ";\nSELECT '" + marker + "';\n");
         } catch {

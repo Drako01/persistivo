@@ -1,5 +1,11 @@
-import { recordRehearsalSnapshot, snapshotDigest } from "./rehearsal-snapshot.js";
-import { OperationError, type OperationFailure } from "../../core/src/operation-failure.js";
+import {
+  recordRehearsalSnapshot,
+  snapshotDigest,
+} from "./rehearsal-snapshot.js";
+import {
+  OperationError,
+  type OperationFailure,
+} from "../../core/src/operation-failure.js";
 import { withOwnedRun } from "./owned-run.js";
 import { ownedApproval } from "./owned-approval.js";
 import { progressCounter, type RuntimeObserver } from "./operation-progress.js";
@@ -213,7 +219,11 @@ async function rehearseServerInternal(
             targetSha256: null,
             statementSha256: digest(commands[i]!),
           };
-          await append({ ...provision, phase: "provision-intent", result: null });
+          await append({
+            ...provision,
+            phase: "provision-intent",
+            result: null,
+          });
           cleanup = "UNKNOWN";
           createUncertain = true;
           try {
@@ -224,10 +234,18 @@ async function rehearseServerInternal(
             createUncertain = false;
             await verify(t, false);
           } catch (error) {
-            await append({ ...provision, phase: "provision-result", result: "UNKNOWN" });
+            await append({
+              ...provision,
+              phase: "provision-result",
+              result: "UNKNOWN",
+            });
             throw error;
           }
-          await append({ ...provision, phase: "provision-result", result: "OK" });
+          await append({
+            ...provision,
+            phase: "provision-result",
+            result: "OK",
+          });
         }
         targetSha256 = digest(targets);
         await recordRelationalOwnership(
@@ -355,11 +373,18 @@ async function rehearseServerInternal(
           destination = targets[1]!;
         const query = (s: string) => sql(origin, s);
         const capture = async (q = query) => {
-          const s = await ownedServerSnapshot(q, p.family, { version: plan.version, identity: targetSha256! });
+          const s = await ownedServerSnapshot(q, p.family, {
+            version: plan.version,
+            identity: targetSha256!,
+          });
           if (!s.catalog) throw Error("SERVER_SNAPSHOT_CATALOG");
           return { ...s, catalog: s.catalog };
         };
-        const snapshotBinding = { runId: journal.runId, planSha256, targetSha256: targetSha256! };
+        const snapshotBinding = {
+          runId: journal.runId,
+          planSha256,
+          targetSha256: targetSha256!,
+        };
         const execute = async (
           stage: Stage,
           statement: string,
@@ -370,7 +395,8 @@ async function rehearseServerInternal(
           await active();
           await append({ ...base, phase: "intent", result: null });
           let outcome: "OK" | "FAIL" | "UNKNOWN" = "UNKNOWN";
-          let failure: OperationFailure | undefined, sqlState: string | undefined;
+          let failure: OperationFailure | undefined,
+            sqlState: string | undefined;
           try {
             await active();
             await operation();
@@ -380,9 +406,22 @@ async function rehearseServerInternal(
               outcome = "FAIL";
               failure = "SQL";
               if (/^[0-9A-Z]{5}$/.test(e.sqlState)) sqlState = e.sqlState;
-            } else failure = signal?.aborted ? "CANCELLED" : Date.now() >= deadline ? "TIMEOUT" : e instanceof OperationError ? e.failure : "UNKNOWN";
+            } else
+              failure = signal?.aborted
+                ? "CANCELLED"
+                : Date.now() >= deadline
+                  ? "TIMEOUT"
+                  : e instanceof OperationError
+                    ? e.failure
+                    : "UNKNOWN";
           }
-          await append({ ...base, phase: "observed", result: outcome, ...(failure ? { failure } : {}), ...(sqlState ? { sqlState } : {}) });
+          await append({
+            ...base,
+            phase: "observed",
+            result: outcome,
+            ...(failure ? { failure } : {}),
+            ...(sqlState ? { sqlState } : {}),
+          });
           if (outcome !== "OK")
             throw Error(
               outcome === "FAIL"
@@ -398,12 +437,18 @@ async function rehearseServerInternal(
         ) => {
           const began = performance.now(),
             prior = await capture();
-          await recordRehearsalSnapshot(guard.selected, snapshotBinding, name, "snapshot-before", prior, append);
+          await recordRehearsalSnapshot(
+            guard.selected,
+            snapshotBinding,
+            name,
+            "snapshot-before",
+            prior,
+            append,
+          );
           let acknowledged = 0,
             implicitCommits = 0,
             groupRollbacks = 0,
-            snapshot: Awaited<ReturnType<typeof capture>> | null =
-              null,
+            snapshot: Awaited<ReturnType<typeof capture>> | null = null,
             stageResult: Result = "INCONCLUSIVE",
             rollbackVerified = false,
             partialEffects = false;
@@ -481,7 +526,9 @@ async function rehearseServerInternal(
                   if (r.kind === "sql-error")
                     throw new DockerSqlError(r.sqlState);
                   if (r.kind !== "success")
-                    throw new OperationError(handle.failureReason?.() ?? "UNKNOWN");
+                    throw new OperationError(
+                      handle.failureReason?.() ?? "UNKNOWN",
+                    );
                 } finally {
                   signal?.removeEventListener("abort", abort);
                 }
@@ -510,7 +557,8 @@ async function rehearseServerInternal(
                 if (!committed && closed) {
                   try {
                     const after = await capture();
-                    if (snapshotDigest(after) === snapshotDigest(groupBefore)) groupRollbacks++;
+                    if (snapshotDigest(after) === snapshotDigest(groupBefore))
+                      groupRollbacks++;
                   } catch {}
                 }
               }
@@ -539,20 +587,23 @@ async function rehearseServerInternal(
             snapshot = await capture();
             stageResult =
               observations.some((c) => c.result === "FAIL") ||
-              (expected && snapshotDigest(expected) !== snapshotDigest(snapshot))
+              (expected &&
+                snapshotDigest(expected) !== snapshotDigest(snapshot))
                 ? "FAIL"
                 : observations.some((c) => c.result === "INCONCLUSIVE") ||
                     lockSamples.length === 0
                   ? "INCONCLUSIVE"
                   : "PASS";
             partialEffects =
-              stageResult !== "PASS" && snapshotDigest(snapshot) !== snapshotDigest(prior);
+              stageResult !== "PASS" &&
+              snapshotDigest(snapshot) !== snapshotDigest(prior);
           } catch (e) {
             if ((e as Error).message === "SERVER_STATEMENT_FAILED")
               stageResult = "FAIL";
             try {
               snapshot = await capture();
-              partialEffects = snapshotDigest(snapshot) !== snapshotDigest(prior);
+              partialEffects =
+                snapshotDigest(snapshot) !== snapshotDigest(prior);
               rollbackVerified =
                 groupRollbacks > 0 && !partialEffects && implicitCommits === 0;
             } catch {
@@ -561,7 +612,14 @@ async function rehearseServerInternal(
             }
           } finally {
             try {
-              await recordRehearsalSnapshot(guard.selected, snapshotBinding, name, "snapshot-after", snapshot, append);
+              await recordRehearsalSnapshot(
+                guard.selected,
+                snapshotBinding,
+                name,
+                "snapshot-after",
+                snapshot,
+                append,
+              );
             } catch {
               stageResult = "INCONCLUSIVE";
             }

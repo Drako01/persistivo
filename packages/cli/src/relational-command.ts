@@ -5,9 +5,13 @@ export async function interactiveRelational(args: readonly string[]) {
   const piped = args.at(-1) === "--approval-stdin";
   const positional = piped ? args.slice(0, -1) : args;
   const [command, root, file, digest, selection] = positional;
-  const postgres = command === "workspace-rehearse" || command === "workspace-rehearse-independent";
+  const postgres =
+    command === "workspace-rehearse" ||
+    command === "workspace-rehearse-independent";
   if (
-    (!postgres && command !== "relational-rehearse" && command !== "relational-cleanup") ||
+    (!postgres &&
+      command !== "relational-rehearse" &&
+      command !== "relational-cleanup") ||
     (postgres && !digest) ||
     (command === "workspace-rehearse-independent" && selection !== undefined) ||
     (command === "relational-cleanup" && !digest) ||
@@ -49,8 +53,7 @@ export async function interactiveRelational(args: readonly string[]) {
           ? "PERSISTIVO_APPROVAL " + JSON.stringify(review) + "\n"
           : "\n" + JSON.stringify(review, null, 2) + "\n",
       );
-      const answer = await pending
-        .catch(() => "");
+      const answer = await pending.catch(() => "");
       return (
         !cancel.signal.aborted &&
         Date.now() < review.expiresAt &&
@@ -58,16 +61,21 @@ export async function interactiveRelational(args: readonly string[]) {
       );
     };
     if (postgres) {
-      const { resolveOperationalEngine } = await import("../../adapters/src/engine-operational-adapter.js");
-      const result = await resolveOperationalEngine("postgresql").rehearse({
-        root,
-        project: file,
-        draft: digest!,
-        ...(selection ? { selection } : {}),
-        approve,
-        current: () => !cancel.signal.aborted,
-        cancelled: () => cancel.signal.aborted,
-      }, command === "workspace-rehearse-independent");
+      const { resolveOperationalEngine } = await import(
+        "../../adapters/src/engine-operational-adapter.js"
+      );
+      const result = await resolveOperationalEngine("postgresql").rehearse(
+        {
+          root,
+          project: file,
+          draft: digest!,
+          ...(selection ? { selection } : {}),
+          approve,
+          current: () => !cancel.signal.aborted,
+          cancelled: () => cancel.signal.aborted,
+        },
+        command === "workspace-rehearse-independent",
+      );
       process.stdout.write(JSON.stringify(result, null, 2) + "\n");
       return result.report.result === "PASS" ? 0 : 4;
     }

@@ -2,7 +2,10 @@ import type { RuntimeObserver } from "./operation-progress.js";
 import { createHash } from "node:crypto";
 import { readLocalJson } from "./local-file.js";
 import { compileRelationalPlan } from "../../core/src/relational-plan.js";
-import { persistRelationalEvidence, readRelationalEvidence } from "./relational-evidence.js";
+import {
+  persistRelationalEvidence,
+  readRelationalEvidence,
+} from "./relational-evidence.js";
 import { resolveOperationalEngine } from "./engine-operational-adapter.js";
 import { resolveEngine } from "../../core/src/engine-registry.js";
 import type { Approve } from "./runtime-qualification.js";
@@ -42,11 +45,14 @@ export async function rehearseRelational(
     observer,
   });
   let evidencePersisted = false;
-  let rehearsalSnapshots: Awaited<ReturnType<typeof readRelationalEvidence>>["rehearsalSnapshots"] = [];
+  let rehearsalSnapshots: Awaited<
+    ReturnType<typeof readRelationalEvidence>
+  >["rehearsalSnapshots"] = [];
   if (report.journalPersisted) {
     try {
       await persistRelationalEvidence(root, report);
-      rehearsalSnapshots = (await readRelationalEvidence(root, report.runId)).rehearsalSnapshots;
+      rehearsalSnapshots = (await readRelationalEvidence(root, report.runId))
+        .rehearsalSnapshots;
       evidencePersisted = true;
     } catch {}
   }

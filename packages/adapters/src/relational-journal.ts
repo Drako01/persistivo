@@ -1,4 +1,7 @@
-import { operationFailures, type OperationFailure } from "../../core/src/operation-failure.js";
+import {
+  operationFailures,
+  type OperationFailure,
+} from "../../core/src/operation-failure.js";
 import { createHash, randomBytes } from "node:crypto";
 import { opendir } from "node:fs/promises";
 import type { RelationalFamily } from "../../core/src/relational-plan.js";
@@ -76,7 +79,11 @@ function validate(raw: unknown): Entry {
     "result",
   ];
   if (
-    Object.keys(r).some((k) => !keys.includes(k) && !(r.schemaVersion === 2 && ["failure", "sqlState"].includes(k))) ||
+    Object.keys(r).some(
+      (k) =>
+        !keys.includes(k) &&
+        !(r.schemaVersion === 2 && ["failure", "sqlState"].includes(k)),
+    ) ||
     keys.some((k) => !Object.hasOwn(r, k)) ||
     (r.schemaVersion !== 1 && r.schemaVersion !== 2) ||
     !id(r.runId) ||
@@ -95,7 +102,14 @@ function validate(raw: unknown): Entry {
       "observed",
       "terminal",
       ...(r.schemaVersion === 2
-        ? ["cleanup-start", "cleanup-result", "provision-intent", "provision-result", "snapshot-before", "snapshot-after"]
+        ? [
+            "cleanup-start",
+            "cleanup-result",
+            "provision-intent",
+            "provision-result",
+            "snapshot-before",
+            "snapshot-after",
+          ]
         : []),
     ].includes(String(r.phase)) ||
     (r.targetSha256 !== null && !hex(r.targetSha256)) ||
@@ -104,9 +118,20 @@ function validate(raw: unknown): Entry {
       !["OK", "FAIL", "UNKNOWN", "BLOCKED"].includes(String(r.result)))
   )
     throw Error("RELATIONAL_JOURNAL_INVALID");
-  if (Object.hasOwn(r, "failure") && (r.phase !== "observed" || !["FAIL", "UNKNOWN"].includes(String(r.result)) || !operationFailures.includes(r.failure as OperationFailure)))
+  if (
+    Object.hasOwn(r, "failure") &&
+    (r.phase !== "observed" ||
+      !["FAIL", "UNKNOWN"].includes(String(r.result)) ||
+      !operationFailures.includes(r.failure as OperationFailure))
+  )
     throw Error("RELATIONAL_JOURNAL_FAILURE");
-  if (Object.hasOwn(r, "sqlState") && (r.failure !== "SQL" || r.result !== "FAIL" || typeof r.sqlState !== "string" || !/^[0-9A-Z]{5}$/.test(r.sqlState)))
+  if (
+    Object.hasOwn(r, "sqlState") &&
+    (r.failure !== "SQL" ||
+      r.result !== "FAIL" ||
+      typeof r.sqlState !== "string" ||
+      !/^[0-9A-Z]{5}$/.test(r.sqlState))
+  )
     throw Error("RELATIONAL_JOURNAL_FAILURE");
   return raw as Entry;
 }
@@ -127,7 +152,10 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
   const visited: Stage[] = [];
   const stageObservations: Partial<Record<Stage, number>> = {};
   const failures: Partial<Record<OperationFailure, number>> = {};
-  const snapshotRefs: Record<string, { sha256: string; result: "OK" | "UNKNOWN" }> = {};
+  const snapshotRefs: Record<
+    string,
+    { sha256: string; result: "OK" | "UNKNOWN" }
+  > = {};
   const first = records[0]?.entry;
   const strict = first?.schemaVersion === 2;
   for (const [index, record] of records.entries()) {
@@ -159,24 +187,36 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
       throw Error("RELATIONAL_JOURNAL_AFTER_CLEANUP");
     } else if (e.phase === "provision-intent") {
       if (
-        e.stage !== "provision" || target || provisionPending ||
-        provisionUnknown || !e.statementSha256 || e.targetSha256 !== null ||
-        e.result !== null || provisioned >= 2
-      ) throw Error("RELATIONAL_JOURNAL_PROVISION");
+        e.stage !== "provision" ||
+        target ||
+        provisionPending ||
+        provisionUnknown ||
+        !e.statementSha256 ||
+        e.targetSha256 !== null ||
+        e.result !== null ||
+        provisioned >= 2
+      )
+        throw Error("RELATIONAL_JOURNAL_PROVISION");
       provisionPending = e.statementSha256;
     } else if (e.phase === "provision-result") {
       if (
-        e.stage !== "provision" || target || !provisionPending ||
-        e.statementSha256 !== provisionPending || e.targetSha256 !== null ||
+        e.stage !== "provision" ||
+        target ||
+        !provisionPending ||
+        e.statementSha256 !== provisionPending ||
+        e.targetSha256 !== null ||
         (e.result !== "OK" && e.result !== "UNKNOWN")
-      ) throw Error("RELATIONAL_JOURNAL_PROVISION");
+      )
+        throw Error("RELATIONAL_JOURNAL_PROVISION");
       provisionPending = null;
       if (e.result === "OK") provisioned++;
       else provisionUnknown = true;
     } else if (e.phase === "target") {
       if (
         target !== null ||
-        pending || provisionPending || provisionUnknown ||
+        pending ||
+        provisionPending ||
+        provisionUnknown ||
         (strict && provisioned !== (e.engine === "sqlite" ? 1 : 2)) ||
         e.stage !== "provision" ||
         !e.targetSha256 ||
@@ -187,7 +227,19 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
       target = e.targetSha256;
     } else if (e.phase === "snapshot-before" || e.phase === "snapshot-after") {
       const key = e.stage + ":" + e.phase;
-      if (!target || e.targetSha256 !== target || pending || !["setup","up","down","forward"].includes(e.stage) || !e.statementSha256 || (e.result !== "OK" && e.result !== "UNKNOWN") || Object.hasOwn(snapshotRefs, key) || (e.phase === "snapshot-before" && visited.includes(e.stage)) || (e.phase === "snapshot-after" && (visited.at(-1) !== e.stage || !snapshotRefs[e.stage + ":snapshot-before"])))
+      if (
+        !target ||
+        e.targetSha256 !== target ||
+        pending ||
+        !["setup", "up", "down", "forward"].includes(e.stage) ||
+        !e.statementSha256 ||
+        (e.result !== "OK" && e.result !== "UNKNOWN") ||
+        Object.hasOwn(snapshotRefs, key) ||
+        (e.phase === "snapshot-before" && visited.includes(e.stage)) ||
+        (e.phase === "snapshot-after" &&
+          (visited.at(-1) !== e.stage ||
+            !snapshotRefs[e.stage + ":snapshot-before"]))
+      )
         throw Error("RELATIONAL_JOURNAL_SNAPSHOT");
       snapshotRefs[key] = { sha256: e.statementSha256, result: e.result };
     } else if (e.phase === "intent") {
@@ -214,7 +266,16 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
                     : last === "forward"
                       ? ["backup"]
                       : [];
-          if (!next.includes(e.stage) || failed || unknown || (last !== undefined && last !== "backup" && snapshotRefs[last + ":snapshot-after"]?.result !== "OK") || (e.stage !== "backup" && snapshotRefs[e.stage + ":snapshot-before"]?.result !== "OK"))
+          if (
+            !next.includes(e.stage) ||
+            failed ||
+            unknown ||
+            (last !== undefined &&
+              last !== "backup" &&
+              snapshotRefs[last + ":snapshot-after"]?.result !== "OK") ||
+            (e.stage !== "backup" &&
+              snapshotRefs[e.stage + ":snapshot-before"]?.result !== "OK")
+          )
             throw Error("RELATIONAL_JOURNAL_STAGE_ORDER");
           visited.push(e.stage);
         } else if (e.stage === "backup") {
@@ -264,7 +325,10 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
           : e.result === "BLOCKED"
             ? "NOT_REQUIRED"
             : "UNKNOWN";
-      if ((target || provisioned || provisionPending || provisionUnknown) && cleanup === "NOT_REQUIRED")
+      if (
+        (target || provisioned || provisionPending || provisionUnknown) &&
+        cleanup === "NOT_REQUIRED"
+      )
         throw Error("RELATIONAL_JOURNAL_CLEANUP");
     } else if (e.phase === "terminal") {
       if (
@@ -276,12 +340,22 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
         (e.result === "OK" &&
           (pending ||
             failed ||
-            unknown || provisionPending || provisionUnknown ||
+            unknown ||
+            provisionPending ||
+            provisionUnknown ||
             !target ||
             (strict &&
               (cleanup !== "CLEANED" ||
                 visited.at(-1) !== "backup" ||
-                stageObservations.backup !== 1 || visited.filter((stage) => stage !== "backup").some((stage) => snapshotRefs[stage + ":snapshot-before"]?.result !== "OK" || snapshotRefs[stage + ":snapshot-after"]?.result !== "OK")))))
+                stageObservations.backup !== 1 ||
+                visited
+                  .filter((stage) => stage !== "backup")
+                  .some(
+                    (stage) =>
+                      snapshotRefs[stage + ":snapshot-before"]?.result !==
+                        "OK" ||
+                      snapshotRefs[stage + ":snapshot-after"]?.result !== "OK",
+                  )))))
       )
         throw Error("RELATIONAL_JOURNAL_TERMINAL");
       terminal = true;
@@ -292,15 +366,20 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
   const residual = strict
     ? cleanup !== "CLEANED" && cleanup !== "NOT_REQUIRED"
     : terminalResult !== "OK";
-  const lifecycle = residual && cleanupStarted
-    ? "CLEANUP_PENDING"
-    : pending || provisionPending || provisionUnknown || unknown || terminalResult === "UNKNOWN"
-      ? "UNKNOWN"
-      : !terminal
-        ? "INTERRUPTED"
-        : residual
-          ? "CLEANUP_PENDING"
-          : "COMPLETED";
+  const lifecycle =
+    residual && cleanupStarted
+      ? "CLEANUP_PENDING"
+      : pending ||
+          provisionPending ||
+          provisionUnknown ||
+          unknown ||
+          terminalResult === "UNKNOWN"
+        ? "UNKNOWN"
+        : !terminal
+          ? "INTERRUPTED"
+          : residual
+            ? "CLEANUP_PENDING"
+            : "COMPLETED";
   return {
     schemaVersion: first?.schemaVersion ?? null,
     runId: first?.runId ?? null,

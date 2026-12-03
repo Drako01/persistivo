@@ -491,10 +491,7 @@ export function compileRelationalPlan(input: unknown) {
   const compile = (v: unknown, min = 0) =>
     list(v, 64, min).map((x) => compileOperation(x, d));
   const checks = (v: unknown) => {
-    const all = [
-      ...(fixture?.checks ?? []),
-      ...list(v, 32, fixture ? 0 : 1),
-    ];
+    const all = [...(fixture?.checks ?? []), ...list(v, 32, fixture ? 0 : 1)];
     const c = list(all, 32, 1).map((x) => compileCheck(x, d));
     if (new Set(c.map((x) => x.id)).size !== c.length)
       throw Error("DUPLICATE_CHECK_ID");

@@ -463,10 +463,13 @@ function assertSnapshotBinding(
   if (schemaVersion !== 2) return;
   for (const stage of evidence.stages) {
     const snapshot = snapshots.find((item) => item.stage === stage.stage);
-    if ((snapshot?.after?.schemaSha256 ?? null) !== stage.schemaSha256 ||
-        (snapshot?.after?.dataSha256 ?? null) !== stage.dataSha256 ||
-        (snapshot?.after && snapshot.after.catalog.version !== evidence.version) ||
-        (stage.result === "PASS" && snapshot?.completeness !== "SUPPORTED_SUBSET"))
+    if (
+      (snapshot?.after?.schemaSha256 ?? null) !== stage.schemaSha256 ||
+      (snapshot?.after?.dataSha256 ?? null) !== stage.dataSha256 ||
+      (snapshot?.after &&
+        snapshot.after.catalog.version !== evidence.version) ||
+      (stage.result === "PASS" && snapshot?.completeness !== "SUPPORTED_SUBSET")
+    )
       throw Error("REHEARSAL_SNAPSHOT_UNBOUND");
   }
 }

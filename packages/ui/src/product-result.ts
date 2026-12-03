@@ -695,14 +695,14 @@ export function projectProductResult(
             : x.lifecycle === "UNKNOWN"
               ? hc.unknown
               : allowed(
-        x.status ??
-          (x.terminal === true
-            ? "TERMINAL"
-            : x.pending === true
-              ? "INTERRUPTED"
-              : "UNKNOWN"),
-        ["TERMINAL", "INTERRUPTED", "CORRUPT", "UNKNOWN"],
-      ),
+                  x.status ??
+                    (x.terminal === true
+                      ? "TERMINAL"
+                      : x.pending === true
+                        ? "INTERRUPTED"
+                        : "UNKNOWN"),
+                  ["TERMINAL", "INTERRUPTED", "CORRUPT", "UNKNOWN"],
+                ),
       allowed(x.result ?? x.claimedResult, outcomes),
       bounded(x.evidence),
       bounded(x.residual),
