@@ -306,6 +306,9 @@ try {
     assert.equal(observed.result, profile === "commerce" ? "PASS" : "FAIL");
     assert.equal(observed.cleanup, "CLEANED");
     assert.equal(observed.stages[0].checks.length, 12);
+    const probes = (await reviewRelationalJournal(dir, observed.runId)).rejectionProbes;
+    assert.equal(probes.length, 3);
+    assert.ok(probes.every(probe => probe.observedCode === "23000" && probe.expectedCode === "23000"));
     if (profile === "duplicate-reference") assert.equal(observed.backupVerified, false);
   }
   await writeFile(join(dir, "plan.json"), JSON.stringify(plan));

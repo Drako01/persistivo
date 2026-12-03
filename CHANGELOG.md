@@ -2,6 +2,11 @@
 
 ## [Unreleased] — M3 (0.3.0 target)
 
+- Bind rehearsal evidence to the reviewed plan and observed statement order.
+- Persist incomplete snapshots and separately approved cleanup attempts.
+- Reconcile PostgreSQL evidence with exact journal chains; unify operator entrypoints.
+- Add constraint rejection observations, cancellation, disk-full and abrupt provisioning regression coverage (not yet qualified).
+
 - Harden disposable rehearsal approvals, local reentry exclusion and provisioning intents.
 - Extend journal lifecycle and owned cleanup observations while retaining historical journal review.
 - Add deterministic commerce fixtures for SQLite, MySQL and MariaDB.

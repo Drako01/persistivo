@@ -20,3 +20,9 @@ The CLI supports explicit digest challenges with --approval-stdin for rehearsal 
 ## Qualification
 
 After code completion follow [Linux/WSL](tests/LINUX-WSL.md) and [Windows](tests/WINDOWS.md). Run new regression suite, complete real-engine matrix, quality and installed VSIX on exact clean SHA. New code remains NOT_RUN; publication not authorized. Historical owner results and outstanding integration/verification are recorded in continuity.
+
+## Evidence binding and interrupted operations
+
+Relational evidence binds the approved plan, observed statement order and phase snapshots. PostgreSQL binds its exact child statement chain and baseline; failed snapshots carry INCOMPLETE rather than a fabricated unchanged outcome. Expected constraint rejection probes record expected and observed SQLSTATE/extended code plus unchanged data/schema. A separately approved cleanup attempt has its own intent/result chain and is available through cleanup-review; it cannot authorize replay or release. Operator workspace tools share the CLI/service path.
+
+The explicit Linux harness tools/relational/test-abrupt-provisioning.mjs exercises process exit after provisioning and before execution, followed by denial and fresh approval. It preserves recovery material on failure. The test does not establish coverage of every intermediate create/receipt failure. All new tests are NOT_RUN on the current revision. See continuity for remaining implementation/qualification status.

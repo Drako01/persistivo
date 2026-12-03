@@ -76,3 +76,5 @@ Consulte os [contratos M2](https://github.com/Drako01/persistivo/blob/main/docs/
 ### Desenvolvimento: M3 (não publicado)
 
 A branch de desenvolvimento 0.3.0 amplia aprovações do ensaio descartável, fixtures sintéticas, evidências do ciclo de vida e drift observado. Ainda não está qualificada nem integra a versão 0.2.0 publicada. Veja [contratos M3](https://github.com/Drako01/persistivo/blob/main/docs/M3_ISOLATED_REHEARSAL.md).
+
+O desenvolvimento inclui journals vinculados ao plano, desafios de aprovação exata, rejeições de restrições observadas, snapshots incompletos e limpeza com nova aprovação e cadeia durável. Não são afirmações sobre a versão 0.2.0 publicada.

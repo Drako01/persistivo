@@ -516,3 +516,13 @@ node --test tests/m3-*.test.mjs
 ```
 
 Estas pruebas no sustituyen la matriz completa descrita arriba, ni Quality y VSIX instalado. Solo targets descartables; nunca credenciales o datos reales. No acreditar PASS con el checkpoint anterior de M2. Estado de las pruebas nuevas: NOT_RUN.
+
+### M3 — regresión adicional de interrupción Docker (NOT_RUN)
+
+Solo después del cierre de código: ejecutar los tres motores con las versiones y los digests oficiales previamente instalados y verificados, sin pull implícito ni recursos de producción. Para cada motor:
+
+```bash
+node tools/relational/test-abrupt-provisioning.mjs ENGINE VERSION sha256:DIGEST_VERIFICADO
+```
+
+ENGINE: postgresql, mysql o mariadb. El harness provoca un exit posterior al provisioning y verifica nuevo consentimiento y limpieza exacta. Si falla conserva el proyecto para recuperación. No usar prune. Para inspección offline: `pnpm persistivo cleanup-review ROOT RUNID [ATTEMPTID]`. No sustituye la matriz completa ni acredita publicación.

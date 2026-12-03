@@ -13,7 +13,7 @@ import { readRuntimeJournal } from "../../dist/packages/adapters/src/runtime-jou
 const [engine, version, digest] = process.argv.slice(2);
 assert.equal(process.platform, "linux");
 assert.ok(["postgresql", "mysql", "mariadb"].includes(engine));
-assert.match(version, /^\\d+\\.\\d+(?:\\.\\d+)?$/);
+assert.match(version, /^\d+\\.\d+(?:\\.\d+)?$/);
 assert.match(digest, /^sha256:[a-f0-9]{64}$/);
 const root = await mkdtemp(join(await realpath(tmpdir()), "persistivo-real-crash-"));
 const pg = engine === "postgresql";
@@ -62,7 +62,7 @@ try {
   const run = promisify(execFile);
   await assert.rejects(run(process.execPath,["--input-type=module","-e",child,root,file,digest],{timeout:180000}),e=>e.code===77);
   const prefix = pg ? "runtime" : "relational";
-  const ids = new Set((await readdir(root)).map(n=>new RegExp("^"+prefix+"-([a-f0-9]{32})-\\\\d{3}\\\\.json$").exec(n)?.[1]).filter(Boolean));
+  const ids = new Set((await readdir(root)).map(n=>new RegExp("^"+prefix+"-([a-f0-9]{32})-[0-9]{3}[.]json$").exec(n)?.[1]).filter(Boolean));
   assert.equal(ids.size,1);
   const [runId] = ids;
   const journal = await (pg?readRuntimeJournal:reviewRelationalJournal)(root,runId);

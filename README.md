@@ -130,3 +130,5 @@ See [release preparation and publisher setup](https://github.com/Drako01/persist
 ### Development: M3 (not released)
 
 The 0.3.0 development branch extends disposable rehearsal approvals, synthetic fixtures, lifecycle evidence and observed drift. This work is not yet qualified or included in the published 0.2.0 release. See [M3 development contracts](https://github.com/Drako01/persistivo/blob/main/docs/M3_ISOLATED_REHEARSAL.md).
+
+Development adds plan-bound journals, exact approval challenges, observed constraint rejection, incomplete snapshot handling and independently approved cleanup with a durable attempt chain. These are not claims about the published 0.2.0 release.
