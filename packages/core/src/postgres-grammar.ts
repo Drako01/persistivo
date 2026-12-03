@@ -1,4 +1,5 @@
 import { inspectPostgres, type Span } from "./lexical.js";
+import type { DialectFeature } from "./relational-lexical.js";
 
 type Token = {
   kind: "word" | "quoted" | "number" | "symbol" | "literal";
@@ -44,6 +45,7 @@ export type StatementSummary = {
   line: number;
   column: number;
   references?: PostgresReference[];
+  features?: DialectFeature[];
 };
 export type GrammarReport = {
   statements: StatementSummary[];
@@ -211,6 +213,7 @@ const scalarTypes = new Set([
 class Parser {
   private cursor = 0;
   readonly references: PostgresReference[] = [];
+  readonly features = new Set<DialectFeature>();
   constructor(
     private readonly input: Token[],
     private readonly offset: number,
@@ -292,7 +295,7 @@ class Parser {
       )
     )
       return;
-    if (t.value === "varchar" || t.value === "character") {
+    if (t.value === "varchar" || t.value === "character" || t.value === "char") {
       if (t.value === "character") this.keyword("varying");
       if (this.symbol("(")) {
         this.number(10485760);
@@ -313,11 +316,33 @@ class Parser {
   private column(): string {
     const name = this.identifier();
     this.dataType();
-    if (this.keyword("default")) this.scalar();
-    if (this.keyword("not")) this.require(this.keyword("null"));
-    else this.keyword("null");
-    if (this.keyword("primary")) this.require(this.keyword("key"));
-    else this.keyword("unique");
+    if (this.keyword("collate")) {
+      this.qualified();
+      this.features.add("collation");
+    }
+    if (this.keyword("default")) {
+      this.scalar();
+      this.features.add("default");
+    }
+    if (this.keyword("not")) {
+      this.require(this.keyword("null"));
+      this.features.add("not-null");
+    } else this.keyword("null");
+    if (this.keyword("primary")) {
+      this.require(this.keyword("key"));
+      this.features.add("primary-key");
+      this.deferredConstraint();
+    } else if (this.keyword("unique")) {
+      this.features.add("unique");
+      this.uniqueNulls();
+      this.deferredConstraint();
+    } else if (this.keyword("references")) {
+      this.features.add("foreign-key");
+      this.foreignReference(1, false);
+    } else if (this.keyword("check")) {
+      this.features.add("check");
+      this.checkPredicate();
+    }
     return name;
   }
   private end(): void {
@@ -342,6 +367,7 @@ class Parser {
   }
   private deferredConstraint(): void {
     if (this.keyword("deferrable")) {
+      this.features.add("deferred-constraint");
       if (this.keyword("initially"))
         this.require(this.keyword("deferred") || this.keyword("immediate"));
     } else if (
@@ -354,47 +380,70 @@ class Parser {
       if (this.keyword("initially")) this.require(this.keyword("immediate"));
     }
   }
+  private uniqueNulls(): void {
+    if (this.keyword("nulls")) {
+      if (this.keyword("not")) this.features.add("nulls-not-distinct");
+      this.require(this.keyword("distinct"));
+    }
+  }
+  private foreignReference(arity: number, allowNotValid: boolean): void {
+    this.qualified("reads");
+    this.require(this.columnList() === arity);
+    const actions = new Set<string>();
+    while (this.keyword("on")) {
+      const action = this.keyword("delete")
+        ? "delete"
+        : this.keyword("update")
+          ? "update"
+          : "";
+      this.require(Boolean(action) && !actions.has(action));
+      actions.add(action);
+      this.features.add("referential-action");
+      if (this.keyword("set"))
+        this.require(this.keyword("null") || this.keyword("default"));
+      else if (this.keyword("no")) this.require(this.keyword("action"));
+      else this.require(this.keyword("cascade") || this.keyword("restrict"));
+    }
+    this.deferredConstraint();
+    if (allowNotValid && this.keyword("not")) {
+      this.require(this.keyword("valid"));
+      this.features.add("constraint-not-valid");
+    }
+  }
+  private checkPredicate(): void {
+    this.require(this.symbol("("));
+    this.identifier();
+    this.require(this.keyword("is"));
+    this.keyword("not");
+    this.require(this.keyword("null"));
+    this.require(this.symbol(")"));
+  }
   private constraint(named = true): void {
     if (named) this.identifier();
     if (this.keyword("primary")) {
       this.require(this.keyword("key"));
-      this.columnList();
+      this.features.add("primary-key");
+      if (this.columnList() > 1) this.features.add("composite-key");
       this.deferredConstraint();
     } else if (this.keyword("unique")) {
-      this.columnList();
+      this.features.add("unique");
+      this.uniqueNulls();
+      if (this.columnList() > 1) this.features.add("composite-key");
       this.deferredConstraint();
     } else if (this.keyword("foreign")) {
       this.require(this.keyword("key"));
+      this.features.add("foreign-key");
       const arity = this.columnList();
+      if (arity > 1) this.features.add("composite-key");
       this.require(this.keyword("references"));
-      this.qualified("reads");
-      this.require(this.columnList() === arity);
-      const actions = new Set<string>();
-      while (this.keyword("on")) {
-        const action = this.keyword("delete")
-          ? "delete"
-          : this.keyword("update")
-            ? "update"
-            : "";
-        this.require(Boolean(action) && !actions.has(action));
-        actions.add(action);
-        if (this.keyword("set"))
-          this.require(this.keyword("null") || this.keyword("default"));
-        else if (this.keyword("no")) this.require(this.keyword("action"));
-        else this.require(this.keyword("cascade") || this.keyword("restrict"));
-      }
-      this.deferredConstraint();
-      if (this.keyword("not")) this.require(this.keyword("valid"));
+      this.foreignReference(arity, true);
     } else if (this.keyword("check")) {
-      // Only the explicit null predicate is supported; arbitrary check
-      // expressions remain unknown and do not acquire execution authority.
-      this.require(this.symbol("("));
-      this.identifier();
-      this.require(this.keyword("is"));
-      this.keyword("not");
-      this.require(this.keyword("null"));
-      this.require(this.symbol(")"));
-      if (this.keyword("not")) this.require(this.keyword("valid"));
+      this.features.add("check");
+      this.checkPredicate();
+      if (this.keyword("not")) {
+        this.require(this.keyword("valid"));
+        this.features.add("constraint-not-valid");
+      }
     } else throw new Error("CONSTRAINT_UNSUPPORTED");
   }
   private scalar(): void {
@@ -410,13 +459,14 @@ class Parser {
           (t?.kind === "word" && ["null", "true", "false"].includes(t.value))),
     );
   }
-  private nullPredicate(): boolean {
-    if (!this.keyword("where")) return false;
-    this.identifier();
+  private nullPredicate(): { column: string; negated: boolean } | null {
+    if (!this.keyword("where")) return null;
+    const column = this.identifier();
     this.require(this.keyword("is"));
-    this.keyword("not");
+    const negated = this.keyword("not");
     this.require(this.keyword("null"));
-    return true;
+    this.features.add("filter");
+    return { column, negated };
   }
   private index(concurrent: boolean): StatementKind {
     if (this.keyword("if")) {
@@ -426,7 +476,7 @@ class Parser {
     this.identifier();
     this.require(this.keyword("on"));
     this.qualified("mutates");
-    this.columnList(true);
+    if (this.columnList(true) > 1) this.features.add("composite-key");
     this.end();
     return concurrent ? "create-index-concurrently" : "create-index";
   }
@@ -482,6 +532,11 @@ class Parser {
         this.identifier();
         if (this.keyword("type")) {
           this.dataType();
+          this.features.add("type-change");
+          if (this.keyword("collate")) {
+            this.qualified();
+            this.features.add("collation");
+          }
           kind = "alter-type";
         } else if (this.keyword("set")) {
           if (this.keyword("default")) {
@@ -508,12 +563,15 @@ class Parser {
     if (this.keyword("update")) {
       this.qualified("mutates");
       this.require(this.keyword("set"));
+      const assigned = new Set<string>();
       do {
-        this.identifier();
+        assigned.add(this.identifier());
         this.require(this.symbol("="));
         this.scalar();
       } while (this.symbol(","));
       const filtered = this.nullPredicate();
+      if (filtered && !filtered.negated && assigned.has(filtered.column))
+        this.features.add("backfill");
       this.end();
       return filtered ? "update-null-filtered" : "update-unfiltered";
     }
@@ -526,8 +584,10 @@ class Parser {
     }
     if (this.keyword("create")) {
       const unique = this.keyword("unique");
-      if (this.keyword("index"))
+      if (this.keyword("index")) {
+        if (unique) this.features.add("unique");
         return this.index(this.keyword("concurrently"));
+      }
       this.require(!unique && this.keyword("table"));
       if (this.keyword("if")) {
         this.require(this.keyword("not"));
@@ -622,13 +682,17 @@ export function summarizeGrammar(
     }
     let kind: StatementKind = "unsupported";
     let references: PostgresReference[] = [];
+    let features: DialectFeature[] = [];
     try {
       const parser = new Parser(
         tokens(sql.slice(span.start, span.end)),
         span.start,
       );
       kind = parser.parse();
-      if (kind !== "unsupported") references = parser.references;
+      if (kind !== "unsupported") {
+        references = parser.references;
+        features = [...parser.features];
+      }
     } catch {
       /* Unknown input remains explicitly unsupported, never executable. */
     }
@@ -638,6 +702,7 @@ export function summarizeGrammar(
       line,
       column,
       ...(references.length ? { references } : {}),
+      ...(features.length ? { features } : {}),
     });
   }
   return {

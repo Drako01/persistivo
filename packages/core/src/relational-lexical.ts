@@ -32,7 +32,10 @@ export type DialectFeature =
   | "referential-action"
   | "deferred-constraint"
   | "nullability-change"
-  | "default-change";
+  | "default-change"
+  | "composite-key"
+  | "constraint-not-valid"
+  | "nulls-not-distinct";
 export type DialectReference = {
   role: "defines" | "reads" | "mutates" | "drops";
   span: Span;
@@ -524,8 +527,22 @@ function features(
       predicate[1]!.value === "IS" &&
       predicate[2]!.kind === "word" &&
       predicate[2]!.value === "NULL"
-    )
-      result.add("backfill");
+    ) {
+      // Require an unambiguous same-column assignment. Quoted identities
+      // are intentionally not normalized without catalog case semantics.
+      const set = outer.findIndex((t) => t.kind === "word" && t.value === "SET");
+      const assignment = outer.slice(set + 1, outer.indexOf(where));
+      if (
+        set >= 0 &&
+        assignment.length >= 3 &&
+        !assignment.some((t) => t.kind === "symbol" && t.value === ",") &&
+        assignment[0]?.kind === "word" &&
+        predicate[0]?.kind === "word" &&
+        assignment[0].value === predicate[0].value &&
+        assignment[1]?.value === "="
+      )
+        result.add("backfill");
+    }
   }
   if (schema && family !== "sqlite" && (has("ALGORITHM") || has("LOCK")))
     result.add("online-ddl");

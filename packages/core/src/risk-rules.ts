@@ -1,7 +1,7 @@
 import type { StatementKind, GrammarReport } from "./postgres-grammar.js";
 import type { Span } from "./lexical.js";
 
-export const RULE_VERSION = "1.3.0";
+export const RULE_VERSION = "1.4.0";
 export type Severity = "critical" | "high" | "medium" | "low" | "info";
 export type Rule = {
   id: string;
@@ -111,8 +111,24 @@ export function staticRisks(
   sourceHash: string,
 ): Finding[] {
   if (!/^[a-f0-9]{64}$/.test(sourceHash)) throw new Error("INVALID_HASH");
-  return report.statements.flatMap((statement) =>
-    (rules[statement.kind] ?? []).map((r) => ({
+  return report.statements.flatMap((statement) => {
+    const selected = [...(rules[statement.kind] ?? [])];
+    const features = statement.features ?? [];
+    if (statement.kind === "add-column") {
+      if (features.includes("not-null"))
+        selected.splice(0, 1, ...rules["set-not-null"]!);
+      if (features.some((f) =>
+        ["primary-key", "foreign-key", "unique", "check"].includes(f),
+      ))
+        selected.push(...rules["add-constraint"]!);
+    }
+    if (
+      (statement.kind === "create-index" ||
+        statement.kind === "create-index-concurrently") &&
+      features.includes("unique")
+    )
+      selected.push(...rules["add-constraint"]!);
+    return selected.map((r) => ({
       ...r,
       confidence: riskConfidence(r),
       ruleVersion: RULE_VERSION,
@@ -121,8 +137,8 @@ export function staticRisks(
       line: statement.line,
       column: statement.column,
       evidence: "STATIC_RISK" as const,
-    })),
-  );
+    }));
+  });
 }
 export function assessAnalysis(
   report: GrammarReport,
