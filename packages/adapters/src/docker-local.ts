@@ -1,3 +1,4 @@
+import { selectLocalDockerBinary } from "./docker-binary.js";
 import { serverSqlRejection } from "../../core/src/server-runtime-policy.js";
 import { fixedServerSession } from "./fixed-server-session.js";
 import {
@@ -29,8 +30,7 @@ export type DockerCommand = (
   input?: string,
   signal?: AbortSignal,
 ) => Promise<string>;
-const socket = "/run/docker.sock",
-  binary = "/usr/bin/docker";
+const socket = "/run/docker.sock";
 export type DockerStatementOpen = (id: string) => Promise<BoundedPsqlSession>;
 export type DockerWorkspaceOpen = (
   id: string,
@@ -50,34 +50,25 @@ export async function withLocalDocker<T>(
   ) => Promise<T>,
 ): Promise<T> {
   if (process.platform !== "linux") throw new Error("LOCAL_LINUX_REQUIRED");
-  const sock = await lstat(socket),
-    exe = await lstat(binary);
+  const sock = await lstat(socket);
   if (
     !sock.isSocket() ||
     sock.uid !== 0 ||
-    !exe.isFile() ||
-    exe.uid !== 0 ||
-    (exe.mode & 0o022) !== 0 ||
-    (await realpath(binary)) !== binary ||
     (await realpath(socket)) !== socket
   )
     throw new Error("LOCAL_DOCKER_UNVERIFIED");
+  const selected = await selectLocalDockerBinary();
+  const binary = selected.path;
   const dir = await mkdtemp(join(tmpdir(), "persistivo-docker-"));
   const assertLocal = async () => {
-    const current = await lstat(socket),
-      currentExe = await lstat(binary);
-    if (
-      !currentExe.isFile() ||
-      currentExe.dev !== exe.dev ||
-      currentExe.ino !== exe.ino ||
-      currentExe.uid !== 0 ||
-      (currentExe.mode & 0o022) !== 0
-    )
-      throw new Error("DOCKER_BINARY_CHANGED");
+    await selected.verify();
+    const current = await lstat(socket);
     if (
       !current.isSocket() ||
+      current.uid !== 0 ||
       current.dev !== sock.dev ||
-      current.ino !== sock.ino
+      current.ino !== sock.ino ||
+      (await realpath(socket)) !== socket
     )
       throw new Error("DOCKER_SOCKET_CHANGED");
   };
