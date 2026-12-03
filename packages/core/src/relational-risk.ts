@@ -46,13 +46,17 @@ function risks(s: DialectStatement): Rule[] {
     s.kind === "add-column" ||
     s.kind === "alter-column" ||
     has("not-null") ||
-    has("default")
+    has("default") ||
+    has("default-change") ||
+    has("nullability-change")
   )
     out.push(
       rule(
         "DDL-003",
-        has("not-null") ? "high" : "medium",
-        "EXISTING_ROWS_OR_DEFAULT_CONTRACT_REQUIRE_REVIEW",
+        has("not-null") || has("nullability-change") ? "high" : "medium",
+        has("nullability-change")
+          ? "NULLABILITY_AND_EXISTING_ROWS_UNKNOWN"
+          : "EXISTING_ROWS_OR_DEFAULT_CONTRACT_REQUIRE_REVIEW",
       ),
     );
   if (

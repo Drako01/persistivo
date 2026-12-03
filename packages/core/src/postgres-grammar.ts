@@ -445,7 +445,14 @@ class Parser {
           this.identifier();
           this.require(this.keyword("to"));
         }
-        this.identifier();
+        if (kind === "rename-table") {
+          const source = this.references.pop()!;
+          this.require(
+            !this.input.some((t) => t.kind === "symbol" && t.value === "."),
+          );
+          this.references.push({ ...source, role: "drops" });
+          this.qualified("defines");
+        } else this.identifier();
       } else if (this.keyword("drop")) {
         if (this.keyword("constraint")) {
           kind = "drop-constraint";

@@ -30,7 +30,9 @@ export type DialectFeature =
   | "without-rowid"
   | "transaction-control"
   | "referential-action"
-  | "deferred-constraint";
+  | "deferred-constraint"
+  | "nullability-change"
+  | "default-change";
 export type DialectReference = {
   role: "defines" | "reads" | "mutates" | "drops";
   span: Span;
@@ -261,6 +263,14 @@ function classify(
   } as const;
   const w = tokens.filter((t) => t.kind === "word").map((t) => t.value);
   if (w.some((t) => unsafe.has(t))) return unknown;
+  const body = tokens.at(-1)?.value === ";" ? tokens.slice(0, -1) : tokens;
+  const isIdentifier = (i: number) =>
+    ["word", "quoted"].includes(body[i]?.kind ?? "");
+  const targetEnd = (i: number) => {
+    if (!isIdentifier(i)) return -1;
+    if (body[i + 1]?.value !== ".") return i + 1;
+    return isIdentifier(i + 2) ? i + 3 : -1;
+  };
   if (
     (family === "mysql" && w.includes("RETURNING")) ||
     (family !== "mariadb" && w.includes("SYSTEM") && w.includes("VERSIONING"))
@@ -293,10 +303,24 @@ function classify(
   if (at(0, "DROP")) {
     if (at(1, "SEQUENCE"))
       return family === "mariadb" ? ddl("drop-sequence", true) : unknown;
-    if (at(1, "TABLE")) return ddl("drop-table", true);
+    if (at(1, "TABLE")) {
+      const start = at(2, "IF") && at(3, "EXISTS") ? 4 : 2;
+      const end = targetEnd(start);
+      if (
+        end < 0 ||
+        (end !== body.length &&
+          !(end + 1 === body.length &&
+            ["RESTRICT", "CASCADE"].includes(body[end]?.value ?? "")))
+      )
+        return unknown;
+      return ddl("drop-table", true);
+    }
     if (at(1, "INDEX")) return ddl("drop-index");
   }
-  if (at(0, "TRUNCATE") && family !== "sqlite") return ddl("truncate", true);
+  if (at(0, "TRUNCATE") && family !== "sqlite") {
+    const end = targetEnd(at(1, "TABLE") ? 2 : 1);
+    return end === body.length ? ddl("truncate", true) : unknown;
+  }
   if (at(0, "REINDEX") && family === "sqlite") return ddl("rebuild-index");
   if (at(0, "ALTER") && at(1, "TABLE")) {
     const outer = topLevelTokens(tokens);
@@ -319,6 +343,10 @@ function classify(
     if (tokens[pos]?.value === ".") {
       if (!identifier(pos + 1)) return unknown;
       pos += 2;
+    }
+    if (pos + 1 >= body.length) {
+      if (family !== "sqlite" && at(pos, "FORCE")) return ddl("rebuild-table");
+      return unknown;
     }
     if (at(pos, "ADD")) {
       if (
@@ -345,11 +373,57 @@ function classify(
         return family === "sqlite" ? unknown : ddl("drop-constraint-or-index");
       return ddl("drop-column", true);
     }
-    if (at(pos, "RENAME")) return ddl("rename");
+    if (at(pos, "RENAME")) {
+      if (at(pos + 1, "TO"))
+        return isIdentifier(pos + 2) && pos + 3 === body.length
+          ? ddl("rename")
+          : unknown;
+      if (
+        at(pos + 1, "COLUMN") ||
+        (family !== "sqlite" && at(pos + 1, "INDEX"))
+      )
+        return isIdentifier(pos + 2) &&
+          at(pos + 3, "TO") &&
+          isIdentifier(pos + 4) &&
+          pos + 5 === body.length
+          ? ddl("rename")
+          : unknown;
+      return unknown;
+    }
     if (family !== "sqlite" && at(pos, "FORCE")) return ddl("rebuild-table");
     if (family !== "sqlite" && (at(pos, "MODIFY") || at(pos, "CHANGE")))
       return ddl("change-column-definition", true);
-    if (family !== "sqlite" && at(pos, "ALTER")) return ddl("alter-column");
+    if (family !== "sqlite" && at(pos, "ALTER")) {
+      const column = at(pos + 1, "COLUMN") ? pos + 2 : pos + 1;
+      if (
+        isIdentifier(column) &&
+        ((at(column + 1, "SET") &&
+          at(column + 2, "DEFAULT") &&
+          column + 3 < body.length) ||
+          (at(column + 1, "DROP") &&
+            at(column + 2, "DEFAULT") &&
+            column + 3 === body.length))
+      )
+        return ddl("alter-column");
+      return unknown;
+    }
+    if (
+      family !== "sqlite" &&
+      (at(pos, "CONVERT") ||
+        at(pos, "DEFAULT") ||
+        at(pos, "CHARACTER") ||
+        at(pos, "CHARSET") ||
+        at(pos, "COLLATE") ||
+        at(pos, "ENGINE"))
+    ) {
+      const option = body.slice(pos).map((t) => t.value);
+      if (
+        /^(?:CONVERT TO |DEFAULT )?(?:CHARACTER SET|CHARSET|COLLATE|ENGINE)(?: =)? [A-Z0-9_$]+(?: COLLATE(?: =)? [A-Z0-9_$]+)?$/.test(
+          option.join(" "),
+        )
+      )
+        return ddl("rebuild-table");
+    }
   }
   if (
     at(0, "BEGIN") ||
@@ -411,16 +485,27 @@ function features(
           tokens[i + 1]?.kind === "word" &&
           tokens[i + 1]?.value === b,
       );
-  if (pair("PRIMARY", "KEY")) result.add("primary-key");
-  if (pair("FOREIGN", "KEY") || has("REFERENCES")) result.add("foreign-key");
-  if (has("UNIQUE")) result.add("unique");
-  if (has("CHECK")) result.add("check");
-  if (pair("ON", "DELETE") || pair("ON", "UPDATE"))
+  if (kind === "unsupported") return [];
+  const schema =
+    kind === "create-table" ||
+    kind === "create-index" ||
+    kind === "add-column" ||
+    kind === "alter-column" ||
+    kind === "change-column-definition" ||
+    kind === "add-constraint-or-index" ||
+    kind === "rebuild-table";
+  if (schema && pair("PRIMARY", "KEY")) result.add("primary-key");
+  if (schema && (pair("FOREIGN", "KEY") || has("REFERENCES"))) result.add("foreign-key");
+  if (schema && has("UNIQUE")) result.add("unique");
+  if (schema && has("CHECK")) result.add("check");
+  if (schema && (pair("ON", "DELETE") || pair("ON", "UPDATE")))
     result.add("referential-action");
-  if (family === "sqlite" && has("DEFERRABLE"))
+  if (schema && family === "sqlite" && has("DEFERRABLE"))
     result.add("deferred-constraint");
-  if (has("DEFAULT")) result.add("default");
-  if (pair("NOT", "NULL")) result.add("not-null");
+  if (schema && has("DEFAULT")) result.add("default");
+  if (kind === "alter-column") result.add("default-change");
+  if (schema && pair("NOT", "NULL")) result.add("not-null");
+  if (kind === "change-column-definition") result.add("nullability-change");
   if (kind === "change-column-definition") result.add("type-change");
   if (kind === "update-filtered" || kind === "delete-filtered") {
     result.add("filter");
@@ -441,18 +526,18 @@ function features(
     )
       result.add("backfill");
   }
-  if (family !== "sqlite" && (has("ALGORITHM") || has("LOCK")))
+  if (schema && family !== "sqlite" && (has("ALGORITHM") || has("LOCK")))
     result.add("online-ddl");
-  if (family !== "sqlite" && has("ENGINE")) result.add("storage-engine");
-  if (has("COLLATE")) result.add("collation");
-  if (family !== "sqlite" && (pair("CHARACTER", "SET") || has("CHARSET")))
+  if (schema && family !== "sqlite" && has("ENGINE")) result.add("storage-engine");
+  if (schema && has("COLLATE")) result.add("collation");
+  if (schema && family !== "sqlite" && (pair("CHARACTER", "SET") || has("CHARSET")))
     result.add("charset");
   if (family !== "mysql" && has("RETURNING")) result.add("returning");
   if (family === "mariadb" && has("SEQUENCE")) result.add("sequence");
   if (family === "mariadb" && pair("SYSTEM", "VERSIONING"))
     result.add("system-versioning");
-  if (family === "sqlite" && has("STRICT")) result.add("strict-table");
-  if (family === "sqlite" && pair("WITHOUT", "ROWID"))
+  if (kind === "create-table" && family === "sqlite" && has("STRICT")) result.add("strict-table");
+  if (kind === "create-table" && family === "sqlite" && pair("WITHOUT", "ROWID"))
     result.add("without-rowid");
   if (kind === "transaction-control") result.add("transaction-control");
   return [...result];
@@ -481,7 +566,13 @@ function references(tokens: Token[], kind: string): DialectReference[] {
   else if (kind === "insert") read(2, "mutates");
   else if (kind.startsWith("update")) read(1, "mutates");
   else if (kind.startsWith("delete")) read(2, "mutates");
-  else if (at(0, "ALTER") && at(1, "TABLE")) read(2, "mutates");
+  else if (at(0, "ALTER") && at(1, "TABLE")) {
+    const boundary = tokens[3]?.value === "." ? 5 : 3;
+    if (kind === "rename" && at(boundary, "RENAME") && at(boundary + 1, "TO")) {
+      read(2, "drops");
+      read(boundary + 2, "defines");
+    } else read(2, "mutates");
+  }
   else if (kind === "create-index" || kind === "drop-index") {
     const on = tokens.findIndex(
       (t, i) => i > 1 && t.kind === "word" && t.value === "ON",

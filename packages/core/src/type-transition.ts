@@ -30,7 +30,7 @@ export function describeTypeShape(
   // SQLite affinity is not a value-domain constraint. Unknown/custom types
   // and unbounded declarations must not imply a lossless conversion.
   if (family === "sqlite" || declaration.length > 128) return null;
-  const type = declaration.trim().replace(/\s+/g, " ");
+  const type = declaration.trim().replace(/\s+/g, " ").toLowerCase();
   const int =
     /^(tinyint|smallint|mediumint|int|integer|bigint|int2|int4|int8)(?:\(\d{1,3}\))?( unsigned)?$/.exec(
       type,
@@ -68,7 +68,9 @@ export function describeTypeShape(
     if (
       precision < 1 ||
       precision > (family === "postgresql" ? 1000 : 65) ||
-      scale > precision
+      scale > precision ||
+      (family === "mysql" && scale > 30) ||
+      (family === "mariadb" && scale > 38)
     )
       return null;
     return { kind: "decimal", precision, scale };

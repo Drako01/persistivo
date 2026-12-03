@@ -116,3 +116,55 @@ test("complex DML targets remain unsupported and filtered writes require review"
     );
   }
 });
+
+test("rename moves dependency identity rather than retaining stale table", () => {
+  for (const inspect of [inspectMysql, inspectMariaDb, inspectSqlite]) {
+    const sql = "ALTER TABLE old_name RENAME TO new_name;";
+    const report = inspect(sql);
+    assert.deepEqual(
+      report.statements[0].references.map((r) => [
+        r.role,
+        sql.slice(r.span.start, r.span.end),
+      ]),
+      [
+        ["drops", "old_name"],
+        ["defines", "new_name"],
+      ],
+    );
+  }
+});
+
+test("DDL metadata options and nullability changes require explicit review", () => {
+  for (const inspect of [inspectMysql, inspectMariaDb]) {
+    for (const sql of [
+      "ALTER TABLE t CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;",
+      "ALTER TABLE t ENGINE=InnoDB;",
+      "ALTER TABLE t COLLATE=utf8mb4_bin;",
+    ]) {
+      const report = inspect(sql);
+      assert.equal(report.statements[0].kind, "rebuild-table");
+      assert.ok(relationalRisks(report, hash).some((f) => f.id === "DDL-005"));
+    }
+    const report = inspect("ALTER TABLE t MODIFY x INT NULL;");
+    assert.ok(
+      relationalRisks(report, hash).some(
+        (f) => f.id === "DDL-003" && f.severity === "high",
+      ),
+    );
+  }
+});
+
+test("malformed and multi-target DDL never receive a complete classification", () => {
+  for (const inspect of [inspectMysql, inspectMariaDb, inspectSqlite]) {
+    for (const sql of [
+      "DROP TABLE;",
+      "DROP TABLE a,b;",
+      "ALTER TABLE t ADD;",
+      "ALTER TABLE t RENAME TO;",
+      "ALTER TABLE t RENAME COLUMN x TO y, DROP COLUMN z;",
+    ])
+      assert.equal(inspect(sql).status, "unsupported", sql);
+    const report = inspect("UPDATE t SET x=DEFAULT WHERE y IS NOT NULL;");
+    assert.ok(!relationalRisks(report, hash).some((f) => f.id === "DDL-003"));
+  }
+});

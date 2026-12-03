@@ -71,3 +71,14 @@ test("unsigned ranges and unknown SQLite affinity remain conservative", () => {
   );
   assert.throws(() => parseTypeShape({ kind: "custom", value: "CANARY" }));
 });
+
+test("type declarations are case-insensitive and respect dialect scale limits", () => {
+  assert.equal(transition("postgresql", "BIGINT", "INTEGER"), "narrowing");
+  assert.equal(describeTypeShape("mysql", "decimal(65,31)"), null);
+  assert.equal(describeTypeShape("mariadb", "decimal(65,39)"), null);
+  assert.deepEqual(describeTypeShape("mariadb", "DECIMAL(65,38)"), {
+    kind: "decimal",
+    precision: 65,
+    scale: 38,
+  });
+});
