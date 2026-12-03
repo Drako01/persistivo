@@ -147,6 +147,7 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
     cleanupStarted = false;
   let provisionPending: string | null = null,
     provisioned = 0,
+    provisionIntents = 0,
     provisionUnknown = false;
   let cleanup: "CLEANED" | "NOT_REQUIRED" | "UNKNOWN" | null = null;
   const visited: Stage[] = [];
@@ -198,6 +199,7 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
       )
         throw Error("RELATIONAL_JOURNAL_PROVISION");
       provisionPending = e.statementSha256;
+      provisionIntents++;
     } else if (e.phase === "provision-result") {
       if (
         e.stage !== "provision" ||
@@ -391,6 +393,7 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
     unknown,
     pending: pending !== null || provisionPending !== null,
     provisioned,
+    provisionIntents,
     provisionUnknown,
     terminal,
     terminalResult,

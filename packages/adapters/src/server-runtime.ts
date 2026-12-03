@@ -9,7 +9,7 @@ import {
 import { withOwnedRun } from "./owned-run.js";
 import { ownedApproval } from "./owned-approval.js";
 import { progressCounter, type RuntimeObserver } from "./operation-progress.js";
-import { recordRelationalOwnership } from "./relational-ownership.js";
+import { recordRelationalOwnership, recordRelationalProvision } from "./relational-ownership.js";
 import { createHash, randomBytes } from "node:crypto";
 import {
   compileRelationalPlan,
@@ -233,6 +233,10 @@ async function rehearseServerInternal(
             targets.push(t);
             createUncertain = false;
             await verify(t, false);
+            await recordRelationalProvision(
+              guard.selected, journal.runId, sourceSha256, planSha256,
+              { kind: "server", daemonSha256: hash(daemon.id), imageDigest, targets },
+            );
           } catch (error) {
             await append({
               ...provision,

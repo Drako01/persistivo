@@ -9,6 +9,7 @@ import { ownedApproval } from "./owned-approval.js";
 import { progressCounter, type RuntimeObserver } from "./operation-progress.js";
 import {
   recordRelationalOwnership,
+  recordRelationalProvision,
   relationalSqliteDirectoryIdentity,
 } from "./relational-ownership.js";
 import { createHash } from "node:crypto";
@@ -409,10 +410,18 @@ async function rehearseSqliteInternal(
     cleanup = "UNKNOWN";
     dir = await mkdtemp(join(guard.selected, ".persistivo-sqlite-"));
     dirGuard = await rootGuard(dir);
+    const directory = await relationalSqliteDirectoryIdentity(dir);
+    const recordProvision = () => recordRelationalProvision(
+      guard.selected, journal.runId, sourceSha256, planSha256,
+      { kind: "sqlite", directory, targets: owned.map((o) => ({ name: o.path, dev: String(o.dev), ino: String(o.ino) })) },
+    );
+    if (process.platform !== "win32") await recordProvision();
     const origin = await ownFile(join(dir, "origin.db"));
     owned.push(origin);
+    if (process.platform !== "win32") await recordProvision();
     const destination = await ownFile(join(dir, "restored.db"));
     owned.push(destination);
+    if (process.platform !== "win32") await recordProvision();
     await append({ ...provision, phase: "provision-result", result: "OK" });
     const identities = owned.map((o) => ({
       name: o.path,
@@ -429,7 +438,7 @@ async function rehearseSqliteInternal(
         targetSha256,
         {
           kind: "sqlite",
-          directory: await relationalSqliteDirectoryIdentity(dir),
+          directory,
           targets: identities,
         },
       );
