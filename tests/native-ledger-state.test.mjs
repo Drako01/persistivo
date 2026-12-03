@@ -130,3 +130,39 @@ test("Goose latest observed state never invents missing history or checksums", (
     reviewNativeState(m("goose", [["2", "001_a.sql"]]), s("goose", { rows })),
   );
 });
+
+test("TypeORM explicit partial coverage preserves rank gaps without inventing missing migrations", () => {
+  const manifest = m("typeorm", [
+    ["Init1700000000000", "a.sql"],
+    ["Next1700000000001", "b.sql"],
+    ["Last1700000000002", "c.sql"],
+  ]);
+  const projection = {
+    ...s("typeorm", {
+      rows: [
+        { id: 4, timestamp: "1700000000002", name: "Last1700000000002" },
+        { id: 1, timestamp: "1700000000000", name: "Init1700000000000" },
+      ],
+    }),
+    schemaVersion: 2,
+    coverage: "partial",
+  };
+  const review = reviewNativeState(manifest, projection);
+  assert.equal(review.coverage, "partial");
+  assert.equal(review.counts.NOT_LISTED, 1);
+  assert.equal(review.counts.NOT_APPLIED, 0);
+  assert.deepEqual(review.rankGaps, [{ after: 1, before: 4 }]);
+  assert.equal(review.completeHistory, false);
+  assert.equal(review.writes, false);
+  assert.deepEqual(reviewNativeState(manifest, {
+    ...projection,
+    state: { rows: [...projection.state.rows].reverse() },
+  }), review);
+  assert.equal(reviewNativeState(manifest, {
+    ...projection, coverage: "declared-complete",
+  }).counts.NOT_APPLIED, 1);
+  assert.throws(() => reviewNativeState(manifest, { ...projection, coverage: "verified" }));
+  assert.throws(() => reviewNativeState(m("alembic", [["abc", "a.sql"]]), {
+    ...s("alembic", { heads: ["abc"] }), schemaVersion: 2, coverage: "declared-complete",
+  }));
+});
