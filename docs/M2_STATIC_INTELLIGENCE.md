@@ -1,4 +1,8 @@
-# PostgreSQL static intelligence candidate
+# Static Intelligence M2 — 0.2.0
+
+El contrato vigente se describe en las secciones de integración y candidato más recientes. Se conserva a continuación el punto de partida histórico.
+
+## Historical PostgreSQL static intelligence candidate
 
 Offline only. Grammar recognizes restricted single-action ALTER TABLE, simple CREATE/DROP INDEX and unfiltered scalar UPDATE/DELETE. No execution or server validation. Unknown SQL remains unsupported; expressions, arbitrary predicates, multi-action ALTER and complex index syntax remain outside the grammar. Static risk findings have rule version, qualitative severity, SHA-256 and source spans; no actual loss, timing or production downtime claim. Waivers bind exact rule/version/hash/span/expiry and cannot enable execution; critical destructive rules and unknown grammar cannot be waived.
 
@@ -199,7 +203,7 @@ PR_CREATED=NO
 
 #### Contrato de revisión integrada offline v2
 
-El fichero de proyecto acepta schemaVersion 2 exclusivamente en el análisis:
+El fichero de proyecto acepta schemaVersion 2 exclusivamente en el análisis. El campo opcional policy (null o nombre JSON local) selecciona la misma política en UI y CLI; no puede coincidir con archivos de evidencia ni configuración. Un argumento CLI distinto de la política configurada se rechaza.
 
 ```json
 {
@@ -216,7 +220,7 @@ El fichero de proyecto acepta schemaVersion 2 exclusivamente en el análisis:
 }
 ```
 
-Los tres archivos son JSON locales, nombres distintos sin directorios, límite individual 1 MiB. Ledger de directorio: schemaVersion 1, family, version y entries de name/sha256. Snapshots PostgreSQL: version/scope/tables y sourceSha256 opcional declarado; otros motores: formato relacional v1 con family/version/scopeSha256/sourceSha256/objects/omissions. Se usan los bytes exactos, y se rechazan entradas cambiadas o incompatibles con el motor/versión declarado. Los fingerprints no autentican una base real.
+Los tres archivos son JSON locales, nombres distintos sin directorios. Ledger y snapshots relacionales tienen límite individual de 1 MiB; snapshots PostgreSQL admiten 5 MiB. Ledger de directorio: schemaVersion 1, family, version y entries de name/sha256. Snapshots PostgreSQL: version/scope/tables y sourceSha256 opcional declarado; otros motores: formato relacional v1 con family/version/scopeSha256/sourceSha256/objects/omissions. Se usan los bytes exactos, y se rechazan entradas cambiadas o incompatibles con el motor/versión declarado. Los fingerprints no autentican una base real.
 
 Framework: manifest framework-sql-export v1 más schemaVersion 2, evidence y policy (null o nombre JSON local). Ledger: wrapper schemaVersion 1, engine, version, ledger (export/proyección nativa soportada). No se permite un segundo ledger como argumento. El manifest v1 conserva la interfaz anterior. Los comandos existentes engine-project, engine-policy y engine-framework muestran la revisión; engine-static-gate ROOT CONFIG [POLICY] y engine-framework-gate ROOT MANIFEST devuelven el gate. En modo integrado, código 1 ante política FAIL, 3 ante resultado INCONCLUSIVE y 4 ante insumo bloqueado; nunca autoriza ejecución SQL.
 
@@ -231,3 +235,26 @@ Code head `335791f1d64cbb2cddfb207cf40824c5f94d484e`: PostgreSQL capture v2 and 
 PostgreSQL source fingerprint binds the exact approved TLS profile (host, pinned IP, port, database, role, schema and CA digest), not a certified server identity. External capture v2 is declared/unverified; imported v1 remains supported. Capture snapshots allow up to 5 MiB; ledger and other integrated snapshots retain 1 MiB. Captures preserve omission counts in the comparison contract. Field-level drift and source links remain redacted in the panel. No new execution authority.
 
 Tests implemented for integrated matrix, metadata changes, source binding, localized projection, alternative guidance and installed host. They are NOT_RUN for this revision. Direct checkout remains unavailable because of DNS. No historical PASS is promoted. Version remains 0.1.1; do not mark qualified or publish. Reconcile exact-head compile/format and remaining functional gaps before freezing release metadata. No PR or merge.
+
+### M2 — candidato 0.2.0 y evidencia local (2026-12-03)
+
+Commit validado por el owner: `44f12e5a6f1cfea7a18a3128758b211740179691`, versión entonces 0.1.1. Windows 989 PASS / 991 tests, 0 FAIL, 2 SKIP de plataforma; core 97.50% líneas, 92.09% ramas, 97.05% funciones; benchmark 355.76 ms mediana/361.58 ms máximo; 28/28 combinaciones estáticas. Linux/WSL: calidad, cobertura, benchmark, matriz real de cuatro motores y TLS PASS. Installed VSIX Linux PASS en 1.147.0 y 1.149.0; 281 archivos por host; SHA256 `eb7c9ed5bb2c34548e5095953bedeacbed870726022875d781de29554230eb92`. Fuente: logs de terminal suministrados por el owner. Ver [registro de aceptación](ACCEPTANCE_CHECKLIST.md) y continuidad para alcance y limitaciones. No trasladar estos PASS al nuevo SHA.
+
+Desde esa evidencia se incorporaron `f04ecee3` (policy v2 configurada, scope estable, ledger redacted), `f27b7564` (detalle ledger en panel, fingerprint y paridad de drift CLI/UI) y `314989bb` (regresiones). `203d38c2` prepara manifest 0.2.0, acceptance pendiente, CHANGELOG y README EN/ES/PT. No se publica ni autoriza release. Aceptación exacta del nuevo candidato, formato, tests, runtime, VSIX, CI y revisión humana pendientes. SQL no soportado conserva clasificación conservadora, sin autorización de ejecución. No se certifica cobertura fuera de los contratos documentados. La calificación debe realizarse sobre SHA limpio, no sobre una mezcla de revisiones. Los baselines v2 de directorio previos al candidato deben regenerarse por el nuevo scope semántico; v1 conserva su binding. No se accedió a planes externos F:.
+
+#### Trazabilidad de implementación M2 (candidato, no aceptación)
+
+| ID | Módulos y evidencia de pruebas |
+| --- | --- |
+| RF-07.1–07.2 | risk-rules, relational-risk, risk-descriptors, risk-guidance; tests de operaciones destructivas, comentarios, strings y clasificación conservadora |
+| RF-08.1–08.2 | type-transition, catalog, relational-catalog, schema-diff; tests de dominios, escalas, nulos y harnesses nativos |
+| RF-09.1–09.2 | postgres-grammar, risk-rules, relational-risk, dependencies; constraints compuestas, FK, nulos y fixtures de motores |
+| RF-10.1–10.2 | risk-rules, relational-risk, catalog-capture, workspace journals; índice inválido, commits parciales y contención SQLite |
+| RF-11.1–11.2 | postgres-grammar, relational-lexical, risk-guidance; DML, backfill, predicados ambiguos y pruebas negativas |
+| RF-12.1–12.3 | schema-diff, relational-catalog, postgres-drift-projection, static-review-evidence, product-result, result-export; m2-drift-source, m2-postgres-capture-drift, m2-result-facets |
+| RF-13.1–13.2 | ledger, framework-ledger, native-framework, native-ledger-state, liquibase-ledger, engine-framework; m2-native-engine-ledger, m2-integrated-framework-matrix |
+| RF-14.1–14.2 | dependencies, dependency-cycles, framework-dependency-review, sql-dependencies, dependency-view; m2-integrated-framework y pruebas de grafo/orden/ciclo |
+| RF-15.1–15.2 | risk-descriptors, waiver-contract, static-policy-gate, static-review-policy; m2-static-gate-cli, static-policy-gate, waiver tests |
+| M2.G | engine-project, engine-framework, static-review-evidence, CLI y Control Center; m2-integrated-review, m2-integrated-framework-matrix, installed host smoke |
+
+Estado IMPLEMENTADO para el alcance acotado de código y pruebas, no PASS de aceptación. No declarar M2_CODE_COMPLETE o PRODUCTION_GO acreditados por la mera presencia del candidato. Gate de publicación bloqueado por acceptance.status=pending. No PR parcial.
