@@ -248,7 +248,10 @@ export function compareRelationalCatalogs(a: unknown, b: unknown) {
         changes.push({
           key,
           kind: "changed",
-          certainty: Boolean(value.components) !== Boolean(next.components) ? "unknown" : "declared-only",
+          certainty:
+            Boolean(value.components) !== Boolean(next.components)
+              ? "unknown"
+              : "declared-only",
         });
     }
     for (const key of right.keys())
@@ -316,7 +319,8 @@ export function compareRelationalCatalogs(a: unknown, b: unknown) {
       .map((change) => ({ ...change, priority: driftReviewPriority(change) })),
     componentChanges: componentChanges
       .sort(
-        (x, y) => x.object.localeCompare(y.object) || x.key.localeCompare(y.key),
+        (x, y) =>
+          x.object.localeCompare(y.object) || x.key.localeCompare(y.key),
       )
       .map((change) => ({ ...change, priority: driftReviewPriority(change) })),
     before: catalogDependencies(before),

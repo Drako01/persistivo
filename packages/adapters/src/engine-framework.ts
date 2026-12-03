@@ -21,7 +21,10 @@ import { reviewNativeState } from "../../core/src/native-ledger-state.js";
 import { gooseVersion } from "../../core/src/goose-native.js";
 import { inspectFrameworkDependencies } from "../../core/src/framework-dependencies.js";
 import { combineFrameworkDependencies } from "../../core/src/framework-dependency-review.js";
-import { reviewRelationalDependencies, type DependencyRef } from "../../core/src/relational-risk.js";
+import {
+  reviewRelationalDependencies,
+  type DependencyRef,
+} from "../../core/src/relational-risk.js";
 import { collectSqlDependencies } from "./sql-dependencies.js";
 import { relationalRisks } from "../../core/src/relational-risk.js";
 import { summarizeGrammar } from "../../core/src/postgres-grammar.js";
@@ -188,14 +191,20 @@ export async function analyzeEngineFramework(
     refs,
     files.map((m) => m.ordinal),
     files
-      .filter((m) =>
-        m.inspection.status !== "partial" ||
-        !m.inspection.statements.length ||
-        m.inspection.statements.some((statement) => statement.features?.includes("dependency-scope-unknown")),
+      .filter(
+        (m) =>
+          m.inspection.status !== "partial" ||
+          !m.inspection.statements.length ||
+          m.inspection.statements.some((statement) =>
+            statement.features?.includes("dependency-scope-unknown"),
+          ),
       )
       .map((m) => m.ordinal),
   );
-  const dependencyAssessment = combineFrameworkDependencies(dependencies, sqlDependencies);
+  const dependencyAssessment = combineFrameworkDependencies(
+    dependencies,
+    sqlDependencies,
+  );
   onSources?.(
     findingTargets({
       dependencyAssessment,

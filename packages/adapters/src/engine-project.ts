@@ -134,11 +134,7 @@ export async function analyzeEngineProject(
     sourceSetSha256: hash(
       Buffer.from(
         JSON.stringify(
-          report.migrations.map((m) => [
-            m.ordinal,
-            m.relativePath,
-            m.sha256,
-          ]),
+          report.migrations.map((m) => [m.ordinal, m.relativePath, m.sha256]),
         ),
       ),
     ),

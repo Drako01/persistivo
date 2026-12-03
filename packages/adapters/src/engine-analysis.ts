@@ -66,7 +66,16 @@ export async function readEngineDirectoryReview(
     totalStatements = 0,
     totalFindings = 0;
   const refs: DependencyRef[] = [];
-  const migrations = [];
+  const migrations: {
+    name: string;
+    relativePath: string;
+    ordinal: number;
+    sha256: string;
+    bytes: number;
+    inspection: ReturnType<typeof adapter.inspect>;
+    findings: ReturnType<typeof staticRisks>;
+    reviewChecks: ReturnType<typeof riskGuidance>[number][];
+  }[] = [];
   for (const item of order.files) {
     const path = join(folder.selected, item.name);
     if ((await realpath(path)) !== path || !(await lstat(path)).isFile())
@@ -135,7 +144,9 @@ export async function readEngineDirectoryReview(
           (m) =>
             m.inspection.status !== "partial" ||
             m.inspection.statements.length === 0 ||
-            m.inspection.statements.some((statement) => statement.features?.includes("dependency-scope-unknown")),
+            m.inspection.statements.some((statement) =>
+              statement.features?.includes("dependency-scope-unknown"),
+            ),
         )
         .map((m) => m.ordinal),
     ),

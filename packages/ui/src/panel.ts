@@ -655,9 +655,10 @@ export function render(
               .filter(
                 (value) =>
                   state.kind === "product" &&
-                  state.result.tables.some((table) =>
-                    table.rowFilters?.includes(value) ||
-                    table.rowPriorities?.includes(value),
+                  state.result.tables.some(
+                    (table) =>
+                      table.rowFilters?.includes(value) ||
+                      table.rowPriorities?.includes(value),
                   ),
               )
               .map(
@@ -719,7 +720,11 @@ export function render(
                       .join("") +
                     (table.sourceLinked && hasSources
                       ? "<td>" +
-                        sourceButton(table.sourceIndexes ? (table.sourceIndexes[i] ?? -1) : i) +
+                        sourceButton(
+                          table.sourceIndexes
+                            ? (table.sourceIndexes[i] ?? -1)
+                            : i,
+                        ) +
                         "</td>"
                       : "") +
                     (table.historyLinked

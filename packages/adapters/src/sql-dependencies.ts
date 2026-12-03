@@ -14,7 +14,13 @@ export function collectSqlDependencies(
     for (const ref of statement.references ?? []) {
       // Do not assume case-folding, search path or quoted-name equivalence.
       const key = createHash("sha256")
-        .update(JSON.stringify([family, ref.objectKind ?? "table", sql.slice(ref.span.start, ref.span.end)]))
+        .update(
+          JSON.stringify([
+            family,
+            ref.objectKind ?? "table",
+            sql.slice(ref.span.start, ref.span.end),
+          ]),
+        )
         .digest("hex");
       refs.push({ key, role: ref.role, ordinal, statement: i + 1 });
       if (refs.length > 20000) throw Error("DEPENDENCY_LIMIT");

@@ -44,9 +44,14 @@ for (const [review, snapshot] of [
       assert.equal((await readFindingSource(root, targets[0])).text, raw);
       for (const locale of ["en", "es-AR", "pt-BR"]) {
         const result = projectProductResult(locale, "relationalDrift", report);
-        const html = render(locale, { kind: "product", result }, "a".repeat(32), {
-          sources: [true, true],
-        });
+        const html = render(
+          locale,
+          { kind: "product", result },
+          "a".repeat(32),
+          {
+            sources: [true, true],
+          },
+        );
         assert.match(html, /data-source-index="0"/);
         assert.match(html, /data-source-index="1"/);
         assert.doesNotMatch(html, /PRIVATE_CANARY/);

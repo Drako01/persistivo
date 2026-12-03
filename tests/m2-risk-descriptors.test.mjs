@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { riskDescriptor } from "../dist/packages/core/src/risk-descriptors.js";
-import { staticRisks, RULE_VERSION } from "../dist/packages/core/src/risk-rules.js";
+import {
+  staticRisks,
+  RULE_VERSION,
+} from "../dist/packages/core/src/risk-rules.js";
 import { summarizeGrammar } from "../dist/packages/core/src/postgres-grammar.js";
 import { inspectMysql } from "../dist/packages/core/src/relational-lexical.js";
 import { relationalRisks } from "../dist/packages/core/src/relational-risk.js";
@@ -25,8 +28,14 @@ test("versioned descriptors distinguish syntax from contextual risk", () => {
   assert.equal(riskDescriptor({ ...findings[0], rationale: "CANARY" }), null);
   assert.equal(riskDescriptor({ ...findings[0], ruleVersion: "0.0.0" }), null);
   const projected = projectProductResult("en", "engineAnalyze", {
-    migrations: [{ findings: [...findings, { ...findings[0], rationale: "CANARY" }] }],
+    migrations: [
+      { findings: [...findings, { ...findings[0], rationale: "CANARY" }] },
+    ],
   });
-  assert.ok(projected.tables.some((t) => t.rows.some((r) => r.includes("explicit-syntax"))));
+  assert.ok(
+    projected.tables.some((t) =>
+      t.rows.some((r) => r.includes("explicit-syntax")),
+    ),
+  );
   assert.doesNotMatch(JSON.stringify(projected), /CANARY/);
 });

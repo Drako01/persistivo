@@ -20,17 +20,34 @@ test("drift priority is conservative and separate from observed effects", () => 
 });
 
 test("PostgreSQL drift binds optional source identity and default digests", async () => {
-  const { normalizeCatalog } = await import("../dist/packages/core/src/catalog.js");
-  const { compareSchemas } = await import("../dist/packages/core/src/schema-diff.js");
+  const { normalizeCatalog } = await import(
+    "../dist/packages/core/src/catalog.js"
+  );
+  const { compareSchemas } = await import(
+    "../dist/packages/core/src/schema-diff.js"
+  );
   const input = {
     version: "16.16",
     scope: ["public"],
     sourceSha256: "a".repeat(64),
-    tables: [{
-      namespace: "public", name: "t",
-      columns: [{name: "id", ordinal: 1, type: "integer", nullable: false, defaultPresent: true, defaultSha256: "b".repeat(64)}],
-      constraints: [], indexes: [],
-    }],
+    tables: [
+      {
+        namespace: "public",
+        name: "t",
+        columns: [
+          {
+            name: "id",
+            ordinal: 1,
+            type: "integer",
+            nullable: false,
+            defaultPresent: true,
+            defaultSha256: "b".repeat(64),
+          },
+        ],
+        constraints: [],
+        indexes: [],
+      },
+    ],
   };
   const first = normalizeCatalog(input);
   const next = structuredClone(input);
@@ -42,5 +59,7 @@ test("PostgreSQL drift binds optional source identity and default digests", asyn
   assert.equal(compareSchemas(first, normalizeCatalog(next)).comparable, false);
   delete next.sourceSha256;
   assert.equal(compareSchemas(first, normalizeCatalog(next)).comparable, false);
-  assert.throws(() => normalizeCatalog({...input, sourceSha256: "raw secret"}));
+  assert.throws(() =>
+    normalizeCatalog({ ...input, sourceSha256: "raw secret" }),
+  );
 });

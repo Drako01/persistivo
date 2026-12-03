@@ -153,8 +153,12 @@ export function compareSchemas(before: Snapshot, after: Snapshot) {
         ...before.omissions,
         ...after.omissions,
         "DECLARED_METADATA_ONLY",
-        ...(!before.sourceSha256 || !after.sourceSha256 ? ["SOURCE_IDENTITY_UNVERIFIED"] : []),
-        ...(before.sourceSha256 !== after.sourceSha256 ? ["INCOMPATIBLE_SOURCE_IDENTITY"] : []),
+        ...(!before.sourceSha256 || !after.sourceSha256
+          ? ["SOURCE_IDENTITY_UNVERIFIED"]
+          : []),
+        ...(before.sourceSha256 !== after.sourceSha256
+          ? ["INCOMPATIBLE_SOURCE_IDENTITY"]
+          : []),
         ...(!comparable ? ["INCOMPATIBLE_SCOPE_OR_ENGINE"] : []),
       ]),
     ].sort(),

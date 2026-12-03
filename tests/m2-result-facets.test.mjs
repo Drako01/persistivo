@@ -24,12 +24,9 @@ test("risk facets retain finding indexes across locale changes", () => {
     const localized = localizeProductResult(result, locale);
     const table = localized.tables.find((t) => t.sourceLinked);
     assert.deepEqual(table.rowFilters, original.rowFilters);
-    const html = render(
-      locale,
-      { kind: "product", result },
-      "a".repeat(32),
-      { sources: [true, true] },
-    );
+    const html = render(locale, { kind: "product", result }, "a".repeat(32), {
+      sources: [true, true],
+    });
     assert.match(html, /id="result-facet"/);
     assert.match(html, /data-result-facet="critical"/);
     assert.match(html, /data-source-index="1"/);
@@ -41,7 +38,12 @@ test("drift filters preserve uncertainty and component hash in redacted export",
   const result = projectProductResult("en", "engineFramework", {
     changes: [{ key, kind: "removed", certainty: "unknown" }],
     componentChanges: [
-      { object: key, key: "b".repeat(64), component: "column", kind: "changed" },
+      {
+        object: key,
+        key: "b".repeat(64),
+        component: "column",
+        kind: "changed",
+      },
     ],
   });
   assert.deepEqual(result.tables[0].rowFilters, ["unknown"]);
@@ -62,7 +64,9 @@ test("standalone framework ledger exposes native failures", () => {
       { code: "UNKNOWN_STATE", ordinal: null },
     ],
   });
-  assert.ok(result.tables.some((t) => t.rows.some((r) => r.includes("FAILED"))));
+  assert.ok(
+    result.tables.some((t) => t.rows.some((r) => r.includes("FAILED"))),
+  );
   assert.ok(
     result.tables.some((t) => t.rows.some((r) => r.includes("UNKNOWN_STATE"))),
   );

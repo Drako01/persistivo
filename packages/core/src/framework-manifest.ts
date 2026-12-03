@@ -124,9 +124,15 @@ export function parseFrameworkManifest(value: unknown) {
   };
 }
 export type FrameworkManifest = ReturnType<typeof parseFrameworkManifest>;
-export type LedgerCoverage = "legacy-unverified" | "partial" | "declared-complete";
+export type LedgerCoverage =
+  | "legacy-unverified"
+  | "partial"
+  | "declared-complete";
 
-export function ledgerProjectionRecord(value: unknown, payload: "entries" | "rows") {
+export function ledgerProjectionRecord(
+  value: unknown,
+  payload: "entries" | "rows",
+) {
   const v2 =
     !!value &&
     typeof value === "object" &&

@@ -366,7 +366,14 @@ export function projectProductResult(
   }
   table(
     t.findings,
-    [t.source, t.rule, t.severity, t.line, t.column, riskGuidanceCopy[locale].scope],
+    [
+      t.source,
+      t.rule,
+      t.severity,
+      t.line,
+      t.column,
+      riskGuidanceCopy[locale].scope,
+    ],
     findings,
     (f) => [
       path(f.sourceName),
@@ -374,7 +381,13 @@ export function projectProductResult(
       allowed(f.severity, riskLevels),
       bounded(f.line),
       bounded(f.column),
-      allowed(f.scope, ["schema-object", "rows-unfiltered", "rows-filtered", "transaction-boundary", "unknown"]),
+      allowed(f.scope, [
+        "schema-object",
+        "rows-unfiltered",
+        "rows-filtered",
+        "transaction-boundary",
+        "unknown",
+      ]),
     ],
   );
   if (findings.length) {
@@ -399,8 +412,14 @@ export function projectProductResult(
     descriptors,
     (x) => [
       safeId(x.id),
-      allowed(x.ruleVersion, descriptors.map((d) => d.ruleVersion)),
-      allowed(x.rationale, descriptors.map((d) => d.rationale)),
+      allowed(
+        x.ruleVersion,
+        descriptors.map((d) => d.ruleVersion),
+      ),
+      allowed(
+        x.rationale,
+        descriptors.map((d) => d.rationale),
+      ),
       allowed(x.confidence, [
         "explicit-syntax",
         "context-dependent",
@@ -442,8 +461,10 @@ export function projectProductResult(
       metrics.push([guidance.sourceSet, hash(gate.sourceSetSha256)]);
     if (gate.policySha256 !== undefined)
       metrics.push([guidance.policyDigest, hash(gate.policySha256)]);
-    if (typeof gate.evaluatedAt === "string" &&
-        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(gate.evaluatedAt))
+    if (
+      typeof gate.evaluatedAt === "string" &&
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(gate.evaluatedAt)
+    )
       metrics.push([guidance.evaluatedAt, gate.evaluatedAt]);
     table(
       guidance.reasons,
@@ -460,12 +481,26 @@ export function projectProductResult(
       ],
     );
   }
-  const waiverReview = record(outer.policy ?? (r.kind === "risk-waiver-review" ? r : null));
+  const waiverReview = record(
+    outer.policy ?? (r.kind === "risk-waiver-review" ? r : null),
+  );
   if (waiverReview.kind === "risk-waiver-review") {
-    table(guidance.waiverDecisions, [t.ordinal, t.status], list(waiverReview.decisions), (w) => [
-      bounded(w.ordinal),
-      allowed(w.status, ["active", "expired", "not-matched", "forbidden", "invalid", "ambiguous"]),
-    ]);
+    table(
+      guidance.waiverDecisions,
+      [t.ordinal, t.status],
+      list(waiverReview.decisions),
+      (w) => [
+        bounded(w.ordinal),
+        allowed(w.status, [
+          "active",
+          "expired",
+          "not-matched",
+          "forbidden",
+          "invalid",
+          "ambiguous",
+        ]),
+      ],
+    );
   }
   const dependencyReview = record(r.dependencyAssessment ?? r.dependencies);
   const dependencyRows = list(dependencyReview.edges);
@@ -576,20 +611,15 @@ export function projectProductResult(
           : t.unknown
       : allowed(x.kind, ["added", "removed", "changed"]);
   const driftSources = list(r.driftSources).slice(0, 2);
-  table(
-    t.driftSources,
-    [t.kind, t.digest, t.bytes],
-    driftSources,
-    (x) => [
-      x.role === "before"
-        ? t.previousSnapshot
-        : x.role === "after"
-          ? t.currentSnapshot
-          : "—",
-      hash(x.sha256),
-      bounded(x.bytes),
-    ],
-  );
+  table(t.driftSources, [t.kind, t.digest, t.bytes], driftSources, (x) => [
+    x.role === "before"
+      ? t.previousSnapshot
+      : x.role === "after"
+        ? t.currentSnapshot
+        : "—",
+    hash(x.sha256),
+    bounded(x.bytes),
+  ]);
   if (driftSources.length) tables[tables.length - 1]!.sourceLinked = true;
   const driftRows = list(r.changes),
     componentRows = list(r.componentChanges);

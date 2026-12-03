@@ -12,7 +12,7 @@ export function panelClient(nonce: string) {
     'search.value=(initial.initialSearch??"").slice(0,120);' +
     'let lastFocus=typeof saved.focus==="string"?saved.focus.slice(0,160):"",restoring=false;' +
     'const resultSearch=document.getElementById("result-search"),resultFacet=document.getElementById("result-facet");' +
-    'if(resultFacet&&saved.resultKey===main.dataset.resultKey&&[...resultFacet.options].some(o=>o.value===saved.resultFacet))resultFacet.value=saved.resultFacet;' +
+    "if(resultFacet&&saved.resultKey===main.dataset.resultKey&&[...resultFacet.options].some(o=>o.value===saved.resultFacet))resultFacet.value=saved.resultFacet;" +
     'if(resultSearch&&saved.resultKey===main.dataset.resultKey&&typeof saved.resultSearch==="string")resultSearch.value=saved.resultSearch.slice(0,120);' +
     'const store=()=>api.setState({filter,search:search.value.slice(0,120),focus:lastFocus,resultKey:main.dataset.resultKey,resultSearch:resultSearch?.value.slice(0,120)??"",resultFacet:resultFacet?.value??""});' +
     "const post=message=>api.postMessage({...message,nonce:envelope.nonce});" +

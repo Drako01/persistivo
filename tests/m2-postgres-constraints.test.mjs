@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { summarizeGrammar } from "../dist/packages/core/src/postgres-grammar.js";
-import { staticRisks, RULE_VERSION } from "../dist/packages/core/src/risk-rules.js";
+import {
+  staticRisks,
+  RULE_VERSION,
+} from "../dist/packages/core/src/risk-rules.js";
 import { resolveEngine } from "../dist/packages/core/src/engine-registry.js";
-import { inspectMysql, inspectMariaDb, inspectSqlite } from "../dist/packages/core/src/relational-lexical.js";
+import {
+  inspectMysql,
+  inspectMariaDb,
+  inspectSqlite,
+} from "../dist/packages/core/src/relational-lexical.js";
 
 const digest = "a".repeat(64);
 test("PostgreSQL added columns and unique indexes expose validation risk", () => {
@@ -11,7 +18,7 @@ test("PostgreSQL added columns and unique indexes expose validation risk", () =>
     "ALTER TABLE t ADD COLUMN n int DEFAULT 0 NOT NULL;",
     "ALTER TABLE t ADD COLUMN p int REFERENCES parent(id) ON DELETE CASCADE;",
     "CREATE UNIQUE INDEX CONCURRENTLY ix ON t(n,p);",
-    "ALTER TABLE t ALTER COLUMN n TYPE varchar(20) COLLATE \"C\";",
+    'ALTER TABLE t ALTER COLUMN n TYPE varchar(20) COLLATE "C";',
   ].join("\n");
   const report = summarizeGrammar(sql);
   assert.equal(report.status, "partial");
@@ -28,7 +35,10 @@ test("PostgreSQL added columns and unique indexes expose validation risk", () =>
     assert.ok(findings.some((f) => f.line === line && f.severity === "high"));
   assert.ok(findings.every((f) => f.ruleVersion === RULE_VERSION));
   assert.ok(findings.some((f) => f.id === "DDL-004" && f.line === 3));
-  assert.deepEqual(resolveEngine("postgresql").inspect(sql).statements[0].features, column.features);
+  assert.deepEqual(
+    resolveEngine("postgresql").inspect(sql).statements[0].features,
+    column.features,
+  );
 });
 
 test("PostgreSQL composite constraints and null-distinctness remain static", () => {
@@ -52,8 +62,20 @@ test("backfill classification binds assignment and null predicate", () => {
     inspectMariaDb,
     inspectSqlite,
   ]) {
-    assert.ok(inspect("UPDATE t SET v=0 WHERE v IS NULL;").statements[0].features.includes("backfill"));
-    assert.ok(!inspect("UPDATE t SET v=0 WHERE other IS NULL;").statements[0].features?.includes("backfill"));
-    assert.ok(!inspect("UPDATE t SET v=0 WHERE v IS NOT NULL;").statements[0].features?.includes("backfill"));
+    assert.ok(
+      inspect(
+        "UPDATE t SET v=0 WHERE v IS NULL;",
+      ).statements[0].features.includes("backfill"),
+    );
+    assert.ok(
+      !inspect(
+        "UPDATE t SET v=0 WHERE other IS NULL;",
+      ).statements[0].features?.includes("backfill"),
+    );
+    assert.ok(
+      !inspect(
+        "UPDATE t SET v=0 WHERE v IS NOT NULL;",
+      ).statements[0].features?.includes("backfill"),
+    );
   }
 });

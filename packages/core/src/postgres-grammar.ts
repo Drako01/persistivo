@@ -243,7 +243,10 @@ class Parser {
       throw new Error("IDENTIFIER");
     return t.value;
   }
-  private qualified(role?: PostgresReference["role"], objectKind?: PostgresReference["objectKind"]): void {
+  private qualified(
+    role?: PostgresReference["role"],
+    objectKind?: PostgresReference["objectKind"],
+  ): void {
     const start = this.input[this.cursor]?.start;
     this.identifier();
     if (this.symbol(".")) this.identifier();
@@ -297,7 +300,11 @@ class Parser {
       )
     )
       return;
-    if (t.value === "varchar" || t.value === "character" || t.value === "char") {
+    if (
+      t.value === "varchar" ||
+      t.value === "character" ||
+      t.value === "char"
+    ) {
       if (t.value === "character") this.keyword("varying");
       if (this.symbol("(")) {
         this.number(10485760);

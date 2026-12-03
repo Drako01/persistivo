@@ -114,8 +114,7 @@ test("Goose latest observed state never invents missing history or checksums", (
     { id: 2, version_id: "01", is_applied: true },
     { id: 6, version_id: "9", is_applied: true },
   ];
-  const review = (rows) =>
-    reviewNativeState(manifest, s("goose", { rows }));
+  const review = (rows) => reviewNativeState(manifest, s("goose", { rows }));
   const r = review(rows);
   assert.equal(r.baselineObserved, true);
   assert.deepEqual(r.appliedOrdinals, [1]);
@@ -128,9 +127,6 @@ test("Goose latest observed state never invents missing history or checksums", (
   assert.throws(() => review([...rows, rows[0]]));
   assert.throws(() => review([{ ...rows[0], password: "CANARY" }]));
   assert.throws(() =>
-    reviewNativeState(
-      m("goose", [["2", "001_a.sql"]]),
-      s("goose", { rows }),
-    ),
+    reviewNativeState(m("goose", [["2", "001_a.sql"]]), s("goose", { rows })),
   );
 });

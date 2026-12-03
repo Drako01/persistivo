@@ -51,7 +51,6 @@ Rama `feat/m2-static-intelligence-020`; base `1af4281700248e355ea7f2fc7a19fc6689
 
 Pendientes: cobertura completa de RF-07–15; semánticas nativas de ledger no cubiertas, drift/severidad/navegación y accesibilidad de UI, integración y validación exacta del conjunto. Checkout local sigue bloqueado por DNS; pnpm no disponible; planes F: inaccesibles. Formato, build, typecheck, suite integral, coverage, benchmark, CI, Extension Host e Installed VSIX E2E NOT_RUN para este HEAD. No se modifican protecciones, manifest 0.1.1 ni autoridad de ejecución. No se abre PR parcial. CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO; PR_CREATED=NO; AUTOMERGE=NO.
 
-
 ### M2 — Continuity checkpoint (2026-12-03, owner formatting preserved)
 
 - Owner formatting commit `5e59c4a` retained as ancestor.
@@ -132,7 +131,6 @@ Pendientes: cobertura completa de RF-07–15; semánticas nativas de ledger no c
   aceptación de la rama exacta. Manifest 0.1.1 preservado; sin PR parcial.
   CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO;
   PR_CREATED=NO; AUTOMERGE=NO.
-
 
 ### M2 — paquete integrado de código candidato (2026-12-03 UTC)
 

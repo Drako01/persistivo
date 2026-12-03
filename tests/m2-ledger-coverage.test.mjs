@@ -33,14 +33,18 @@ test("partial ledger absence is not evidence of a pending migration", () => {
   assert.equal(review.completeHistory, false);
   assert.deepEqual(review.rankGaps, [{ after: 1, before: 4 }]);
   const ui = projectProductResult("es-AR", "engineFramework", review);
-  assert.ok(ui.tables.some((t) => t.rows.some((r) => r.includes("NOT_LISTED"))));
+  assert.ok(
+    ui.tables.some((t) => t.rows.some((r) => r.includes("NOT_LISTED"))),
+  );
   const complete = compareFrameworkLedger(
     manifest,
     normalizeNativeLedger({ ...value, coverage: "declared-complete" }),
   );
   assert.equal(complete.counts.NOT_APPLIED, 1);
   assert.equal(complete.completeHistory, false);
-  assert.throws(() => normalizeNativeLedger({ ...value, coverage: "verified" }));
+  assert.throws(() =>
+    normalizeNativeLedger({ ...value, coverage: "verified" }),
+  );
   assert.throws(() => normalizeNativeLedger({ ...value, schemaVersion: 1 }));
 });
 
@@ -66,25 +70,32 @@ test("explicit and Liquibase ledgers retain partial coverage", () => {
 test("Prisma timestamp aliases cannot bind a different migration name", () => {
   const m = {
     framework: "prisma",
-    entries: [{
-      id: "20261130000000",
-      path: "20261130000000_init/migration.sql",
-      sha256: "a".repeat(64),
-      dependsOn: [],
-    }],
+    entries: [
+      {
+        id: "20261130000000",
+        path: "20261130000000_init/migration.sql",
+        sha256: "a".repeat(64),
+        dependsOn: [],
+      },
+    ],
   };
   const value = {
     schemaVersion: 1,
     kind: "native-ledger-projection",
     framework: "prisma",
-    rows: [{
-      migration_name: "20261130000000_other",
-      checksum: "a".repeat(64),
-      finished: true,
-      rolled_back: false,
-    }],
+    rows: [
+      {
+        migration_name: "20261130000000_other",
+        checksum: "a".repeat(64),
+        finished: true,
+        rolled_back: false,
+      },
+    ],
   };
-  assert.throws(() => normalizeNativeLedger(value, m), /FRAMEWORK_NATIVE_IDENTITY/);
+  assert.throws(
+    () => normalizeNativeLedger(value, m),
+    /FRAMEWORK_NATIVE_IDENTITY/,
+  );
   value.rows[0].migration_name = "20261130000000_init";
   const r = compareFrameworkLedger(m, normalizeNativeLedger(value, m));
   assert.equal(r.counts.CHECKSUM_UNCOMPARABLE, 1);

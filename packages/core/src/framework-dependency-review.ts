@@ -20,12 +20,11 @@ export function combineFrameworkDependencies(
     forward.get(String(e.to))!.push(String(e.from));
     reverse.get(String(e.from))!.push(String(e.to));
   }
-  const cycles = dependencyCycles(keys, forward, reverse).components
-    .map((group) => group.map(Number).sort((a, b) => a - b))
+  const cycles = dependencyCycles(keys, forward, reverse)
+    .components.map((group) => group.map(Number).sort((a, b) => a - b))
     .sort((a, b) => a[0]! - b[0]!);
   const unresolved = edges.filter(
-    (edge) =>
-      ("status" in edge ? edge.status : edge.kind) !== "resolved",
+    (edge) => ("status" in edge ? edge.status : edge.kind) !== "resolved",
   ).length;
   const pending = new Map(keys.map((key) => [key, reverse.get(key)!.length]));
   const order = keys.filter((key) => pending.get(key) === 0);

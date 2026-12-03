@@ -303,8 +303,12 @@ function classify(
     if (at(1, "TABLE")) {
       const start = at(2, "IF") && at(3, "NOT") && at(4, "EXISTS") ? 5 : 2;
       const end = targetEnd(start);
-      if (end < 0 || body[end]?.value !== "(" ||
-          !isIdentifier(end + 1) || body[end + 2]?.value === ")")
+      if (
+        end < 0 ||
+        body[end]?.value !== "(" ||
+        !isIdentifier(end + 1) ||
+        body[end + 2]?.value === ")"
+      )
         return unknown;
       return ddl("create-table");
     }
@@ -320,8 +324,10 @@ function classify(
       if (
         end < 0 ||
         (end !== body.length &&
-          !(end + 1 === body.length &&
-            ["RESTRICT", "CASCADE"].includes(body[end]?.value ?? "")))
+          !(
+            end + 1 === body.length &&
+            ["RESTRICT", "CASCADE"].includes(body[end]?.value ?? "")
+          ))
       )
         return unknown;
       return ddl("drop-table", true);
@@ -465,11 +471,27 @@ function classify(
   if (at(0, "INSERT") && at(1, "INTO")) {
     const end = targetEnd(2);
     const outer = topLevelTokens(body);
-    const valueIndex = body.findIndex((t, i) => i >= end && t.kind === "word" && t.value === "VALUES");
-    if (end < 0 || valueIndex < end || body[valueIndex + 1]?.value !== "(" ||
-        body[valueIndex + 2]?.value === ")" ||
-        outer.some((t) => t.kind === "word" &&
-          ["ON", "CONFLICT", "DUPLICATE", "RETURNING", "REPLACE", "UPDATE"].includes(t.value)))
+    const valueIndex = body.findIndex(
+      (t, i) => i >= end && t.kind === "word" && t.value === "VALUES",
+    );
+    if (
+      end < 0 ||
+      valueIndex < end ||
+      body[valueIndex + 1]?.value !== "(" ||
+      body[valueIndex + 2]?.value === ")" ||
+      outer.some(
+        (t) =>
+          t.kind === "word" &&
+          [
+            "ON",
+            "CONFLICT",
+            "DUPLICATE",
+            "RETURNING",
+            "REPLACE",
+            "UPDATE",
+          ].includes(t.value),
+      )
+    )
       return unknown;
     if (body.at(-1)?.value !== ")") return unknown;
     return dml("insert", false);
@@ -490,7 +512,8 @@ function classify(
       ["JOIN", "FROM", "USING"].some((word) => outerWords.includes(word)) ||
       targetHasComma(boundary("SET")) ||
       targetEnd(1) < 0 ||
-      !outer.slice(boundary("SET") + 1, filtered ? boundary("WHERE") : outer.length)
+      !outer
+        .slice(boundary("SET") + 1, filtered ? boundary("WHERE") : outer.length)
         .some((t) => t.value === "=") ||
       (filtered && boundary("WHERE") >= outer.length - 2)
     )
@@ -536,7 +559,8 @@ function features(
     kind === "rebuild-table" ||
     kind === "alter-table-options";
   if (schema && pair("PRIMARY", "KEY")) result.add("primary-key");
-  if (schema && (pair("FOREIGN", "KEY") || has("REFERENCES"))) result.add("foreign-key");
+  if (schema && (pair("FOREIGN", "KEY") || has("REFERENCES")))
+    result.add("foreign-key");
   if (schema && has("UNIQUE")) result.add("unique");
   if (schema && has("CHECK")) result.add("check");
   if (schema && (pair("ON", "DELETE") || pair("ON", "UPDATE")))
@@ -567,7 +591,9 @@ function features(
     ) {
       // Require an unambiguous same-column assignment. Quoted identities
       // are intentionally not normalized without catalog case semantics.
-      const set = outer.findIndex((t) => t.kind === "word" && t.value === "SET");
+      const set = outer.findIndex(
+        (t) => t.kind === "word" && t.value === "SET",
+      );
       const assignment = outer.slice(set + 1, outer.indexOf(where));
       if (
         set >= 0 &&
@@ -583,31 +609,51 @@ function features(
   }
   if (schema && family !== "sqlite" && (has("ALGORITHM") || has("LOCK")))
     result.add("online-ddl");
-  if (schema && family !== "sqlite" && has("ENGINE")) result.add("storage-engine");
+  if (schema && family !== "sqlite" && has("ENGINE"))
+    result.add("storage-engine");
   if (schema && has("COLLATE")) result.add("collation");
-  if (schema && family !== "sqlite" && (pair("CHARACTER", "SET") || has("CHARSET")))
+  if (
+    schema &&
+    family !== "sqlite" &&
+    (pair("CHARACTER", "SET") || has("CHARSET"))
+  )
     result.add("charset");
   if (family !== "mysql" && has("RETURNING")) result.add("returning");
   if (family === "mariadb" && has("SEQUENCE")) result.add("sequence");
   if (family === "mariadb" && pair("SYSTEM", "VERSIONING"))
     result.add("system-versioning");
-  if (kind === "create-table" && family === "sqlite" && has("STRICT")) result.add("strict-table");
-  if (kind === "create-table" && family === "sqlite" && pair("WITHOUT", "ROWID"))
+  if (kind === "create-table" && family === "sqlite" && has("STRICT"))
+    result.add("strict-table");
+  if (
+    kind === "create-table" &&
+    family === "sqlite" &&
+    pair("WITHOUT", "ROWID")
+  )
     result.add("without-rowid");
   if (kind === "transaction-control") result.add("transaction-control");
-  if ((family === "sqlite" && kind === "rebuild-index") ||
-      (family !== "sqlite" && kind === "drop-index" && !has("ON")))
+  if (
+    (family === "sqlite" && kind === "rebuild-index") ||
+    (family !== "sqlite" && kind === "drop-index" && !has("ON"))
+  )
     result.add("dependency-scope-unknown");
   return [...result];
 }
-function references(tokens: Token[], kind: string, family: RelationalFamily): DialectReference[] {
+function references(
+  tokens: Token[],
+  kind: string,
+  family: RelationalFamily,
+): DialectReference[] {
   if (kind === "unsupported") return [];
   const result: DialectReference[] = [];
   const at = (i: number, v: string) =>
     tokens[i]?.kind === "word" && tokens[i]?.value === v;
   const identifier = (i: number) =>
     ["word", "quoted"].includes(tokens[i]?.kind ?? "");
-  const read = (i: number, role: DialectReference["role"], objectKind?: DialectReference["objectKind"]) => {
+  const read = (
+    i: number,
+    role: DialectReference["role"],
+    objectKind?: DialectReference["objectKind"],
+  ) => {
     if (at(i, "IF") && at(i + 1, "NOT") && at(i + 2, "EXISTS")) i += 3;
     else if (at(i, "IF") && at(i + 1, "EXISTS")) i += 2;
     if (!identifier(i)) return;
@@ -633,15 +679,17 @@ function references(tokens: Token[], kind: string, family: RelationalFamily): Di
       read(2, "drops");
       read(boundary + 2, "defines");
     } else read(2, "mutates");
-  }
-  else if (kind === "create-index" || kind === "drop-index") {
+  } else if (kind === "create-index" || kind === "drop-index") {
     const on = tokens.findIndex(
       (t, i) => i > 1 && t.kind === "word" && t.value === "ON",
     );
     if (on >= 0) read(on + 1, "mutates");
     if (family === "sqlite")
-      read(kind === "create-index" && at(1, "UNIQUE") ? 3 : 2,
-        kind === "create-index" ? "defines" : "drops", "index");
+      read(
+        kind === "create-index" && at(1, "UNIQUE") ? 3 : 2,
+        kind === "create-index" ? "defines" : "drops",
+        "index",
+      );
   }
   if (kind === "create-table" || at(0, "ALTER"))
     for (const [i, t] of tokens.entries())

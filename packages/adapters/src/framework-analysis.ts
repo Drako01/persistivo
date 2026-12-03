@@ -8,7 +8,10 @@ import {
 } from "../../core/src/framework-manifest.js";
 import { inspectFrameworkDependencies } from "../../core/src/framework-dependencies.js";
 import { combineFrameworkDependencies } from "../../core/src/framework-dependency-review.js";
-import { reviewRelationalDependencies, type DependencyRef } from "../../core/src/relational-risk.js";
+import {
+  reviewRelationalDependencies,
+  type DependencyRef,
+} from "../../core/src/relational-risk.js";
 import { collectSqlDependencies } from "./sql-dependencies.js";
 import { compareFrameworkLedger } from "../../core/src/framework-ledger.js";
 import { inspectPostgres } from "../../core/src/lexical.js";
@@ -49,7 +52,9 @@ export async function verifyFrameworkInputs(
     if (hash(await readBounded(path, limits.bytes)) !== entry.sha256)
       throw Error("FRAMEWORK_SOURCE_CHANGED");
   }
-  if (hash((await readLocalJson(guard.selected, file, 262144)).bytes) !== digest)
+  if (
+    hash((await readLocalJson(guard.selected, file, 262144)).bytes) !== digest
+  )
     throw Error("FRAMEWORK_MANIFEST_CHANGED");
   await guard.verify();
 }
@@ -111,14 +116,20 @@ export async function analyzeFramework(
     refs,
     migrations.map((m) => m.ordinal),
     migrations
-      .filter((m) =>
-        m.grammar.status !== "partial" ||
-        !m.grammar.statements.length ||
-        m.grammar.statements.some((statement) => statement.features?.includes("dependency-scope-unknown")),
+      .filter(
+        (m) =>
+          m.grammar.status !== "partial" ||
+          !m.grammar.statements.length ||
+          m.grammar.statements.some((statement) =>
+            statement.features?.includes("dependency-scope-unknown"),
+          ),
       )
       .map((m) => m.ordinal),
   );
-  const dependencyAssessment = combineFrameworkDependencies(dependencies, sqlDependencies);
+  const dependencyAssessment = combineFrameworkDependencies(
+    dependencies,
+    sqlDependencies,
+  );
   onSources?.(
     findingTargets({
       dependencyAssessment,
@@ -181,7 +192,12 @@ export async function frameworkLedgerReview(
   const raw = await readLocalJson(guard.selected, ledgerFile, 262144),
     ledger = parseFrameworkLedger(raw.value);
   const review = compareFrameworkLedger(manifest, ledger);
-  await verifyFrameworkInputs(guard, file, report.inputSha256, manifest.entries);
+  await verifyFrameworkInputs(
+    guard,
+    file,
+    report.inputSha256,
+    manifest.entries,
+  );
   if (
     !(await readLocalJson(guard.selected, ledgerFile, 262144)).bytes.equals(
       raw.bytes,

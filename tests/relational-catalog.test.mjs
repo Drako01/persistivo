@@ -362,7 +362,10 @@ test("server catalog digest ignores row ordering but retains ordinal changes", (
       ]),
     );
     assert.equal(compareRelationalCatalogs(a, moved).changes.length, 1);
-    assert.equal(compareRelationalCatalogs(a, moved).componentChanges.length, 2);
+    assert.equal(
+      compareRelationalCatalogs(a, moved).componentChanges.length,
+      2,
+    );
     const legacy = {
       ...a,
       omissions: a.omissions.filter((o) => o !== "CANONICAL_ROW_DIGEST"),

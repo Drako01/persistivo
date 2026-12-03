@@ -17,7 +17,9 @@ export const defineRiskRule = (
 ): Rule => ({ id, severity, rationale, waivable });
 export const rules: Readonly<Partial<Record<StatementKind, readonly Rule[]>>> =
   {
-    "drop-table": [defineRiskRule("DDL-001", "critical", "POTENTIAL_TABLE_LOSS", false)],
+    "drop-table": [
+      defineRiskRule("DDL-001", "critical", "POTENTIAL_TABLE_LOSS", false),
+    ],
     truncate: [
       defineRiskRule("DDL-001", "critical", "POTENTIAL_ROW_LOSS", false),
       defineRiskRule("DDL-005", "high", "LOCK_RISK"),
@@ -25,7 +27,9 @@ export const rules: Readonly<Partial<Record<StatementKind, readonly Rule[]>>> =
     "drop-column": [
       defineRiskRule("DDL-001", "critical", "POTENTIAL_COLUMN_LOSS", false),
     ],
-    "add-column": [defineRiskRule("DDL-003", "medium", "EXISTING_ROWS_REQUIRE_REVIEW")],
+    "add-column": [
+      defineRiskRule("DDL-003", "medium", "EXISTING_ROWS_REQUIRE_REVIEW"),
+    ],
     "alter-type": [
       defineRiskRule("DDL-002", "high", "CONVERSION_OR_NARROWING_UNKNOWN"),
       defineRiskRule("DDL-005", "high", "REWRITE_OR_LOCK_UNKNOWN"),
@@ -39,7 +43,9 @@ export const rules: Readonly<Partial<Record<StatementKind, readonly Rule[]>>> =
     "add-constraint": [
       defineRiskRule("DDL-004", "high", "EXISTING_DATA_VALIDATION_REQUIRED"),
     ],
-    "drop-constraint": [defineRiskRule("DDL-004", "high", "INTEGRITY_CONTRACT_REMOVED")],
+    "drop-constraint": [
+      defineRiskRule("DDL-004", "high", "INTEGRITY_CONTRACT_REMOVED"),
+    ],
     "validate-constraint": [
       defineRiskRule("DDL-004", "medium", "VALIDATION_WORK_REQUIRED"),
     ],
@@ -47,11 +53,15 @@ export const rules: Readonly<Partial<Record<StatementKind, readonly Rule[]>>> =
     "create-index-concurrently": [
       defineRiskRule("DDL-005", "medium", "CONCURRENT_INDEX_RUNTIME_UNKNOWN"),
     ],
-    "drop-index": [defineRiskRule("DDL-005", "medium", "INDEX_REMOVAL_IMPACT_UNKNOWN")],
+    "drop-index": [
+      defineRiskRule("DDL-005", "medium", "INDEX_REMOVAL_IMPACT_UNKNOWN"),
+    ],
     "drop-index-concurrently": [
       defineRiskRule("DDL-005", "medium", "CONCURRENT_INDEX_RUNTIME_UNKNOWN"),
     ],
-    reindex: [defineRiskRule("DDL-005", "high", "INDEX_REBUILD_RUNTIME_UNKNOWN")],
+    reindex: [
+      defineRiskRule("DDL-005", "high", "INDEX_REBUILD_RUNTIME_UNKNOWN"),
+    ],
     "reindex-concurrently": [
       defineRiskRule("DDL-005", "medium", "CONCURRENT_INDEX_RUNTIME_UNKNOWN"),
     ],
@@ -62,25 +72,44 @@ export const rules: Readonly<Partial<Record<StatementKind, readonly Rule[]>>> =
     "delete-unfiltered": [
       defineRiskRule("DML-001", "critical", "UNFILTERED_DELETE", false),
     ],
-    "set-default": [defineRiskRule("DDL-003", "medium", "DEFAULT_CONTRACT_CHANGED")],
-    "drop-default": [defineRiskRule("DDL-003", "medium", "DEFAULT_CONTRACT_REMOVED")],
+    "set-default": [
+      defineRiskRule("DDL-003", "medium", "DEFAULT_CONTRACT_CHANGED"),
+    ],
+    "drop-default": [
+      defineRiskRule("DDL-003", "medium", "DEFAULT_CONTRACT_REMOVED"),
+    ],
     "rename-table": [
       defineRiskRule("DDL-001", "high", "TABLE_CONSUMER_COMPATIBILITY_UNKNOWN"),
     ],
     "rename-column": [
-      defineRiskRule("DDL-001", "high", "COLUMN_CONSUMER_COMPATIBILITY_UNKNOWN"),
+      defineRiskRule(
+        "DDL-001",
+        "high",
+        "COLUMN_CONSUMER_COMPATIBILITY_UNKNOWN",
+      ),
     ],
     "rename-constraint": [
-      defineRiskRule("DDL-004", "medium", "CONSTRAINT_CONSUMER_COMPATIBILITY_UNKNOWN"),
+      defineRiskRule(
+        "DDL-004",
+        "medium",
+        "CONSTRAINT_CONSUMER_COMPATIBILITY_UNKNOWN",
+      ),
     ],
     "update-null-filtered": [
       defineRiskRule("DML-002", "medium", "BACKFILL_COMPLETENESS_UNKNOWN"),
       defineRiskRule("DML-001", "high", "FILTER_SELECTIVITY_UNKNOWN"),
     ],
     "delete-null-filtered": [
-      defineRiskRule("DML-001", "high", "FILTERED_DELETE_IMPACT_UNKNOWN", false),
+      defineRiskRule(
+        "DML-001",
+        "high",
+        "FILTERED_DELETE_IMPACT_UNKNOWN",
+        false,
+      ),
     ],
-    unsupported: [defineRiskRule("SQL-UNKNOWN", "high", "GRAMMAR_INCOMPLETE", false)],
+    unsupported: [
+      defineRiskRule("SQL-UNKNOWN", "high", "GRAMMAR_INCOMPLETE", false),
+    ],
   };
 export type RiskConfidence =
   | "explicit-syntax"
@@ -90,19 +119,25 @@ export type RiskConfidence =
 // Confidence describes syntax, never the probability of production impact.
 export function riskConfidence(rule: Rule): RiskConfidence {
   if (rule.id === "SQL-UNKNOWN") return "unknown-grammar";
-  if (
-    rule.severity === "critical" ||
-    rule.rationale === "UNFILTERED_UPDATE"
-  )
+  if (rule.severity === "critical" || rule.rationale === "UNFILTERED_UPDATE")
     return "explicit-syntax";
   return "context-dependent";
 }
-export type RiskScope = "schema-object" | "rows-unfiltered" | "rows-filtered" | "transaction-boundary" | "unknown";
+export type RiskScope =
+  | "schema-object"
+  | "rows-unfiltered"
+  | "rows-filtered"
+  | "transaction-boundary"
+  | "unknown";
 
 export function riskScope(kind: string): RiskScope {
   if (kind === "unsupported") return "unknown";
   if (kind === "transaction-control") return "transaction-boundary";
-  if (kind === "truncate" || kind === "update-unfiltered" || kind === "delete-unfiltered")
+  if (
+    kind === "truncate" ||
+    kind === "update-unfiltered" ||
+    kind === "delete-unfiltered"
+  )
     return "rows-unfiltered";
   if (kind.startsWith("update-") || kind.startsWith("delete-"))
     return "rows-filtered";
@@ -130,9 +165,11 @@ export function staticRisks(
     if (statement.kind === "add-column") {
       if (features.includes("not-null"))
         selected.splice(0, 1, ...rules["set-not-null"]!);
-      if (features.some((f) =>
-        ["primary-key", "foreign-key", "unique", "check"].includes(f),
-      ))
+      if (
+        features.some((f) =>
+          ["primary-key", "foreign-key", "unique", "check"].includes(f),
+        )
+      )
         selected.push(...rules["add-constraint"]!);
     }
     if (

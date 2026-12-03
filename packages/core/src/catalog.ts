@@ -145,8 +145,11 @@ function column(value: unknown): Column {
     defaultPresent: bool(row.defaultPresent),
   };
   if (Object.hasOwn(row, "defaultSha256")) {
-    if (!result.defaultPresent || typeof row.defaultSha256 !== "string" ||
-        !/^[a-f0-9]{64}$/.test(row.defaultSha256))
+    if (
+      !result.defaultPresent ||
+      typeof row.defaultSha256 !== "string" ||
+      !/^[a-f0-9]{64}$/.test(row.defaultSha256)
+    )
       throw Error("INVALID_DEFAULT_DIGEST");
     result.defaultSha256 = row.defaultSha256;
   }
@@ -295,8 +298,10 @@ function table(value: unknown): Table {
 export function normalizeCatalog(input: unknown): Snapshot {
   const root = record(input, ["version", "scope", "tables"], ["sourceSha256"]);
   const sourceSha256 = root.sourceSha256;
-  if (Object.hasOwn(root, "sourceSha256") &&
-      (typeof sourceSha256 !== "string" || !/^[a-f0-9]{64}$/.test(sourceSha256)))
+  if (
+    Object.hasOwn(root, "sourceSha256") &&
+    (typeof sourceSha256 !== "string" || !/^[a-f0-9]{64}$/.test(sourceSha256))
+  )
     throw Error("INVALID_CATALOG_SOURCE_DIGEST");
   if (
     typeof root.version !== "string" ||

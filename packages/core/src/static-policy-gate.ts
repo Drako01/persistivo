@@ -19,7 +19,9 @@ export type StaticBaseline = StaticBaselineFields &
   ({ schemaVersion: 1 } | { schemaVersion: 2; waivedFindings: string[] });
 
 export function parseStaticBaseline(input: unknown): StaticBaseline {
-  const v2 = !!input && typeof input === "object" &&
+  const v2 =
+    !!input &&
+    typeof input === "object" &&
     (input as { schemaVersion?: unknown }).schemaVersion === 2;
   const r = exactRecord(input, [
     "schemaVersion",
@@ -51,12 +53,17 @@ export function parseStaticBaseline(input: unknown): StaticBaseline {
     findings,
   };
   if (!v2) return { ...fields, schemaVersion: 1 };
-  if (!Array.isArray(r.waivedFindings) || r.waivedFindings.length > findings.length)
+  if (
+    !Array.isArray(r.waivedFindings) ||
+    r.waivedFindings.length > findings.length
+  )
     throw Error("STATIC_BASELINE_WAIVERS");
   const waivedFindings = r.waivedFindings.map(sha256).sort();
   const known = new Set(findings);
-  if (new Set(waivedFindings).size !== waivedFindings.length ||
-      waivedFindings.some((key) => !known.has(key)))
+  if (
+    new Set(waivedFindings).size !== waivedFindings.length ||
+    waivedFindings.some((key) => !known.has(key))
+  )
     throw Error("STATIC_BASELINE_WAIVERS");
   return { ...fields, schemaVersion: 2, waivedFindings };
 }
@@ -86,7 +93,9 @@ export function evaluateStaticGate(
     baseline.scopeSha256 === scopeSha256 &&
     baseline.ruleVersion === RULE_VERSION;
   const prior = new Set(comparable ? baseline.findings : []);
-  const priorWaived = new Set(comparable && baseline?.schemaVersion === 2 ? baseline.waivedFindings : []);
+  const priorWaived = new Set(
+    comparable && baseline?.schemaVersion === 2 ? baseline.waivedFindings : [],
+  );
   const waivedKeys = new Set<string>();
   let revokedWaivers = 0;
   let blockingRevocations = 0;
@@ -111,8 +120,10 @@ export function evaluateStaticGate(
     } else {
       const revoked = priorWaived.has(f.key);
       if (revoked) revokedWaivers++;
-      if (protectedFinding ||
-          (f.severity === "high" && (mode === "strict" || !old || revoked))) {
+      if (
+        protectedFinding ||
+        (f.severity === "high" && (mode === "strict" || !old || revoked))
+      ) {
         blocking++;
         if (revoked) blockingRevocations++;
       }

@@ -143,16 +143,41 @@ test("an incomplete baseline cannot authorize a regression-only static gate", ()
 
 test("regression-only cannot grandfather a formerly waived high finding", () => {
   const active = finding("b", { waived: true });
-  const baseline = evaluateStaticGate("strict", scope, [active], false).baseline;
+  const baseline = evaluateStaticGate(
+    "strict",
+    scope,
+    [active],
+    false,
+  ).baseline;
   assert.equal(baseline.schemaVersion, 2);
   assert.deepEqual(baseline.waivedFindings, [h("b")]);
-  const revoked = evaluateStaticGate("regression-only", scope, [finding("b")], false, baseline);
+  const revoked = evaluateStaticGate(
+    "regression-only",
+    scope,
+    [finding("b")],
+    false,
+    baseline,
+  );
   assert.equal(revoked.verdict, "FAIL");
   assert.equal(revoked.revokedWaivers, 1);
   assert.ok(revoked.reasons.includes("WAIVER_NO_LONGER_ACTIVE"));
-  assert.equal(evaluateStaticGate("regression-only", scope, [active], false, baseline).verdict, "PASS");
+  assert.equal(
+    evaluateStaticGate("regression-only", scope, [active], false, baseline)
+      .verdict,
+    "PASS",
+  );
   const { waivedFindings, ...legacy } = baseline;
-  assert.equal(evaluateStaticGate("regression-only", scope, [], false, { ...legacy, schemaVersion: 1 }).verdict, "INCONCLUSIVE");
-  assert.throws(() => parseStaticBaseline({ ...baseline, waivedFindings: [h("c")] }));
-  assert.throws(() => parseStaticBaseline({ ...baseline, waivedFindings: [h("b"), h("b")] }));
+  assert.equal(
+    evaluateStaticGate("regression-only", scope, [], false, {
+      ...legacy,
+      schemaVersion: 1,
+    }).verdict,
+    "INCONCLUSIVE",
+  );
+  assert.throws(() =>
+    parseStaticBaseline({ ...baseline, waivedFindings: [h("c")] }),
+  );
+  assert.throws(() =>
+    parseStaticBaseline({ ...baseline, waivedFindings: [h("b"), h("b")] }),
+  );
 });

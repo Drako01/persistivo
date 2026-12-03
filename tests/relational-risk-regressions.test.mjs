@@ -180,15 +180,29 @@ test("ambiguous insert conflicts and incomplete DML never receive partial classi
       "INSERT INTO t VALUES ();",
       "INSERT INTO t VALUES (1) ON CONFLICT DO UPDATE SET x=2;",
       "INSERT INTO t VALUES (1) ON DUPLICATE KEY UPDATE x=2;",
-    ]) assert.equal(inspect(sql).status, "unsupported", sql);
+    ])
+      assert.equal(inspect(sql).status, "unsupported", sql);
   }
 });
 
 test("static scopes describe syntax rather than observed effects", () => {
   for (const inspect of [inspectMysql, inspectMariaDb, inspectSqlite]) {
-    const findings = relationalRisks(inspect("DROP TABLE t; DELETE FROM t; UPDATE t SET x=1 WHERE x IS NULL;"), hash);
-    assert.equal(findings.find(f => f.rationale === "IRREVERSIBLE_DATA_OR_OBJECT_LOSS").scope, "schema-object");
-    assert.equal(findings.find(f => f.rationale === "UNFILTERED_DELETE").scope, "rows-unfiltered");
-    assert.equal(findings.find(f => f.rationale === "FILTER_SELECTIVITY_UNKNOWN").scope, "rows-filtered");
+    const findings = relationalRisks(
+      inspect("DROP TABLE t; DELETE FROM t; UPDATE t SET x=1 WHERE x IS NULL;"),
+      hash,
+    );
+    assert.equal(
+      findings.find((f) => f.rationale === "IRREVERSIBLE_DATA_OR_OBJECT_LOSS")
+        .scope,
+      "schema-object",
+    );
+    assert.equal(
+      findings.find((f) => f.rationale === "UNFILTERED_DELETE").scope,
+      "rows-unfiltered",
+    );
+    assert.equal(
+      findings.find((f) => f.rationale === "FILTER_SELECTIVITY_UNKNOWN").scope,
+      "rows-filtered",
+    );
   }
 });
