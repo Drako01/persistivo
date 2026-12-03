@@ -13,7 +13,7 @@ import { readRuntimeJournal } from "../../dist/packages/adapters/src/runtime-jou
 const [engine, version, digest] = process.argv.slice(2);
 assert.equal(process.platform, "linux");
 assert.ok(["postgresql", "mysql", "mariadb"].includes(engine));
-assert.match(version, /^\d+\\.\d+(?:\\.\d+)?$/);
+assert.match(version ?? "", /^[0-9]+[.][0-9]+(?:[.][0-9]+)?$/);
 assert.match(digest, /^sha256:[a-f0-9]{64}$/);
 const root = await mkdtemp(join(await realpath(tmpdir()), "persistivo-real-crash-"));
 const pg = engine === "postgresql";

@@ -526,3 +526,14 @@ node tools/relational/test-abrupt-provisioning.mjs ENGINE VERSION sha256:DIGEST_
 ```
 
 ENGINE: postgresql, mysql o mariadb. El harness provoca un exit posterior al provisioning y verifica nuevo consentimiento y limpieza exacta. Si falla conserva el proyecto para recuperación. No usar prune. Para inspección offline: `pnpm persistivo cleanup-review ROOT RUNID [ATTEMPTID]`. No sustituye la matriz completa ni acredita publicación.
+
+### M3 — pérdida de respuesta de create (NOT_RUN)
+
+Ejecutar únicamente contra daemon local confiable e imágenes oficiales verificadas. El harness de integración provoca exit del proceso inmediatamente después de un create real, antes de recibir/persistir el ID definitivo. Para cada motor (postgresql, mysql, mariadb), ejecutar ambos puntos de interrupción:
+
+```bash
+node tools/relational/test-lost-create-reply.mjs ENGINE VERSION sha256:DIGEST_VERIFICADO first
+node tools/relational/test-lost-create-reply.mjs ENGINE VERSION sha256:DIGEST_VERIFICADO second
+```
+
+En PostgreSQL second ejercita recovery independiente origin/destination. En MySQL/MariaDB utiliza el mismo lifecycle de provisioning, las políticas y los receipts que el adaptador productivo. La recuperación no recibe IDs del test: los resuelve por el receipt privado. Verifica rechazo sin consentimiento, nueva aprobación, eliminación exacta, cadena original intacta y cadena de cleanup separada. En caso de fallo conserva el proyecto y sus receipts; no ejecutar prune. El resultado PARTIAL de un journal relacional sin target final es intencional: no acredita una limpieza global.
