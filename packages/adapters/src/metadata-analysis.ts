@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { normalizePostgresReviewSnapshot } from "../../core/src/catalog-capture.js";
 import { compareSchemas } from "../../core/src/schema-diff.js";
+import { projectPostgresDrift } from "./postgres-drift-projection.js";
 import { catalogDependencies } from "../../core/src/dependencies.js";
 import { compareLedger } from "../../core/src/ledger.js";
 import { parseLedger } from "../../core/src/ledger-input.js";
@@ -101,7 +102,11 @@ export async function schemaSummary(
     kind: "declared-schema-comparison",
     beforeSha256: a.normalizedSha256,
     afterSha256: b.normalizedSha256,
-    comparable: diff.comparable,
+    ...projectPostgresDrift(diff),
+    driftSources: [
+      { role: "before", sha256: a.inputSha256, bytes: a.inputBytes },
+      { role: "after", sha256: b.inputSha256, bytes: b.inputBytes },
+    ],
     counts: {
       "metadata-changed": diff.differences.filter(
         (d) => d.kind === "metadata-changed",

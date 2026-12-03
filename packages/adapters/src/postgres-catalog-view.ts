@@ -6,9 +6,10 @@ import {
 import { readLocalJson } from "./local-file.js";
 import { loadCatalog, verifyCatalogInputs } from "./metadata-analysis.js";
 import { catalogDependencies } from "../../core/src/dependencies.js";
-import { compareSchemas, type Difference } from "../../core/src/schema-diff.js";
+import { compareSchemas } from "../../core/src/schema-diff.js";
 import type { Snapshot } from "../../core/src/catalog.js";
-import { driftReviewPriority } from "../../core/src/drift-priority.js";
+import { projectPostgresDrift } from "./postgres-drift-projection.js";
+export { projectPostgresDrift } from "./postgres-drift-projection.js";
 import { rootGuard } from "./runtime-journal-store.js";
 import { snapshotSource } from "./snapshot-source.js";
 import type { FindingTarget } from "./finding-targets.js";
@@ -68,37 +69,6 @@ export async function postgresCatalogView(root: string, file: string) {
     normalizedSha256: c.normalizedSha256,
   };
 }
-export function projectPostgresDrift(diff: ReturnType<typeof compareSchemas>) {
-  const kind = (d: Difference) =>
-    d.certainty === "unknown" ? "unknown" : "changed";
-  return {
-    comparable: diff.comparable,
-    limitations: diff.limitations,
-    changes: diff.differences
-      .filter((d) => d.object === "table")
-      .map((d) => ({
-        key: hash(d.identity),
-        kind: kind(d),
-        difference: d.kind,
-        certainty: d.certainty,
-        priority: driftReviewPriority(d),
-      })),
-    componentChanges: diff.differences
-      .filter((d) => d.object !== "table")
-      .map((d) => ({
-        object: hash(d.identity.slice(0, 2)),
-        key: hash([hash(d.identity.slice(0, 2)), d.object, d.identity[2]]),
-        component: d.object,
-        kind: kind(d),
-        ...(d.typeTransition ? { typeTransition: d.typeTransition } : {}),
-        difference: d.kind,
-        certainty: d.certainty,
-        fields: d.fields,
-        priority: driftReviewPriority({ ...d, component: d.object }),
-      })),
-  };
-}
-
 export async function postgresDriftView(
   root: string,
   before: string,

@@ -161,8 +161,8 @@ for (const [engine, version] of engines)
         );
         const gate = report.staticGate;
         assert.equal(gate.integrated.ledgerCounts[item.code], 1);
-        assert.deepEqual(gate.integrated.ledgerDetails, report.ledger &&
-          Object.fromEntries(Object.entries(report.ledger).filter(([key]) => key !== "ledgerSha256")));
+        const { ledgerSha256, ...ledgerDetails } = report.ledger;
+        assert.deepEqual(gate.integrated.ledgerDetails, ledgerDetails);
         assert.equal(gate.integrated.ledgerDetails.completeHistory, false);
         assert.equal(gate.integrated.comparable, true);
         assert.equal(gate.release, "INCONCLUSIVE");

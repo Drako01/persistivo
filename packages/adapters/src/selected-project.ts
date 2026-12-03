@@ -3,7 +3,10 @@ import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { rootGuard } from "./runtime-journal-store.js";
 import { readLocalJson } from "./local-file.js";
-import { parseStaticReviewConfig } from "./static-review-evidence.js";
+import {
+  parseStaticReviewConfig,
+  verifyStaticReviewFiles,
+} from "./static-review-evidence.js";
 import { parseProjectConfig } from "../../core/src/project-config.js";
 import {
   resolveEngine,
@@ -43,6 +46,8 @@ export async function inspectSelectedProject(
         file === engineConfigFilename
           ? parseStaticReviewConfig(raw.value)
           : null;
+      if (staticConfig?.evidence)
+        verifyStaticReviewFiles(file, staticConfig.evidence, staticConfig.policy ?? undefined);
       const config = staticConfig
         ? {
             ...staticConfig.project,

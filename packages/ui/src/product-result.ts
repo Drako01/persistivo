@@ -515,10 +515,7 @@ export function projectProductResult(
     metric(guidance.catalogUnresolved, integrated.catalogUnresolved);
     metric(guidance.catalogCycles, integrated.catalogCycles);
     const ledgerCounts = record(integrated.ledgerCounts);
-    table(
-      guidance.ledgerIssues,
-      [t.rule, t.count],
-      [
+    const ledgerCodes = [
         "DUPLICATE_LOCAL",
         "DUPLICATE_LEDGER",
         "CHECKSUM_CHANGED",
@@ -543,11 +540,54 @@ export function projectProductResult(
         "UNKNOWN_VERSIONS",
         "REVERTED",
         "BASELINE_NOT_OBSERVED",
-      ]
+      ];
+    table(
+      guidance.ledgerIssues,
+      [t.rule, t.count],
+      ledgerCodes
         .filter((code) => Object.hasOwn(ledgerCounts, code))
         .map((code) => ({ code, count: ledgerCounts[code] })),
-      (x) => [safeId(x.code), bounded(x.count)],
+      (x) => [allowed(x.code, ledgerCodes), bounded(x.count)],
     );
+    const ledgerDetails = record(integrated.ledgerDetails);
+    table(
+      guidance.ledgerIssues,
+      [t.rule, t.ordinal],
+      list(ledgerDetails.findings),
+      (x) => [allowed(x.code, ledgerCodes), bounded(x.ordinal)],
+    );
+    for (const [code, values] of [
+      ["RANK_GAPS", ledgerDetails.rankGaps],
+      ["LOCAL_GAPS", ledgerDetails.localGaps],
+      ["LEDGER_GAPS", ledgerDetails.ledgerGaps],
+    ] as const)
+      table(
+        guidance.ledgerIssues,
+        [t.rule, t.from, t.to],
+        list(values),
+        (x) => [code, bounded(x.after), bounded(x.before)],
+      );
+    const nativeRows = [
+      ...list(ledgerDetails.matchedHeads).map((ordinal) => ({
+        code: "HEAD", ordinal,
+      })),
+      ...list(ledgerDetails.appliedOrdinals).map((ordinal) => ({
+        code: "APPLIED", ordinal,
+      })),
+      ...list(ledgerDetails.revertedOrdinals).map((ordinal) => ({
+        code: "REVERTED", ordinal,
+      })),
+      ...list(ledgerDetails.unlistedOrdinals).map((ordinal) => ({
+        code: "NOT_LISTED", ordinal,
+      })),
+      ...(typeof ledgerDetails.currentOrdinal === "number"
+        ? [{ code: ledgerDetails.dirty === true ? "DIRTY" : "CURRENT", ordinal: ledgerDetails.currentOrdinal }]
+        : []),
+    ];
+    table(guidance.ledgerIssues, [t.status, t.ordinal], nativeRows, (x) => [
+      allowed(x.code, ["HEAD", "APPLIED", "REVERTED", "NOT_LISTED", "DIRTY", "CURRENT"]),
+      bounded(x.ordinal),
+    ]);
     for (const key of ["ledgerSha256", "beforeSha256", "afterSha256"])
       metrics.push([t.digest + " (" + key + ")", hash(integrated[key])]);
     table(

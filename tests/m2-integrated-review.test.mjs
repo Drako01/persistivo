@@ -122,6 +122,15 @@ for (const [engine, version] of [
       assert.ok(
         incomparable.integrated.reasons.includes("CATALOG_NOT_COMPARABLE"),
       );
+      if (engine === "postgresql") {
+        const { sourceSha256, ...legacy } = snapshot;
+        await put(config.evidence.before, legacy);
+        await put(config.evidence.after, legacy);
+        const unbound = JSON.parse((await dispatch(args)).stdout);
+        assert.equal(unbound.integrated.comparable, false);
+        assert.equal(unbound.integrated.fingerprintBound, false);
+        await put(config.evidence.before, snapshot);
+      }
       await put("ledger.json", { ...ledger, version: "1.0" });
       assert.equal((await dispatch(args)).code, 4);
       await put("ledger.json", ledger);

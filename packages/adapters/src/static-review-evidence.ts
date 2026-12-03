@@ -217,8 +217,8 @@ export async function readStaticReviewEvidence<T extends LedgerSummary>(
       second = postgresDependencies(b);
     drift = projectPostgresDrift(diff);
     catalogs = { before: postgresGraph(a), after: postgresGraph(b) };
-    comparable = diff.comparable;
     fingerprintBound = !!a.sourceSha256 && a.sourceSha256 === b.sourceSha256;
+    comparable = diff.comparable && fingerprintBound;
     changes = diff.differences.length;
     unknownChanges = diff.differences.filter(
       (d) => d.certainty === "unknown",
