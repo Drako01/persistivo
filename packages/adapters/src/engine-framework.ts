@@ -35,6 +35,7 @@ import { collectSqlDependencies } from "./sql-dependencies.js";
 import { relationalRisks } from "../../core/src/relational-risk.js";
 import { summarizeGrammar } from "../../core/src/postgres-grammar.js";
 import { staticRisks } from "../../core/src/risk-rules.js";
+import { riskAlternatives, riskGuidance } from "../../core/src/risk-guidance.js";
 import { limits } from "../../core/src/migrations.js";
 import { readLocalJson, readBounded } from "./local-file.js";
 import { checkedPath, verifyFrameworkInputs } from "./framework-analysis.js";
@@ -193,6 +194,8 @@ export async function analyzeEngineFramework(
       bytes: content.length,
       inspection,
       findings: risks,
+      reviewChecks: [...new Set(risks.flatMap((f) => riskGuidance(f.id)))],
+      reviewAlternatives: [...new Set(risks.flatMap((f) => riskAlternatives(f.id)))],
     });
   }
   const readLedger = (input: unknown) => {

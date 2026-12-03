@@ -9,7 +9,7 @@ import { historyCopy } from "./history-controls.js";
 import { dependencyView, type DependencyView } from "./dependency-view.js";
 import { messages, type Locale } from "./i18n.js";
 import type { Action } from "./actions.js";
-import { riskGuidance } from "../../core/src/risk-guidance.js";
+import { riskAlternatives, riskGuidance } from "../../core/src/risk-guidance.js";
 import { riskDescriptor } from "../../core/src/risk-descriptors.js";
 import { dependencySourceIndex, maxReviewSources } from "../../core/src/review-source-slots.js";
 import { riskGuidanceCopy } from "./risk-guidance-copy.js";
@@ -433,13 +433,14 @@ export function projectProductResult(
   );
   table(
     guidance.heading,
-    [t.rule, guidance.preconditions],
+    [t.rule, guidance.preconditions, guidance.alternatives],
     rules.map((id) => ({ id })),
     (x) => [
       safeId(x.id),
       riskGuidance(x.id)
         .map((check) => guidance[check])
         .join("; "),
+      riskAlternatives(x.id).map((check) => guidance[check]).join("; "),
     ],
   );
   const gate = record(outer.staticGate);
@@ -1411,6 +1412,7 @@ export function localizeProductResult(
               riskGuidance(row[0])
                 .map((check) => riskGuidanceCopy[locale][check])
                 .join("; "),
+              riskAlternatives(row[0]).map((check) => riskGuidanceCopy[locale][check]).join("; "),
             ]
           : table.title === tableCopy[result.locale!].drift ||
               table.title === tableCopy[result.locale!].components
