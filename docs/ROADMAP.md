@@ -462,3 +462,28 @@ Pendientes: cobertura completa de RF-07–15; semánticas nativas de ledger no c
   change, release, PR or automatic merge authorized by this checkpoint.
   CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO;
   PR_CREATED=NO; AUTOMERGE=NO.
+
+### M2 — ledger y reproducibilidad del gate (2026-12-03)
+
+- RF-13.1/13.2: `177f73b` incorpora proyección explícita de filas Goose
+  (id, version_id, is_applied). Orden por id; último estado observado por
+  versión; ordinales aplicados, revertidos y no listados, versiones ajenas
+  y fila inicial. No se presupone historial completo ni checksum.
+  go-migrate distingue el sentinel -1 de una versión aplicada.
+  Las revisiones nativas verifican identidad de rutas y versiones; Control
+  Center muestra el estado en EN/es-AR/pt-BR.
+- RF-15.2/M2.G: `8a72009` revalida conjunto de archivos y hashes después
+  de evaluar la política; el gate expone configSha256, sourceSetSha256,
+  policySha256 y evaluatedAt cuando hay política. Conserva la autoridad
+  exclusivamente estática, sin ejecución SQL ni autorización de release.
+  Pruebas agregadas de repetibilidad, modificación de bytes, archivos
+  nuevos, proyección parcial, estados nativos y rechazo de datos inválidos.
+- Validación integral NOT_RUN: nuevo intento de git ls-remote falló por DNS
+  (Could not resolve host github.com); pnpm y Prettier no disponibles.
+  No se acredita formato, build, tests, cobertura, benchmark, CI, matriz
+  real ni host/VSIX del HEAD. No se modifica la exigencia de los gates.
+- Pendientes: aceptación de RF-07–15 y M2.G, formatos/checksums nativos
+  no cubiertos y comprobaciones E2E. Mantener rama acumulativa, sin PR
+  parcial ni publicación. Manifest 0.1.1 preservado.
+  CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO;
+  PR_CREATED=NO; AUTOMERGE=NO.

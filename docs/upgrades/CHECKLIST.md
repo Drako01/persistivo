@@ -51,13 +51,13 @@ Cada registro de evidencia: ID | estado | fecha UTC | SHA exacto | PR/issue | co
 - [ ] **RF-12.1** — Diff determinista added/removed/changed/unknown entre snapshots comparables; validar engine, scope, completeness y fingerprint. | Estado: EN_CURSO (implementación ampliada; aceptación integral NOT_RUN; ver checkpoint acumulativo)
 - [ ] **RF-12.2** — Comparar objeto/campo, tipo/default/constraint/index/orden/foreign key; rename solo con evidencia explícita. No tratar falta de permiso como eliminación. | Estado: EN_CURSO (implementación ampliada; aceptación integral NOT_RUN; ver checkpoint acumulativo)
 - [ ] **RF-12.3** — UI con filtros, severidad, navegación a origen y export; fixtures de drift real, metadata parcial y snapshots no comparables. | Estado: EN_CURSO (implementación ampliada; aceptación integral NOT_RUN; ver checkpoint acumulativo)
-- [ ] **RF-13.1** — Importar ledger o metadata read-only con semántica nativa de framework; reconciliar version, ordinal, checksum disponible, status/dirty y múltiples heads. | Estado: POR_RECONCILIAR
+- [ ] **RF-13.1** — Importar ledger o metadata read-only con semántica nativa de framework; reconciliar version, ordinal, checksum disponible, status/dirty y múltiples heads. | Estado: EN_CURSO (proyección nativa ampliada; aceptación integral NOT_RUN)
 - [ ] **RF-13.2** — Detectar pendientes, duplicados, reordered, checksum changed y gaps reales; no inventar checksum faltante ni editar ledger. Probar ledger parcial/corrupto y diferencias de herramientas. | Estado: EN_CURSO (implementación ampliada; aceptación integral NOT_RUN; ver checkpoint acumulativo)
 - [ ] **RF-14.1** — Construir grafo de FK, objetos y dependencias de migraciones con origen/resolución; detectar cycles, referencias no resueltas y alcance desconocido. | Estado: EN_CURSO (implementación ampliada; aceptación integral NOT_RUN; ver checkpoint acumulativo)
 - [ ] **RF-14.2** — Orden topológico solo cuando evidencia permite; bloqueo ante ciclo relevante. Vista grafo y alternativa tabular/teclado, source navigation y tests deterministas. | Estado: EN_CURSO (implementación ampliada; aceptación integral NOT_RUN; ver checkpoint acumulativo)
 - [ ] **RF-15.1** — Registry versionado de rules/severity, rationale, confidence cualitativa y policy; waivers explícitos con owner, reason, expiry, rule/scope/hash. | Estado: EN_CURSO (implementación ampliada; aceptación integral NOT_RUN; ver checkpoint acumulativo)
 - [ ] **RF-15.2** — Nunca permitir waiver de seguridad/ownership; invalidar excepciones stale. Gate strict y regression-only trazable, tests de expiración y manipulación. | Estado: EN_CURSO (implementación ampliada; aceptación integral NOT_RUN; ver checkpoint acumulativo)
-- [ ] **M2.G** — Salida: riesgo, ledger, diff y dependencia reproducibles; no ejecutar SQL, no confundir inferencia estática con prueba runtime. | Estado: POR_RECONCILIAR
+- [ ] **M2.G** — Salida: riesgo, ledger, diff y dependencia reproducibles; no ejecutar SQL, no confundir inferencia estática con prueba runtime. | Estado: EN_CURSO (binding y reproducibilidad ampliados; aceptación integral NOT_RUN)
 - [ ] **RF-16.1** — Tipos separados SourceReadOnly y OwnedDisposable; offline default, fuente metadata-only opcional; ningún path de escritura a origen, producción o compartido. | Estado: POR_RECONCILIAR
 - [ ] **RF-16.2** — Perfiles por proyecto/engine, aliases SecretStorage, aprobación separada DNS/conexión y TLS; sin auto-red, no SQL arbitrario en fuente. | Estado: POR_RECONCILIAR
 - [ ] **RF-16.3** — Probar credenciales sin permiso de write, identidad equivocada, fuente caída, ACL parcial y rechazo de target/source interchange. | Estado: POR_RECONCILIAR
@@ -267,5 +267,30 @@ Pendientes: cobertura completa de RF-07–15; semánticas nativas de ledger no c
 - Remaining: native framework coverage, static rule and policy completeness,
   full four-engine qualification, installed VSIX and host checks. No version
   change, release, PR or automatic merge authorized by this checkpoint.
+  CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO;
+  PR_CREATED=NO; AUTOMERGE=NO.
+
+### M2 — ledger y reproducibilidad del gate (2026-12-03)
+
+- RF-13.1/13.2: `177f73b` incorpora proyección explícita de filas Goose
+  (id, version_id, is_applied). Orden por id; último estado observado por
+  versión; ordinales aplicados, revertidos y no listados, versiones ajenas
+  y fila inicial. No se presupone historial completo ni checksum.
+  go-migrate distingue el sentinel -1 de una versión aplicada.
+  Las revisiones nativas verifican identidad de rutas y versiones; Control
+  Center muestra el estado en EN/es-AR/pt-BR.
+- RF-15.2/M2.G: `8a72009` revalida conjunto de archivos y hashes después
+  de evaluar la política; el gate expone configSha256, sourceSetSha256,
+  policySha256 y evaluatedAt cuando hay política. Conserva la autoridad
+  exclusivamente estática, sin ejecución SQL ni autorización de release.
+  Pruebas agregadas de repetibilidad, modificación de bytes, archivos
+  nuevos, proyección parcial, estados nativos y rechazo de datos inválidos.
+- Validación integral NOT_RUN: nuevo intento de git ls-remote falló por DNS
+  (Could not resolve host github.com); pnpm y Prettier no disponibles.
+  No se acredita formato, build, tests, cobertura, benchmark, CI, matriz
+  real ni host/VSIX del HEAD. No se modifica la exigencia de los gates.
+- Pendientes: aceptación de RF-07–15 y M2.G, formatos/checksums nativos
+  no cubiertos y comprobaciones E2E. Mantener rama acumulativa, sin PR
+  parcial ni publicación. Manifest 0.1.1 preservado.
   CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO;
   PR_CREATED=NO; AUTOMERGE=NO.
