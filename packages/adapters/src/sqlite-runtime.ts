@@ -1,3 +1,5 @@
+import { normalizeSqliteCatalog } from "./relational-catalog-service.js";
+import { recordRehearsalSnapshot } from "./rehearsal-snapshot.js";
 import type { OperationFailure } from "../../core/src/operation-failure.js";
 import { withOwnedRun } from "./owned-run.js";
 import { ownedApproval } from "./owned-approval.js";
@@ -90,7 +92,7 @@ function metric(db: DatabaseSync, check: CompiledCheck) {
     result: actual === check.expected ? ("PASS" as const) : ("FAIL" as const),
   };
 }
-function snapshot(db: DatabaseSync) {
+function snapshot(db: DatabaseSync, identity?: string) {
   const catalog = readSqliteCatalog(db);
   let totalRows = 0, totalBytes = Buffer.byteLength(JSON.stringify(catalog));
   if (totalBytes > 1048576) throw Error("SQLITE_SNAPSHOT_BUDGET");
@@ -129,6 +131,7 @@ function snapshot(db: DatabaseSync) {
     dataSha256: digest(rows),
     tables: catalog.tables.length,
     rows: rows.reduce((n, t) => n + t.count, 0),
+    ...(identity ? { catalog: normalizeSqliteCatalog(catalog, identity) } : {}),
   };
 }
 function integrity(db: DatabaseSync) {
@@ -245,26 +248,33 @@ async function rehearseSqliteInternal(
           : "SQLITE_STATEMENT_UNKNOWN",
       );
   };
+  const capture = (handle: DatabaseSync) => {
+    const s = snapshot(handle, targetSha256!);
+    if (!s.catalog) throw Error("SQLITE_SNAPSHOT_CATALOG");
+    return { ...s, catalog: s.catalog };
+  };
   const stage = async (
     stageName: Stage,
     steps: CompiledStatement[],
     checks: CompiledCheck[],
-    expected?: ReturnType<typeof snapshot>,
+    expected?: ReturnType<typeof capture>,
   ) => {
     const began = performance.now(),
-      before = snapshot(db!),
+      before = capture(db!),
       observations: ReturnType<typeof metric>[] = [];
+    const binding = { runId: journal.runId, planSha256, targetSha256: targetSha256! };
+    await recordRehearsalSnapshot(guard.selected, binding, stageName, "snapshot-before", before, append);
     let stageResult: Outcome = "INCONCLUSIVE",
       rollbackVerified = false,
       transaction = false,
-      after: ReturnType<typeof snapshot> | null = null;
+      after: ReturnType<typeof capture> | null = null;
     try {
       await statement(stageName, "BEGIN IMMEDIATE;");
       transaction = true;
       for (const s of steps) await statement(stageName, s.sql);
       await active();
       for (const c of checks) observations.push(metric(db!, c));
-      after = snapshot(db!);
+      after = capture(db!);
       if (
         observations.some((c) => c.result === "FAIL") ||
         !integrity(db!) ||
@@ -290,17 +300,22 @@ async function rehearseSqliteInternal(
             db!.exec("ROLLBACK;");
           }
           rollbackVerified =
-            digest(snapshot(db!)) === digest(before) && integrity(db!);
+            digest(capture(db!)) === digest(before) && integrity(db!);
         }
       } catch {}
       // Preserve the observed post-failure state, not the uncommitted snapshot.
       try {
         await dirGuard?.verify();
         for (const file of owned) await verifyFile(file);
-        after = snapshot(db!);
+        after = capture(db!);
       } catch {
         after = null;
       }
+    }
+    try {
+      await recordRehearsalSnapshot(guard.selected, binding, stageName, "snapshot-after", after, append);
+    } catch {
+      stageResult = "INCONCLUSIVE";
     }
     stages.push({
       stage: stageName,
@@ -457,7 +472,7 @@ async function rehearseSqliteInternal(
           throw Error("SQLITE_RESTORE_JOURNAL");
         restored.exec("PRAGMA query_only=ON;");
         backupVerified =
-          integrity(restored) && digest(snapshot(restored)) === digest(up);
+          integrity(restored) && digest(capture(restored)) === digest(up);
       } finally {
         restored.close();
       }

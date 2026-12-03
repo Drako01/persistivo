@@ -38,6 +38,7 @@ async function run(operation) {
 test("journal distinguishes interruption, uncertain effects and cleanup", async () => {
   await run(async (append, review) => {
     assert.equal((await review()).lifecycle, "INTERRUPTED");
+    await append("setup", "snapshot-before", "OK", sql);
     await append("setup", "intent", null, sql);
     assert.equal((await review()).lifecycle, "UNKNOWN");
     await append("setup", "observed", "FAIL", sql);
@@ -78,8 +79,10 @@ test("journal validates exact order with and without recovery stages", async () 
   ]) {
     await run(async (append, review) => {
       for (const stage of stages) {
+        if (stage !== "backup") await append(stage, "snapshot-before", "OK", sql);
         await append(stage, "intent", null, sql);
         await append(stage, "observed", "OK", sql);
+        if (stage !== "backup") await append(stage, "snapshot-after", "OK", sql);
       }
       await append("cleanup", "cleanup-start");
       await append("cleanup", "cleanup-result", "OK");
@@ -96,8 +99,10 @@ test("journal validates exact order with and without recovery stages", async () 
 test("uncertain cleanup cannot produce a PASS even with valid SQL", async () => {
   await run(async (append, review) => {
     for (const stage of ["setup", "up", "backup"]) {
+      if (stage !== "backup") await append(stage, "snapshot-before", "OK", sql);
       await append(stage, "intent", null, sql);
       await append(stage, "observed", "OK", sql);
+      if (stage !== "backup") await append(stage, "snapshot-after", "OK", sql);
     }
     await append("cleanup", "cleanup-start");
     await append("cleanup", "cleanup-result", "UNKNOWN");

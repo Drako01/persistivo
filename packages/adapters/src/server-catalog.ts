@@ -1,3 +1,4 @@
+import { normalizeServerCatalog } from "./relational-catalog-service.js";
 import { createHash } from "node:crypto";
 import type { ServerFamily } from "../../core/src/server-runtime-policy.js";
 const hash = (value: unknown) =>
@@ -82,6 +83,7 @@ export async function readOwnedServerCatalog(
 export async function ownedServerSnapshot(
   query: ServerQuery,
   family: ServerFamily,
+  context?: { version: string; identity: string },
 ) {
   const catalog = await readOwnedServerCatalog(query, family);
   const data = [];
@@ -126,5 +128,10 @@ export async function ownedServerSnapshot(
     dataSha256: hash(data),
     tables: catalog.tables.length,
     rows: data.reduce((n, r) => n + r.rows, 0),
+    ...(context ? { catalog: normalizeServerCatalog(family, context.version, "persistivo_fixture", context.identity, {
+      ...catalog,
+      constraints: [],
+      foreignKeys: catalog.foreignKeys.map((r) => [...r.slice(0,4), "persistivo_fixture", ...r.slice(4)]),
+    }) } : {}),
   };
 }

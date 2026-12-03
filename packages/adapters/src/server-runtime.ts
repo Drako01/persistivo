@@ -1,3 +1,4 @@
+import { recordRehearsalSnapshot } from "./rehearsal-snapshot.js";
 import { OperationError, type OperationFailure } from "../../core/src/operation-failure.js";
 import { withOwnedRun } from "./owned-run.js";
 import { ownedApproval } from "./owned-approval.js";
@@ -353,6 +354,12 @@ async function rehearseServerInternal(
         const origin = targets[0]!,
           destination = targets[1]!;
         const query = (s: string) => sql(origin, s);
+        const capture = async (q = query) => {
+          const s = await ownedServerSnapshot(q, p.family, { version: plan.version, identity: targetSha256! });
+          if (!s.catalog) throw Error("SERVER_SNAPSHOT_CATALOG");
+          return { ...s, catalog: s.catalog };
+        };
+        const snapshotBinding = { runId: journal.runId, planSha256, targetSha256: targetSha256! };
         const execute = async (
           stage: Stage,
           statement: string,
@@ -387,14 +394,15 @@ async function rehearseServerInternal(
           name: Stage,
           steps: CompiledStatement[],
           checks: CompiledCheck[],
-          expected?: Awaited<ReturnType<typeof ownedServerSnapshot>>,
+          expected?: Awaited<ReturnType<typeof capture>>,
         ) => {
           const began = performance.now(),
-            prior = await ownedServerSnapshot(query, p.family);
+            prior = await capture();
+          await recordRehearsalSnapshot(guard.selected, snapshotBinding, name, "snapshot-before", prior, append);
           let acknowledged = 0,
             implicitCommits = 0,
             groupRollbacks = 0,
-            snapshot: Awaited<ReturnType<typeof ownedServerSnapshot>> | null =
+            snapshot: Awaited<ReturnType<typeof capture>> | null =
               null,
             stageResult: Result = "INCONCLUSIVE",
             rollbackVerified = false,
@@ -444,7 +452,7 @@ async function rehearseServerInternal(
                 steps[i]!.durability === "transactional"
               )
                 group.push(steps[i++]!);
-              const groupBefore = await ownedServerSnapshot(query, p.family);
+              const groupBefore = await capture();
               await verify(origin);
               const transaction = [
                 "START TRANSACTION",
@@ -501,7 +509,7 @@ async function rehearseServerInternal(
                 closed = await handle.close().catch(() => false);
                 if (!committed && closed) {
                   try {
-                    const after = await ownedServerSnapshot(query, p.family);
+                    const after = await capture();
                     if (digest(after) === digest(groupBefore)) groupRollbacks++;
                   } catch {}
                 }
@@ -528,7 +536,7 @@ async function rehearseServerInternal(
                 result: outcome,
               });
             }
-            snapshot = await ownedServerSnapshot(query, p.family);
+            snapshot = await capture();
             stageResult =
               observations.some((c) => c.result === "FAIL") ||
               (expected && digest(expected) !== digest(snapshot))
@@ -543,7 +551,7 @@ async function rehearseServerInternal(
             if ((e as Error).message === "SERVER_STATEMENT_FAILED")
               stageResult = "FAIL";
             try {
-              snapshot = await ownedServerSnapshot(query, p.family);
+              snapshot = await capture();
               partialEffects = digest(snapshot) !== digest(prior);
               rollbackVerified =
                 groupRollbacks > 0 && !partialEffects && implicitCommits === 0;
@@ -552,6 +560,11 @@ async function rehearseServerInternal(
               partialEffects = true;
             }
           } finally {
+            try {
+              await recordRehearsalSnapshot(guard.selected, snapshotBinding, name, "snapshot-after", snapshot, append);
+            } catch {
+              stageResult = "INCONCLUSIVE";
+            }
             stages.push({
               stage: name,
               result: stageResult,
@@ -615,10 +628,7 @@ async function rehearseServerInternal(
             30000,
             dump,
           );
-          const restored = await ownedServerSnapshot(
-            (s) => sql(destination, s),
-            p.family,
-          );
+          const restored = await capture((s) => sql(destination, s));
           backupVerified = digest(restored) === digest(up);
           await append({
             ...base,

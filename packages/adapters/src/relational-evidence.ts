@@ -1,3 +1,4 @@
+import { reviewRehearsalSnapshots } from "./rehearsal-snapshot.js";
 import { createHash } from "node:crypto";
 import { opendir } from "node:fs/promises";
 import { readLocalJson } from "./local-file.js";
@@ -235,6 +236,7 @@ export async function persistRelationalEvidence(root: string, report: Report) {
     (journal.schemaVersion === 2 && journal.cleanup !== report.cleanup)
   )
     throw Error("RELATIONAL_EVIDENCE_UNBOUND");
+  await reviewRehearsalSnapshots(root, journal);
   const evidence = parse({
     schemaVersion: 1,
     kind: "relational-evidence",
@@ -295,6 +297,7 @@ export async function readRelationalEvidence(root: string, id: string) {
     throw Error("RELATIONAL_EVIDENCE_UNBOUND");
   return {
     evidence,
+    rehearsalSnapshots: await reviewRehearsalSnapshots(root, journal),
     sha256: hash(evidence),
     provenance: "local-unverified" as const,
     release: "INCONCLUSIVE" as const,
