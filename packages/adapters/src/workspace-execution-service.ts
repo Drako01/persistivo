@@ -1,3 +1,4 @@
+import { reconcileWorkspaceObservations } from "./workspace-evidence-reconciliation.js";
 import { persistWorkspaceRehearsalSnapshot } from "./workspace-rehearsal-snapshot.js";
 import { withOwnedRun } from "./owned-run.js";
 import { progressCounter, type RuntimeObserver } from "./operation-progress.js";
@@ -127,21 +128,25 @@ async function executeOwnedWorkspaceInternal(o: Options) {
         : null,
     ),
   );
+  const evidenceBound = !!report.workspaceResult && reconcileWorkspaceObservations([report.workspaceResult, ...report.workspaceResult.recovery], [review, ...recoveryReviews]);
+  const effective = report.result === "PASS" && !evidenceBound ? "INCONCLUSIVE" as const : report.result;
   const evidence = {
     schemaVersion: 1,
     kind: "workspace-runtime-evidence",
+    evidenceBound,
     parentRunId: parent.runId,
-    report,
+    report: { ...report, claimedResult: report.result, result: effective },
     review,
     recoveryReviews,
   };
-  if (report.journalPersisted)
-    await publishRuntimeArtifact(
-      o.root,
-      "workspace-evidence-" + parent.runId + ".json",
-      JSON.stringify(evidence) + "\n",
-    );
-  return evidence;
+  let evidencePersisted = false;
+  if (report.journalPersisted) {
+    try {
+      await publishRuntimeArtifact(o.root, "workspace-evidence-" + parent.runId + ".json", JSON.stringify(evidence) + "\n");
+      evidencePersisted = true;
+    } catch {}
+  }
+  return { ...evidence, evidencePersisted, report: { ...evidence.report, result: effective === "PASS" && !evidencePersisted ? "INCONCLUSIVE" as const : effective } };
 }
 async function executeIndependentWorkspaceInternal(o: Options) {
   if (o.selection) throw Error("INDEPENDENT_SELECTION_BLOCKED");
@@ -224,20 +229,24 @@ async function executeIndependentWorkspaceInternal(o: Options) {
         report.workspaceRunId,
       ).catch(() => null)
     : null;
+  const evidenceBound = !!parentReview && !!child && "ownedBefore" in report && "ownedAfter" in report && reconcileWorkspaceObservations([{ownedBefore: report.ownedBefore ?? null, ownedAfter: report.ownedAfter ?? null}], [child]);
+  const effective = report.result === "PASS" && !evidenceBound ? "INCONCLUSIVE" as const : report.result;
   const evidence = {
     schemaVersion: 1,
     kind: "workspace-independent-evidence",
-    report,
+    evidenceBound,
+    report: { ...report, claimedResult: report.result, result: effective },
     parentReview,
     child,
   };
-  if (parentReview)
-    await publishRuntimeArtifact(
-      o.root,
-      "workspace-independent-evidence-" + journal.runId + ".json",
-      JSON.stringify(evidence) + "\n",
-    );
-  return evidence;
+  let evidencePersisted = false;
+  if (parentReview) {
+    try {
+      await publishRuntimeArtifact(o.root, "workspace-independent-evidence-" + journal.runId + ".json", JSON.stringify(evidence) + "\n");
+      evidencePersisted = true;
+    } catch {}
+  }
+  return { ...evidence, evidencePersisted, report: { ...evidence.report, result: effective === "PASS" && !evidencePersisted ? "INCONCLUSIVE" as const : effective } };
 }
 
 export async function executeOwnedWorkspace(o: Options) {

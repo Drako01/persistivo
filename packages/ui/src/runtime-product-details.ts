@@ -1,3 +1,4 @@
+import { operationFailures } from "../../core/src/operation-failure.js";
 import type { Locale } from "./i18n.js";
 import type { Cell, ProductTable } from "./product-result.js";
 import { runtimePhases } from "../../core/src/runtime-journal.js";
@@ -32,7 +33,7 @@ const outcome = (value: unknown) =>
     "UNKNOWN",
   ]);
 const cleanup = (value: unknown) =>
-  choose(value, ["CLEANED", "NOT_REQUIRED", "UNKNOWN"]);
+  choose(value, ["CLEANED", "NOT_REQUIRED", "UNKNOWN", "PARTIAL", "ALREADY_ABSENT"]);
 const stage = (value: unknown) =>
   choose(value, ["setup", "up", "down", "forward"]);
 const phaseNames = [...runtimePhases, ...independentPhases, "cleanup"] as const;
@@ -93,6 +94,17 @@ export const runtimeDetailCopy = {
     comparable: "Comparable",
     changes: "Changed objects",
     subset: "Supported subset",
+    bound: "Evidence bound to plan",
+    trace: "Observed statement trace",
+    pointer: "Source pointer",
+    failures: "Failure classifications",
+    effect: "Observed effect",
+    unchanged: "Unchanged",
+    changed: "Changed",
+    unknownEffect: "Unknown",
+    partialCleanup: "Partial cleanup",
+    snapshotArtifacts: "Snapshot evidence",
+    residue: "Unverified residue",
   },
   "es-AR": {
     provenance: "Origen de la evidencia",
@@ -150,6 +162,17 @@ export const runtimeDetailCopy = {
     comparable: "Comparable",
     changes: "Objetos modificados",
     subset: "Subconjunto soportado",
+    bound: "Evidencia vinculada al plan",
+    trace: "Trazabilidad de sentencias observadas",
+    pointer: "Puntero de fuente",
+    failures: "Clasificación de fallos",
+    effect: "Efecto observado",
+    unchanged: "Sin cambios",
+    changed: "Con cambios",
+    unknownEffect: "Desconocido",
+    partialCleanup: "Limpieza parcial",
+    snapshotArtifacts: "Evidencia de snapshots",
+    residue: "Residuo no verificado",
   },
   "pt-BR": {
     provenance: "Origem da evidência",
@@ -207,6 +230,17 @@ export const runtimeDetailCopy = {
     comparable: "Comparável",
     changes: "Objetos alterados",
     subset: "Subconjunto suportado",
+    bound: "Evidência vinculada ao plano",
+    trace: "Rastreabilidade das instruções observadas",
+    pointer: "Ponteiro da fonte",
+    failures: "Classificação de falhas",
+    effect: "Efeito observado",
+    unchanged: "Sem alterações",
+    changed: "Alterado",
+    unknownEffect: "Desconhecido",
+    partialCleanup: "Limpeza parcial",
+    snapshotArtifacts: "Evidência de snapshots",
+    residue: "Resíduo não verificado",
   },
 } as const;
 export function runtimeProductDetails(locale: Locale, input: unknown) {
@@ -252,7 +286,17 @@ export function runtimeProductDetails(locale: Locale, input: unknown) {
   metric(t.residual, r.residual, bool);
   metric(t.lastPhase, r.lastPhase, (v) => choose(v, phaseNames));
   metric(t.journal, r.journalPersisted, bool);
-  metric(t.evidence, r.evidencePersisted, bool);
+  metric(t.evidence, outer.evidencePersisted ?? r.evidencePersisted, bool);
+  metric(t.bound, outer.evidenceBound ?? obj(outer.planBinding).bound, bool);
+  metric(t.residue, r.residualUnknown, bool);
+  if (r.kind === "relational-ownership-cleanup" || r.kind === "workspace-ownership-cleanup") metric(t.cleanup, r.outcome, (v) => v === "PARTIAL" ? t.partialCleanup : cleanup(v));
+  const effects = (v: unknown): Cell => v === "UNCHANGED" ? t.unchanged : v === "CHANGED" ? t.changed : t.unknownEffect;
+  const failures = obj(r.failures);
+  table(t.failures,[t.result,t.entries],operationFailures.filter(k=>Object.hasOwn(failures,k)).map(k=>[k,count(failures[k])]));
+  table(t.trace,[t.stage,t.pointer,t.source,t.compiled,t.result],arr(r.sourceTrace).slice(0,128).map(raw=>{
+    const step=obj(raw), ref=obj(step.sourceRef), pointer=ref.pointer;
+    return [stage(step.stage),typeof pointer === "string" && /^\\/(?:setup|up|down|forward|fixture\\/generated)\\/[0-9]{1,3}$/.test(pointer)?pointer:"—",digest(ref.sourceSha256),digest(step.statementSha256),outcome(step.result)];
+  }));
   metric(t.archive, r.archiveSha256 ?? obj(r.archive).sha256, digest);
   const origin = obj(r.originSnapshot),
     destination = obj(r.destinationSnapshot);
@@ -314,7 +358,7 @@ export function runtimeProductDetails(locale: Locale, input: unknown) {
         ? [workspace, ...arr(workspace.recovery)]
         : []),
       ...(r.workspaceExecution
-        ? [{ stage: "up", execution: r.workspaceExecution }]
+        ? [{ stage: "up", execution: r.workspaceExecution, ownedBefore: r.ownedBefore, ownedAfter: r.ownedAfter }]
         : []),
     ];
   table(
@@ -368,6 +412,13 @@ export function runtimeProductDetails(locale: Locale, input: unknown) {
         ];
       }),
   );
+  const pgReview = obj(r.rehearsalSnapshots ?? obj(outer.review ?? outer.child).rehearsalSnapshots);
+  const pgRows: Cell[][] = executionStages.filter(raw=>obj(raw).ownedBefore || obj(raw).ownedAfter).map(raw=>{
+    const s=obj(raw), before=obj(s.ownedBefore), after=obj(s.ownedAfter);
+    return [stage(s.stage),digest(before.artifactSha256),digest(after.artifactSha256),effects(s.observedEffect ?? (before.schemaSha256 && after.schemaSha256 ? before.schemaSha256===after.schemaSha256 && before.dataSha256===after.dataSha256 ? "UNCHANGED" : "CHANGED" : "UNKNOWN")),before.complete===true && after.complete===true?t.subset:t.incomplete];
+  });
+  if (Object.keys(pgReview).length && !pgRows.length) pgRows.push(["—",digest(pgReview.beforeSha256),digest(pgReview.afterSha256),effects(pgReview.effect),pgReview.completeness==="SUPPORTED_SUBSET"?t.subset:t.incomplete]);
+  table(t.snapshotArtifacts,[t.stage,t.beforeSchema,t.afterSchema,t.effect,t.result],pgRows);
   const observedStages = arr(r.stages).slice(0, 8);
   table(
     t.checks,
