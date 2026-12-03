@@ -20,6 +20,9 @@ import { normalizeLiquibaseLedger } from "../../core/src/liquibase-ledger.js";
 import { reviewNativeState } from "../../core/src/native-ledger-state.js";
 import { gooseVersion } from "../../core/src/goose-native.js";
 import { inspectFrameworkDependencies } from "../../core/src/framework-dependencies.js";
+import { combineFrameworkDependencies } from "../../core/src/framework-dependency-review.js";
+import { reviewRelationalDependencies, type DependencyRef } from "../../core/src/relational-risk.js";
+import { collectSqlDependencies } from "./sql-dependencies.js";
 import { relationalRisks } from "../../core/src/relational-risk.js";
 import { summarizeGrammar } from "../../core/src/postgres-grammar.js";
 import { staticRisks } from "../../core/src/risk-rules.js";
@@ -120,6 +123,7 @@ export async function analyzeEngineFramework(
     adapter = resolveEngine(manifest.profile.family);
   const dependencies = inspectFrameworkDependencies(manifest.entries),
     files = [];
+  const refs: DependencyRef[] = [];
   let bytes = 0,
     statements = 0,
     findings = 0;
@@ -142,6 +146,7 @@ export async function analyzeEngineFramework(
     findings += risks.length;
     if (statements > 10000 || findings > 20000)
       throw Error("FRAMEWORK_ANALYSIS_LIMIT");
+    collectSqlDependencies(refs, adapter.family, sql, i + 1, inspection);
     files.push({
       ordinal: i + 1,
       sha256: e.sha256,
@@ -179,8 +184,17 @@ export async function analyzeEngineFramework(
   )
     throw Error("FRAMEWORK_LEDGER_CHANGED");
   await guard.verify();
+  const sqlDependencies = reviewRelationalDependencies(
+    refs,
+    files.map((m) => m.ordinal),
+    files
+      .filter((m) => m.inspection.status !== "partial" || !m.inspection.statements.length)
+      .map((m) => m.ordinal),
+  );
+  const dependencyAssessment = combineFrameworkDependencies(dependencies, sqlDependencies);
   onSources?.(
     findingTargets({
+      dependencyAssessment,
       files: files.map((f, i) => ({
         ...f,
         relativePath: manifest.entries[i]!.path,
@@ -197,6 +211,7 @@ export async function analyzeEngineFramework(
     statements,
     findings,
     dependencies,
+    dependencyAssessment,
     files,
     ledger,
     release: "INCONCLUSIVE" as const,

@@ -11,6 +11,7 @@ import { messages, type Locale } from "./i18n.js";
 import type { Action } from "./actions.js";
 import { riskGuidance } from "../../core/src/risk-guidance.js";
 import { riskDescriptor } from "../../core/src/risk-descriptors.js";
+import { dependencySourceIndex } from "../../core/src/review-source-slots.js";
 import { riskGuidanceCopy } from "./risk-guidance-copy.js";
 
 export type Cell = string | number | boolean;
@@ -22,6 +23,7 @@ export type ProductTable = {
   rowFilters?: readonly string[];
   rowPriorities?: readonly string[];
   sourceLinked?: boolean;
+  sourceIndexes?: readonly (number | null)[];
   historyLinked?: boolean;
 };
 export type ProductResult = {
@@ -446,10 +448,12 @@ export function projectProductResult(
       ],
     );
   }
+  const dependencyReview = record(r.dependencyAssessment ?? r.dependencies);
+  const dependencyRows = list(dependencyReview.edges);
   table(
     t.dependencies,
-    [t.from, t.to, t.kind],
-    list(record(r.dependencies).edges),
+    [t.from, t.to, t.kind, t.source],
+    dependencyRows,
     (d) => [
       bounded(d.from),
       bounded(d.to),
@@ -460,8 +464,19 @@ export function projectProductResult(
         "missing",
         "ambiguous",
       ]),
+      allowed(d.origin ?? (d.statement !== undefined ? "sql" : "declared"), [
+        "sql",
+        "declared",
+      ]),
     ],
   );
+  if (dependencyRows.length && migrations.length) {
+    const target = tables[tables.length - 1]!;
+    target.sourceLinked = true;
+    target.sourceIndexes = dependencyRows
+      .slice(0, 200)
+      .map((_, i) => dependencySourceIndex(Math.min(findings.length, 200), i));
+  }
   const runs = list(r.runs);
   const hc = historyCopy[locale];
   table(
@@ -712,7 +727,6 @@ export function projectProductResult(
   );
   metric(extra.cycleGroups, r.cycleGroups);
   metric(t.unknown, r.unresolved);
-  const dependencyReview = record(r.dependencies);
   for (const [label, items] of [
     [extra.dependencyUnknown, dependencyReview.unknownOrdinals],
     [extra.dependencyDuplicate, dependencyReview.duplicateOrdinals],

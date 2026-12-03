@@ -1,5 +1,6 @@
 import { sqlPath } from "../../core/src/framework-manifest.js";
 import { limits } from "../../core/src/migrations.js";
+import { maxReviewSources } from "../../core/src/review-source-slots.js";
 export type FindingTarget = {
   sourceKind?: "snapshot";
   relativePath: string;
@@ -36,7 +37,7 @@ export function findingTargets(
     const m = row(raw);
     if (!Array.isArray(m.findings)) continue;
     for (const rawFinding of m.findings) {
-      if (targets.length >= 200) return targets;
+      if (targets.length >= maxReviewSources) return targets;
       const f = row(rawFinding);
       targets.push(
         pathOk(m.relativePath) &&
@@ -55,6 +56,36 @@ export function findingTargets(
           : null,
       );
     }
+  }
+  const dependencies = row(r.dependencyAssessment ?? r.dependencies);
+  if (!Array.isArray(dependencies.edges)) return targets;
+  for (const edge of dependencies.edges) {
+    if (targets.length >= maxReviewSources) break;
+    const e = row(edge);
+    const candidates = migrations.filter((m) => row(m).ordinal === e.from);
+    const m = row(candidates.length === 1 ? candidates[0] : null);
+    const statements = row(m.inspection ?? m.grammar).statements;
+    const s =
+      Array.isArray(statements) && integer(e.statement, 1, statements.length)
+        ? row(statements[e.statement - 1])
+        : e.statement === undefined && e.origin === "declared"
+          ? { line: 1, column: 1 }
+          : {};
+    targets.push(
+      pathOk(m.relativePath) &&
+        digest(m.sha256) &&
+        integer(m.bytes, 0, limits.bytes) &&
+        integer(s.line, 1, limits.bytes) &&
+        integer(s.column, 1, limits.bytes)
+        ? {
+            relativePath: m.relativePath,
+            sha256: m.sha256,
+            bytes: m.bytes,
+            line: s.line,
+            column: s.column,
+          }
+        : null,
+    );
   }
   return targets;
 }

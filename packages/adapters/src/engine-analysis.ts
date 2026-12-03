@@ -14,6 +14,7 @@ import { orderMigrations, limits } from "../../core/src/migrations.js";
 import { readBounded } from "./local-file.js";
 import { rootGuard } from "./runtime-journal-store.js";
 import { opendir } from "node:fs/promises";
+import { collectSqlDependencies } from "./sql-dependencies.js";
 
 export async function analyzeEngineDirectory(
   root: string,
@@ -84,22 +85,7 @@ export async function readEngineDirectoryReview(
         : relationalRisks(inspection, digest);
     totalFindings += findings.length;
     if (totalFindings > 20000) throw Error("FINDING_LIMIT");
-    for (const [i, statement] of inspection.statements.entries())
-      for (const ref of statement.references ?? []) {
-        // Quoted and unquoted spellings are deliberately distinct until catalog case-folding is verified.
-        const key = createHash("sha256")
-          .update(
-            JSON.stringify([family, sql.slice(ref.span.start, ref.span.end)]),
-          )
-          .digest("hex");
-        refs.push({
-          key,
-          role: ref.role,
-          ordinal: item.ordinal,
-          statement: i + 1,
-        });
-        if (refs.length > 20000) throw Error("DEPENDENCY_LIMIT");
-      }
+    collectSqlDependencies(refs, family, sql, item.ordinal, inspection);
     totalStatements += inspection.statements.length;
     if (totalStatements > 10000) throw Error("ANALYSIS_LIMIT");
     migrations.push({

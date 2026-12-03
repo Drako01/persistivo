@@ -718,7 +718,9 @@ export function render(
                       )
                       .join("") +
                     (table.sourceLinked && hasSources
-                      ? "<td>" + sourceButton(i) + "</td>"
+                      ? "<td>" +
+                        sourceButton(table.sourceIndexes ? (table.sourceIndexes[i] ?? -1) : i) +
+                        "</td>"
                       : "") +
                     (table.historyLinked
                       ? "<td>" +

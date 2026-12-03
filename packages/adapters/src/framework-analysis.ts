@@ -7,6 +7,9 @@ import {
   sqlPath,
 } from "../../core/src/framework-manifest.js";
 import { inspectFrameworkDependencies } from "../../core/src/framework-dependencies.js";
+import { combineFrameworkDependencies } from "../../core/src/framework-dependency-review.js";
+import { reviewRelationalDependencies, type DependencyRef } from "../../core/src/relational-risk.js";
+import { collectSqlDependencies } from "./sql-dependencies.js";
 import { compareFrameworkLedger } from "../../core/src/framework-ledger.js";
 import { inspectPostgres } from "../../core/src/lexical.js";
 import { summarizeGrammar } from "../../core/src/postgres-grammar.js";
@@ -61,6 +64,7 @@ export async function analyzeFramework(
     manifest = parseFrameworkManifest(raw.value);
   const dependencies = inspectFrameworkDependencies(manifest.entries),
     migrations = [];
+  const refs: DependencyRef[] = [];
   let totalBytes = 0,
     statements = 0,
     findings = 0;
@@ -83,6 +87,7 @@ export async function analyzeFramework(
     findings += risks.length;
     if (statements > 10000 || findings > 20000)
       throw Error("FRAMEWORK_ANALYSIS_LIMIT");
+    collectSqlDependencies(refs, "postgresql", sql, i + 1, grammar);
     migrations.push({
       ordinal: i + 1,
       sha256: digest,
@@ -102,8 +107,17 @@ export async function analyzeFramework(
       throw Error("FRAMEWORK_SOURCE_CHANGED");
   }
   await verify();
+  const sqlDependencies = reviewRelationalDependencies(
+    refs,
+    migrations.map((m) => m.ordinal),
+    migrations
+      .filter((m) => m.grammar.status !== "partial" || !m.grammar.statements.length)
+      .map((m) => m.ordinal),
+  );
+  const dependencyAssessment = combineFrameworkDependencies(dependencies, sqlDependencies);
   onSources?.(
     findingTargets({
+      dependencyAssessment,
       migrations: migrations.map((m, i) => ({
         ...m,
         relativePath: manifest.entries[i]!.path,
@@ -118,6 +132,7 @@ export async function analyzeFramework(
     inputSha256: hash(raw.bytes),
     totalBytes,
     dependencies,
+    dependencyAssessment,
     analysis,
     files: migrations.map((m) => ({
       ordinal: m.ordinal,

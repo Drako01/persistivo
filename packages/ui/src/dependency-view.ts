@@ -163,7 +163,7 @@ export function dependencyView(value: unknown): DependencyView | undefined {
     }
     graph.truncated ||= issues.length > 120;
   } else {
-    const dependencies = record(r.dependencies),
+    const dependencies = record(r.dependencyAssessment ?? r.dependencies),
       refs = list(dependencies.edges),
       nodes = list(dependencies.nodes).filter(ordinal);
     if (!refs.length && !nodes.length) return;
