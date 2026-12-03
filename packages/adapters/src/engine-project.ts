@@ -1,4 +1,7 @@
-import { parseEngineProjectConfig } from "../../core/src/engine-project-config.js";
+import {
+  parseStaticReviewConfig,
+  readStaticReviewEvidence,
+} from "./static-review-evidence.js";
 import { createHash } from "node:crypto";
 import { exactRecord } from "../../core/src/rehearsal-contract.js";
 import { resolveEngine } from "../../core/src/engine-registry.js";
@@ -23,7 +26,7 @@ export async function analyzeEngineProject(
 ) {
   const guard = await rootGuard(root),
     raw = await readLocalJson(guard.selected, file, 16384),
-    r = parseEngineProjectConfig(raw.value);
+    { project: r, evidence: selection } = parseStaticReviewConfig(raw.value);
   const profile = resolveEngine(r.engine).describe(r.version);
   const { report, verify } = await readEngineDirectoryReview(
     guard.selected,
@@ -36,6 +39,9 @@ export async function analyzeEngineProject(
     hash(raw.bytes)
   )
     throw Error("ENGINE_CONFIG_CHANGED");
+  const integrated = selection
+    ? await readStaticReviewEvidence(guard, r, selection, report.migrations)
+    : null;
   const evaluatedAt = new Date().toISOString();
   let policy = null;
   let mode: StaticGateMode = "strict",
@@ -140,6 +146,13 @@ export async function analyzeEngineProject(
     ),
     policySha256: policy?.policySha256 ?? null,
     ...(policy ? { evaluatedAt } : {}),
+    ...(integrated
+      ? {
+          integrated: integrated.evidence,
+          policyVerdict: decisionGate.verdict,
+          verdict: decisionGate.verdict === "FAIL" ? "FAIL" : "INCONCLUSIVE",
+        }
+      : {}),
   };
   await verify();
   if (
@@ -154,6 +167,8 @@ export async function analyzeEngineProject(
     hash(raw.bytes)
   )
     throw Error("ENGINE_CONFIG_CHANGED");
+  await integrated?.verify();
+  await verify();
   await guard.verify();
   return {
     configSha256: hash(raw.bytes),

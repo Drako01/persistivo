@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { rootGuard } from "./runtime-journal-store.js";
 import { readLocalJson } from "./local-file.js";
-import { analyzeEngineDirectory } from "./engine-analysis.js";
+import { readEngineDirectoryReview } from "./engine-analysis.js";
 import { parseLedger } from "../../core/src/ledger-input.js";
 import { compareLedger } from "../../core/src/ledger.js";
 import { resolveEngine } from "../../core/src/engine-registry.js";
@@ -29,7 +29,7 @@ export async function reviewEngineLedger(
     throw Error("ENGINE_LEDGER_BINDING");
   resolveEngine(r.family).describe(version);
   const declared = parseLedger({ schemaVersion: 1, entries: r.entries }),
-    report = await analyzeEngineDirectory(
+    { report, verify } = await readEngineDirectoryReview(
       guard.selected,
       family,
       version,
@@ -44,11 +44,17 @@ export async function reviewEngineLedger(
     hash(raw.bytes)
   )
     throw Error("ENGINE_LEDGER_CHANGED");
+  await verify();
   await guard.verify();
   return {
     family,
     version,
     ledgerSha256: hash(raw.bytes),
+    sourceSetSha256: hash(
+      JSON.stringify(
+        report.migrations.map((m) => [m.ordinal, m.relativePath, m.sha256]),
+      ),
+    ),
     localFiles: report.migrations.length,
     applied: declared.length,
     localGaps: comparison.localGaps,

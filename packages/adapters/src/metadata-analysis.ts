@@ -87,9 +87,14 @@ export async function schemaSummary(
   before: string,
   after: string,
 ) {
-  const a = await loadCatalog(root, before),
-    b = await loadCatalog(root, after),
+  const guard = await rootGuard(root),
+    a = await loadCatalog(guard.selected, before),
+    b = await loadCatalog(guard.selected, after),
     diff = compareSchemas(a.snapshot, b.snapshot);
+  await verifyCatalogInputs(guard, [
+    { file: before, inputSha256: a.inputSha256 },
+    { file: after, inputSha256: b.inputSha256 },
+  ]);
   return {
     kind: "declared-schema-comparison",
     beforeSha256: a.normalizedSha256,

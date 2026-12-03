@@ -1,0 +1,188 @@
+import { createHash } from "node:crypto";
+import { normalizeCatalog } from "../../core/src/catalog.js";
+import { catalogDependencies as postgresDependencies } from "../../core/src/dependencies.js";
+import { parseEngineProjectConfig } from "../../core/src/engine-project-config.js";
+import { compareLedger, type LedgerEntry } from "../../core/src/ledger.js";
+import { parseLedger } from "../../core/src/ledger-input.js";
+import { exactRecord } from "../../core/src/rehearsal-contract.js";
+import {
+  catalogDependencies,
+  compareRelationalCatalogs,
+  parseRelationalCatalog,
+} from "../../core/src/relational-catalog.js";
+import { compareSchemas } from "../../core/src/schema-diff.js";
+import { readLocalJson } from "./local-file.js";
+import type { rootGuard } from "./runtime-journal-store.js";
+
+const hash = (bytes: Buffer) =>
+  createHash("sha256").update(bytes).digest("hex");
+const limit = 1024 * 1024;
+type Project = ReturnType<typeof parseEngineProjectConfig>;
+type Selection = { ledger: string; before: string; after: string };
+
+// V2 is accepted only by offline static review, not runtime planning.
+export function parseStaticReviewConfig(input: unknown): {
+  project: Project;
+  evidence: Selection | null;
+} {
+  if (
+    !input ||
+    typeof input !== "object" ||
+    (input as { schemaVersion?: unknown }).schemaVersion !== 2
+  )
+    return { project: parseEngineProjectConfig(input), evidence: null };
+  const r = exactRecord(input, [
+    "schemaVersion",
+    "engine",
+    "version",
+    "directory",
+    "mode",
+    "evidence",
+  ]);
+  const e = exactRecord(r.evidence, ["ledger", "before", "after"]);
+  const filename = (v: unknown) => {
+    if (typeof v !== "string" || !/^[A-Za-z0-9_-]{1,80}\.json$/.test(v))
+      throw Error("STATIC_REVIEW_INPUT");
+    return v;
+  };
+  const evidence = {
+    ledger: filename(e.ledger),
+    before: filename(e.before),
+    after: filename(e.after),
+  };
+  if (new Set(Object.values(evidence).map((v) => v.toLowerCase())).size !== 3)
+    throw Error("STATIC_REVIEW_DUPLICATE_INPUT");
+  return {
+    project: parseEngineProjectConfig({
+      schemaVersion: 1,
+      engine: r.engine,
+      version: r.version,
+      directory: r.directory,
+      mode: r.mode,
+    }),
+    evidence,
+  };
+}
+
+export async function readStaticReviewEvidence(
+  guard: Awaited<ReturnType<typeof rootGuard>>,
+  project: Project,
+  selection: Selection,
+  migrations: readonly LedgerEntry[],
+) {
+  const inputs = await Promise.all(
+    [selection.ledger, selection.before, selection.after].map(async (file) => {
+      await guard.verify();
+      const raw = await readLocalJson(guard.selected, file, limit);
+      return { file, value: raw.value, sha256: hash(raw.bytes) };
+    }),
+  );
+  const [ledger, before, after] = [inputs[0]!, inputs[1]!, inputs[2]!];
+  const r = exactRecord(ledger.value, [
+    "schemaVersion",
+    "family",
+    "version",
+    "entries",
+  ]);
+  if (
+    r.schemaVersion !== 1 ||
+    r.family !== project.engine ||
+    r.version !== project.version
+  )
+    throw Error("ENGINE_LEDGER_BINDING");
+  const comparison = compareLedger(
+    migrations,
+    parseLedger({ schemaVersion: 1, entries: r.entries }),
+  );
+  const ledgerCounts: Record<string, number> = {};
+  for (const finding of comparison.findings)
+    ledgerCounts[finding.code] = (ledgerCounts[finding.code] ?? 0) + 1;
+  const ledgerIssues =
+    comparison.findings.length +
+    comparison.localGaps.length +
+    comparison.ledgerGaps.length;
+  let comparable: boolean;
+  let fingerprintBound: boolean;
+  let changes: number;
+  let unknownChanges: number;
+  let catalogUnresolved: number;
+  let catalogCycles: number;
+  if (project.engine === "postgresql") {
+    const a = normalizeCatalog(before.value),
+      b = normalizeCatalog(after.value);
+    if (
+      a.engine.version !== project.version ||
+      b.engine.version !== project.version
+    )
+      throw Error("STATIC_REVIEW_CATALOG_BINDING");
+    const diff = compareSchemas(a, b);
+    const first = postgresDependencies(a),
+      second = postgresDependencies(b);
+    comparable = diff.comparable;
+    fingerprintBound = !!a.sourceSha256 && a.sourceSha256 === b.sourceSha256;
+    changes = diff.differences.length;
+    unknownChanges = diff.differences.filter(
+      (d) => d.certainty === "unknown",
+    ).length;
+    catalogUnresolved = first.unresolved + second.unresolved;
+    catalogCycles = first.cycles.length + second.cycles.length;
+  } else {
+    const a = parseRelationalCatalog(before.value),
+      b = parseRelationalCatalog(after.value);
+    if (
+      a.family !== project.engine ||
+      b.family !== project.engine ||
+      a.version !== project.version ||
+      b.version !== project.version
+    )
+      throw Error("STATIC_REVIEW_CATALOG_BINDING");
+    const diff = compareRelationalCatalogs(before.value, after.value);
+    const first = catalogDependencies(a),
+      second = catalogDependencies(b);
+    comparable = diff.comparable;
+    fingerprintBound = a.sourceSha256 === b.sourceSha256;
+    changes = diff.changes.length + diff.componentChanges.length;
+    unknownChanges = [...diff.changes, ...diff.componentChanges].filter(
+      (d) => d.certainty === "unknown",
+    ).length;
+    catalogUnresolved = first.unresolved.length + second.unresolved.length;
+    catalogCycles = first.cycles.length + second.cycles.length;
+  }
+  const reasons: string[] = [];
+  if (ledgerIssues) reasons.push("LEDGER_REVIEW_REQUIRED");
+  if (!comparable || !fingerprintBound)
+    reasons.push("CATALOG_NOT_COMPARABLE");
+  if (changes) reasons.push("DRIFT_REVIEW_REQUIRED");
+  if (catalogUnresolved || catalogCycles)
+    reasons.push("CATALOG_DEPENDENCIES_UNRESOLVED");
+  // Declared metadata cannot prove absence of runtime drift or omissions.
+  reasons.push("DECLARED_METADATA_ONLY");
+  const evidence = {
+    kind: "integrated-static-review" as const,
+    ledgerSha256: ledger.sha256,
+    beforeSha256: before.sha256,
+    afterSha256: after.sha256,
+    ledgerCounts,
+    ledgerIssues,
+    comparable,
+    fingerprintBound,
+    changes,
+    unknownChanges,
+    catalogUnresolved,
+    catalogCycles,
+    reasons,
+    executable: false as const,
+    release: "INCONCLUSIVE" as const,
+  };
+  const verify = async () => {
+    for (const input of inputs) {
+      await guard.verify();
+      const current = await readLocalJson(guard.selected, input.file, limit);
+      if (hash(current.bytes) !== input.sha256)
+        throw Error("STATIC_REVIEW_INPUT_CHANGED");
+    }
+    await guard.verify();
+  };
+  await verify();
+  return { evidence, verify };
+}

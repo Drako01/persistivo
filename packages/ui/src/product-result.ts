@@ -481,6 +481,36 @@ export function projectProductResult(
       ],
     );
   }
+  const integrated = record(gate.integrated);
+  if (integrated.kind === "integrated-static-review") {
+    metrics.push([guidance.integratedReview, "INCONCLUSIVE"]);
+    metrics.push([
+      guidance.policyVerdict,
+      allowed(gate.policyVerdict, ["PASS", "FAIL", "INCONCLUSIVE"]),
+    ]);
+    metric(guidance.ledgerIssues, integrated.ledgerIssues);
+    metric(guidance.driftChanges, integrated.changes);
+    metric(guidance.unknownChanges, integrated.unknownChanges);
+    metric(guidance.fingerprintBound, integrated.fingerprintBound);
+    metric(guidance.catalogUnresolved, integrated.catalogUnresolved);
+    metric(guidance.catalogCycles, integrated.catalogCycles);
+    for (const key of ["ledgerSha256", "beforeSha256", "afterSha256"])
+      metrics.push([t.digest + " (" + key + ")", hash(integrated[key])]);
+    table(
+      guidance.integratedReasons,
+      [t.rule],
+      list(integrated.reasons).map((reason) => ({ reason })),
+      (x) => [
+        allowed(x.reason, [
+          "LEDGER_REVIEW_REQUIRED",
+          "CATALOG_NOT_COMPARABLE",
+          "DRIFT_REVIEW_REQUIRED",
+          "CATALOG_DEPENDENCIES_UNRESOLVED",
+          "DECLARED_METADATA_ONLY",
+        ]),
+      ],
+    );
+  }
   const waiverReview = record(
     outer.policy ?? (r.kind === "risk-waiver-review" ? r : null),
   );
