@@ -18,6 +18,7 @@ export type ProductTable = {
   columns: readonly string[];
   rows: readonly (readonly Cell[])[];
   truncated: boolean;
+  rowFilters?: readonly string[];
   sourceLinked?: boolean;
   historyLinked?: boolean;
 };
@@ -79,6 +80,13 @@ const stages = [
   "cleanup",
 ] as const;
 const riskLevels = ["critical", "high", "medium", "low", "info"] as const;
+export const resultFilterValues = [
+  ...riskLevels,
+  "added",
+  "removed",
+  "changed",
+  "unknown",
+] as const;
 export const tableCopy = {
   en: {
     migrations: "Migrations",
@@ -352,7 +360,13 @@ export function projectProductResult(
       bounded(f.column),
     ],
   );
-  if (findings.length) tables[tables.length - 1]!.sourceLinked = true;
+  if (findings.length) {
+    const findingsTable = tables[tables.length - 1]!;
+    findingsTable.sourceLinked = true;
+    findingsTable.rowFilters = findings
+      .slice(0, 200)
+      .map((f) => allowed(f.severity, riskLevels));
+  }
   const guidance = riskGuidanceCopy[locale];
   const rules = [...new Set(findings.map((f) => f.id))].filter(
     (id) => riskGuidance(id).length > 0,
@@ -490,16 +504,29 @@ export function projectProductResult(
           ? messages(locale).onlyAfter
           : t.unknown
       : allowed(x.kind, ["added", "removed", "changed"]);
-  table(t.drift, [t.object, t.kind], list(r.changes), (x) => [
+  const driftRows = list(r.changes),
+    componentRows = list(r.componentChanges);
+  const driftFilter = (x: unknown) => {
+    const item = record(x);
+    return item.certainty === "unknown"
+      ? "unknown"
+      : allowed(item.kind, ["added", "removed", "changed"]);
+  };
+  table(t.drift, [t.object, t.kind], driftRows, (x) => [
     hash(x.key),
     driftKind(x),
   ]);
+  if (driftRows.length)
+    tables[tables.length - 1]!.rowFilters = driftRows
+      .slice(0, 200)
+      .map(driftFilter);
   table(
     t.components,
-    [t.object, t.component, t.kind, guidance.typeTransition],
-    list(r.componentChanges),
+    [t.object, t.id, t.component, t.kind, guidance.typeTransition],
+    componentRows,
     (x) => [
       hash(x.object),
+      hash(x.key),
       allowed(x.component, [
         "table",
         "column",
@@ -519,6 +546,10 @@ export function projectProductResult(
       ]),
     ],
   );
+  if (componentRows.length)
+    tables[tables.length - 1]!.rowFilters = componentRows
+      .slice(0, 200)
+      .map(driftFilter);
   const caps = record(p.capabilities ?? r.capabilities);
   const known = [
     "metadataOnly",
@@ -796,8 +827,16 @@ export function projectProductResult(
     (x) => [allowed(x.code, ledgerCodes), bounded(x.count)],
   );
   const frameworkLedger = record(
-    r.ledger ?? (r.kind === "native-state-review" ? r : undefined),
+    r.ledger ??
+      (r.kind === "native-state-review" || r.kind === "framework-ledger-review"
+        ? r
+        : undefined),
   );
+  if (frameworkLedger.kind === "framework-ledger-review") {
+    metric(detail.ledgerMatched, frameworkLedger.matched);
+    metric(t.failed, record(frameworkLedger.counts).FAILED);
+    metric(t.unknown, record(frameworkLedger.counts).UNKNOWN_STATE);
+  }
   if (frameworkLedger.kind === "native-state-review") {
     metric(detail.completeHistory, frameworkLedger.completeHistory);
     metric(detail.dirty, frameworkLedger.dirty);
@@ -973,6 +1012,7 @@ const detailCopy = {
     execution: "Database execution status",
     recovery: "Recovery status",
     snapshots: "Synthetic recovery snapshots",
+    ledgerMatched: "Checksum matches in declared ledger",
     completeHistory: "Complete ledger history",
     dirty: "Dirty migration state",
     matchedCurrent: "Current version matched",
@@ -990,6 +1030,7 @@ const detailCopy = {
     execution: "Estado de ejecución de base de datos",
     recovery: "Estado de recuperación",
     snapshots: "Snapshots sintéticos de recuperación",
+    ledgerMatched: "Checksums coincidentes en el registro declarado",
     completeHistory: "Historial completo del registro",
     dirty: "Estado de migración inconsistente",
     matchedCurrent: "Versión actual identificada",
@@ -1007,6 +1048,7 @@ const detailCopy = {
     execution: "Estado da execução do banco",
     recovery: "Estado da recuperação",
     snapshots: "Snapshots sintéticos de recuperação",
+    ledgerMatched: "Checksums correspondentes no registro declarado",
     completeHistory: "Histórico completo do registro",
     dirty: "Estado de migração inconsistente",
     matchedCurrent: "Versão atual identificada",

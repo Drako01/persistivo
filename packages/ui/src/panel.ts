@@ -23,6 +23,7 @@ import {
 } from "./product-controls.js";
 import {
   tableCopy,
+  resultFilterValues,
   localizeProductResult,
   type ProductResult,
 } from "./product-result.js";
@@ -643,7 +644,33 @@ export function render(
         e(exp.export) +
         '</button></div><label for="result-search">' +
         e(exp.filter) +
-        '</label><input id="result-search" type="search" maxlength="120"><p id="no-results" role="status" hidden>' +
+        '</label><input id="result-search" type="search" maxlength="120">' +
+        (state.result.tables.some((table) => table.rowFilters?.length)
+          ? '<label for="result-facet">' +
+            e(exp.facet) +
+            '</label><select id="result-facet"><option value="">' +
+            e(exp.all) +
+            "</option>" +
+            resultFilterValues
+              .filter(
+                (value) =>
+                  state.kind === "product" &&
+                  state.result.tables.some((table) =>
+                    table.rowFilters?.includes(value),
+                  ),
+              )
+              .map(
+                (value) =>
+                  '<option value="' +
+                  e(value) +
+                  '">' +
+                  e(exp.facets[value]) +
+                  "</option>",
+              )
+              .join("") +
+            "</select>"
+          : "") +
+        '<p id="no-results" role="status" hidden>' +
         e(exp.empty) +
         "</p>" +
         (state.result.graph
@@ -668,7 +695,9 @@ export function render(
               table.rows
                 .map(
                   (row, i) =>
-                    "<tr>" +
+                    '<tr data-result-facet="' +
+                    e(table.rowFilters?.[i] ?? "") +
+                    '">' +
                     row
                       .map(
                         (v) =>
