@@ -243,9 +243,163 @@ test("field-level drift is independently identified while column names and defau
   assert.equal(drift.comparable, true);
   assert.equal(drift.componentChanges.length, 1);
   assert.equal(drift.componentChanges[0].component, "column");
+  assert.equal(drift.componentChanges[0].typeTransition, "conversion-unknown");
+  assert.equal(drift.componentChanges[0].certainty, "declared-only");
   assert.ok(!JSON.stringify(a).includes("private_field"));
   assert.ok(!JSON.stringify(a).includes("SECRET_CANARY"));
   const forged = structuredClone(a);
   forged.objects[0].components[0].flags.push("secret-data");
   assert.throws(() => parseRelationalCatalog(forged), /CATALOG_COMPONENT/);
+});
+
+test("overlapping relational cycles include every actual member, not dependents", () => {
+  const graph = catalog([
+    object("a", "1", ["b", "c"]),
+    object("b", "2", ["a"]),
+    object("c", "3", ["b"]),
+    object("d", "4", ["c"]),
+    object("e", "5", ["e"]),
+    object("f", "6"),
+  ]);
+  const report = catalogDependencies(graph);
+  assert.deepEqual(report.cycles, ["a", "b", "c", "e"].map(h));
+  assert.equal(report.order, null);
+  assert.deepEqual(report.unresolved, []);
+  const reversed = {
+    ...graph,
+    objects: [...graph.objects].reverse().map((o) => ({
+      ...o,
+      dependencies: [...o.dependencies].reverse(),
+    })),
+  };
+  assert.deepEqual(catalogDependencies(reversed), report);
+});
+
+test("acyclic relational order is deterministic and dependency-first", () => {
+  const graph = catalog([
+    object("a", "1", ["c", "b"]),
+    object("b", "2"),
+    object("c", "3"),
+    object("d", "4", ["a"]),
+  ]);
+  const report = catalogDependencies(graph);
+  assert.deepEqual(report.order, ["b", "c", "a", "d"].map(h));
+  assert.deepEqual(report.cycles, []);
+  const reversed = {
+    ...graph,
+    objects: [...graph.objects].reverse().map((o) => ({
+      ...o,
+      dependencies: [...o.dependencies].reverse(),
+    })),
+  };
+  assert.deepEqual(catalogDependencies(reversed), report);
+  assert.equal(
+    catalogDependencies(catalog([object("a", "1", ["b"])])).order,
+    null,
+  );
+});
+
+test("catalog type shape changes and historical omissions stay distinguishable", () => {
+  const sections = {
+    tables: [["t", "InnoDB"]],
+    columns: [["t", "id", "1", "bigint", "NO", "NULL", "PRI"]],
+    constraints: [],
+    indexes: [],
+    foreignKeys: [],
+    rules: [],
+  };
+  const before = normalizeServerCatalog("mysql", "8.4.4", "s", "src", sections);
+  const after = normalizeServerCatalog("mysql", "8.4.4", "s", "src", {
+    ...sections,
+    columns: [["t", "id", "1", "int", "NO", "NULL", "PRI"]],
+  });
+  const drift = compareRelationalCatalogs(before, after);
+  assert.equal(drift.componentChanges[0].typeTransition, "narrowing");
+  const historical = structuredClone(before);
+  for (const component of historical.objects[0].components)
+    delete component.typeShape;
+  const partial = compareRelationalCatalogs(historical, before);
+  assert.equal(partial.componentChanges[0].certainty, "unknown");
+  assert.equal(
+    partial.componentChanges[0].typeTransition,
+    "conversion-unknown",
+  );
+  const absent = compareRelationalCatalogs(before, { ...before, objects: [] });
+  assert.equal(absent.changes[0].certainty, "unknown");
+  assert.equal(absent.release, "INCONCLUSIVE");
+});
+
+test("server catalog digest ignores row ordering but retains ordinal changes", () => {
+  const sections = {
+    tables: [["t", "InnoDB"]],
+    columns: [
+      ["t", "a", "1", "int", "NO", "NULL", ""],
+      ["t", "b", "2", "bigint", "YES", "NULL", ""],
+    ],
+    constraints: [],
+    indexes: [],
+    foreignKeys: [],
+    rules: [],
+  };
+  for (const [family, version] of [
+    ["mysql", "8.4.4"],
+    ["mariadb", "11.4.5"],
+  ]) {
+    const capture = (rows) =>
+      normalizeServerCatalog(family, version, "s", "src", {
+        ...sections,
+        columns: rows,
+      });
+    const a = capture(sections.columns);
+    const b = capture([...sections.columns].reverse());
+    assert.deepEqual(a, b);
+    assert.deepEqual(compareRelationalCatalogs(a, b).changes, []);
+    const moved = capture(
+      sections.columns.map((r) => [
+        ...r.slice(0, 2),
+        r[2] === "1" ? "2" : "1",
+        ...r.slice(3),
+      ]),
+    );
+    assert.equal(compareRelationalCatalogs(a, moved).changes.length, 1);
+    assert.equal(
+      compareRelationalCatalogs(a, moved).componentChanges.length,
+      2,
+    );
+    const legacy = {
+      ...a,
+      omissions: a.omissions.filter((o) => o !== "CANONICAL_ROW_DIGEST"),
+    };
+    assert.equal(compareRelationalCatalogs(legacy, a).comparable, false);
+  }
+});
+
+test("imported server catalog rejects out-of-dialect type shapes", () => {
+  for (const [family, version, invalidScale] of [
+    ["mysql", "8.4.4", 31],
+    ["mariadb", "11.4.5", 39],
+  ]) {
+    const snapshot = normalizeServerCatalog(family, version, "s", "src", {
+      tables: [["t", "InnoDB"]],
+      columns: [["t", "id", "1", "decimal(65,2)", "NO", "NULL", ""]],
+      constraints: [],
+      indexes: [],
+      foreignKeys: [],
+      rules: [],
+    });
+    const column = snapshot.objects[0].components.find(
+      (c) => c.kind === "column",
+    );
+    assert.deepEqual(column.typeShape, {
+      kind: "decimal",
+      precision: 65,
+      scale: 2,
+    });
+    const changed = structuredClone(snapshot);
+    changed.objects[0].components.find(
+      (c) => c.kind === "column",
+    ).typeShape.scale = invalidScale;
+    assert.throws(() => parseRelationalCatalog(changed));
+    assert.throws(() => compareRelationalCatalogs(snapshot, changed));
+  }
 });

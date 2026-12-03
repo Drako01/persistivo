@@ -36,6 +36,19 @@ export const exportCopy = {
     export: "Preview redacted summary",
     format: "Summary format",
     filter: "Filter result rows",
+    facet: "Severity or drift category",
+    all: "All categories",
+    facets: {
+      critical: "Critical",
+      high: "High",
+      medium: "Medium",
+      low: "Low",
+      info: "Informational",
+      added: "Added",
+      removed: "Removed",
+      changed: "Changed",
+      unknown: "Uncertain",
+    },
     empty: "No matching result rows",
     notice:
       "Display summary only; not complete evidence or release authorization.",
@@ -44,6 +57,19 @@ export const exportCopy = {
     export: "Previsualizar resumen redactado",
     format: "Formato del resumen",
     filter: "Filtrar filas de resultados",
+    facet: "Severidad o categoría de drift",
+    all: "Todas las categorías",
+    facets: {
+      critical: "Crítica",
+      high: "Alta",
+      medium: "Media",
+      low: "Baja",
+      info: "Informativa",
+      added: "Agregado",
+      removed: "Eliminado",
+      changed: "Modificado",
+      unknown: "Incierto",
+    },
     empty: "No hay filas coincidentes",
     notice:
       "Solo resumen de pantalla; no constituye evidencia completa ni autorización de release.",
@@ -52,6 +78,19 @@ export const exportCopy = {
     export: "Visualizar resumo redigido",
     format: "Formato do resumo",
     filter: "Filtrar linhas de resultados",
+    facet: "Severidade ou categoria de drift",
+    all: "Todas as categorias",
+    facets: {
+      critical: "Crítica",
+      high: "Alta",
+      medium: "Média",
+      low: "Baixa",
+      info: "Informativa",
+      added: "Adicionado",
+      removed: "Removido",
+      changed: "Alterado",
+      unknown: "Incerto",
+    },
     empty: "Nenhuma linha correspondente",
     notice:
       "Somente resumo de tela; não constitui evidência completa nem autorização de release.",
@@ -77,6 +116,7 @@ export function exportProductResult(
     metrics: result.metrics,
     tables: result.tables,
     graph: result.graph ?? null,
+    ...(result.catalogGraphs ? { catalogGraphs: result.catalogGraphs } : {}),
   };
   if (format === "json")
     return {
@@ -126,11 +166,17 @@ export function exportProductResult(
     parts.push("## " + md(x.title), table(x.columns, x.rows));
     if (x.truncated) parts.push(t.notice);
   }
-  if (result.graph) {
-    const graph = result.graph,
-      nodes = new Map(graph.nodes.map((n) => [n.id, n.label]));
+  const graphs = [
+    ...(result.graph ? [{ heading: g.heading, graph: result.graph }] : []),
+    ...(result.catalogGraphs ?? []).map(({ role, graph }) => ({
+      heading: g[role],
+      graph,
+    })),
+  ];
+  for (const { heading, graph } of graphs) {
+    const nodes = new Map(graph.nodes.map((n) => [n.id, n.label]));
     parts.push(
-      "## " + g.heading,
+      "## " + heading,
       table(
         [g.from, g.to, g.status],
         graph.edges.map((e) => [

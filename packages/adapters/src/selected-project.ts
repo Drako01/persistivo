@@ -3,7 +3,10 @@ import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { rootGuard } from "./runtime-journal-store.js";
 import { readLocalJson } from "./local-file.js";
-import { parseEngineProjectConfig } from "../../core/src/engine-project-config.js";
+import {
+  parseStaticReviewConfig,
+  verifyStaticReviewFiles,
+} from "./static-review-evidence.js";
 import { parseProjectConfig } from "../../core/src/project-config.js";
 import {
   resolveEngine,
@@ -39,10 +42,25 @@ export async function inspectSelectedProject(
         throw error;
       }
       const raw = await readLocalJson(guard.selected, file, 16384);
-      const config =
+      const staticConfig =
         file === engineConfigFilename
-          ? parseEngineProjectConfig(raw.value)
-          : parseProjectConfig(raw.value);
+          ? parseStaticReviewConfig(raw.value)
+          : null;
+      if (staticConfig?.evidence)
+        verifyStaticReviewFiles(
+          file,
+          staticConfig.evidence,
+          staticConfig.policy ?? undefined,
+        );
+      const config = staticConfig
+        ? {
+            ...staticConfig.project,
+            ...(staticConfig.evidence
+              ? { evidence: staticConfig.evidence }
+              : {}),
+            ...(staticConfig.policy ? { policy: staticConfig.policy } : {}),
+          }
+        : parseProjectConfig(raw.value);
       files.push({
         file,
         config,

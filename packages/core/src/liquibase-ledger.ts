@@ -1,12 +1,17 @@
 import { exactRecord, boundedInteger } from "./rehearsal-contract.js";
-import { frameworkId, parseFrameworkLedger } from "./framework-manifest.js";
+import {
+  frameworkId,
+  parseFrameworkLedger,
+  ledgerProjectionRecord,
+  ledgerCoverageFields,
+} from "./framework-manifest.js";
 import { limits } from "./migrations.js";
+import { observedRankGaps } from "./native-framework.js";
 // Single explicitly exported changelog scope. The exporter must exclude rows from other
 // changelogs; the native MD5 checksum is not a raw SQL SHA-256 digest.
 export function normalizeLiquibaseLedger(value: unknown) {
-  const r = exactRecord(value, ["schemaVersion", "kind", "framework", "rows"]);
+  const { r, coverage } = ledgerProjectionRecord(value, "rows");
   if (
-    r.schemaVersion !== 1 ||
     r.kind !== "native-ledger-projection" ||
     r.framework !== "liquibase" ||
     !Array.isArray(r.rows) ||
@@ -54,10 +59,13 @@ export function normalizeLiquibaseLedger(value: unknown) {
     .sort((a, b) => a.rank - b.rank);
   if (new Set(rows.map((e) => e.rank)).size !== rows.length)
     throw Error("AMBIGUOUS_LEDGER_ORDER");
-  return parseFrameworkLedger({
-    schemaVersion: 1,
-    kind: "framework-ledger-export",
-    framework: "liquibase",
-    entries: rows.map(({ rank, ...e }) => e),
-  });
+  return {
+    ...parseFrameworkLedger({
+      ...ledgerCoverageFields(coverage),
+      kind: "framework-ledger-export",
+      framework: "liquibase",
+      entries: rows.map(({ rank, ...e }) => e),
+    }),
+    rankGaps: observedRankGaps(rows),
+  };
 }

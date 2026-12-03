@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { readLocalJson } from "./local-file.js";
+import { rootGuard } from "./runtime-journal-store.js";
+import { bindSnapshotBytes } from "./snapshot-source.js";
+import type { FindingTarget } from "./finding-targets.js";
 import {
   parseRelationalCatalog,
   compareRelationalCatalogs,
@@ -11,6 +14,10 @@ import {
   type CatalogComponentKind,
 } from "../../core/src/relational-catalog.js";
 import type { SqliteSnapshot } from "./sqlite-catalog.js";
+import {
+  describeTypeShape,
+  type TypeShape,
+} from "../../core/src/type-transition.js";
 const hash = (v: unknown) =>
   createHash("sha256").update(JSON.stringify(v)).digest("hex");
 const key = (scope: string, name: string) => hash([scope, name]);
@@ -19,11 +26,13 @@ const component = (
   identity: unknown,
   metadata: unknown,
   flags: string[] = [],
+  typeShape: TypeShape | null = null,
 ): CatalogComponent => ({
   kind,
   key: hash([kind, identity]),
   digest: hash(metadata),
   flags,
+  ...(typeShape ? { typeShape } : {}),
 });
 export function normalizeSqliteCatalog(
   s: SqliteSnapshot,
@@ -116,7 +125,15 @@ export function normalizeServerCatalog(
       const name = t[0]!;
       return {
         key: key(scope, name),
-        digest: hash([t, ...groups.map((g) => g.filter((r) => r[0] === name))]),
+        digest: hash([
+          t,
+          ...groups.map((g) =>
+            g
+              .filter((r) => r[0] === name)
+              .map((r) => JSON.stringify(r))
+              .sort(),
+          ),
+        ]),
         dependencies: [
           ...new Set(
             foreignKeys
@@ -129,11 +146,17 @@ export function normalizeServerCatalog(
           ...columns
             .filter((r) => r[0] === name)
             .map((r) =>
-              component("column", r[1], r, [
-                ...(r[4] === "NO" ? ["NOT_NULL"] : []),
-                ...(r[6] === "PRI" ? ["PRIMARY"] : []),
-                ...(r[5] !== "NULL" ? ["DEFAULT"] : []),
-              ]),
+              component(
+                "column",
+                r[1],
+                r,
+                [
+                  ...(r[4] === "NO" ? ["NOT_NULL"] : []),
+                  ...(r[6] === "PRI" ? ["PRIMARY"] : []),
+                  ...(r[5] !== "NULL" ? ["DEFAULT"] : []),
+                ],
+                describeTypeShape(family, r[3] ?? ""),
+              ),
             ),
           ...constraints
             .filter((r) => r[0] === name)
@@ -176,6 +199,7 @@ export function normalizeServerCatalog(
       "CHECK_EXPRESSIONS",
       "FUNCTIONAL_INDEX_EXPRESSIONS",
       "COMPONENT_METADATA_HASHED",
+      "CANONICAL_ROW_DIGEST",
     ],
   });
 }
@@ -183,16 +207,40 @@ export async function reviewCatalogFiles(
   root: string,
   before: string,
   after?: string,
+  onSources?: (targets: readonly FindingTarget[]) => void,
 ) {
-  const a = parseRelationalCatalog(
-    (await readLocalJson(root, before, 1024 * 1024)).value,
-  );
-  return after === undefined
-    ? { snapshot: a, dependencies: catalogDependencies(a) }
-    : compareRelationalCatalogs(
-        a,
-        (await readLocalJson(root, after, 1024 * 1024)).value,
-      );
+  const guard = await rootGuard(root),
+    limit = 1024 * 1024,
+    first = await readLocalJson(guard.selected, before, limit),
+    a = parseRelationalCatalog(first.value);
+  const second =
+    after === undefined
+      ? null
+      : await readLocalJson(guard.selected, after, limit);
+  const result = second
+    ? compareRelationalCatalogs(a, second.value)
+    : { snapshot: a, dependencies: catalogDependencies(a) };
+  if (
+    !(await readLocalJson(guard.selected, before, limit)).bytes.equals(
+      first.bytes,
+    ) ||
+    (after !== undefined &&
+      second &&
+      !(await readLocalJson(guard.selected, after, limit)).bytes.equals(
+        second.bytes,
+      ))
+  )
+    throw Error("CATALOG_CHANGED");
+  await guard.verify();
+  if (after !== undefined && second) {
+    const inputs = [
+      bindSnapshotBytes(before, "before", first.bytes),
+      bindSnapshotBytes(after, "after", second.bytes),
+    ];
+    onSources?.(inputs.map((input) => input.target));
+    return { ...result, driftSources: inputs.map((input) => input.summary) };
+  }
+  return result;
 }
 export async function captureLocalSqliteCatalog(root: string, file: string) {
   const { inspectSqliteSource } = await import("./sqlite-catalog.js");

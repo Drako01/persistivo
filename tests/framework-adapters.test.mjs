@@ -153,7 +153,7 @@ test("ledger reports duplicate missing failed unknown reordered and digest drift
     assert.equal(r.counts[key], 1);
   assert.equal(
     compareFrameworkLedger(m, parseFrameworkLedger({ ...raw, entries: [] }))
-      .counts.NOT_APPLIED,
+      .counts.NOT_LISTED,
     2,
   );
   assert.throws(() =>

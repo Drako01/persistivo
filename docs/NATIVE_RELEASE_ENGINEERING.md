@@ -42,8 +42,6 @@ Statements below that packaging/installation are NOT RUN describe the earlier ch
 
 Native scripts, general Liquibase changelogs, Goose up/down directives, TypeORM/Alembic native execution, real consumer compatibility, per-statement runtime observation inside multi-statement transaction groups, true retention deletion, actual Docker/Extension Host qualification, additional database engines, signed provenance and release acceptance remain pending. No source writes, arbitrary SQL, other-repository writes, publication or scheduled continuation.
 
-
 See [PRODUCT_QUALIFICATION](PRODUCT_QUALIFICATION.md) for the per-statement private-cluster candidate, native review, redacted evidence removal, combined interactive Docker qualification and exact installed VSIX/Extension Host checks. Candidate execution remains subject to the documented gates; no publication or production authority.
-
 
 See [RELEASE_DOSSIER](RELEASE_DOSSIER.md) for exact source revalidation, strict risk waivers, parent-bound statement Docker candidate, native revision projections, qualification history, fail-closed release dossier, measured offline performance/core coverage and unsigned build-to-VSIX inventory. Actual Docker and release acceptance remain independently gated.

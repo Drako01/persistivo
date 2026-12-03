@@ -26,6 +26,20 @@ Added an explicit PostgreSQL 16 metadata-only psql connector: exact profile, sep
 Profile example (replace every digest/address/version with the explicitly approved source/client; never commit credentials):
 
 ```json
-{"schemaVersion":1,"kind":"postgresql-metadata-source","host":"db.example.test","ip":"10.0.0.20","port":5432,"database":"app","role":"metadata_reader","scope":"app","version":"16.16","caFile":"source-ca.pem","caSha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","clientSha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+{
+  "schemaVersion": 1,
+  "kind": "postgresql-metadata-source",
+  "host": "db.example.test",
+  "ip": "10.0.0.20",
+  "port": 5432,
+  "database": "app",
+  "role": "metadata_reader",
+  "scope": "app",
+  "version": "16.16",
+  "caFile": "source-ca.pem",
+  "caSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "clientSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}
 ```
+
 Use the Command Palette: Persistivo: Capture PostgreSQL source metadata. The selected role must have no membership, user-table/column or sequence permissions, database CREATE/TEMP or schema CREATE. CA bundle and executable exact hashes must match. No raw data persisted automatically. Existing manual import remains offline and separate.

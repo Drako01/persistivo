@@ -18,12 +18,12 @@ Un ensayo no es un deployment. El único destino de escritura es un recurso efí
 
 ## Semánticas de recuperación
 
-| Método | Qué comprueba | Qué no demuestra |
-| --- | --- | --- |
-| Rollback transaccional | Estado visible tras abort/rollback cuando el motor y operaciones lo permiten | Que todo DDL es transaccional |
-| Down migration | SQL de reversión aportado por usuario sobre sandbox | Que los datos eliminados se recuperan |
-| Compensating migration | Camino hacia adelante, nueva versión y observaciones | Que se pueda revertir cualquier cambio |
-| Backup/restore | Backup de fixture propia, restauración a segundo recurso propio, comparación | Restaurabilidad de backups reales o RPO/RTO producción |
+| Método                 | Qué comprueba                                                                | Qué no demuestra                                       |
+| ---------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Rollback transaccional | Estado visible tras abort/rollback cuando el motor y operaciones lo permiten | Que todo DDL es transaccional                          |
+| Down migration         | SQL de reversión aportado por usuario sobre sandbox                          | Que los datos eliminados se recuperan                  |
+| Compensating migration | Camino hacia adelante, nueva versión y observaciones                         | Que se pueda revertir cualquier cambio                 |
+| Backup/restore         | Backup de fixture propia, restauración a segundo recurso propio, comparación | Restaurabilidad de backups reales o RPO/RTO producción |
 
 No generar down automáticamente ni ejecutar restore sobre fuente. Comparar estructura, invariantes y datos sintéticos esperados; un comando exit 0 no es evidencia suficiente. Backup no probado = NOT RUN. DDL que causa commit implícito se trata como fase no atómica, no se oculta error parcial. Reportar tiempo medido, no extrapolar downtime de producción.
 
@@ -43,7 +43,6 @@ See [OFFLINE_JOURNAL_REVIEW](OFFLINE_JOURNAL_REVIEW.md). Strict replay detects m
 
 See [SYNTHETIC_RECOVERY](SYNTHETIC_RECOVERY.md). Fixed synthetic scenarios now exercise rollback, authored down/forward mutations, separate in-memory restore, comparisons and compatibility projections. These do not attest real SQL, schema, backup, isolation or deployment. The plan-bound target diagnostic checks declared identity and approved resource ceilings; it cannot grant runtime authority.
 
-
 ## Local qualification candidate
 
 See [POSTGRES_RUNTIME_QUALIFICATION](POSTGRES_RUNTIME_QUALIFICATION.md). Only the separate interactive harness can create an owned temporary container for a fixed synthetic SQL program. No imported migration execution; product rehearsal remains blocked.
@@ -56,9 +55,7 @@ The qualification harness emits an immutable checkpoint before each phase and re
 
 See [INDEPENDENT_RECOVERY](INDEPENDENT_RECOVERY.md). Explicit separate qualification only; two owned disposable targets and fixed fixture. No imported SQL or release authority.
 
-
 See [PRODUCT_QUALIFICATION](PRODUCT_QUALIFICATION.md) for the per-statement private-cluster candidate, native review, redacted evidence removal, combined interactive Docker qualification and exact installed VSIX/Extension Host checks. Candidate execution remains subject to the documented gates; no publication or production authority.
-
 
 See [RELEASE_DOSSIER](RELEASE_DOSSIER.md) for exact source revalidation, strict risk waivers, parent-bound statement Docker candidate, native revision projections, qualification history, fail-closed release dossier, measured offline performance/core coverage and unsigned build-to-VSIX inventory. Actual Docker and release acceptance remain independently gated.
 

@@ -51,7 +51,19 @@ export function inspectFrameworkDependencies(
         changed = true;
       }
   }
+  const pending = graph.map((deps) => deps.length),
+    dependents = entries.map(() => [] as number[]);
+  for (const [i, deps] of graph.entries())
+    for (const dependency of deps) dependents[dependency]!.push(i);
+  const order = pending.flatMap((count, i) => (count === 0 ? [i] : []));
+  for (let i = 0; i < order.length; i++)
+    for (const dependent of dependents[order[i]!]!) {
+      pending[dependent] = pending[dependent]! - 1;
+      if (pending[dependent] === 0) order.push(dependent);
+    }
   return {
+    nodes: entries.map((_, i) => i + 1),
+    order: cycle.size || missing.size ? null : order.map((i) => i + 1),
     edges,
     cycles: [...cycle].sort((a, b) => a - b).map((i) => i + 1),
     missing: [...missing].map((i) => i + 1),

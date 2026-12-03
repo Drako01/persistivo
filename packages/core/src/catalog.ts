@@ -1,9 +1,12 @@
+import { describeTypeShape } from "./type-transition.js";
+
 export type Column = {
   name: string;
   ordinal: number;
   type: string;
   nullable: boolean;
   defaultPresent: boolean;
+  defaultSha256?: string;
   collation?: { namespace: string; name: string };
   identity?: "always" | "by-default" | "none";
   generated?: boolean;
@@ -13,6 +16,8 @@ export type Constraint = {
   kind: "primary" | "unique" | "foreign" | "check";
   columns: string[];
   validated: boolean;
+  deferrable?: boolean;
+  initiallyDeferred?: boolean;
   references?: {
     namespace: string;
     table: string;
@@ -33,6 +38,10 @@ export type Index = {
   columns: string[];
   unique: boolean;
   valid: boolean;
+  ready?: boolean;
+  live?: boolean;
+  nullsNotDistinct?: boolean;
+  nullOrder?: ("first" | "last")[];
   method?: "btree" | "hash" | "gist" | "spgist" | "gin" | "brin";
   order?: ("asc" | "desc" | "not-applicable")[];
 };
@@ -48,6 +57,7 @@ export type Snapshot = {
   engine: { family: "postgresql"; version: string };
   scope: string[];
   provenance: "declared-metadata";
+  sourceSha256?: string;
   completeness: "partial";
   omissions: string[];
   tables: Table[];
@@ -118,7 +128,7 @@ function column(value: unknown): Column {
   const row = record(
     value,
     ["name", "ordinal", "type", "nullable", "defaultPresent"],
-    ["collation", "identity", "generated"],
+    ["collation", "identity", "generated", "defaultSha256"],
   );
   if (
     typeof row.ordinal !== "number" ||
@@ -130,9 +140,13 @@ function column(value: unknown): Column {
   // Only allow an explicit safe type descriptor, not a raw expression or SQL fragment.
   if (
     typeof row.type !== "string" ||
-    !/^[a-zA-Z_][a-zA-Z0-9_. ]{0,79}(?:\([0-9]{1,7}(?:, ?[0-9]{1,7})?\))?(?:\[\])?$/.test(
+    (!/^[a-zA-Z_][a-zA-Z0-9_. ]{0,79}(?:\([0-9]{1,7}(?:, ?[0-9]{1,7})?\))?(?:\[\])?$/.test(
       row.type,
-    )
+    ) &&
+      !(
+        /^(?:numeric|decimal)\(\d{1,4}, ?-\d{1,4}\)$/i.test(row.type) &&
+        describeTypeShape("postgresql", row.type) !== null
+      ))
   )
     throw new Error("INVALID_TYPE");
   const result: Column = {
@@ -142,6 +156,15 @@ function column(value: unknown): Column {
     nullable: bool(row.nullable),
     defaultPresent: bool(row.defaultPresent),
   };
+  if (Object.hasOwn(row, "defaultSha256")) {
+    if (
+      !result.defaultPresent ||
+      typeof row.defaultSha256 !== "string" ||
+      !/^[a-f0-9]{64}$/.test(row.defaultSha256)
+    )
+      throw Error("INVALID_DEFAULT_DIGEST");
+    result.defaultSha256 = row.defaultSha256;
+  }
   if (Object.hasOwn(row, "collation")) {
     const c = record(row.collation, ["namespace", "name"]);
     result.collation = {
@@ -162,7 +185,7 @@ function constraint(value: unknown): Constraint {
   const row = record(
     value,
     ["name", "kind", "columns", "validated"],
-    ["references"],
+    ["references", "deferrable", "initiallyDeferred"],
   );
   const kind = row.kind;
   if (
@@ -181,6 +204,15 @@ function constraint(value: unknown): Constraint {
     columns,
     validated: bool(row.validated),
   };
+  if (Object.hasOwn(row, "deferrable"))
+    result.deferrable = bool(row.deferrable);
+  if (kind === "check" && result.deferrable)
+    throw Error("INVALID_DEFERRED_CONSTRAINT");
+  if (Object.hasOwn(row, "initiallyDeferred")) {
+    result.initiallyDeferred = bool(row.initiallyDeferred);
+    if (result.initiallyDeferred && result.deferrable !== true)
+      throw Error("INVALID_DEFERRED_CONSTRAINT");
+  }
   if (kind === "foreign") {
     const ref = record(
       row.references,
@@ -219,7 +251,7 @@ function index(value: unknown): Index {
   const row = record(
     value,
     ["name", "columns", "unique", "valid"],
-    ["method", "order"],
+    ["method", "order", "ready", "live", "nullsNotDistinct", "nullOrder"],
   );
   const columns = names(row.columns);
   if (!columns.length) throw new Error("EMPTY_INDEX");
@@ -229,6 +261,10 @@ function index(value: unknown): Index {
     unique: bool(row.unique),
     valid: bool(row.valid),
   };
+  for (const field of ["ready", "live", "nullsNotDistinct"] as const)
+    if (Object.hasOwn(row, field)) result[field] = bool(row[field]);
+  if (result.nullsNotDistinct && !result.unique)
+    throw Error("INVALID_INDEX_NULLS");
   if (Object.hasOwn(row, "method"))
     result.method = enumeration(row.method, [
       "btree",
@@ -244,6 +280,13 @@ function index(value: unknown): Index {
     );
     if (result.order.length !== columns.length)
       throw new Error("INDEX_ORDER_ARITY");
+  }
+  if (Object.hasOwn(row, "nullOrder")) {
+    result.nullOrder = list(row.nullOrder, 256).map((v) =>
+      enumeration(v, ["first", "last"] as const),
+    );
+    if (result.method !== "btree" || result.nullOrder.length !== columns.length)
+      throw Error("INVALID_INDEX_NULL_ORDER");
   }
   return result;
 }
@@ -285,7 +328,13 @@ function table(value: unknown): Table {
 
 // Explicit offline metadata, not observed catalog evidence. No expressions, raw rows or credentials.
 export function normalizeCatalog(input: unknown): Snapshot {
-  const root = record(input, ["version", "scope", "tables"]);
+  const root = record(input, ["version", "scope", "tables"], ["sourceSha256"]);
+  const sourceSha256 = root.sourceSha256;
+  if (
+    Object.hasOwn(root, "sourceSha256") &&
+    (typeof sourceSha256 !== "string" || !/^[a-f0-9]{64}$/.test(sourceSha256))
+  )
+    throw Error("INVALID_CATALOG_SOURCE_DIGEST");
   if (
     typeof root.version !== "string" ||
     !/^[0-9]{1,2}(?:\.[0-9]{1,3}){0,2}$/.test(root.version)
@@ -307,6 +356,7 @@ export function normalizeCatalog(input: unknown): Snapshot {
     engine: { family: "postgresql", version: root.version },
     scope,
     provenance: "declared-metadata",
+    ...(typeof sourceSha256 === "string" ? { sourceSha256 } : {}),
     completeness: "partial",
     omissions: [
       "DEFAULT_EXPRESSIONS",

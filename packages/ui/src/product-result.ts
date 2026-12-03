@@ -9,6 +9,16 @@ import { historyCopy } from "./history-controls.js";
 import { dependencyView, type DependencyView } from "./dependency-view.js";
 import { messages, type Locale } from "./i18n.js";
 import type { Action } from "./actions.js";
+import {
+  riskAlternatives,
+  riskGuidance,
+} from "../../core/src/risk-guidance.js";
+import { riskDescriptor } from "../../core/src/risk-descriptors.js";
+import {
+  dependencySourceIndex,
+  maxReviewSources,
+} from "../../core/src/review-source-slots.js";
+import { riskGuidanceCopy } from "./risk-guidance-copy.js";
 
 export type Cell = string | number | boolean;
 export type ProductTable = {
@@ -16,12 +26,19 @@ export type ProductTable = {
   columns: readonly string[];
   rows: readonly (readonly Cell[])[];
   truncated: boolean;
+  rowFilters?: readonly string[];
+  rowPriorities?: readonly string[];
   sourceLinked?: boolean;
+  sourceIndexes?: readonly (number | null)[];
   historyLinked?: boolean;
 };
 export type ProductResult = {
   locale?: Locale;
   graph?: DependencyView;
+  catalogGraphs?: readonly {
+    role: "before" | "after";
+    graph: DependencyView;
+  }[];
   action:
     | Action
     | "onboarding"
@@ -77,6 +94,13 @@ const stages = [
   "cleanup",
 ] as const;
 const riskLevels = ["critical", "high", "medium", "low", "info"] as const;
+export const resultFilterValues = [
+  ...riskLevels,
+  "added",
+  "removed",
+  "changed",
+  "unknown",
+] as const;
 export const tableCopy = {
   en: {
     migrations: "Migrations",
@@ -87,6 +111,9 @@ export const tableCopy = {
     stages: "Observed stages",
     catalog: "Catalog objects",
     drift: "Catalog changes",
+    driftSources: "Snapshot sources",
+    previousSnapshot: "Previous snapshot",
+    currentSnapshot: "Current snapshot",
     components: "Component changes",
     capabilities: "Engine capabilities",
     truncated:
@@ -103,6 +130,7 @@ export const tableCopy = {
     status: "Status",
     rule: "Rule",
     severity: "Severity",
+    reviewPriority: "Review priority",
     line: "Line",
     column: "Column",
     from: "From",
@@ -137,6 +165,9 @@ export const tableCopy = {
     stages: "Etapas observadas",
     catalog: "Objetos del catálogo",
     drift: "Cambios del catálogo",
+    driftSources: "Fuentes de snapshots",
+    previousSnapshot: "Snapshot anterior",
+    currentSnapshot: "Snapshot actual",
     components: "Cambios de componentes",
     capabilities: "Capacidades del motor",
     truncated:
@@ -154,6 +185,7 @@ export const tableCopy = {
     status: "Estado",
     rule: "Regla",
     severity: "Severidad",
+    reviewPriority: "Prioridad de revisión",
     line: "Línea",
     column: "Columna",
     from: "Desde",
@@ -188,6 +220,9 @@ export const tableCopy = {
     stages: "Etapas observadas",
     catalog: "Objetos do catálogo",
     drift: "Alterações do catálogo",
+    driftSources: "Fontes dos snapshots",
+    previousSnapshot: "Snapshot anterior",
+    currentSnapshot: "Snapshot atual",
     components: "Alterações de componentes",
     capabilities: "Capacidades do motor",
     truncated:
@@ -205,6 +240,7 @@ export const tableCopy = {
     status: "Estado",
     rule: "Regra",
     severity: "Severidade",
+    reviewPriority: "Prioridade de revisão",
     line: "Linha",
     column: "Coluna",
     from: "De",
@@ -340,7 +376,14 @@ export function projectProductResult(
   }
   table(
     t.findings,
-    [t.source, t.rule, t.severity, t.line, t.column],
+    [
+      t.source,
+      t.rule,
+      t.severity,
+      t.line,
+      t.column,
+      riskGuidanceCopy[locale].scope,
+    ],
     findings,
     (f) => [
       path(f.sourceName),
@@ -348,13 +391,263 @@ export function projectProductResult(
       allowed(f.severity, riskLevels),
       bounded(f.line),
       bounded(f.column),
+      allowed(f.scope, [
+        "schema-object",
+        "rows-unfiltered",
+        "rows-filtered",
+        "transaction-boundary",
+        "unknown",
+      ]),
     ],
   );
-  if (findings.length) tables[tables.length - 1]!.sourceLinked = true;
+  if (findings.length) {
+    const findingsTable = tables[tables.length - 1]!;
+    findingsTable.sourceLinked = true;
+    findingsTable.rowFilters = findings
+      .slice(0, 200)
+      .map((f) => allowed(f.severity, riskLevels));
+  }
+  const guidance = riskGuidanceCopy[locale];
+  const descriptors = [
+    ...new Map(
+      findings
+        .map(riskDescriptor)
+        .filter((descriptor) => descriptor !== null)
+        .map((descriptor) => [JSON.stringify(descriptor), descriptor] as const),
+    ).values(),
+  ];
+  table(
+    guidance.ruleDetails,
+    [t.rule, guidance.ruleVersion, guidance.rationale, guidance.confidence],
+    descriptors,
+    (x) => [
+      safeId(x.id),
+      allowed(
+        x.ruleVersion,
+        descriptors.map((d) => d.ruleVersion),
+      ),
+      allowed(
+        x.rationale,
+        descriptors.map((d) => d.rationale),
+      ),
+      allowed(x.confidence, [
+        "explicit-syntax",
+        "context-dependent",
+        "unknown-grammar",
+      ]),
+    ],
+  );
+  const rules = [...new Set(findings.map((f) => f.id))].filter(
+    (id) => riskGuidance(id).length > 0,
+  );
+  table(
+    guidance.heading,
+    [t.rule, guidance.preconditions, guidance.alternatives],
+    rules.map((id) => ({ id })),
+    (x) => [
+      safeId(x.id),
+      riskGuidance(x.id)
+        .map((check) => guidance[check])
+        .join("; "),
+      riskAlternatives(x.id)
+        .map((check) => guidance[check])
+        .join("; "),
+    ],
+  );
+  const gate = record(outer.staticGate);
+  if (gate.kind === "static-policy-gate") {
+    metrics.push([
+      guidance.gate,
+      allowed(gate.policyVerdict ?? gate.verdict, [
+        "PASS",
+        "FAIL",
+        "INCONCLUSIVE",
+      ]),
+    ]);
+    metrics.push([
+      guidance.mode,
+      allowed(gate.mode, ["strict", "regression-only"]),
+    ]);
+    metric(guidance.blocking, gate.blocking);
+    metric(guidance.existing, gate.existing);
+    metric(guidance.introduced, gate.introduced);
+    metric(guidance.waived, gate.waived);
+    metric(guidance.revoked, gate.revokedWaivers);
+    metric(guidance.comparable, gate.comparable);
+    if (gate.sourceSetSha256 !== undefined)
+      metrics.push([guidance.sourceSet, hash(gate.sourceSetSha256)]);
+    if (gate.policySha256 !== undefined)
+      metrics.push([guidance.policyDigest, hash(gate.policySha256)]);
+    if (
+      typeof gate.evaluatedAt === "string" &&
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(gate.evaluatedAt)
+    )
+      metrics.push([guidance.evaluatedAt, gate.evaluatedAt]);
+    table(
+      guidance.reasons,
+      [t.rule],
+      list(gate.reasons).map((reason) => ({ reason })),
+      (x) => [
+        allowed(x.reason, [
+          "INCOMPLETE_ANALYSIS",
+          "AMBIGUOUS_FINDINGS",
+          "BASELINE_NOT_COMPARABLE",
+          "BLOCKING_FINDINGS",
+          "WAIVER_NO_LONGER_ACTIVE",
+        ]),
+      ],
+    );
+  }
+  const integrated = record(gate.integrated);
+  if (integrated.kind === "integrated-static-review") {
+    metrics.push([
+      guidance.integratedReview,
+      allowed(gate.verdict, ["FAIL", "INCONCLUSIVE"]),
+    ]);
+    metrics.push([
+      guidance.policyVerdict,
+      allowed(gate.policyVerdict, ["PASS", "FAIL", "INCONCLUSIVE"]),
+    ]);
+    metric(guidance.ledgerIssues, integrated.ledgerIssues);
+    metric(guidance.driftChanges, integrated.changes);
+    metric(guidance.unknownChanges, integrated.unknownChanges);
+    metric(guidance.fingerprintBound, integrated.fingerprintBound);
+    metric(guidance.catalogUnresolved, integrated.catalogUnresolved);
+    metric(guidance.catalogCycles, integrated.catalogCycles);
+    const ledgerCounts = record(integrated.ledgerCounts);
+    const ledgerCodes = [
+      "DUPLICATE_LOCAL",
+      "DUPLICATE_LEDGER",
+      "CHECKSUM_CHANGED",
+      "MISSING_LOCAL",
+      "NOT_LISTED_AS_APPLIED",
+      "REORDERED",
+      "DUPLICATE",
+      "NOT_APPLIED",
+      "NOT_LISTED",
+      "CHECKSUM_UNCOMPARABLE",
+      "FAILED",
+      "UNKNOWN_STATE",
+      "RANK_GAPS",
+      "LOCAL_GAPS",
+      "LEDGER_GAPS",
+      "DIRTY",
+      "UNINITIALIZED",
+      "UNKNOWN_CURRENT",
+      "UNKNOWN_HEADS",
+      "MULTIPLE_HEADS",
+      "NO_HEADS",
+      "UNKNOWN_VERSIONS",
+      "REVERTED",
+      "BASELINE_NOT_OBSERVED",
+    ];
+    table(
+      guidance.ledgerIssues,
+      [t.rule, t.count],
+      ledgerCodes
+        .filter((code) => Object.hasOwn(ledgerCounts, code))
+        .map((code) => ({ code, count: ledgerCounts[code] })),
+      (x) => [allowed(x.code, ledgerCodes), bounded(x.count)],
+    );
+    const ledgerDetails = record(integrated.ledgerDetails);
+    table(
+      guidance.ledgerIssues,
+      [t.rule, t.ordinal],
+      list(ledgerDetails.findings),
+      (x) => [allowed(x.code, ledgerCodes), bounded(x.ordinal)],
+    );
+    for (const [code, values] of [
+      ["RANK_GAPS", ledgerDetails.rankGaps],
+      ["LOCAL_GAPS", ledgerDetails.localGaps],
+      ["LEDGER_GAPS", ledgerDetails.ledgerGaps],
+    ] as const)
+      table(
+        guidance.ledgerIssues,
+        [t.rule, t.from, t.to],
+        list(values),
+        (x) => [code, bounded(x.after), bounded(x.before)],
+      );
+    const nativeRows = [
+      ...list(ledgerDetails.matchedHeads).map((ordinal) => ({
+        code: "HEAD",
+        ordinal,
+      })),
+      ...list(ledgerDetails.appliedOrdinals).map((ordinal) => ({
+        code: "APPLIED",
+        ordinal,
+      })),
+      ...list(ledgerDetails.revertedOrdinals).map((ordinal) => ({
+        code: "REVERTED",
+        ordinal,
+      })),
+      ...list(ledgerDetails.unlistedOrdinals).map((ordinal) => ({
+        code: "NOT_LISTED",
+        ordinal,
+      })),
+      ...(typeof ledgerDetails.currentOrdinal === "number"
+        ? [
+            {
+              code: ledgerDetails.dirty === true ? "DIRTY" : "CURRENT",
+              ordinal: ledgerDetails.currentOrdinal,
+            },
+          ]
+        : []),
+    ];
+    table(guidance.ledgerIssues, [t.status, t.ordinal], nativeRows, (x) => [
+      allowed(x.code, [
+        "HEAD",
+        "APPLIED",
+        "REVERTED",
+        "NOT_LISTED",
+        "DIRTY",
+        "CURRENT",
+      ]),
+      bounded(x.ordinal),
+    ]);
+    for (const key of ["ledgerSha256", "beforeSha256", "afterSha256"])
+      metrics.push([t.digest + " (" + key + ")", hash(integrated[key])]);
+    table(
+      guidance.integratedReasons,
+      [t.rule],
+      list(integrated.reasons).map((reason) => ({ reason })),
+      (x) => [
+        allowed(x.reason, [
+          "LEDGER_REVIEW_REQUIRED",
+          "CATALOG_NOT_COMPARABLE",
+          "DRIFT_REVIEW_REQUIRED",
+          "CATALOG_DEPENDENCIES_UNRESOLVED",
+          "DECLARED_METADATA_ONLY",
+        ]),
+      ],
+    );
+  }
+  const waiverReview = record(
+    outer.policy ?? (r.kind === "risk-waiver-review" ? r : null),
+  );
+  if (waiverReview.kind === "risk-waiver-review") {
+    table(
+      guidance.waiverDecisions,
+      [t.ordinal, t.status],
+      list(waiverReview.decisions),
+      (w) => [
+        bounded(w.ordinal),
+        allowed(w.status, [
+          "active",
+          "expired",
+          "not-matched",
+          "forbidden",
+          "invalid",
+          "ambiguous",
+        ]),
+      ],
+    );
+  }
+  const dependencyReview = record(r.dependencyAssessment ?? r.dependencies);
+  const dependencyRows = list(dependencyReview.edges);
   table(
     t.dependencies,
-    [t.from, t.to, t.kind],
-    list(record(r.dependencies).edges),
+    [t.from, t.to, t.kind, t.source],
+    dependencyRows,
     (d) => [
       bounded(d.from),
       bounded(d.to),
@@ -365,8 +658,19 @@ export function projectProductResult(
         "missing",
         "ambiguous",
       ]),
+      allowed(d.origin ?? (d.statement !== undefined ? "sql" : "declared"), [
+        "sql",
+        "declared",
+      ]),
     ],
   );
+  if (dependencyRows.length && migrations.length) {
+    const target = tables[tables.length - 1]!;
+    target.sourceLinked = true;
+    target.sourceIndexes = dependencyRows
+      .slice(0, 200)
+      .map((_, i) => dependencySourceIndex(Math.min(findings.length, 200), i));
+  }
   const runs = list(r.runs);
   const hc = historyCopy[locale];
   table(
@@ -436,16 +740,83 @@ export function projectProductResult(
       list(x.components).length,
     ],
   );
-  table(t.drift, [t.object, t.kind], list(r.changes), (x) => [
-    hash(x.key),
-    allowed(x.kind, ["added", "removed", "changed"]),
+  if (typeof r.comparable === "boolean")
+    metric(messages(locale).comparable, r.comparable);
+  const driftKind = (x: Record<string, unknown>) =>
+    x.kind === "unknown" || x.certainty === "unknown"
+      ? x.difference === "only-before" || x.kind === "removed"
+        ? messages(locale).onlyBefore
+        : x.difference === "only-after" || x.kind === "added"
+          ? messages(locale).onlyAfter
+          : t.unknown
+      : allowed(x.kind, ["added", "removed", "changed"]);
+  const integratedSources = list(integrated.driftSources);
+  const driftSources = (
+    integratedSources.length ? integratedSources : list(r.driftSources)
+  ).slice(0, 2);
+  table(t.driftSources, [t.kind, t.digest, t.bytes], driftSources, (x) => [
+    x.role === "before"
+      ? t.previousSnapshot
+      : x.role === "after"
+        ? t.currentSnapshot
+        : "—",
+    hash(x.sha256),
+    bounded(x.bytes),
   ]);
+  if (driftSources.length) {
+    const target = tables[tables.length - 1]!;
+    target.sourceLinked = true;
+    if (integratedSources.length)
+      target.sourceIndexes = driftSources.map((source) => {
+        const index = record(source).sourceIndex;
+        return typeof index === "number" &&
+          Number.isSafeInteger(index) &&
+          index >= 0 &&
+          index < maxReviewSources
+          ? index
+          : null;
+      });
+  }
+  const integratedDrift = record(integrated.drift);
+  const driftRows = list(integratedDrift.changes ?? r.changes),
+    componentRows = list(
+      integratedDrift.componentChanges ?? r.componentChanges,
+    );
+  const driftFilter = (x: unknown) => {
+    const item = record(x);
+    return item.certainty === "unknown" || item.kind === "unknown"
+      ? "unknown"
+      : allowed(item.kind, ["added", "removed", "changed"]);
+  };
+  const priority = (x: unknown) =>
+    allowed(record(x).priority, ["high", "medium", "low"]);
+  const bindDriftFilters = (rows: unknown[]) => {
+    if (!rows.length) return;
+    const target = tables[tables.length - 1]!;
+    target.rowFilters = rows.slice(0, 200).map(driftFilter);
+    target.rowPriorities = rows.slice(0, 200).map(priority);
+  };
+  table(t.drift, [t.object, t.kind, t.reviewPriority], driftRows, (x) => [
+    hash(x.key),
+    driftKind(x),
+    priority(x),
+  ]);
+  bindDriftFilters(driftRows);
   table(
     t.components,
-    [t.object, t.component, t.kind],
-    list(r.componentChanges),
+    [
+      t.object,
+      t.id,
+      t.component,
+      t.kind,
+      guidance.typeTransition,
+      guidance.changedFields,
+      t.reviewPriority,
+    ],
+    componentRows,
     (x) => [
       hash(x.object),
+      hash(x.key),
       allowed(x.component, [
         "table",
         "column",
@@ -455,9 +826,51 @@ export function projectProductResult(
         "rule",
         "definition",
       ]),
-      allowed(x.kind, ["added", "removed", "changed"]),
+      driftKind(x),
+      allowed(x.typeTransition, [
+        "narrowing",
+        "widening",
+        "mixed",
+        "equivalent",
+        "conversion-unknown",
+      ]),
+      list(x.fields)
+        .slice(0, 32)
+        .map((field) =>
+          allowed(field, [
+            "ordinal",
+            "type",
+            "nullable",
+            "defaultPresent",
+            "defaultSha256",
+            "collation",
+            "identity",
+            "generated",
+            "kind",
+            "columns",
+            "validated",
+            "references",
+            "deferrable",
+            "initiallyDeferred",
+            "unique",
+            "valid",
+            "method",
+            "order",
+            "ready",
+            "live",
+            "nullsNotDistinct",
+            "nullOrder",
+            "digest",
+            "flags",
+            "typeShape",
+          ]),
+        )
+        .filter((field) => field !== "—")
+        .join(", ") || "—",
+      priority(x),
     ],
   );
+  bindDriftFilters(componentRows);
   const caps = record(p.capabilities ?? r.capabilities);
   const known = [
     "metadataOnly",
@@ -556,6 +969,32 @@ export function projectProductResult(
   );
   metric(extra.cycleGroups, r.cycleGroups);
   metric(t.unknown, r.unresolved);
+  for (const [label, items] of [
+    [extra.dependencyUnknown, dependencyReview.unknownOrdinals],
+    [extra.dependencyDuplicate, dependencyReview.duplicateOrdinals],
+  ] as const) {
+    table(
+      label,
+      [t.ordinal],
+      list(items).map((ordinal) => ({ ordinal })),
+      (x) => [bounded(x.ordinal)],
+    );
+  }
+  if (Object.hasOwn(dependencyReview, "order")) {
+    metric(
+      extra.dependencyOrderAvailable,
+      Array.isArray(dependencyReview.order),
+    );
+    table(
+      extra.dependencyOrder,
+      [t.ordinal, t.id],
+      list(dependencyReview.order).map((ordinal, index) => ({
+        ordinal,
+        index: index + 1,
+      })),
+      (x) => [bounded(x.index), bounded(x.ordinal)],
+    );
+  }
 
   const planRows = ["setup", "up", "down", "forward"].flatMap((stage) =>
     list(r[stage])
@@ -707,7 +1146,67 @@ export function projectProductResult(
       .map((code) => ({ code, count: counts[code] })),
     (x) => [allowed(x.code, ledgerCodes), bounded(x.count)],
   );
-  const frameworkLedger = record(r.ledger);
+  const frameworkLedger = record(
+    r.ledger ??
+      (r.kind === "native-state-review" || r.kind === "framework-ledger-review"
+        ? r
+        : undefined),
+  );
+  if (frameworkLedger.kind === "framework-ledger-review") {
+    metric(detail.ledgerMatched, frameworkLedger.matched);
+    metric(detail.completeHistory, frameworkLedger.completeHistory);
+    if (frameworkLedger.coverage !== undefined)
+      metrics.push([
+        detail.ledgerCoverage,
+        allowed(frameworkLedger.coverage, [
+          "legacy-unverified",
+          "partial",
+          "declared-complete",
+        ]),
+      ]);
+    table(
+      detail.rankGaps,
+      [t.from, t.to],
+      list(frameworkLedger.rankGaps),
+      (x) => [bounded(x.after), bounded(x.before)],
+    );
+    metric(t.failed, record(frameworkLedger.counts).FAILED);
+    metric(t.unknown, record(frameworkLedger.counts).UNKNOWN_STATE);
+  }
+  if (frameworkLedger.kind === "native-state-review") {
+    metric(detail.completeHistory, frameworkLedger.completeHistory);
+    metric(detail.uninitialized, frameworkLedger.uninitialized);
+    metric(detail.baselineObserved, frameworkLedger.baselineObserved);
+    metric(t.observed, frameworkLedger.observedRows);
+    table(
+      detail.rankGaps,
+      [t.from, t.to],
+      list(frameworkLedger.rankGaps),
+      (x) => [bounded(x.after), bounded(x.before)],
+    );
+    metric(t.unknown, frameworkLedger.unknownVersions);
+    for (const [label, ordinals] of [
+      [detail.appliedOrdinals, frameworkLedger.appliedOrdinals],
+      [detail.revertedOrdinals, frameworkLedger.revertedOrdinals],
+      [detail.unlistedOrdinals, frameworkLedger.unlistedOrdinals],
+    ] as const)
+      table(
+        label,
+        [t.ordinal],
+        list(ordinals).map((ordinal) => ({ ordinal })),
+        (x) => [bounded(x.ordinal)],
+      );
+    metric(detail.dirty, frameworkLedger.dirty);
+    metric(detail.matchedCurrent, frameworkLedger.matchedCurrent);
+    metric(detail.currentOrdinal, frameworkLedger.currentOrdinal);
+    metric(detail.unknownHeads, frameworkLedger.unknownHeads);
+    table(
+      detail.matchedHeads,
+      [t.ordinal],
+      list(frameworkLedger.matchedHeads).map((ordinal) => ({ ordinal })),
+      (x) => [bounded(x.ordinal)],
+    );
+  }
   table(
     extra.ledger,
     [t.ordinal, t.rule],
@@ -718,6 +1217,7 @@ export function projectProductResult(
         "DUPLICATE",
         "MISSING_LOCAL",
         "NOT_APPLIED",
+        "NOT_LISTED",
         "CHECKSUM_CHANGED",
         "CHECKSUM_UNCOMPARABLE",
         "FAILED",
@@ -761,12 +1261,17 @@ export function projectProductResult(
     ],
   );
   const runtime = runtimeProductDetails(locale, value);
+  const catalogGraphs = (["before", "after"] as const).flatMap((role) => {
+    const graph = dependencyView(record(integrated.catalogs)[role]);
+    return graph?.kind === "catalog" ? [{ role, graph }] : [];
+  });
   return {
     locale,
     action,
     tables: [...tables, ...runtime.tables],
     metrics: [...metrics, ...runtime.metrics],
     graph: dependencyView(value),
+    ...(catalogGraphs.length ? { catalogGraphs } : {}),
   };
 }
 
@@ -780,6 +1285,10 @@ const extraCopy = {
     catalogIssues: "Unresolved catalog references",
     catalogComponents: "Catalog components",
     cycleGroups: "Dependency cycle groups",
+    dependencyUnknown: "Migrations with unknown dependencies",
+    dependencyDuplicate: "Ambiguous migration ordinals",
+    dependencyOrderAvailable: "Static dependency order available",
+    dependencyOrder: "Static dependency order (not execution permission)",
     plan: "Planned operations",
     durability: "Durability",
     checks: "Planned invariant checks",
@@ -805,6 +1314,10 @@ const extraCopy = {
     catalogIssues: "Referencias de catálogo no resueltas",
     catalogComponents: "Componentes del catálogo",
     cycleGroups: "Grupos de ciclos de dependencias",
+    dependencyUnknown: "Migraciones con dependencias desconocidas",
+    dependencyDuplicate: "Ordinales de migración ambiguos",
+    dependencyOrderAvailable: "Orden estático de dependencias disponible",
+    dependencyOrder: "Orden estático (no autoriza ejecución)",
     plan: "Operaciones planificadas",
     durability: "Durabilidad",
     checks: "Invariantes planificadas",
@@ -830,6 +1343,10 @@ const extraCopy = {
     catalogIssues: "Referências de catálogo não resolvidas",
     catalogComponents: "Componentes do catálogo",
     cycleGroups: "Grupos de ciclos de dependências",
+    dependencyUnknown: "Migrações com dependências desconhecidas",
+    dependencyDuplicate: "Ordinais de migração ambíguos",
+    dependencyOrderAvailable: "Ordem estática de dependências disponível",
+    dependencyOrder: "Ordem estática (não autoriza execução)",
     plan: "Operações planejadas",
     durability: "Durabilidade",
     checks: "Invariantes planejadas",
@@ -858,6 +1375,20 @@ const detailCopy = {
     execution: "Database execution status",
     recovery: "Recovery status",
     snapshots: "Synthetic recovery snapshots",
+    ledgerMatched: "Checksum matches in declared ledger",
+    completeHistory: "Complete ledger history",
+    ledgerCoverage: "Declared ledger coverage",
+    rankGaps: "Observed rank discontinuities",
+    uninitialized: "No current migration version",
+    baselineObserved: "Initial ledger row observed",
+    appliedOrdinals: "Listed as applied",
+    revertedOrdinals: "Listed as reverted",
+    unlistedOrdinals: "Not listed (unknown state)",
+    dirty: "Dirty migration state",
+    matchedCurrent: "Current version matched",
+    currentOrdinal: "Current migration ordinal",
+    unknownHeads: "Unknown migration heads",
+    matchedHeads: "Matched migration heads",
   },
   "es-AR": {
     assertions: "Verificaciones de invariantes",
@@ -869,6 +1400,20 @@ const detailCopy = {
     execution: "Estado de ejecución de base de datos",
     recovery: "Estado de recuperación",
     snapshots: "Snapshots sintéticos de recuperación",
+    ledgerMatched: "Checksums coincidentes en el registro declarado",
+    completeHistory: "Historial completo del registro",
+    ledgerCoverage: "Cobertura declarada del registro",
+    rankGaps: "Discontinuidades de rango observadas",
+    uninitialized: "Sin versión de migración actual",
+    baselineObserved: "Fila inicial del registro observada",
+    appliedOrdinals: "Registradas como aplicadas",
+    revertedOrdinals: "Registradas como revertidas",
+    unlistedOrdinals: "No registradas (estado desconocido)",
+    dirty: "Estado de migración inconsistente",
+    matchedCurrent: "Versión actual identificada",
+    currentOrdinal: "Ordinal de migración actual",
+    unknownHeads: "Revisiones cabeza desconocidas",
+    matchedHeads: "Revisiones cabeza identificadas",
   },
   "pt-BR": {
     assertions: "Verificações de invariantes",
@@ -880,6 +1425,20 @@ const detailCopy = {
     execution: "Estado da execução do banco",
     recovery: "Estado da recuperação",
     snapshots: "Snapshots sintéticos de recuperação",
+    ledgerMatched: "Checksums correspondentes no registro declarado",
+    completeHistory: "Histórico completo do registro",
+    ledgerCoverage: "Cobertura declarada do registro",
+    rankGaps: "Descontinuidades de posição observadas",
+    uninitialized: "Sem versão de migração atual",
+    baselineObserved: "Linha inicial do registro observada",
+    appliedOrdinals: "Registradas como aplicadas",
+    revertedOrdinals: "Registradas como revertidas",
+    unlistedOrdinals: "Não registradas (estado desconhecido)",
+    dirty: "Estado de migração inconsistente",
+    matchedCurrent: "Versão atual identificada",
+    currentOrdinal: "Ordinal da migração atual",
+    unknownHeads: "Revisões de ponta desconhecidas",
+    matchedHeads: "Revisões de ponta identificadas",
   },
 } as const;
 export function localizeProductResult(
@@ -934,6 +1493,7 @@ export function localizeProductResult(
     historyCopy,
     detailCopy,
     runtimeDetailCopy,
+    riskGuidanceCopy,
   ] as const;
   const pairs: readonly (readonly [
     Readonly<Record<string, string>>,
@@ -968,6 +1528,24 @@ export function localizeProductResult(
       ...table,
       title: translate(table.title),
       columns: table.columns.map(translate),
+      rows: table.rows.map((row) =>
+        table.title === riskGuidanceCopy[result.locale!].heading
+          ? [
+              row[0]!,
+              riskGuidance(row[0])
+                .map((check) => riskGuidanceCopy[locale][check])
+                .join("; "),
+              riskAlternatives(row[0])
+                .map((check) => riskGuidanceCopy[locale][check])
+                .join("; "),
+            ]
+          : table.title === tableCopy[result.locale!].drift ||
+              table.title === tableCopy[result.locale!].components
+            ? row.map((cell) =>
+                typeof cell === "string" ? translate(cell) : cell,
+              )
+            : row,
+      ),
     })),
   };
 }

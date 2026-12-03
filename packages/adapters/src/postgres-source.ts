@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import {
   captureScope,
   importCatalogCapture,
+  normalizePostgresReviewSnapshot,
 } from "../../core/src/catalog-capture.js";
 import {
   exactRecord,
@@ -255,14 +256,38 @@ function caBundle(bytes: Buffer) {
 }
 export function sourceCaptureResult(raw: string, profile: SourceProfile) {
   if (Buffer.byteLength(raw) > 5 * 1024 * 1024) return fail();
-  const capture = parseStrictJson(raw.trim()),
-    parsed = importCatalogCapture(capture);
+  const input = parseStrictJson(raw.trim());
+  if (
+    !input ||
+    typeof input !== "object" ||
+    (input as { schemaVersion?: unknown }).schemaVersion !== 1
+  )
+    return fail();
+  const parsed = importCatalogCapture(input);
   if (
     parsed.serverVersionNum !== profile.versionNumber ||
     parsed.snapshot.scope.length !== 1 ||
     parsed.snapshot.scope[0] !== profile.scope
   )
     return fail();
+  // Derived from the exact profile approved for the read-only TLS connection.
+  // It identifies the connection scope, not a cryptographic server attestation.
+  const sourceSha256 = hash(
+    JSON.stringify([
+      "postgresql-source-v2",
+      profile.host,
+      profile.ip,
+      profile.port,
+      profile.database,
+      profile.role,
+      profile.scope,
+      profile.caSha256,
+    ]),
+  );
+  const capture = { ...input, schemaVersion: 2, sourceSha256 };
+  if (Buffer.byteLength(JSON.stringify(capture)) > 5 * 1024 * 1024)
+    return fail();
+  const snapshot = normalizePostgresReviewSnapshot(capture);
   return {
     capture,
     summary: {
@@ -277,7 +302,8 @@ export function sourceCaptureResult(raw: string, profile: SourceProfile) {
         0,
       ),
       omitted: parsed.omitted,
-      normalizedSha256: hash(JSON.stringify(parsed.snapshot)),
+      normalizedSha256: hash(JSON.stringify(snapshot)),
+      sourceSha256,
       readOnlyVerified: true,
       tls: "verify-full" as const,
       release: "INCONCLUSIVE" as const,

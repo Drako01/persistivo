@@ -34,7 +34,12 @@ const run = (args) =>
     maxBuffer: 1024 * 1024,
   });
 function reportFailure(stage, result) {
-  const detail = [result.error?.message, result.signal, result.stdout, result.stderr]
+  const detail = [
+    result.error?.message,
+    result.signal,
+    result.stdout,
+    result.stderr,
+  ]
     .filter(Boolean)
     .join("\n")
     .slice(-16384);

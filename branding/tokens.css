@@ -1,15 +1,15 @@
 /* Brand tokens only; functional states use VS Code theme tokens. */
 :root {
-  --persistivo-forest: #112B2C;
-  --persistivo-mint: #66E0B5;
-  --persistivo-gold: #F6C66B;
-  --persistivo-light-mint: #14765C;
-  --persistivo-light-amber: #945B05;
+  --persistivo-forest: #112b2c;
+  --persistivo-mint: #66e0b5;
+  --persistivo-gold: #f6c66b;
+  --persistivo-light-mint: #14765c;
+  --persistivo-light-amber: #945b05;
   --persistivo-ink: #153130;
-  --persistivo-slate: #47645D;
-  --persistivo-muted: #A6C4BD;
-  --persistivo-paper: #F2F7F5;
-  --persistivo-white: #F5FBF8;
+  --persistivo-slate: #47645d;
+  --persistivo-muted: #a6c4bd;
+  --persistivo-paper: #f2f7f5;
+  --persistivo-white: #f5fbf8;
   --persistivo-brand-font: Inter, "Segoe UI", Arial, sans-serif;
   --persistivo-ui-font: var(--vscode-font-family, sans-serif);
   --persistivo-code-font: var(--vscode-editor-font-family, monospace);

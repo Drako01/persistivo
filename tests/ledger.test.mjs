@@ -30,3 +30,17 @@ test("reject invalid checksum and unsafe filename", () => {
   );
   assert.throws(() => compareLedger([{ name: "1_a.sql", sha256: "bad" }], []));
 });
+
+test("ledger detects different filenames for the same applied version", () => {
+  const r = compareLedger(
+    [e("1_a.sql"), e("3_c.sql")],
+    [e("01_b.sql"), e("1_a.sql"), e("4_d.sql")],
+  );
+  assert.deepEqual(
+    r.findings.filter((f) => f.code === "DUPLICATE_LEDGER").map((f) => f.name),
+    ["01_b.sql", "1_a.sql"],
+  );
+  assert.deepEqual(r.localGaps, [{ after: 1, before: 3 }]);
+  assert.deepEqual(r.ledgerGaps, [{ after: 1, before: 4 }]);
+  assert.equal(r.writes, false);
+});

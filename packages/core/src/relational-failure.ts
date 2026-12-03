@@ -36,6 +36,15 @@ export function relationalFailure(error: unknown): RelationalFailure {
       "SQLITE_PLAN_CHANGED",
       "OWNERSHIP_RECOVERY_STALE",
       "SOURCE_CHANGED",
+      "SOURCE_SET_CHANGED",
+      "STATIC_REVIEW_INPUT_CHANGED",
+      "ENGINE_CONFIG_CHANGED",
+      "ENGINE_POLICY_CHANGED",
+      "ENGINE_LEDGER_CHANGED",
+      "FRAMEWORK_LEDGER_CHANGED",
+      "FRAMEWORK_SOURCE_CHANGED",
+      "CATALOG_CHANGED",
+      "FINDING_SOURCE_CHANGED",
       "WORKSPACE_STALE",
     ].includes(m)
   )

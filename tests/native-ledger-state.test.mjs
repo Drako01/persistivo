@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseFrameworkManifest } from "../dist/packages/core/src/framework-manifest.js";
+import { projectProductResult } from "../dist/packages/ui/src/product-result.js";
 import { reviewNativeState } from "../dist/packages/core/src/native-ledger-state.js";
 const m = (framework, entries) =>
   parseFrameworkManifest({
@@ -71,7 +72,8 @@ test("TypeORM metadata history preserves rank, no invented checksum", () => {
   const row = { id: 1, timestamp: "1700000000000", name: "Init1700000000000" };
   const r = reviewNativeState(manifest, s("typeorm", { rows: [row] }));
   assert.equal(r.counts.CHECKSUM_UNCOMPARABLE, 1);
-  assert.equal(r.counts.NOT_APPLIED, 1);
+  assert.equal(r.counts.NOT_LISTED, 1);
+  assert.equal(r.counts.NOT_APPLIED, 0);
   assert.throws(() =>
     reviewNativeState(manifest, s("typeorm", { rows: [row, row] })),
   );
@@ -86,5 +88,105 @@ test("TypeORM metadata history preserves rank, no invented checksum", () => {
       manifest,
       s("typeorm", { rows: [{ ...row, sql: "CANARY" }] }),
     ),
+  );
+});
+
+test("golang-migrate sentinel is not an applied migration", () => {
+  const manifest = m("go-migrate", [["1", "1_a.up.sql"]]);
+  const r = reviewNativeState(
+    manifest,
+    s("go-migrate", { version: "-1", dirty: false }),
+  );
+  assert.equal(r.uninitialized, true);
+  assert.equal(r.currentOrdinal, null);
+  assert.equal(r.matchedCurrent, false);
+  assert.equal(r.completeHistory, false);
+});
+
+test("Goose latest observed state never invents missing history or checksums", () => {
+  const manifest = m("goose", [
+    ["1", "001_a.sql"],
+    ["2", "002_b.sql"],
+    ["3", "003_c.sql"],
+  ]);
+  const rows = [
+    { id: 5, version_id: "2", is_applied: false },
+    { id: 1, version_id: "0", is_applied: true },
+    { id: 3, version_id: "2", is_applied: true },
+    { id: 2, version_id: "01", is_applied: true },
+    { id: 6, version_id: "9", is_applied: true },
+  ];
+  const review = (rows) => reviewNativeState(manifest, s("goose", { rows }));
+  const r = review(rows);
+  assert.equal(r.baselineObserved, true);
+  assert.deepEqual(r.appliedOrdinals, [1]);
+  assert.deepEqual(r.revertedOrdinals, [2]);
+  assert.deepEqual(r.unlistedOrdinals, [3]);
+  assert.equal(r.unknownVersions, 1);
+  assert.deepEqual(r.rankGaps, [{ after: 3, before: 5 }]);
+  for (const locale of ["en", "es-AR", "pt-BR"]) {
+    const view = projectProductResult(locale, "engineFramework", { ledger: r });
+    assert.ok(
+      view.tables.some((t) =>
+        t.rows.some((row) => row[0] === 3 && row[1] === 5),
+      ),
+    );
+  }
+  assert.equal(r.completeHistory, false);
+  assert.equal(r.executable, false);
+  assert.deepEqual(review([...rows].reverse()), r);
+  assert.throws(() => review([...rows, rows[0]]));
+  assert.throws(() => review([{ ...rows[0], password: "CANARY" }]));
+  assert.throws(() =>
+    reviewNativeState(m("goose", [["2", "001_a.sql"]]), s("goose", { rows })),
+  );
+});
+
+test("TypeORM explicit partial coverage preserves rank gaps without inventing missing migrations", () => {
+  const manifest = m("typeorm", [
+    ["Init1700000000000", "a.sql"],
+    ["Next1700000000001", "b.sql"],
+    ["Last1700000000002", "c.sql"],
+  ]);
+  const projection = {
+    ...s("typeorm", {
+      rows: [
+        { id: 4, timestamp: "1700000000002", name: "Last1700000000002" },
+        { id: 1, timestamp: "1700000000000", name: "Init1700000000000" },
+      ],
+    }),
+    schemaVersion: 2,
+    coverage: "partial",
+  };
+  const review = reviewNativeState(manifest, projection);
+  assert.equal(review.coverage, "partial");
+  assert.equal(review.counts.NOT_LISTED, 1);
+  assert.equal(review.counts.NOT_APPLIED, 0);
+  assert.deepEqual(review.rankGaps, [{ after: 1, before: 4 }]);
+  assert.equal(review.completeHistory, false);
+  assert.equal(review.writes, false);
+  assert.deepEqual(
+    reviewNativeState(manifest, {
+      ...projection,
+      state: { rows: [...projection.state.rows].reverse() },
+    }),
+    review,
+  );
+  assert.equal(
+    reviewNativeState(manifest, {
+      ...projection,
+      coverage: "declared-complete",
+    }).counts.NOT_APPLIED,
+    1,
+  );
+  assert.throws(() =>
+    reviewNativeState(manifest, { ...projection, coverage: "verified" }),
+  );
+  assert.throws(() =>
+    reviewNativeState(m("alembic", [["abc", "a.sql"]]), {
+      ...s("alembic", { heads: ["abc"] }),
+      schemaVersion: 2,
+      coverage: "declared-complete",
+    }),
   );
 });

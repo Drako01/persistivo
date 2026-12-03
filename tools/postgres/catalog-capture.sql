@@ -24,21 +24,24 @@ cols AS MATERIALIZED (
   SELECT a.attrelid,a.attnum,a.attname,
     pg_catalog.format_type(a.atttypid,a.atttypmod) AS type,
     NOT a.attnotnull AS nullable,a.atthasdef,a.attidentity,a.attgenerated,
+    CASE WHEN d.adbin IS NOT NULL THEN pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(d.adbin::text,'UTF8')),'hex') END AS default_digest,
     cn.nspname AS collation_namespace,co.collname AS collation_name
   FROM pg_catalog.pg_attribute a JOIN tables t ON t.oid=a.attrelid
+  LEFT JOIN pg_catalog.pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum
   LEFT JOIN pg_catalog.pg_collation co ON co.oid=a.attcollation
   LEFT JOIN pg_catalog.pg_namespace cn ON cn.oid=co.collnamespace
   WHERE a.attnum>0 AND NOT a.attisdropped
   ORDER BY a.attrelid,a.attnum LIMIT 10001
 ),
 cons AS MATERIALIZED (
-  SELECT c.oid,c.conrelid,c.conname,c.contype,c.conkey,c.convalidated,
+  SELECT c.oid,c.conrelid,c.conname,c.contype,c.conkey,c.convalidated,c.condeferrable,c.condeferred,
     c.confrelid,c.confkey,c.confdeltype,c.confupdtype,c.confmatchtype
   FROM pg_catalog.pg_constraint c JOIN tables t ON t.oid=c.conrelid
   ORDER BY c.oid LIMIT 10001
 ),
 idx AS MATERIALIZED (
-  SELECT i.indrelid,i.indexrelid,ic.relname,am.amname,i.indisunique,i.indisvalid,
+  SELECT i.indrelid,i.indexrelid,ic.relname,am.amname,i.indisunique,i.indisvalid,i.indisready,i.indislive,
+    (pg_catalog.to_jsonb(i)->>'indnullsnotdistinct')::boolean AS nullsnotdistinct,
     i.indkey,i.indoption,
     (i.indpred IS NULL AND i.indexprs IS NULL AND i.indnatts=i.indnkeyatts
       AND am.amname IN ('btree','hash','gist','spgist','gin','brin')
@@ -60,11 +63,12 @@ payload AS (
      pg_catalog.jsonb_build_object('name',a.attname,'ordinal',a.attnum,'type',a.type,'nullable',a.nullable,'defaultPresent',a.atthasdef,
        'identity',CASE a.attidentity WHEN 'a' THEN 'always' WHEN 'd' THEN 'by-default' ELSE 'none' END,
        'generated',a.attgenerated<>'') ||
+       CASE WHEN a.default_digest IS NOT NULL AND a.atthasdef THEN pg_catalog.jsonb_build_object('defaultSha256',a.default_digest) ELSE '{}'::jsonb END ||
        CASE WHEN a.collation_name IS NOT NULL THEN pg_catalog.jsonb_build_object('collation',pg_catalog.jsonb_build_object('namespace',a.collation_namespace,'name',a.collation_name)) ELSE '{}'::jsonb END
      ORDER BY a.attnum) FROM cols a WHERE a.attrelid=t.oid),'[]'::jsonb),
    'constraints',COALESCE((SELECT pg_catalog.jsonb_agg(
      pg_catalog.jsonb_build_object('name',c.conname,'kind',CASE c.contype WHEN 'p' THEN 'primary' WHEN 'u' THEN 'unique' WHEN 'f' THEN 'foreign' ELSE 'check' END,
-       'validated',c.convalidated,'columns',COALESCE((SELECT pg_catalog.jsonb_agg(a.attname ORDER BY k.ord)
+       'validated',c.convalidated,'deferrable',c.condeferrable,'initiallyDeferred',c.condeferred,'columns',COALESCE((SELECT pg_catalog.jsonb_agg(a.attname ORDER BY k.ord)
          FROM pg_catalog.unnest(c.conkey) WITH ORDINALITY k(n,ord)
          JOIN pg_catalog.pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=k.n AND NOT a.attisdropped),'[]'::jsonb)) ||
        CASE WHEN c.contype='f' THEN pg_catalog.jsonb_build_object('references',(SELECT
@@ -78,11 +82,14 @@ payload AS (
        ELSE '{}'::jsonb END ORDER BY c.conname)
      FROM cons c WHERE c.conrelid=t.oid AND c.contype IN ('p','u','f','c') AND (c.contype<>'f' OR c.confmatchtype IN ('s','f'))),'[]'::jsonb),
    'indexes',COALESCE((SELECT pg_catalog.jsonb_agg(
-     pg_catalog.jsonb_build_object('name',i.relname,'unique',i.indisunique,'valid',i.indisvalid,'method',i.amname,'columns',
+     pg_catalog.jsonb_build_object('name',i.relname,'unique',i.indisunique,'valid',i.indisvalid,'ready',i.indisready,'live',i.indislive,'method',i.amname,'columns',
        (SELECT pg_catalog.jsonb_agg(a.attname ORDER BY k.ord) FROM pg_catalog.unnest(i.indkey) WITH ORDINALITY k(n,ord)
         JOIN pg_catalog.pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=k.n AND NOT a.attisdropped)) ||
+     CASE WHEN i.nullsnotdistinct IS NOT NULL THEN pg_catalog.jsonb_build_object('nullsNotDistinct',i.nullsnotdistinct) ELSE '{}'::jsonb END ||
      CASE WHEN i.amname='btree' THEN pg_catalog.jsonb_build_object('order',
        (SELECT pg_catalog.jsonb_agg(CASE WHEN (k.opt::integer & 1)=1 THEN 'desc' ELSE 'asc' END ORDER BY k.ord)
+        FROM pg_catalog.unnest(i.indoption) WITH ORDINALITY k(opt,ord)),
+       'nullOrder',(SELECT pg_catalog.jsonb_agg(CASE WHEN (k.opt::integer & 2)=2 THEN 'first' ELSE 'last' END ORDER BY k.ord)
         FROM pg_catalog.unnest(i.indoption) WITH ORDINALITY k(opt,ord))) ELSE '{}'::jsonb END
      ORDER BY i.relname) FROM idx i WHERE i.indrelid=t.oid AND i.supported),'[]'::jsonb)
    ) ORDER BY t.nspname,t.relname) FROM tables t),'[]'::jsonb) END AS tables

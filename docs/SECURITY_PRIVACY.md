@@ -4,21 +4,21 @@
 
 Workspace y SQL importado son input no confiable. Webview, filesystem, catálogo remoto, driver, Docker daemon, runner, reportes y adapters externos son límites separados. Workspace Trust obligatorio antes de lecturas sensibles o ejecución. Default offline sin telemetría ni red.
 
-| Amenaza | Control | Prueba |
-| --- | --- | --- |
-| Mutar origen por error | Tipos SourceReadOnly/OwnedDisposable separados, permisos mínimos, consultas de catálogo fijas, sin arbitrary SQL a fuente | Spy driver y credencial sin write; target swap |
+| Amenaza                | Control                                                                                                                              | Prueba                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Mutar origen por error | Tipos SourceReadOnly/OwnedDisposable separados, permisos mínimos, consultas de catálogo fijas, sin arbitrary SQL a fuente            | Spy driver y credencial sin write; target swap                                     |
 | Ejecutar SQL malicioso | Parser fail-closed, allowlist capacidad, bloquear operaciones externas/privilegiadas, aislamiento y usuario SQL sin permisos de host | COPY PROGRAM, ATTACH, LOAD DATA, UDF, dblink/FDW, role change y variantes dialecto |
-| Escape de container | Sin host mounts/socket/privileged, red egress bloqueada, límites, imágenes digest verificadas; Docker host trust documentado | Inspect exact config y negativos |
-| Borrar recursos ajenos | IDs exactos + nonce + labels + journal; revalidación antes de cleanup; no prune | Nombre colisionado, target reemplazado, journal corrupto |
-| SSRF/red | Loopback por defecto; source externo exacto con consentimiento, DNS/IP/TLS y sin redirects/proxy implícito | DNS rebinding, IPv4/IPv6, metadata, TLS |
-| Credenciales | SecretStorage, env CI efímero, alias en config; jamás argv/log/webview/report; no almacenar raw DSN | Canary en todos los canales |
-| Fuga de datos | Metadata read-only, sin filas de negocio; fixture sintética; export preview, redacción y omisión fail-closed | Secrets/PII sintéticos en errores/catalog/default |
-| Recurso agotado | Bounds archivos, nesting, statement/run, bytes, rows, CPU/RAM/disk, cancelación y no retry | Bombas, queries lentas y disco lleno |
-| Traversal/symlink | Root allowlist, realpath/file identity y atomic write | Parent symlink, TOCTOU, escape de root |
-| Webview XSS | CSP nonce, localResourceRoots, schema validation, no scripts externos, escape | HTML/JS malicioso, mensajes stale |
-| Shell injection | spawn argv fijo, no shell, no ORM scripts/import hooks | Metacaracteres, path/args hostiles |
-| Replay | Plan hash, expiry, target identity, scope, engine, fixture, policy; aprobación single run | Mutación de config/archivo/destino |
-| Supply chain | Lockfile, imágenes/acciones fijadas, SBOM, least privilege | Release exact-SHA y auditoría |
+| Escape de container    | Sin host mounts/socket/privileged, red egress bloqueada, límites, imágenes digest verificadas; Docker host trust documentado         | Inspect exact config y negativos                                                   |
+| Borrar recursos ajenos | IDs exactos + nonce + labels + journal; revalidación antes de cleanup; no prune                                                      | Nombre colisionado, target reemplazado, journal corrupto                           |
+| SSRF/red               | Loopback por defecto; source externo exacto con consentimiento, DNS/IP/TLS y sin redirects/proxy implícito                           | DNS rebinding, IPv4/IPv6, metadata, TLS                                            |
+| Credenciales           | SecretStorage, env CI efímero, alias en config; jamás argv/log/webview/report; no almacenar raw DSN                                  | Canary en todos los canales                                                        |
+| Fuga de datos          | Metadata read-only, sin filas de negocio; fixture sintética; export preview, redacción y omisión fail-closed                         | Secrets/PII sintéticos en errores/catalog/default                                  |
+| Recurso agotado        | Bounds archivos, nesting, statement/run, bytes, rows, CPU/RAM/disk, cancelación y no retry                                           | Bombas, queries lentas y disco lleno                                               |
+| Traversal/symlink      | Root allowlist, realpath/file identity y atomic write                                                                                | Parent symlink, TOCTOU, escape de root                                             |
+| Webview XSS            | CSP nonce, localResourceRoots, schema validation, no scripts externos, escape                                                        | HTML/JS malicioso, mensajes stale                                                  |
+| Shell injection        | spawn argv fijo, no shell, no ORM scripts/import hooks                                                                               | Metacaracteres, path/args hostiles                                                 |
+| Replay                 | Plan hash, expiry, target identity, scope, engine, fixture, policy; aprobación single run                                            | Mutación de config/archivo/destino                                                 |
+| Supply chain           | Lockfile, imágenes/acciones fijadas, SBOM, least privilege                                                                           | Release exact-SHA y auditoría                                                      |
 
 ## Fuente read-only
 
@@ -46,7 +46,6 @@ Journal inspection accepts only known event kinds, bounded sequence and UTC time
 
 Synthetic integrity accepts only fixed fixture spec, numeric IDs and allowlisted mutations/assertions; no imported rows, raw identifiers or SQL. Reports emit aggregate metrics and fixed assertion IDs, never generated row contents. A partial mutation sequence yields only INCONCLUSIVE assertions.
 
-
 The local qualification candidate uses a trusted Linux root-owned Docker binary and socket, no inherited Docker context, pinned image, two explicit reviews, fixed fixture SQL and exact ownership rechecks. No product runtime authority is granted. See [POSTGRES_RUNTIME_QUALIFICATION](POSTGRES_RUNTIME_QUALIFICATION.md).
 
 The explicit runtime checkpoint writer uses exclusive temporary files, file sync, no-overwrite hard links, directory sync on Linux and exact-byte verification. Hash links detect inconsistency, not authorship. No raw container IDs, nonce, SQL, rows or credentials are stored. Use trusted local filesystems; missing terminal records cannot authorize cleanup or resume. No claim of adversarial directory replacement protection or automatic retention.
@@ -59,12 +58,9 @@ The optional typed runtime qualification is fixed code only, included in both op
 
 Framework manifests accept only bounded relative SQL paths and exact hashes. Each path component is checked, links rejected, files read bounded and rechecked; no automatic discovery or native tool invocation. Exchange emits fixed metrics and digests only, no names, paths, SQL, secrets or network. Local evidence unverified.
 
-
 Native manifest generation requires explicit bounded relative paths or strict local Liquibase JSON sqlFile entries, reuses checked reads, and returns a local draft without writing. Native ledgers are metadata projections, not live observations. Indexed project roots cannot overlap; retention flags review only and protects incomplete/residual evidence. Candidate packaging uses an explicit trusted operator tool and never publishes.
 
-
 See [PRODUCT_QUALIFICATION](PRODUCT_QUALIFICATION.md) for the per-statement private-cluster candidate, native review, redacted evidence removal, combined interactive Docker qualification and exact installed VSIX/Extension Host checks. Candidate execution remains subject to the documented gates; no publication or production authority.
-
 
 See [RELEASE_DOSSIER](RELEASE_DOSSIER.md) for exact source revalidation, strict risk waivers, parent-bound statement Docker candidate, native revision projections, qualification history, fail-closed release dossier, measured offline performance/core coverage and unsigned build-to-VSIX inventory. Actual Docker and release acceptance remain independently gated.
 

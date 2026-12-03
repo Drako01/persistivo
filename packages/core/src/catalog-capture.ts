@@ -53,6 +53,10 @@ export function captureScope(value: unknown): string {
 }
 // No claims of observed or authenticated data: a capture may be edited externally.
 export function importCatalogCapture(value: unknown) {
+  const bound =
+    !!value &&
+    typeof value === "object" &&
+    (value as { schemaVersion?: unknown }).schemaVersion === 2;
   const root = record(value, [
     "schemaVersion",
     "kind",
@@ -62,9 +66,13 @@ export function importCatalogCapture(value: unknown) {
     "truncated",
     "omitted",
     "tables",
+    ...(bound ? ["sourceSha256"] : []),
   ]);
   if (
-    root.schemaVersion !== CAPTURE_VERSION ||
+    root.schemaVersion !== (bound ? 2 : CAPTURE_VERSION) ||
+    (bound &&
+      (typeof root.sourceSha256 !== "string" ||
+        !/^[a-f0-9]{64}$/.test(root.sourceSha256))) ||
     root.kind !== "postgresql-catalog-capture" ||
     root.transactionReadOnly !== true ||
     root.truncated !== false
@@ -88,6 +96,7 @@ export function importCatalogCapture(value: unknown) {
     version: major + "." + minor,
     scope: [scope],
     tables: root.tables,
+    ...(bound ? { sourceSha256: root.sourceSha256 } : {}),
   });
   const objects = snapshot.tables.reduce(
     (n, t) =>
@@ -107,5 +116,27 @@ export function importCatalogCapture(value: unknown) {
     provenance: "external-unverified" as const,
     verdict: "INCONCLUSIVE" as const,
     executable: false as const,
+  };
+}
+
+// Capture omissions are part of the comparison scope. Imported data is never
+// authenticated by a declared fingerprint, including a v2 capture.
+export function normalizePostgresReviewSnapshot(value: unknown): Snapshot {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    (value as { kind?: unknown }).kind !== "postgresql-catalog-capture"
+  )
+    return normalizeCatalog(value);
+  const capture = importCatalogCapture(value);
+  return {
+    ...capture.snapshot,
+    omissions: [
+      ...capture.snapshot.omissions,
+      "EXTERNAL_CAPTURE_UNVERIFIED",
+      ...omissionKeys.map(
+        (key) => "CAPTURE_" + key + "_" + capture.omitted[key],
+      ),
+    ].sort(),
   };
 }

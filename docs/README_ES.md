@@ -31,7 +31,7 @@ redactados. La evidencia local no autoriza por sí sola un despliegue productivo
 
 ![Ensayo real con backup y limpieza verificados](https://raw.githubusercontent.com/Drako01/persistivo/5cbeff068ea596a799399b6149a9dcb894e8bd83/assets/screenshots/rehearsal-en.jpg)
 
-Las capturas muestran la extensión instalada en VS Code 1.149.0 trabajando con datos sintéticos.
+Las capturas muestran la versión instalada anterior en VS Code 1.149.0 trabajando con datos sintéticos.
 El análisis local admite Windows, macOS y Linux. Los ensayos de servidor requieren Linux Docker confiable
 con imágenes locales fijadas por digest; SQLite verifica su versión nativa exacta.
 Los workspaces remotos, SQL Server y MongoDB no están acreditados en esta versión.
@@ -40,6 +40,32 @@ Sin telemetría ni conexión implícita. Fuentes de solo metadatos con aprobaci�
 Credenciales en SecretStorage, sin enviarlas al panel. Nunca se ejecutan migraciones sobre producción
 ni se borran recursos ajenos. Consultá la [matriz de capacidades](https://github.com/Drako01/persistivo/blob/main/docs/MULTI_ENGINE_QUALIFICATION.md),
 la [validación](https://github.com/Drako01/persistivo/blob/main/docs/PRODUCTION_VALIDATION.md) y el [modelo de seguridad](https://github.com/Drako01/persistivo/blob/main/docs/SECURITY_PRIVACY.md).
+
+## Inteligencia estática — M2 (0.2.0)
+
+Revisión integrada de riesgos versionados, precondiciones y alternativas manuales,
+historiales de migraciones, drift de esquema y grafos de dependencias anteriores y actuales.
+Incluye PostgreSQL, MySQL, MariaDB y SQLite, con proyecciones nativas de Flyway, Liquibase,
+Prisma, TypeORM, Alembic, Goose y golang-migrate. Las diferencias de tipos, defaults,
+restricciones e índices conservan la incertidumbre de metadatos parciales.
+
+Configurá un `persistivo-engine.json` v2 con `mode: "offline"` y una sección
+`evidence` con los archivos JSON locales `ledger`, `before` y `after`. Elegí
+**Analizar proyecto seleccionado sin conexión**. Revisá los filtros de riesgos y drift,
+grafos, historial y navegación a fuentes verificadas; exportá evidencia redactada.
+El campo opcional `policy` selecciona una política JSON acotada al mismo scope en CLI y Control Center.
+Las configuraciones v1 siguen siendo compatibles.
+
+```bash
+pnpm persistivo engine-static-gate . persistivo-engine.json
+pnpm persistivo engine-framework-gate . manifest.json
+```
+
+Los gates integrados devuelven 1 ante riesgo bloqueante, 3 ante evidencia no concluyente,
+4 ante entradas bloqueadas y 2 ante argumentos inválidos. Las políticas strict y
+regression-only admiten excepciones acotadas al scope, hash, versión y expiración.
+Ningún resultado estático autoriza ejecutar SQL ni acredita una base productiva.
+Consultá los [contratos M2](https://github.com/Drako01/persistivo/blob/main/docs/M2_STATIC_INTELLIGENCE.md).
 
 ## Licencia
 

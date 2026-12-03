@@ -3,6 +3,7 @@
 Estado: especificación, no DSL ejecutable aún.
 
 ## Fixture
+
 Default: base sintética determinista (seed, clock, versión, dataset hash). Ejemplo retail: tenants A/B, customer/order/payment, nulls, duplicados controlados, límites de tipo, referencias huérfanas en casos negativos, transiciones. Datos nunca reales. No copiar dumps de producción. Dataset límite configurable y acotado; registrar selección, exclusiones y versión. IDs y valores sensibles se omiten en reportes por defecto.
 
 ## DSL declarativa (propuesta)

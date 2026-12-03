@@ -27,7 +27,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22.16.0'
+          node-version: "22.16.0"
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
@@ -84,7 +84,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22.16.0'
+          node-version: "22.16.0"
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - name: Verify publicly hosted README JPEG bytes

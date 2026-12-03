@@ -79,6 +79,8 @@ const postgres: EngineAdapter = {
     profile("postgresql", version, /^16\./.test(version), {
       metadataOnly: partial,
       catalog: partial,
+      drift: partial,
+      ledger: partial,
       execution: partial,
       journal: partial,
       backupRestore: partial,
@@ -101,6 +103,8 @@ const postgres: EngineAdapter = {
         span: s.span,
         line: s.line,
         column: s.column,
+        ...(s.references ? { references: s.references } : {}),
+        ...(s.features ? { features: s.features } : {}),
         durability: s.kind.includes("concurrently")
           ? "standalone"
           : s.kind === "unsupported"

@@ -24,12 +24,11 @@ The Linux PostgreSQL 16 quality job runs the candidate on a freshly created priv
 
 ## Release candidate and real Extension Host
 
-`pnpm package:candidate TRUSTED_VSCE_JS EXACT_VERSION` produces a candidate and digest as previously documented. `pnpm test:installed TRUSTED_CODE_EXECUTABLE VSIX EXPECTED_SHA256` validates exact artifact bytes, installs a private copy in a fresh isolated profile/extensions directory, confirms installed version, verifies complete installed file inventory and canonical manifest (only VS Code __metadata rewrite allowed), loads those installed bytes via Extension Development Host, verifies central command, singleton, close/reopen and locale changes, and rechecks installed bytes. No downloads or publication. Physical Activity Bar click, screenshots, accessibility/theme and actual normal-mode use remain separate acceptance gates. Actual VSIX packaging/install and real host run remain NOT RUN until observed.
+`pnpm package:candidate TRUSTED_VSCE_JS EXACT_VERSION` produces a candidate and digest as previously documented. `pnpm test:installed TRUSTED_CODE_EXECUTABLE VSIX EXPECTED_SHA256` validates exact artifact bytes, installs a private copy in a fresh isolated profile/extensions directory, confirms installed version, verifies complete installed file inventory and canonical manifest (only VS Code \_\_metadata rewrite allowed), loads those installed bytes via Extension Development Host, verifies central command, singleton, close/reopen and locale changes, and rechecks installed bytes. No downloads or publication. Physical Activity Bar click, screenshots, accessibility/theme and actual normal-mode use remain separate acceptance gates. Actual VSIX packaging/install and real host run remain NOT RUN until observed.
 
 ## Scope
 
 Five additional localized host-mediated central actions; no identity or panel model changes. Existing three quality checks retained, no publication or scheduled continuity. SQL Server/MongoDB remain post-1.0; MySQL, MariaDB and SQLite require independent engine gates. No full product readiness declaration.
-
 
 See [RELEASE_DOSSIER](RELEASE_DOSSIER.md) for exact source revalidation, strict risk waivers, parent-bound statement Docker candidate, native revision projections, qualification history, fail-closed release dossier, measured offline performance/core coverage and unsigned build-to-VSIX inventory. Actual Docker and release acceptance remain independently gated.
 

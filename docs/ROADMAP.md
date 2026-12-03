@@ -81,18 +81,18 @@ no production readiness claimed and no later package started without its prerequ
 
 Fuente de verdad: [PRODUCT_SCOPE](PRODUCT_SCOPE.md) y [ACCEPTANCE_CHECKLIST](ACCEPTANCE_CHECKLIST.md). Todos los hitos de código pendientes. Versiones son objetivos, no releases.
 
-| Hito | Versión objetivo | Entrega | Gate de salida |
-| --- | --- | --- | --- |
-| M0 | Foundation | Documentación, identidad, riesgos y roadmap | Revisión owner y assets |
-| M1 | 0.1.0-dev | Core, parser, proyecto, PostgreSQL y Control Center | Offline, workspace trust, clic único en Activity Bar abre panel central real |
-| M2 | 0.2.0-dev | Riesgos SQL, drift, ledger y dependencia | Golden fixtures y reglas por dialecto |
-| M3 | 0.3.0-dev | Rehearsal aislado | Ownership, plan hash, fixture, cancelación y limpieza |
-| M4 | 0.4.0-dev | Integridad, rollback/restore y recuperación | E2E fixture good/regressed y DDL parcial |
-| M5 | 0.5.0-dev | Evidencia, comparación, gates | Golden report y canary secrets |
-| M6 | 0.7.0-beta | CLI, CI, adaptadores, MySQL/MariaDB/SQLite, UX completa | Paridad y matriz real independiente |
-| M7 | 0.9.0-rc | Hardening, benchmark, plataformas y packaging | RNF, pruebas de seguridad, VSIX real |
-| M8 | 1.0.0 | Release relacional estable | Aceptación, autorización y registros verificados |
-| M9 | 1.x | SQL Server/MongoDB | RFC y gates propios por motor |
+| Hito | Versión objetivo | Entrega                                                 | Gate de salida                                                               |
+| ---- | ---------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| M0   | Foundation       | Documentación, identidad, riesgos y roadmap             | Revisión owner y assets                                                      |
+| M1   | 0.1.0-dev        | Core, parser, proyecto, PostgreSQL y Control Center     | Offline, workspace trust, clic único en Activity Bar abre panel central real |
+| M2   | 0.2.0-dev        | Riesgos SQL, drift, ledger y dependencia                | Golden fixtures y reglas por dialecto                                        |
+| M3   | 0.3.0-dev        | Rehearsal aislado                                       | Ownership, plan hash, fixture, cancelación y limpieza                        |
+| M4   | 0.4.0-dev        | Integridad, rollback/restore y recuperación             | E2E fixture good/regressed y DDL parcial                                     |
+| M5   | 0.5.0-dev        | Evidencia, comparación, gates                           | Golden report y canary secrets                                               |
+| M6   | 0.7.0-beta       | CLI, CI, adaptadores, MySQL/MariaDB/SQLite, UX completa | Paridad y matriz real independiente                                          |
+| M7   | 0.9.0-rc         | Hardening, benchmark, plataformas y packaging           | RNF, pruebas de seguridad, VSIX real                                         |
+| M8   | 1.0.0            | Release relacional estable                              | Aceptación, autorización y registros verificados                             |
+| M9   | 1.x              | SQL Server/MongoDB                                      | RFC y gates propios por motor                                                |
 
 ## M1 — Discovery and foundation
 
@@ -222,7 +222,6 @@ No inflar PRs ni dividir funcionalidades artificialmente. Implementación acumul
 - 2026-12-01 UTC, PR head `c163cbb3c3b1311d0106d428ef22ccdb4ef5bf17`, tested merge `42d26c4cb840ad2b5ba376e8a701b0726497250e`, [Quality 46729385973](https://github.com/Drako01/persistivo/actions/runs/46729385973): frozen install PASS on all three platforms; typecheck FAIL on all three; tests skipped. Linux/Windows logs confirm TS2739 at host.ts:56:64: VS Code showInputBox returns Thenable rather than native Promise.
 - Correction: accept PromiseLike at prompt boundary, preserve strict typing and awaited cancellation checks, add thenable regression and use thenable in mock host. New candidate NOT RUN until matrix completes; no gate bypass or RF closure.
 
-
 ### Verified PR #9 and PostgreSQL offline intelligence candidate
 
 - PR #9 corrected head `9ad7cd1090206522dc074f55693e666d2ba58afd`, squash main `99d4b0e8d6af1f0afc385ba1a667ab172846fad6`, [main Quality 46729992520](https://github.com/Drako01/persistivo/actions/runs/46729992520): frozen install, typecheck and tests PASS on Ubuntu, Windows and macOS; cumulative main validated. No real host/DB E2E implied.
@@ -230,36 +229,30 @@ No inflar PRs ni dividir funcionalidades artificialmente. Implementación acumul
 
 - PR #10 initial head `f253b7446d3375c3350575f8794612130eda6982`, [Quality 46730711914](https://github.com/Drako01/persistivo/actions/runs/46730711914): Ubuntu/macOS typecheck FAIL (TS2322, enum literal widening); tests skipped on failed jobs. Fix literal tuple inference for identity, FK match and index method. Corrected candidate NOT RUN at authoring. No bypass.
 
-
 ### Verified PR #10 and offline evidence baseline candidate
 
 - PR #10 head `c3ce48688309af6daea500498ef9e09a1a3a9944`, merged main `f03e80b454bfea0599a04fab35cbd08701b11cae`, [PR Quality 46730882619](https://github.com/Drako01/persistivo/actions/runs/46730882619) and [main Quality 46731028620](https://github.com/Drako01/persistivo/actions/runs/46731028620): frozen install, typecheck and tests PASS Ubuntu/Windows/macOS.
 - RF-33/34/36/37/38/39/43 partial: strict offline evidence import with exact field projection, count/order reconciliation, optional input digest pin, explicit external-unverified provenance, conservative source/finding baseline comparison, redacted CLI and central three-locale workflows. Shared offline foundation, not runtime regression qualification. Candidate NOT RUN; no RF closed, no live DB or execution.
-
 
 ### Verified PR #11 and PostgreSQL catalog capture candidate
 
 - PR #11 head `7d26cf0d3f5bfd4268cc71555e73951161ca7942`, merged main `634e577c19bc2749b15e128c4403144ef24083ed`, [PR Quality 46731982237](https://github.com/Drako01/persistivo/actions/runs/46731982237) and [main Quality 46733059151](https://github.com/Drako01/persistivo/actions/runs/46733059151): frozen install, typecheck and tests PASS on Ubuntu/Windows/macOS.
 - RF-03/05/12/14/16/37/39/43 partial: reviewed manual PostgreSQL metadata extraction script (fixed pg_catalog queries, read-only transaction, limits, omissions), strict external capture import, redacted SHA-256 summary, CLI and central workflow in three locales, explicit strongly connected dependency components and unresolved-dependent propagation. SQL script has NOT RUN against a real server; no source connector or permissions attestation, no engine qualification, no runtime/host E2E, no RF closed. Candidate CI NOT RUN.
 
-
 ### Verified PR #12 and offline rehearsal planning candidate
 
 - PR #12 head `340e952433e9d8e735d3156ff8183b21d3508418`, merged main `17b0accac35334e1534ed018c6d4e5e7bb6dad00`, [PR Quality 46733973552](https://github.com/Drako01/persistivo/actions/runs/46733973552) and [main Quality 46734145010](https://github.com/Drako01/persistivo/actions/runs/46734145010): frozen install, typecheck and tests PASS on Ubuntu/Windows/macOS.
 - RF-16/18/19/24/39/43 partial foundation: offline draft schema, fixed resource/isolation bounds, deterministic synthetic rows and expected aggregates, exact input/fixture/plan SHA-256, static blockers, offline declared target identity check, redacted CLI and central three-locale plan summary. No M3 execution gate advanced: source/runtime/real host qualification still pending; imported claims cannot authorize operations. Candidate NOT RUN; no RF closed.
-
 
 ### Verified PR #13 and journal recovery candidate
 
 - PR #13 head `026f304afb8adaf56c2fcdc76700eaaf18bdddf0`, merged main `bfbe48f0d4ad89f16ff693e029a5f0672ccfeaca`, [PR Quality 46736128898](https://github.com/Drako01/persistivo/actions/runs/46736128898) PASS; [main Quality 46736317287](https://github.com/Drako01/persistivo/actions/runs/46736317287) all three platform jobs PASS.
 - RF-20/22/23/35/37/39/43 partial: strict imported run journal event/state validation, interrupted/provisioning/statement/cancel/cleanup diagnostics, redacted review, explicit immutable archive, CLI and central three-locale inspection, transition and archive tests. No real runner, cancellation, cleanup, persistent runtime journal, retention or ownership attestation; external claims remain BLOCKED. Candidate NOT RUN; no RF closed.
 
-
 ### Verified PR #14 and synthetic integrity candidate
 
 - PR #14 head `19cb36f826145d3a5a25b0a7a94bb309d6612fee`, merged main `e536004706c07f2958d643bb41a650ea3500e079`, [PR Quality 46737000333](https://github.com/Drako01/persistivo/actions/runs/46737000333) and [main Quality 46737167521](https://github.com/Drako01/persistivo/actions/runs/46737167521) PASS.
 - RF-19/24/25/26/30/31/37/39/43 partial: strict synthetic-only assertion DSL, deterministic in-memory mutation scenarios, row count/identity/value preservation, null/empty/duplicate/FK/range/backfill checks, integer aggregate reconciliation, status transition, fail-closed partial simulation, redacted digest-bound summary, CLI and central three-locale workflow; good/regressed fixtures and tests. Assertion verdict is limited to in-memory simulation; database and release remain INCONCLUSIVE. No live runner, rollback, recovery or real M4 gate closure. Candidate NOT RUN.
-
 
 ### Verified PR #15 and synthetic recovery candidate
 
@@ -268,24 +261,20 @@ No inflar PRs ni dividir funcionalidades artificialmente. Implementación acumul
 
 - PR #16 initial head `e64180cf9751ce5ef034d70159bbc7d934b83667`, [Quality 46738860486](https://github.com/Drako01/persistivo/actions/runs/46738860486): Ubuntu frozen install/typecheck PASS, 327/328 tests PASS; the disabled-action test expected 11 instead of 12. Correction derives count from the operation allowlist and checks every action explicitly; no gate skipped. Corrected candidate NOT RUN at authoring.
 
-
 ### Verified PR #16 and local PostgreSQL qualification candidate
 
 - PR #16 head `d18ce8bf2a144ba85563ed654f07e161a05ed66f`, merged main `d7d5b328be99c46fe9fa0c9cf294ad59181df628`, [PR Quality 46739017504](https://github.com/Drako01/persistivo/actions/runs/46739017504) and [main Quality 46739157878](https://github.com/Drako01/persistivo/actions/runs/46739157878) PASS on Ubuntu/Windows/macOS; Ubuntu 328/328 tests.
 - RF-16–18/20–22/24–27/37/39/43 partial candidate: read-only local Linux Docker preflight, strict pinned PostgreSQL 16 image, daemon and container inspection, bounded fixed-argv transport, exact two-stage interactive approval, temporary owned container and fixed synthetic SQL qualification, live mount/network/process/cgroup checks, transaction rollback and backfill observations, exact-ID cleanup, redacted CLI and central preflight. Runtime candidate NOT RUN against Docker; mocked tests are not runtime qualification. Imported migrations, external sources, other engine versions, real host UX, physical restore, persistent journal and production/release gates remain blocked.
-
 
 ### Verified PR #17 and durable runtime evidence candidate
 
 - PR #17 head `f1c050e50043826e004554ab9004eb63e182caaf`, merged main `c38f7d86fb361ba390829c9b1106b93332c0afe3`, [PR Quality 46740756347](https://github.com/Drako01/persistivo/actions/runs/46740756347) and [main Quality 46740922010](https://github.com/Drako01/persistivo/actions/runs/46740922010) PASS on Ubuntu/Windows/macOS; Ubuntu 378/378 tests.
 - RF-18/20–23/25/29/31/33/35/37/39/43 partial: per-statement exact byte hashes and UTF-16 locations, multi-read manifest consistency and revalidation, immutable sequential local checkpoints with linked SHA-256 and strict replay, pre-mutation persistence, explicit interrupted-run review, fixed PostgreSQL catalog counts, constraint failure/subtransaction rollback and explicit compensation, CLI and localized central read-only workflows. Candidate NOT RUN at authoring. Real Docker/PostgreSQL qualification, imported migration execution, independent physical restore, automatic crash cleanup/resume, retention and production/release gates remain pending.
 
-
 ### Verified PR #18 and backup/evidence history candidate
 
 - PR #18 head `b8f22d301869cd971d421cedfd603764500b49ca`, merged main `7fa379e1f3e579858c2fc1729a022b29a57ce3a1`, [PR Quality 46741996500](https://github.com/Drako01/persistivo/actions/runs/46741996500) and [main Quality 46742214293](https://github.com/Drako01/persistivo/actions/runs/46742214293) PASS on Ubuntu/Windows/macOS; Ubuntu 407/407 tests.
 - RF-21/23/25/28/33–37/39/43 partial: fixed PostgreSQL logical archive/restore in distinct database within same owned container, exact approved argv, data/schema checks, journal v2 with v1 read compatibility, immutable terminal evidence bound to journal, strict check reconciliation, local bounded history, corruption/residual detection, comparison and JSON/Markdown/JUnit with mandatory inconclusive release gate, central three-locale review. Candidate NOT RUN at authoring. Independent second container restore, real PostgreSQL qualification, imported migrations, automatic retention/cleanup/resume and production/release gates remain pending.
-
 
 ### Verified PR #19 and independent recovery candidate
 
@@ -295,7 +284,6 @@ No inflar PRs ni dividir funcionalidades artificialmente. Implementación acumul
 - PR #20 initial head `c8ef3323e6015d70e597782f95ccef037e6db5b6`, [Quality 46744344669](https://github.com/Drako01/persistivo/actions/runs/46744344669): Ubuntu typecheck PASS, 432/435 tests PASS; three cleanup assertions failed because the fake Docker transport parsed `rm -f ID` as target `-f`. Correct mock to match exact real argv without weakening runtime controls; corrected candidate NOT RUN at authoring.
 
 - PR #20 head `35821bb5ed57a244914732ee92d0127b8591b85f`, [Quality 46744516158](https://github.com/Drako01/persistivo/actions/runs/46744516158): Ubuntu typecheck and 435/435 tests PASS; actual SQL smoke blocked by missing PostgreSQL 16 `initdb` (ENOENT). Pin Linux runner to Ubuntu 24.04 while preserving required matrix check name, explicitly install server/client 16 via distribution packages. No skip; new candidate NOT RUN at authoring.
-
 
 ### Verified PR #20 and typed migration safety candidate
 
@@ -312,24 +300,20 @@ No inflar PRs ni dividir funcionalidades artificialmente. Implementación acumul
 - PR #22 head `97c76d4aef0fd4bc906f5bd5c3c5a019a8790002`, merged main `02eb38ff3047631a94a4f8855e6ce379e57fd369`, [PR Quality 46747074454](https://github.com/Drako01/persistivo/actions/runs/46747074454) and [main Quality 46747242013](https://github.com/Drako01/persistivo/actions/runs/46747242013) PASS on Ubuntu/Windows/macOS; Ubuntu PR 487/487 and PostgreSQL 16.16 metadata-only role, catalog capture/import, six privilege-denial probes, typed journal and fixed restore PASS.
 - RF-02/13/14/33/34/37/38/39/41–43 partial candidate: seven explicit SQL-export framework profiles, exact source hashes and bounded path traversal checks, declared dependency graph, raw/native ledger reconciliation, versioned redacted ecosystem evidence envelope and import/compare, five CLI commands, grouped central workbench with three locales, fixtures and regression tests. Candidate NOT RUN at authoring. Native tool invocation/format ingestion, other-extension consumption contracts, external source, real Docker and Extension Host, other engines and release remain unqualified.
 
-
 ### Verified PR #23 and native/release engineering candidate
 
 - PR #23 head `b3fb9eecf01d69d188eb36cdd7cdedab38578686`, merged main `3ed8087687e92dc962a55f36e6aeb194d7929337`, [PR Quality 46748350499](https://github.com/Drako01/persistivo/actions/runs/46748350499) and [main Quality 46748596408](https://github.com/Drako01/persistivo/actions/runs/46748596408) completed SUCCESS. PR jobs offline-core Ubuntu, Windows and macOS verified SUCCESS. Candidate matrix NOT RUN at authoring.
 - RF-01/02/13/14/34/35/37/38/39/41/43 and RNF-11/12 partial: explicit native Flyway/Prisma/golang-migrate SQL selection; strict Liquibase native JSON SQL-file changesets; exact draft manifests; native Flyway/Prisma ledger projections; static version/digest comparison across disjoint project roots; conservative retention preview; four localized central actions; VSIX packaging/inspection candidate with packaged-file CycloneDX and SHA-256; positive/negative regression tests. See [NATIVE_RELEASE_ENGINEERING](NATIVE_RELEASE_ENGINEERING.md). No RF/RNF closed. Docker, actual Extension Host, VSIX package/install, consumer interoperability, runtime per-statement observation, other engines, deletion, signed provenance and release remain NOT RUN/unqualified. No publication.
-
 
 ### Verified PR #24 and runtime/product qualification candidate
 
 - PR #24 head `63ef2b54fbaf6e3205fd6042cd06314413f4faaf`, merged main `1483e90215ece05dee3df6e09368cbdae097f5bd`, [PR Quality 46750174376](https://github.com/Drako01/persistivo/actions/runs/46750174376) and [main Quality 46750401808](https://github.com/Drako01/persistivo/actions/runs/46750401808) completed SUCCESS. PR Ubuntu 556/556 tests and PostgreSQL 16.16 fixed SQL, logical archive and independent private cluster restore PASS; Windows/macOS jobs SUCCESS.
 - RF-02/13/18–23/25–29/31/33–35/37–43, RNF-01/06/07/11/12 partial candidate: immutable per-statement fixed program journal with persistent psql session and exact snapshots, actual private PostgreSQL smoke and disconnect rollback candidate, native Goose Up/Down and Go Migrate/Alembic/TypeORM metadata state, explicit redacted review removal, six-consumer evidence bundle, five central localized workflows, combined interactive Docker runtime/typed/independent recovery suite, exact installed VSIX inventory and real host smoke tooling. See [PRODUCT_QUALIFICATION](PRODUCT_QUALIFICATION.md). Candidate NOT RUN at authoring. No RF/RNF closed. Real Docker, installed VSIX and Extension Host, user-supplied SQL, general framework semantics, consumer interoperability, full runtime retention, other engines, signed provenance and release acceptance remain unqualified. No publication.
 
-
 ### Verified PR #25 and qualification hardening candidate
 
 - PR #25 head `99e26387325817a9660dd67a74465afc6faac0a9`, merged main `094a537b22fe22ade95a0b21e0bac191b8681503`, [PR Quality 46752512507](https://github.com/Drako01/persistivo/actions/runs/46752512507) and [main Quality 46752696180](https://github.com/Drako01/persistivo/actions/runs/46752696180) completed SUCCESS. All three PR matrix jobs passed. PR Ubuntu 599/599 tests; PostgreSQL 16.16 private cluster fixed program 59 steps, 118 records, seven snapshots, SQLSTATE 23502, real disconnect rollback and independent cluster restore PASS. Docker NOT RUN.
 - RF-01/02/06/13–15/18/20–23/33–43 and RNF-01/02/03/04/06/07/09–12 partial candidate: full source-set digest revalidation; strict exact-scope risk policy; shared bounded persistent psql transport and parent-bound per-statement Docker mode; native revision dependency sorting and Liquibase ledger; unified journal history, comparison/reporting; fail-closed dossier preparation/review; portfolio review; eight localized central actions; measured full-budget synthetic benchmark and native core coverage; exact build-to-VSIX inventory and stricter manifests. See [RELEASE_DOSSIER](RELEASE_DOSSIER.md). Candidate CI NOT RUN at authoring. No RF/RNF closed. Real Docker/VSIX/host, 80% branch and timing threshold, actual accessibility, source connector, arbitrary SQL, additional engines, signed provenance and publication remain independently gated.
-
 
 - Initial PR #26 run [46755695708](https://github.com/Drako01/persistivo/actions/runs/46755695708), Ubuntu: 664 PASS / 1 FAIL (legacy test expected four central operation groups; new release group makes five). The test is corrected to assert exact five group identities, rendered group count and every operation once. No runtime or trust gate changed. This initial run is not acceptance evidence for the candidate. Reported core coverage: lines 98.52%, branches 91.85%, functions 99.20%; one synthetic 5 MiB / 100-file / 2000-statement discovery sample 555.99 ms, target 5000 ms, Linux x64 Node 22.16.0, 4 logical CPUs. New CI pending.
 
@@ -377,11 +361,9 @@ Implemented bounded DML, atomic/segmented concurrent index execution, partial du
 - This qualifies the tested code and private-cluster integration, not Docker isolation/provisioning end-to-end, real Extension Host / installed VSIX, or production release. Those remain NOT RUN; PRODUCTION_GO=NO. RF/RNF statuses are not promoted without their complete evidence.
 - Branch-specific Quality push trigger allows pre-PR testing; original required check names and protections unchanged. No next engine until owner-approved qualification boundary.
 
-
 ### PR #29 — Multi-Engine Architecture (package 2/5)
 
 Implementation is accumulating on `feat/multi-engine-architecture-29`. See [MULTI_ENGINE_QUALIFICATION](MULTI_ENGINE_QUALIFICATION.md) and [CONTINUITY_STATE](CONTINUITY_STATE.md) for functional inventory, actual validation and remaining gates. RF-44 is partial, not closed; PostgreSQL behavior and prior required tests retained. No package #30 or publication initiated.
-
 
 ## Package 2/5 — Multi-Engine Architecture (PR #29)
 
@@ -416,3 +398,202 @@ Code checkpoint: `1b4da59e61b832c23be657fd20b6dcce0deb0c7c`. Branch `feat/comple
 - Tests for domain projection, project configuration, native source capabilities, history, credential scope, host flows, client syntax and view isolation. Real host and installed harnesses now create an isolated SQLite fixture and invoke actual offline analysis through the public command. Workspace trust is disabled only in the temporary smoke-test instance; production Workspace Trust checks remain unchanged.
 
 Validation commands: `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, `pnpm test:coverage:gate`, `pnpm test:benchmark`; required Quality matrix and existing engine harnesses. Previous complete baseline [Quality 46891382913](https://github.com/Drako01/persistivo/actions/runs/46891382913) at `0fbd88910b9806f6314b8b8a424296915a8f745c` passed all three platforms. Subsequent candidate typecheck failure was a widened history discriminator; fixed at `c88e72cf125b90e5a76f4047bf03817b7012d7ea`. Final code run [Quality 46898516020](https://github.com/Drako01/persistivo/actions/runs/46898516020) was in progress at checkpoint; not claimed PASS. Documentation successor must pass required CI as well. Owner-local real Extension Host/installed VSIX, Docker and visual/accessibility acceptance remain NOT RUN. Do not certify 100% functional acceptance or production readiness without evidence. PRODUCTION_GO=NO. No package #31 or scheduled automation.
+
+## M2 / 0.2.0 — checkpoint 2026-12-03 UTC
+
+Base: `1af4281700248e355ea7f2fc7a19fc668903273e` (PR #34); branch: `feat/m2-static-intelligence-020`.
+RF-14.1/RF-14.2: shared iterative strongly connected component analysis corrects incomplete cycle membership in relational catalogs, with deterministic dependency-first ordering; regression tests for overlapping cycles, self-references and unresolved dependencies.
+RF-15.2: direct policy evaluation now refuses ambiguous finding/waiver identities and protects critical, unknown and security findings even if a caller supplies a waivable flag. Regression tests added. No execution authority or release verdict changes.
+
+Implementation checkpoint only, not a complete M2 delivery. New tests and qualification NOT_RUN: local Git checkout failed DNS resolution; pnpm unavailable. Continue reconciling RF-07–15, particularly engine-specific validation preconditions, partial metadata/drift, ledger semantics, UI/CLI and exact-head tests. No PR, no AutoMerge, no release; manifest remains 0.1.1. External F: plans unavailable; repository copies used. CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO.
+
+### M2 — segundo checkpoint de implementación (2026-12-03 UTC)
+
+Código acumulado después de `710470accf2075d4ca32191192179464bc74180a`, en la misma rama. RF-07.1/RF-11.1: el análisis relacional no considera WHERE anidado un filtro de filas del target; ALTER compuesto ambiguo queda unsupported; backfill solo se reconoce con predicado simple explícito. DML-001 identifica DELETE sin filtro como crítico no eximible y UPDATE filtrado conserva riesgo de selectividad. RuleVersion 1.2.0: las reglas/waivers previos no se reinterpretan como vigentes; evidencia histórica permanece en su formato anterior (no se borra). El manifest sigue 0.1.1.
+RF-12.1/12.2/12.3: comparación PostgreSQL verifica cobertura y omisiones equivalentes; la proyección UI/CLI preserva certeza/dirección, no presenta ausencia parcial como eliminación confirmada.
+RF-13.2: detectar ordinal duplicado en ledger aplicado, gaps explícitos en review y revalidación de bytes del ledger antes de retornar.
+RF-14.1/14.2: referencias a objetos eliminados no apuntan a definiciones pasadas; varias definiciones activas o futuras quedan ambiguas; ordinal cero válido en el modelo de discovery.
+Regresiones incorporadas; pruebas exactas, formato, matriz y gates NOT_RUN por entorno sin DNS/pnpm. M2 sigue pendiente; no PR ni release. No se modifica la autoridad de ejecución.
+
+## M2 / 0.2.0 — checkpoint acumulativo 2026-12-03 UTC
+
+Rama: `feat/m2-static-intelligence-020`; base: `1af4281700248e355ea7f2fc7a19fc668903273e`; SHA de código: `f1fdbd1068afe41f7a1007eaba7370f0581f68b8`. No PR abierto.
+
+- RF-07/08/09/10/11: guía de revisión estática/precondiciones por regla, localizada EN/es-AR/pt-BR; comparación explícita de dominios enteros, precisión/escala y longitud; afinidad SQLite y conversiones no demostrables permanecen desconocidas. PostgreSQL: referencias a objetos con spans, restricciones acotadas, deferrability, REINDEX. Riesgos de reconstrucción y restricciones por dialecto; no constituyen prueba de datos, bloqueo o duración.
+- RF-12/13: diff PostgreSQL y relacional distingue certeza y transición de tipo, conserva compatibilidad con snapshots sin metadata de dominio y revalida archivos; revisión de ledger revalida bytes. No se afirma eliminación en ausencia parcial.
+- RF-14: dependencias de migraciones con grupos de ciclos exactos, orden dependencias-primero solo si no hay ciclos ni referencias sin resolver; incluye archivos sin aristas, excluye referencias dentro del mismo archivo de los ciclos entre archivos. Las referencias preservan spelling exacto y no presuponen equivalencia de quoting.
+- RF-15: política strict/regression-only, baseline vinculado a scope/config y ruleVersion, identificadores de finding con archivo/ordinal/hash/span/rationale; excepciones ambiguas, vencidas y críticas no habilitan ejecución. Nuevo CLI engine-static-gate e integración engine-project/engine-policy en Control Center.
+
+Evidencia acotada: Node 22.16.0, TypeScript 5.8.3, compilación aislada strict/noUncheckedIndexedAccess de los blobs exactos type-transition.ts (b5d8ef92b2726c312ab6663099e483de792e849d), static-policy-gate.ts (01de5c4e0840b6223d24dcf9856cf1142fbd10e7), risk-guidance.ts (4a4dc397ce4f51c3d093bae0c1ee7d44aa263622), con funciones/tipos de dependencia extraídos. node:test aislado: inicialmente 8 PASS/1 FAIL; se corrigió expectativa BIGINT UNSIGNED → BIGINT a mixed (pierde valores superiores, gana negativos), 9 PASS/0 FAIL. La expectativa quedó corregida también en el test versionado. No equivale a ejecutar tests del repositorio ni acredita M2.G. Tests de integración y ciclos de migraciones incorporados, NOT_RUN.
+
+Bloqueantes: Git checkout sin resolución DNS; pnpm no disponible (registry EAI_AGAIN). Planes externos F: inaccesibles, se utilizaron los versionados. Pendientes: cierre por criterio RF-07–15, fixtures de validación por motor (constraints/locks/partial commit), completar y comprobar UX de drift/severidad/navegación, ledger por framework, ejecución de suite/formato/typecheck/coverage/benchmark, CI de SHA exacto y validaciones host aplicables. No reducir gates. Manifest 0.1.1 preservado para evitar publicar sin autorización; sin PR parcial, AutoMerge ni release. CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO.
+
+## M2 — checkpoint de continuidad 2026-12-03 UTC
+
+Rama `feat/m2-static-intelligence-020`; base `1af4281700248e355ea7f2fc7a19fc668903273e`; último commit de código `0e0f92d73e2cd89fb6cfdc86c076bdedb2d5956f`.
+
+- RF-13.1/13.2: `041b37f28e52db59a5a1de33b81d9db633ed343d` integra proyecciones nativas declaradas en engine-framework (CLI y Control Center) con binding exacto de motor/versión y comprobación de identidad nativa; estados failed/unknown no se ocultan ante duplicados; no se cuenta como match una identidad duplicada. La UI muestra estado dirty y heads sin inferir historial completo. Tests de integración agregados, NOT_RUN.
+- RF-14.1/14.2 y RF-15.2: `e3b6915cab0ce745fb3ad1a657d6c5d58e997506` impide ordenar dependencias de migraciones ambiguas por ordinal o SQL desconocido; expone nodos aislados, orden estático de frameworks cuando es posible y proyección localizada al Control Center. Gate de proyecto bloquea orden desconocido. Tests agregados, NOT_RUN.
+- RF-08.2/09.2/10.2/11.2: `0e0f92d73e2cd89fb6cfdc86c076bdedb2d5956f` incorpora fixtures reales de restricciones, conversiones, índices fallidos y commits implícitos en harnesses existentes de PostgreSQL, MySQL y MariaDB (NOT_RUN). SQLite: `tests/m2-sqlite-semantics.test.mjs`, blob exacto `a45c1876fb7fa7d4e3175b52bce6140d3d2afaf4`, cotejado con git hash-object. `node --test` en Node 22.16.0 / SQLite 3.49.1: 5 PASS, 0 FAIL, sobre archivo idéntico al versionado. Evidencia acotada a semántica nativa, no calificación del adapter o de M2.
+
+Pendientes: cobertura completa de RF-07–15; semánticas nativas de ledger no cubiertas, drift/severidad/navegación y accesibilidad de UI, integración y validación exacta del conjunto. Checkout local sigue bloqueado por DNS; pnpm no disponible; planes F: inaccesibles. Formato, build, typecheck, suite integral, coverage, benchmark, CI, Extension Host e Installed VSIX E2E NOT_RUN para este HEAD. No se modifican protecciones, manifest 0.1.1 ni autoridad de ejecución. No se abre PR parcial. CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO; PR_CREATED=NO; AUTOMERGE=NO.
+
+### M2 — Continuity checkpoint (2026-12-03, owner formatting preserved)
+
+- Owner formatting commit `5e59c4a` retained as ancestor.
+- `b3ed810`: final source/manifest/ledger revalidation for native and
+  declared framework reviews; guarded catalog reads; canonical server row
+  digests and sorted dependency identities. The `CANONICAL_ROW_DIGEST`
+  marker prevents comparison with historical noncanonical captures; recapture
+  both baselines instead of claiming false drift.
+- `b1d1b79`: localized severity and drift-category filters, stable original
+  source row indexes, component digest identities and standalone ledger
+  findings/counts in Control Center. Filters affect display only; exported
+  summaries retain the bounded unfiltered projection and remain nonexecutable.
+- Added regression candidates for input binding, order-independent MySQL and
+  MariaDB snapshots, ordinal changes, localization, filter identity, exports
+  and standalone ledger findings. Full build, formatting, tests and engine
+  qualification remain NOT_RUN for these commits.
+- Prior SQLite semantic smoke evidence remains limited to its five standalone
+  tests; it is not a qualification result for the new HEAD.
+- Remaining: native framework coverage, static rule and policy completeness,
+  full four-engine qualification, installed VSIX and host checks. No version
+  change, release, PR or automatic merge authorized by this checkpoint.
+  CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO;
+  PR_CREATED=NO; AUTOMERGE=NO.
+
+### M2 — ledger y reproducibilidad del gate (2026-12-03)
+
+- RF-13.1/13.2: `177f73b` incorpora proyección explícita de filas Goose
+  (id, version_id, is_applied). Orden por id; último estado observado por
+  versión; ordinales aplicados, revertidos y no listados, versiones ajenas
+  y fila inicial. No se presupone historial completo ni checksum.
+  go-migrate distingue el sentinel -1 de una versión aplicada.
+  Las revisiones nativas verifican identidad de rutas y versiones; Control
+  Center muestra el estado en EN/es-AR/pt-BR.
+- RF-15.2/M2.G: `8a72009` revalida conjunto de archivos y hashes después
+  de evaluar la política; el gate expone configSha256, sourceSetSha256,
+  policySha256 y evaluatedAt cuando hay política. Conserva la autoridad
+  exclusivamente estática, sin ejecución SQL ni autorización de release.
+  Pruebas agregadas de repetibilidad, modificación de bytes, archivos
+  nuevos, proyección parcial, estados nativos y rechazo de datos inválidos.
+- Validación integral NOT_RUN: nuevo intento de git ls-remote falló por DNS
+  (Could not resolve host github.com); pnpm y Prettier no disponibles.
+  No se acredita formato, build, tests, cobertura, benchmark, CI, matriz
+  real ni host/VSIX del HEAD. No se modifica la exigencia de los gates.
+- Pendientes: aceptación de RF-07–15 y M2.G, formatos/checksums nativos
+  no cubiertos y comprobaciones E2E. Mantener rama acumulativa, sin PR
+  parcial ni publicación. Manifest 0.1.1 preservado.
+  CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO;
+  PR_CREATED=NO; AUTOMERGE=NO.
+
+### M2 — DDL, drift y registro de riesgos (2026-12-03)
+
+- Mandato del owner: implementar y publicar el código completo en la rama
+  acumulativa sin detenerse por la falta de herramientas locales. El owner
+  ejecutará formato y validaciones en F:/persistivo y publicará correcciones.
+  No confundir implementación con aceptación ejecutada.
+- `bf61ef1`: RF-07/08/10/11/14. Clasificación conservadora de DDL,
+  opciones de collation/charset/engine y cambios de nulabilidad; predicados
+  DML ya no activan falsos hallazgos de DDL. Límites de escala por dialecto.
+  Renombrado de tabla transfiere identidad de dependencias; referencias con
+  esquema ambiguo y DROP múltiple permanecen unsupported.
+  RULE_VERSION 1.3.0 invalida baselines y waivers anteriores para decisiones
+  actuales. No reinterpretar evidencia histórica como vigente.
+- `f4cbc5e`: RF-12/14. Prioridad estática de revisión de drift para
+  PostgreSQL y catálogos relacionales, filtros por prioridad y categoría,
+  referencias de catálogo no resueltas en el grafo y tabla accesible.
+  Ausencia parcial sigue desconocida; prioridad no equivale a pérdida
+  observada. Protección adicional del root en revisión de drift PostgreSQL.
+- `fc8514c`: RF-10/15. Registro de reglas relacionales compartido con
+  descriptores versionados y confianza cualitativa; detalles de reglas
+  en Control Center con allowlist exacta y etiquetas localizadas.
+  ALTER TABLE de opciones no afirma reconstrucción efectiva.
+- Nuevas regresiones agregadas para DDL, límites, rename, drift, grafo y
+  descriptores; ejecución integral NOT_RUN. Formato, typecheck, build,
+  suite, coverage, benchmark, matriz real y host/VSIX pendientes de
+  evidencia del owner. Mantener gates y umbrales existentes.
+- No se acredita todavía la totalidad de RF-07–15/M2.G. Pendientes:
+  reconciliar cobertura nativa y casos límite restantes, integración y
+  aceptación de la rama exacta. Manifest 0.1.1 preservado; sin PR parcial.
+  CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO;
+  PR_CREATED=NO; AUTOMERGE=NO.
+
+### M2 — paquete integrado de código candidato (2026-12-03 UTC)
+
+Rama `feat/m2-static-intelligence-020`; SHA del código `dad34184ab958c4bd54dbbce6d0e3cebcdff4394`; base actual consultada `1af4281700248e355ea7f2fc7a19fc668903273e`. Sin PR. Se conservaron los commits y formato del owner. Implementaciones acumulativas de esta sesión:
+
+- RF-12.3: `503ef43`, navegación a snapshots originales con slots privados del host, digest y longitud, rechazo de cambios/traversal; export redacted y UI en tres idiomas.
+- RF-13.1/13.2: `60095ce`, cobertura v2 parcial/declarada del ledger, ausencia parcial NOT_LISTED, discontinuidades de rangos y binding de identidad Prisma; cobertura legacy explícitamente no verificada; sin inventar checksums ni autorizar escritura.
+- RF-08/09/10/11: `1c71054`, constraints compuestas, FK inline, CHECK restringido, NULLS NOT DISTINCT, DEFERRABLE, collation, validación de ADD COLUMN NOT NULL y unique index; backfill exige asignación y predicado compatibles. RULE_VERSION 1.4.0.
+- RF-14: `ccce05d`, grafo combinado de declaraciones y referencias SQL, origen de aristas, ciclos, orden conservador, navegación a span/línea de la fuente con slots acotados.
+- RF-15: `155de01`, baseline v2 con excepciones activas registradas; una excepción revocada/expirada no puede quedar grandfathered en regression-only. V1 se interpreta como histórica, no comparable. Hashes y evaluación visibles.
+- RF-07/10/11/14: `9f03586`, rechazos de DML incompleto y conflictos INSERT, ciclo de vida de índices PostgreSQL/SQLite y secuencias MariaDB con identidad separada; decisiones de excepciones redacted en UI.
+- RF-08/12/14/M2.G: `2f4ac15`, fingerprint de fuente PostgreSQL declarado y digest opcional de default, comparabilidad conservadora y diferencias de componentes; incertidumbre por esquema de índice; prueba de módulo instalado en Extension Host.
+- RF-14/15/M2.G: `b07541b`, alcance desconocido bloquea orden también en frameworks; prueba CLI de expiración en cuatro motores.
+- RF-07/11/15: `dad3418`, alcance cualitativo de hallazgos y span exacto en export declarado, sin datos observados ni autorización de SQL.
+
+Se agregaron pruebas positivas y negativas para cada ampliación. Los límites del subset son intencionales: SQL no modelado queda unsupported/inconclusive; no se deduce equivalencia de quoting/search path, no se afirma disponibilidad ni autenticidad de metadata parcial, no se habilita ejecución ni se infiere downtime, pérdida o integridad observada. Snapshots PG históricos sin fingerprint siguen siendo comparables solo como declaraciones no verificadas, con limitación explícita.
+
+Implementación candidata integrada por área; no se acredita que el 100 % del alcance esté libre de pendientes o regresiones: falta contrastar la paridad y el comportamiento exactos mediante suite, host/VSIX y matriz real. No se realizaron las validaciones reservadas por el owner en F:/persistivo. CHECKLIST: IMPLEMENTADO indica código y pruebas incorporados para el subset documentado, no un PASS. No marcar casillas de aceptación ni cambiar el manifest 0.1.1; no abrir PR ni habilitar AutoMerge. Los planes externos no son accesibles desde esta sesión; copias versionadas preservadas.
+
+CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO; PR_CREATED=NO; AUTOMERGE=NO. Formato, typecheck, build, suite, cobertura, benchmark, motores reales, host/VSIX y CI del SHA de código: NOT_RUN.
+
+### M2 — ledger, tipos y orden estático (2026-12-03)
+
+Rama `feat/m2-static-intelligence-020`. Base validada por owner: `13c536977c7be2d7e4513776600ce4363de2cbfb`; código de esta sesión: `3ffe92378e23a8026efdda0cad2bb204da09ed53`.
+
+- RF-13.1/13.2: `native-ledger-state.ts`, `liquibase-ledger.ts` y `product-result.ts`: TypeORM admite proyección v2 con cobertura parcial/declarada; ausencia parcial = NOT_LISTED. TypeORM, Liquibase y Goose preservan discontinuidades de rango observadas sin afirmar que faltan migraciones ni historial completo. UI Goose usa tabla localizada existente. V1 continúa como legacy-unverified; nunca se inventan checksums. Regresiones en `native-ledger-state.test.mjs` y `m2-native-engine-ledger.test.mjs`.
+- RF-08.1/12.2: `type-transition.ts` y `relational-catalog.ts`: comparación de dominios NUMERIC de PostgreSQL con escala negativa o mayor a precisión, exclusivamente metadata estática; los límites de DECIMAL y longitud CHAR/VARCHAR de MySQL/MariaDB se verifican también al importar snapshots. No amplía la gramática de ejecución ni demuestra ausencia de truncamiento o rewrite. Regresiones en `type-transition.test.mjs` y `relational-catalog.test.mjs`.
+- RF-14.1/14.2/15.2: `relational-risk.ts` bloquea orden cuando dos definiciones simultáneamente activas comparten identidad aun sin consumidores; DROP seguido de CREATE sigue siendo ciclo de vida distinto. Propagación por unknownOrdinals al gate y vista existentes. Regresiones en `relational-risk-regressions.test.mjs` y `m2-static-gate-cli.test.mjs` para los cuatro perfiles.
+
+Estado: IMPLEMENTED para los cambios descritos, no VALIDATED. Formato, compilación, tests nuevos, suite, coverage, benchmark, matriz real, CI y host/VSIX: NOT_RUN en el nuevo SHA. El artefacto 0.1.1 y validaciones Windows/SQLite/VSIX acreditados por el owner pertenecen exclusivamente a `13c5369`. Checkout directo sin DNS; conector remoto operativo; planes externos F: no accesibles, se consultaron copias versionadas. No se acredita cobertura exhaustiva de RF-07–15/M2.G; resta reconciliar todos los criterios y verificar integración exacta. No se modifica versión ni autoridad de ejecución, no PR, merge ni release. M2_IMPLEMENTATION_COMPLETE=NO; M2_CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO.
+
+### M2 — integración de snapshots y revalidación de evidencias (2026-12-03)
+
+Código de referencia: `a5f013e1feb82fde078909e7d400f9be0e683fe7`, rama acumulativa sin PR. RF-08.1/12.2: `catalog.ts` permite escalas negativas exclusivamente en descriptores NUMERIC/DECIMAL acotados de PostgreSQL, integrando la comparación de tipos con snapshots normalizados sin ampliar el parser ejecutable; regresión en `schema-diff.test.mjs`. RF-12.1/12.3/M2.G: `metadata-analysis.ts` comparte revalidación de bytes y root con resumen legacy y vista central PostgreSQL; `postgres-catalog-view.ts` verifica también capturas importadas después de proyectar. Regresión en `m2-drift-source.test.mjs` comprueba que bytes diferentes con mismo hash normalizado no sustituyan el binding original.
+
+Estado IMPLEMENTED para estos cambios; validaciones NOT_RUN. No se afirma cierre integral de M2 ni se promueve ninguna evidencia histórica al nuevo SHA. Planes externos F: no accesibles; sin cambio de versión, PR, merge ni publicación. M2_IMPLEMENTATION_COMPLETE=NO; M2_CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO.
+
+### M2 — integración offline de evidencia, frameworks y scope (2026-12-03)
+
+Rama `feat/m2-static-intelligence-020`; HEAD inicial `f675ac4d9eb7cddfc5e0b430dcb4fe13fc431280`; último SHA de código `f3cc3e8a48161481eb267f1a59a0ff4e331e8aad`. Commits publicados sin reescribir historia:
+
+- `f1b0cbf`: revisión integrada de ledger, snapshots y dependencias de catálogo en cuatro perfiles; vinculación de bytes, motor/versión y fingerprint. Correcciones de revalidación de schemaSummary y engine-ledger.
+- `5400eb9`: política estática común para migraciones de directorio y frameworks, y proyecciones nativas; estados dirty, múltiples heads, gaps, ausencia y discrepancias.
+- `74fc0d5`: slots privados de navegación a snapshots y selección del proyecto offline; scope de baseline de framework estable ante cambios de SQL y del listado de migraciones.
+- `d9c6ab3`: detalle de drift redactado, filtros de la UI, conteos de ledger y comando CI engine-framework-gate.
+- `f3cc3e8`: wrapper de política v3 vinculado al scope para excepciones integradas; legacy-unverified y partial no permiten inferir NOT_APPLIED, solo NOT_LISTED. Se conserva lectura de v1/v2 y declaración explícita declared-complete.
+
+RF-12.1–12.3, RF-13.1–13.2, RF-14.1–14.2, RF-15.1–15.2 y M2.G: ampliaciones de implementación concretas. Los módulos de riesgo RF-07–11 preexistentes permanecen integrados. Nuevas pruebas `tests/m2-integrated-review.test.mjs` y `tests/m2-integrated-framework.test.mjs`, más regresiones de ledger legacy. No se afirma aceptación ni cobertura exhaustiva. No se traslada PASS de SHAs históricos.
+
+Validaciones de este SHA: formato, typecheck, build, tests, coverage, benchmark, CI, matriz real, host/VSIX = NOT_RUN. El checkout directo del entorno asistente está bloqueado por DNS, pero el desarrollo remoto se efectuó mediante el conector. La infraestructura histórica del owner sigue intacta. No se pide volver a configurar ni probar paquetes intermedios.
+
+Pendiente de implementación/reconciliación: cerrar explícitamente la cobertura de casos nativos restantes de todos los frameworks en el gate integrado (incluyendo fixture de Prisma, TypeORM y Liquibase por dialecto), integrar capturas PostgreSQL con identidad de origen demostrable sin inventar fingerprint, y reconciliar exhaustivamente RF-07–15/M2.G. Después congelar versión/manifests/CHANGELOG/README/metadata 0.2.0; la calificación local definitiva es independiente. No se declara cierre antes de resolver estas brechas.
+
+```ini
+ENVIRONMENT_READY=YES
+TEST_DOCUMENTATION_COMPLETE=YES
+M2_IMPLEMENTATION_COMPLETE=NO
+M2_CODE_COMPLETE=NO
+VERSION_TARGET=0.2.0
+RELEASE_CANDIDATE_READY_FOR_QUALIFICATION=NO
+QUALIFICATION_GO=NO
+PRODUCTION_GO=NO
+PUBLICATION_AUTHORIZED=NO
+PR_CREATED=NO
+```
+
+### M2 — continuation after 791e679 (2026-12-03)
+
+Code head `335791f1d64cbb2cddfb207cf40824c5f94d484e`: PostgreSQL capture v2 and drift integration (`cd9ebbb`), seven-framework/four-engine matrix (`83434fc`), additional PostgreSQL metadata (`81985a6`), integrated before/after catalog graphs and fields (`7262057`), manual alternatives in three locales (`3e6514c`), installed VSIX integrated fixture (`335791f`). README in English, Spanish and Portuguese and unreleased changelog updated. Prior screenshot evidence is identified as historical.
+
+PostgreSQL source fingerprint binds the exact approved TLS profile (host, pinned IP, port, database, role, schema and CA digest), not a certified server identity. External capture v2 is declared/unverified; imported v1 remains supported. Capture snapshots allow up to 5 MiB; ledger and other integrated snapshots retain 1 MiB. Captures preserve omission counts in the comparison contract. Field-level drift and source links remain redacted in the panel. No new execution authority.
+
+Tests implemented for integrated matrix, metadata changes, source binding, localized projection, alternative guidance and installed host. They are NOT_RUN for this revision. Direct checkout remains unavailable because of DNS. No historical PASS is promoted. Version remains 0.1.1; do not mark qualified or publish. Reconcile exact-head compile/format and remaining functional gaps before freezing release metadata. No PR or merge.
+
+### M2 — candidato 0.2.0 y evidencia local (2026-12-03)
+
+Commit validado por el owner: `44f12e5a6f1cfea7a18a3128758b211740179691`, versión entonces 0.1.1. Windows 989 PASS / 991 tests, 0 FAIL, 2 SKIP de plataforma; core 97.50% líneas, 92.09% ramas, 97.05% funciones; benchmark 355.76 ms mediana/361.58 ms máximo; 28/28 combinaciones estáticas. Linux/WSL: calidad, cobertura, benchmark, matriz real de cuatro motores y TLS PASS. Installed VSIX Linux PASS en 1.147.0 y 1.149.0; 281 archivos por host; SHA256 `eb7c9ed5bb2c34548e5095953bedeacbed870726022875d781de29554230eb92`. Fuente: logs de terminal suministrados por el owner. Ver [registro de aceptación](ACCEPTANCE_CHECKLIST.md) y continuidad para alcance y limitaciones. No trasladar estos PASS al nuevo SHA.
+
+Desde esa evidencia se incorporaron `f04ecee3` (policy v2 configurada, scope estable, ledger redacted), `f27b7564` (detalle ledger en panel, fingerprint y paridad de drift CLI/UI) y `314989bb` (regresiones). `203d38c2` prepara manifest 0.2.0, acceptance pendiente, CHANGELOG y README EN/ES/PT. No se publica ni autoriza release. Aceptación exacta del nuevo candidato, formato, tests, runtime, VSIX, CI y revisión humana pendientes. SQL no soportado conserva clasificación conservadora, sin autorización de ejecución. No se certifica cobertura fuera de los contratos documentados. La calificación debe realizarse sobre SHA limpio, no sobre una mezcla de revisiones. Los baselines v2 de directorio previos al candidato deben regenerarse por el nuevo scope semántico; v1 conserva su binding. No se accedió a planes externos F:.

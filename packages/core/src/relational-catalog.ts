@@ -1,4 +1,12 @@
 import { resolveEngine, type EngineFamily } from "./engine-registry.js";
+import { dependencyCycles } from "./dependency-cycles.js";
+import { driftReviewPriority } from "./drift-priority.js";
+import {
+  compareTypeShapes,
+  parseTypeShape,
+  type TypeShape,
+  type TypeTransition,
+} from "./type-transition.js";
 export type CatalogFamily = Exclude<EngineFamily, "postgresql">;
 export type CatalogRow = readonly string[];
 export type CatalogComponentKind =
@@ -14,6 +22,7 @@ export type CatalogComponent = {
   key: string;
   digest: string;
   flags: readonly string[];
+  typeShape?: TypeShape;
 };
 export type CatalogObject = {
   key: string;
@@ -100,7 +109,7 @@ export function parseRelationalCatalog(input: unknown): CatalogSnapshot {
     const result: CatalogObject = {
       key: o.key,
       digest: o.digest,
-      dependencies: [...o.dependencies] as string[],
+      dependencies: [...o.dependencies].sort() as string[],
     };
     if (Object.hasOwn(o, "components")) {
       if (!Array.isArray(o.components) || o.components.length > 2048)
@@ -109,7 +118,13 @@ export function parseRelationalCatalog(input: unknown): CatalogSnapshot {
       if (total > 20000) throw Error("CATALOG_COMPONENT_LIMIT");
       const components = o.components.map((value) => {
         const c = record(value);
-        keys(c, ["kind", "key", "digest", "flags"]);
+        keys(c, [
+          "kind",
+          "key",
+          "digest",
+          "flags",
+          ...(Object.hasOwn(c, "typeShape") ? ["typeShape"] : []),
+        ]);
         if (
           typeof c.kind !== "string" ||
           !componentKinds.includes(c.kind) ||
@@ -120,7 +135,9 @@ export function parseRelationalCatalog(input: unknown): CatalogSnapshot {
           c.flags.some(
             (f) => typeof f !== "string" || !/^[A-Z_]{1,32}$/.test(f),
           ) ||
-          new Set(c.flags).size !== c.flags.length
+          new Set(c.flags).size !== c.flags.length ||
+          (Object.hasOwn(c, "typeShape") &&
+            (c.kind !== "column" || family === "sqlite"))
         )
           throw Error("CATALOG_COMPONENT");
         return {
@@ -128,6 +145,14 @@ export function parseRelationalCatalog(input: unknown): CatalogSnapshot {
           key: c.key,
           digest: c.digest,
           flags: [...c.flags].sort() as string[],
+          ...(Object.hasOwn(c, "typeShape")
+            ? {
+                typeShape: parseTypeShape(
+                  c.typeShape,
+                  family === "sqlite" ? undefined : family,
+                ),
+              }
+            : {}),
         };
       });
       if (new Set(components.map((c) => c.key)).size !== components.length)
@@ -152,36 +177,42 @@ export function catalogDependencies(input: unknown) {
   const s = parseRelationalCatalog(input),
     objects = new Map(s.objects.map((o) => [o.key, o])),
     unresolved = new Set<string>(),
-    visited = new Set<string>(),
-    visiting = new Set<string>(),
-    cycles = new Set<string>(),
-    order: string[] = [];
-  const stack: string[] = [];
-  const visit = (key: string) => {
-    if (visiting.has(key)) {
-      for (const x of stack.slice(stack.indexOf(key))) cycles.add(x);
-      return;
+    forward = new Map<string, string[]>(),
+    reverse = new Map<string, string[]>(),
+    pending = new Map<string, number>();
+  for (const key of objects.keys()) {
+    forward.set(key, []);
+    reverse.set(key, []);
+    pending.set(key, 0);
+  }
+  for (const object of s.objects) {
+    for (const dependency of [...object.dependencies].sort()) {
+      if (!objects.has(dependency)) {
+        unresolved.add(dependency);
+        continue;
+      }
+      forward.get(object.key)!.push(dependency);
+      reverse.get(dependency)!.push(object.key);
+      pending.set(object.key, pending.get(object.key)! + 1);
     }
-    if (visited.has(key)) return;
-    const object = objects.get(key);
-    if (!object) {
-      unresolved.add(key);
-      return;
+  }
+  const { cyclic } = dependencyCycles([...objects.keys()], forward, reverse);
+  const order = [...pending]
+    .filter(([, count]) => count === 0)
+    .map(([key]) => key)
+    .sort();
+  for (let i = 0; i < order.length; i++) {
+    for (const dependent of reverse.get(order[i]!)!) {
+      const count = pending.get(dependent)! - 1;
+      pending.set(dependent, count);
+      if (count === 0) order.push(dependent);
     }
-    visiting.add(key);
-    stack.push(key);
-    for (const dependency of object.dependencies) visit(dependency);
-    stack.pop();
-    visiting.delete(key);
-    visited.add(key);
-    order.push(key);
-  };
-  for (const o of s.objects) visit(o.key);
+  }
   return {
     objects: objects.size,
-    cycles: [...cycles].sort(),
+    cycles: [...cyclic].sort(),
     unresolved: [...unresolved].sort(),
-    order: cycles.size || unresolved.size ? null : order,
+    order: cyclic.size || unresolved.size ? null : order,
     release: "INCONCLUSIVE" as const,
   };
 }
@@ -194,28 +225,44 @@ export function compareRelationalCatalogs(a: unknown, b: unknown) {
     before.scopeSha256 === after.scopeSha256 &&
     before.sourceSha256 === after.sourceSha256 &&
     JSON.stringify(before.omissions) === JSON.stringify(after.omissions);
-  const changes: { key: string; kind: "added" | "removed" | "changed" }[] = [],
+  const changes: {
+      key: string;
+      kind: "added" | "removed" | "changed";
+      certainty: "declared-only" | "unknown";
+    }[] = [],
     componentChanges: {
       object: string;
       key: string;
       component: CatalogComponentKind;
       kind: "added" | "removed" | "changed";
+      certainty: "declared-only" | "unknown";
+      typeTransition?: TypeTransition;
+      fields?: string[];
     }[] = [];
   if (comparable) {
     const left = new Map(before.objects.map((o) => [o.key, o])),
       right = new Map(after.objects.map((o) => [o.key, o]));
     for (const [key, value] of left) {
       const next = right.get(key);
-      if (!next) changes.push({ key, kind: "removed" });
+      if (!next) changes.push({ key, kind: "removed", certainty: "unknown" });
       else if (
         value.digest !== next.digest ||
         JSON.stringify([...value.dependencies].sort()) !==
-          JSON.stringify([...next.dependencies].sort())
+          JSON.stringify([...next.dependencies].sort()) ||
+        JSON.stringify(value.components) !== JSON.stringify(next.components)
       )
-        changes.push({ key, kind: "changed" });
+        changes.push({
+          key,
+          kind: "changed",
+          certainty:
+            Boolean(value.components) !== Boolean(next.components)
+              ? "unknown"
+              : "declared-only",
+        });
     }
     for (const key of right.keys())
-      if (!left.has(key)) changes.push({ key, kind: "added" });
+      if (!left.has(key))
+        changes.push({ key, kind: "added", certainty: "unknown" });
     for (const key of new Set([...left.keys(), ...right.keys()])) {
       const l = left.get(key),
         r = right.get(key);
@@ -230,17 +277,44 @@ export function compareRelationalCatalogs(a: unknown, b: unknown) {
             key: id,
             component: c.kind,
             kind: "removed",
+            certainty: "unknown",
           });
         else if (
           c.digest !== next.digest ||
           c.kind !== next.kind ||
-          JSON.stringify(c.flags) !== JSON.stringify(next.flags)
+          JSON.stringify(c.flags) !== JSON.stringify(next.flags) ||
+          JSON.stringify(c.typeShape) !== JSON.stringify(next.typeShape)
         )
           componentChanges.push({
             object: key,
             key: id,
             component: c.kind,
             kind: "changed",
+            certainty:
+              c.kind !== next.kind ||
+              Boolean(c.typeShape) !== Boolean(next.typeShape)
+                ? "unknown"
+                : "declared-only",
+            fields: [
+              ...(c.digest !== next.digest ? ["digest"] : []),
+              ...(c.kind !== next.kind ? ["kind"] : []),
+              ...(JSON.stringify(c.flags) !== JSON.stringify(next.flags)
+                ? ["flags"]
+                : []),
+              ...(JSON.stringify(c.typeShape) !== JSON.stringify(next.typeShape)
+                ? ["typeShape"]
+                : []),
+            ],
+            ...(c.kind === "column" &&
+            next.kind === "column" &&
+            JSON.stringify(c.typeShape) !== JSON.stringify(next.typeShape)
+              ? {
+                  typeTransition: compareTypeShapes(
+                    c.typeShape ?? null,
+                    next.typeShape ?? null,
+                  ),
+                }
+              : {}),
           });
       }
       for (const [id, c] of b)
@@ -250,15 +324,21 @@ export function compareRelationalCatalogs(a: unknown, b: unknown) {
             key: id,
             component: c.kind,
             kind: "added",
+            certainty: "unknown",
           });
     }
   }
   return {
     comparable,
-    changes: changes.sort((x, y) => x.key.localeCompare(y.key)),
-    componentChanges: componentChanges.sort(
-      (x, y) => x.object.localeCompare(y.object) || x.key.localeCompare(y.key),
-    ),
+    changes: changes
+      .sort((x, y) => x.key.localeCompare(y.key))
+      .map((change) => ({ ...change, priority: driftReviewPriority(change) })),
+    componentChanges: componentChanges
+      .sort(
+        (x, y) =>
+          x.object.localeCompare(y.object) || x.key.localeCompare(y.key),
+      )
+      .map((change) => ({ ...change, priority: driftReviewPriority(change) })),
     before: catalogDependencies(before),
     after: catalogDependencies(after),
     release: "INCONCLUSIVE" as const,

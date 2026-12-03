@@ -177,7 +177,11 @@ export async function relationalCommand(
       const { analyzeEngineProject } = await import(
         "../../adapters/src/engine-project.js"
       );
-      await show(await analyzeEngineProject(root, file, waiver));
+      let targets: readonly (FindingTarget | null)[] | undefined;
+      const result = await analyzeEngineProject(root, file, waiver, (value) => {
+        targets = value;
+      });
+      await show(result, false, targets);
       return;
     }
     if (
@@ -232,7 +236,11 @@ export async function relationalCommand(
       const { reviewCatalogFiles } = await import(
         "../../adapters/src/relational-catalog-service.js"
       );
-      await show(await reviewCatalogFiles(root, before, after));
+      let targets: readonly FindingTarget[] | undefined;
+      const report = await reviewCatalogFiles(root, before, after, (value) => {
+        targets = value;
+      });
+      await show(report, false, targets);
       return;
     }
     if (

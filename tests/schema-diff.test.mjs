@@ -87,3 +87,87 @@ test("unresolved references and cycles are explicit", () => {
     "unvalidated-target",
   );
 });
+
+test("different metadata omissions make declared snapshots noncomparable", () => {
+  const before = snap([table("a")]);
+  const after = {
+    ...before,
+    omissions: [...before.omissions, "PARTIAL_PRIVILEGES"],
+  };
+  assert.equal(compareSchemas(before, after).comparable, false);
+  assert.deepEqual(compareSchemas(before, after).differences, []);
+});
+
+test("PostgreSQL declared numeric scale drift is classified through normalized snapshots", () => {
+  const before = table("a");
+  before.columns[0].type = "numeric(2,-3)";
+  const after = table("a");
+  after.columns[0].type = "numeric(5,0)";
+  const result = compareSchemas(
+    snap([before], "16.16"),
+    snap([after], "16.16"),
+  );
+  assert.equal(result.comparable, true);
+  assert.equal(result.differences[0].typeTransition, "widening");
+  assert.equal(result.verdict, "INCONCLUSIVE");
+  for (const type of [
+    "numeric(2,-1001)",
+    "varchar(5,-1)",
+    "numeric(2,-3); DROP TABLE a",
+  ]) {
+    const invalid = table("a");
+    invalid.columns[0].type = type;
+    assert.throws(() => snap([invalid], "16.16"), /INVALID_TYPE/);
+  }
+});
+
+test("PostgreSQL metadata tracks constraint deferral, default digest and index readiness/null semantics", () => {
+  const before = table("a");
+  before.columns[0].defaultPresent = true;
+  before.columns[0].defaultSha256 = "a".repeat(64);
+  before.constraints[0].deferrable = false;
+  before.constraints[0].initiallyDeferred = false;
+  before.indexes.push({
+    name: "ix",
+    columns: ["id"],
+    unique: true,
+    valid: true,
+    ready: true,
+    live: true,
+    nullsNotDistinct: false,
+    method: "btree",
+    order: ["asc"],
+    nullOrder: ["last"],
+  });
+  const after = structuredClone(before);
+  after.columns[0].defaultSha256 = "b".repeat(64);
+  after.constraints[0].deferrable = true;
+  after.constraints[0].initiallyDeferred = true;
+  after.indexes[0].valid = false;
+  after.indexes[0].ready = false;
+  after.indexes[0].nullsNotDistinct = true;
+  after.indexes[0].nullOrder = ["first"];
+  const diff = compareSchemas(snap([before]), snap([after]));
+  assert.equal(diff.comparable, true);
+  assert.deepEqual(
+    diff.differences.map((d) => d.fields),
+    [
+      ["defaultSha256"],
+      ["deferrable", "initiallyDeferred"],
+      ["valid", "ready", "nullsNotDistinct", "nullOrder"],
+    ],
+  );
+  assert.ok(diff.differences.every((d) => d.certainty === "declared-only"));
+  const legacy = structuredClone(before);
+  delete legacy.indexes[0].ready;
+  assert.equal(
+    compareSchemas(snap([legacy]), snap([before])).differences[0].certainty,
+    "unknown",
+  );
+  const invalid = structuredClone(before);
+  invalid.constraints[0].initiallyDeferred = true;
+  assert.throws(() => snap([invalid]), /INVALID_DEFERRED_CONSTRAINT/);
+  invalid.constraints[0].initiallyDeferred = false;
+  invalid.indexes[0].nullOrder = [];
+  assert.throws(() => snap([invalid]), /INVALID_INDEX_NULL_ORDER/);
+});

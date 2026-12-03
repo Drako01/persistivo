@@ -14,17 +14,17 @@ Revisar [Vivativo](https://github.com/Drako01/vivativo), README y capturas reale
 
 ## Navegación interna
 
-| Vista | Contenido | Acción principal |
-| --- | --- | --- |
-| Overview | Estado, engine, proyecto, riesgo estático, evidencia y próxima acción | Analyze migrations |
-| Migrations | Orden, archivos, ledger, diff, findings y fuente | Inspect change |
-| Schema | Snapshots, objetos, drift y grafo accesible | Compare snapshots |
-| Environments | Source read-only, sandbox, versions, capabilities, límites | Review environment |
-| Rehearsal | Plan de provisioning, target identity, statements, progreso y journal | Review / approve / cancel |
-| Integrity | Fixture, invariantes, antes/después, resultados y límites | Review assertions |
-| Recovery | Down, compensating, restore, estado y residuos | Review recovery plan |
-| Evidence | Baselines, filters, reports, gate, cleanup | Compare/export |
-| Settings | Trust, retención, idiomas y preferencias | Save |
+| Vista        | Contenido                                                             | Acción principal          |
+| ------------ | --------------------------------------------------------------------- | ------------------------- |
+| Overview     | Estado, engine, proyecto, riesgo estático, evidencia y próxima acción | Analyze migrations        |
+| Migrations   | Orden, archivos, ledger, diff, findings y fuente                      | Inspect change            |
+| Schema       | Snapshots, objetos, drift y grafo accesible                           | Compare snapshots         |
+| Environments | Source read-only, sandbox, versions, capabilities, límites            | Review environment        |
+| Rehearsal    | Plan de provisioning, target identity, statements, progreso y journal | Review / approve / cancel |
+| Integrity    | Fixture, invariantes, antes/después, resultados y límites             | Review assertions         |
+| Recovery     | Down, compensating, restore, estado y residuos                        | Review recovery plan      |
+| Evidence     | Baselines, filters, reports, gate, cleanup                            | Compare/export            |
+| Settings     | Trust, retención, idiomas y preferencias                              | Save                      |
 
 Header persistente: proyecto, entorno con etiqueta read-only/owned disposable, motor, estado textual y una acción contextual. Durante run Cancel visible, sin ocultar cleanup. Cambiar proyecto/destino invalida plan. No verde global si un check obligatorio está unknown. Graph tiene alternativa tabular y source navigation. No presentar riesgo estático como falla ejecutada.
 
@@ -34,7 +34,7 @@ Primera sesión: seleccionar proyecto → analizar offline → elegir fixture/en
 
 ## Calidad y accesibilidad
 
-Nielsen: visibilidad mediante progreso real, lenguaje del dominio, control y cancelación, consistencia con VS Code, prevención de errores mediante plan, reconocimiento con aliases, atajos, minimalismo, recuperación accionable y ayuda contextual. Objetivo WCAG 2.2 AA: labels, headings, landmarks, keyboard, focus restore/trap, aria-live moderado, semántica tablas, texto+icono para status, contraste medido, zoom 200%, ancho 320px sin overflow salvo tabla explícita, reduced motion y temas claro/oscuro/alto contraste. UI funcional usa tokens --vscode-*; marca no sustituye estados.
+Nielsen: visibilidad mediante progreso real, lenguaje del dominio, control y cancelación, consistencia con VS Code, prevención de errores mediante plan, reconocimiento con aliases, atajos, minimalismo, recuperación accionable y ayuda contextual. Objetivo WCAG 2.2 AA: labels, headings, landmarks, keyboard, focus restore/trap, aria-live moderado, semántica tablas, texto+icono para status, contraste medido, zoom 200%, ancho 320px sin overflow salvo tabla explícita, reduced motion y temas claro/oscuro/alto contraste. UI funcional usa tokens --vscode-\*; marca no sustituye estados.
 
 EN, es-AR, pt-BR desde M1; catálogo único, no strings sueltos; plurales/formatos locales, IDs/SQL no traducidos, tests de keys y textos largos. Floating/popup solo si API oficial y pruebas lo permiten; no prometerlo.
 
@@ -52,8 +52,6 @@ An explicit local real Extension Host smoke harness is available after build: `n
 
 The central workbench groups actions under migrations/ordering, schema/drift, rehearsal/recovery and evidence/history. The primary Analyze button stays separate. Three locales, same allowlisted bridge; real host and visual benchmark remain NOT RUN.
 
-
 See [PRODUCT_QUALIFICATION](PRODUCT_QUALIFICATION.md) for the per-statement private-cluster candidate, native review, redacted evidence removal, combined interactive Docker qualification and exact installed VSIX/Extension Host checks. Candidate execution remains subject to the documented gates; no publication or production authority.
-
 
 See [RELEASE_DOSSIER](RELEASE_DOSSIER.md) for exact source revalidation, strict risk waivers, parent-bound statement Docker candidate, native revision projections, qualification history, fail-closed release dossier, measured offline performance/core coverage and unsigned build-to-VSIX inventory. Actual Docker and release acceptance remain independently gated.

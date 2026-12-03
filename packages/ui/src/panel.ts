@@ -23,6 +23,7 @@ import {
 } from "./product-controls.js";
 import {
   tableCopy,
+  resultFilterValues,
   localizeProductResult,
   type ProductResult,
 } from "./product-result.js";
@@ -643,12 +644,45 @@ export function render(
         e(exp.export) +
         '</button></div><label for="result-search">' +
         e(exp.filter) +
-        '</label><input id="result-search" type="search" maxlength="120"><p id="no-results" role="status" hidden>' +
+        '</label><input id="result-search" type="search" maxlength="120">' +
+        (state.result.tables.some((table) => table.rowFilters?.length)
+          ? '<label for="result-facet">' +
+            e(exp.facet) +
+            '</label><select id="result-facet"><option value="">' +
+            e(exp.all) +
+            "</option>" +
+            resultFilterValues
+              .filter(
+                (value) =>
+                  state.kind === "product" &&
+                  state.result.tables.some(
+                    (table) =>
+                      table.rowFilters?.includes(value) ||
+                      table.rowPriorities?.includes(value),
+                  ),
+              )
+              .map(
+                (value) =>
+                  '<option value="' +
+                  e(value) +
+                  '">' +
+                  e(exp.facets[value]) +
+                  "</option>",
+              )
+              .join("") +
+            "</select>"
+          : "") +
+        '<p id="no-results" role="status" hidden>' +
         e(exp.empty) +
         "</p>" +
         (state.result.graph
           ? renderDependencyView(locale, state.result.graph, e)
           : "") +
+        (state.result.catalogGraphs ?? [])
+          .map(({ role, graph }) =>
+            renderDependencyView(locale, graph, e, role),
+          )
+          .join("") +
         state.result.tables
           .map(
             (table) =>
@@ -668,7 +702,11 @@ export function render(
               table.rows
                 .map(
                   (row, i) =>
-                    "<tr>" +
+                    '<tr data-result-facet="' +
+                    e(table.rowFilters?.[i] ?? "") +
+                    '" data-result-priority="' +
+                    e(table.rowPriorities?.[i] ?? "") +
+                    '">' +
                     row
                       .map(
                         (v) =>
@@ -686,7 +724,13 @@ export function render(
                       )
                       .join("") +
                     (table.sourceLinked && hasSources
-                      ? "<td>" + sourceButton(i) + "</td>"
+                      ? "<td>" +
+                        sourceButton(
+                          table.sourceIndexes
+                            ? (table.sourceIndexes[i] ?? -1)
+                            : i,
+                        ) +
+                        "</td>"
                       : "") +
                     (table.historyLinked
                       ? "<td>" +

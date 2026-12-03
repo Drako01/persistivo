@@ -33,6 +33,8 @@ const statuses: readonly EdgeStatus[] = [
 export const graphCopy = {
   en: {
     heading: "Dependency graph",
+    before: "Previous catalog dependencies",
+    after: "Current catalog dependencies",
     nodes: "Objects or migrations",
     edges: "References",
     from: "From",
@@ -51,6 +53,8 @@ export const graphCopy = {
   },
   "es-AR": {
     heading: "Grafo de dependencias",
+    before: "Dependencias del catálogo anterior",
+    after: "Dependencias del catálogo actual",
     nodes: "Objetos o migraciones",
     edges: "Referencias",
     from: "Desde",
@@ -69,6 +73,8 @@ export const graphCopy = {
   },
   "pt-BR": {
     heading: "Grafo de dependências",
+    before: "Dependências do catálogo anterior",
+    after: "Dependências do catálogo atual",
     nodes: "Objetos ou migrações",
     edges: "Referências",
     from: "De",
@@ -136,10 +142,39 @@ export function dependencyView(value: unknown): DependencyView | undefined {
         });
       }
     }
+    // Unresolved PostgreSQL catalog references must remain visible in the
+    // accessible edge list even when no valid graph target can be asserted.
+    const issues = list(snapshot.dependencyIssues ?? r.dependencyIssues);
+    for (const raw of issues.slice(0, 120)) {
+      const issue = record(raw);
+      if (!isHash(issue.from) || !isHash(issue.to)) continue;
+      const from = ids.get(issue.from);
+      if (from === undefined) {
+        if (all.has(issue.from)) graph.truncated = true;
+        continue;
+      }
+      if (graph.edges.length >= 120) {
+        graph.truncated = true;
+        break;
+      }
+      const status =
+        issue.status === "missing-table"
+          ? "missing"
+          : issue.status === "missing-column" ||
+              issue.status === "unvalidated-target"
+            ? "ambiguous"
+            : null;
+      if (!status) continue;
+      graph.edges.push({ from, to: null, status });
+    }
+    graph.truncated ||= issues.length > 120;
   } else {
-    const refs = list(record(r.dependencies).edges);
-    if (!refs.length) return;
-    const ids = new Set<number>();
+    const dependencies = record(r.dependencyAssessment ?? r.dependencies),
+      refs = list(dependencies.edges),
+      nodes = list(dependencies.nodes).filter(ordinal);
+    if (!refs.length && !nodes.length) return;
+    const ids = new Set<number>(nodes.slice(0, 40));
+    graph.truncated = new Set(nodes).size > 40;
     for (const raw of refs.slice(0, 120)) {
       const e = record(raw),
         status = statuses.find((x) => x === (e.kind ?? e.status));
@@ -167,9 +202,12 @@ export function renderDependencyView(
   locale: Locale,
   graph: DependencyView,
   escape: (s: string) => string,
+  role?: "before" | "after",
 ) {
   const t = graphCopy[locale],
     nodeById = new Map(graph.nodes.map((n) => [n.id, n]));
+  const heading = role ? t[role] : t.heading;
+  const arrow = role ? "dependency-arrow-" + role : "dependency-arrow";
   const columns = 4,
     width = 640,
     height = Math.max(100, Math.ceil(graph.nodes.length / columns) * 90 + 20);
@@ -202,7 +240,9 @@ export function renderDependencyView(
           (a.x - 25) +
           " " +
           a.y +
-          '" class="graph-edge" marker-end="url(#dependency-arrow)"/>'
+          '" class="graph-edge" marker-end="url(#' +
+          arrow +
+          ')"/>'
         );
       const dx = b.x - a.x,
         dy = b.y - a.y,
@@ -220,7 +260,9 @@ export function renderDependencyView(
         (b.y - uy * 30) +
         '" class="graph-edge' +
         (e.status !== "resolved" ? " graph-unresolved" : "") +
-        '" marker-end="url(#dependency-arrow)"/>'
+        '" marker-end="url(#' +
+        arrow +
+        ')"/>'
       );
     })
     .join("");
@@ -275,16 +317,18 @@ export function renderDependencyView(
       : "";
   return (
     '<section class="dependency-view"><h3>' +
-    escape(t.heading) +
+    escape(heading) +
     "</h3><p>" +
     escape(t.legend) +
     '</p><div class="table" tabindex="0" role="region" aria-label="' +
-    escape(t.heading) +
+    escape(heading) +
     '"><svg aria-hidden="true" focusable="false" viewBox="0 0 ' +
     width +
     " " +
     height +
-    '" class="dependency-graph"><defs><marker id="dependency-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="currentColor"/></marker></defs>' +
+    '" class="dependency-graph"><defs><marker id="' +
+    arrow +
+    '" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="currentColor"/></marker></defs>' +
     paths +
     nodes +
     '</svg><table><thead><tr><th scope="col">' +

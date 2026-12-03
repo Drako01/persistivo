@@ -7,6 +7,12 @@ import {
   sqlPath,
 } from "../../core/src/framework-manifest.js";
 import { inspectFrameworkDependencies } from "../../core/src/framework-dependencies.js";
+import { combineFrameworkDependencies } from "../../core/src/framework-dependency-review.js";
+import {
+  reviewRelationalDependencies,
+  type DependencyRef,
+} from "../../core/src/relational-risk.js";
+import { collectSqlDependencies } from "./sql-dependencies.js";
 import { compareFrameworkLedger } from "../../core/src/framework-ledger.js";
 import { inspectPostgres } from "../../core/src/lexical.js";
 import { summarizeGrammar } from "../../core/src/postgres-grammar.js";
@@ -32,6 +38,27 @@ export async function checkedPath(root: string, path: string) {
   }
   return current;
 }
+// Revalidate all bound inputs immediately before returning a static review.
+export async function verifyFrameworkInputs(
+  guard: Awaited<ReturnType<typeof rootGuard>>,
+  file: string,
+  digest: string,
+  entries: readonly { path: string; sha256: string }[],
+) {
+  await guard.verify();
+  for (const entry of entries) {
+    await guard.verify();
+    const path = await checkedPath(guard.selected, entry.path);
+    if (hash(await readBounded(path, limits.bytes)) !== entry.sha256)
+      throw Error("FRAMEWORK_SOURCE_CHANGED");
+  }
+  if (
+    hash((await readLocalJson(guard.selected, file, 262144)).bytes) !== digest
+  )
+    throw Error("FRAMEWORK_MANIFEST_CHANGED");
+  await guard.verify();
+}
+
 export async function analyzeFramework(
   root: string,
   file: string,
@@ -42,6 +69,7 @@ export async function analyzeFramework(
     manifest = parseFrameworkManifest(raw.value);
   const dependencies = inspectFrameworkDependencies(manifest.entries),
     migrations = [];
+  const refs: DependencyRef[] = [];
   let totalBytes = 0,
     statements = 0,
     findings = 0;
@@ -64,6 +92,7 @@ export async function analyzeFramework(
     findings += risks.length;
     if (statements > 10000 || findings > 20000)
       throw Error("FRAMEWORK_ANALYSIS_LIMIT");
+    collectSqlDependencies(refs, "postgresql", sql, i + 1, grammar);
     migrations.push({
       ordinal: i + 1,
       sha256: digest,
@@ -83,8 +112,27 @@ export async function analyzeFramework(
       throw Error("FRAMEWORK_SOURCE_CHANGED");
   }
   await verify();
+  const sqlDependencies = reviewRelationalDependencies(
+    refs,
+    migrations.map((m) => m.ordinal),
+    migrations
+      .filter(
+        (m) =>
+          m.grammar.status !== "partial" ||
+          !m.grammar.statements.length ||
+          m.grammar.statements.some((statement) =>
+            statement.features?.includes("dependency-scope-unknown"),
+          ),
+      )
+      .map((m) => m.ordinal),
+  );
+  const dependencyAssessment = combineFrameworkDependencies(
+    dependencies,
+    sqlDependencies,
+  );
   onSources?.(
     findingTargets({
+      dependencyAssessment,
       migrations: migrations.map((m, i) => ({
         ...m,
         relativePath: manifest.entries[i]!.path,
@@ -99,6 +147,7 @@ export async function analyzeFramework(
     inputSha256: hash(raw.bytes),
     totalBytes,
     dependencies,
+    dependencyAssessment,
     analysis,
     files: migrations.map((m) => ({
       ordinal: m.ordinal,
@@ -114,6 +163,11 @@ export async function analyzeFramework(
       findings: m.findings.map((f) => ({
         id: f.id,
         severity: f.severity,
+        rationale: f.rationale,
+        ruleVersion: f.ruleVersion,
+        confidence: f.confidence,
+        scope: f.scope,
+        span: f.span,
         line: f.line,
         column: f.column,
       })),
@@ -129,14 +183,28 @@ export async function frameworkLedgerReview(
   file: string,
   ledgerFile: string,
 ) {
-  const first = await readLocalJson(root, file, 262144),
-    report = await analyzeFramework(root, file),
+  const guard = await rootGuard(root),
+    first = await readLocalJson(guard.selected, file, 262144),
+    report = await analyzeFramework(guard.selected, file),
     manifest = parseFrameworkManifest(first.value);
   if (report.inputSha256 !== hash(first.bytes))
     throw Error("FRAMEWORK_MANIFEST_CHANGED");
-  const raw = await readLocalJson(root, ledgerFile, 262144),
+  const raw = await readLocalJson(guard.selected, ledgerFile, 262144),
     ledger = parseFrameworkLedger(raw.value);
   const review = compareFrameworkLedger(manifest, ledger);
+  await verifyFrameworkInputs(
+    guard,
+    file,
+    report.inputSha256,
+    manifest.entries,
+  );
+  if (
+    !(await readLocalJson(guard.selected, ledgerFile, 262144)).bytes.equals(
+      raw.bytes,
+    )
+  )
+    throw Error("FRAMEWORK_LEDGER_CHANGED");
+  await guard.verify();
   return {
     ...review,
     inputSha256: report.inputSha256,

@@ -46,12 +46,17 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
     if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(priorVersion ?? ""))
       deny("previous manifest version");
     if (version === priorVersion) {
-      if (acceptance?.status !== "owner-authorized-release-repair" || acceptance.repairOf !== before)
+      if (
+        acceptance?.status !== "owner-authorized-release-repair" ||
+        acceptance.repairOf !== before
+      )
         return { publish: "false" };
     } else {
-      const parts = version.split(".").map(Number), old = priorVersion.split(".").map(Number);
+      const parts = version.split(".").map(Number),
+        old = priorVersion.split(".").map(Number);
       const first = parts.findIndex((part, index) => part !== old[index]);
-      if (first < 0 || parts[first] <= old[first]) deny("version must increase");
+      if (first < 0 || parts[first] <= old[first])
+        deny("version must increase");
     }
   } else if (event === "push") {
     if (ref !== "refs/tags/v" + version) deny("exact version tag required");
@@ -100,7 +105,11 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
   const head = prs[0].head.sha;
   if (acceptance.status === "owner-authorized-release-repair") {
     const parent = get(`git/commits/${sha}`).parents?.[0]?.sha;
-    if (version !== "0.1.1" || acceptance.repairOf !== "161e48fb37a5d602d15fe0f40b305af16ae8d59b" || parent !== acceptance.repairOf)
+    if (
+      version !== "0.1.1" ||
+      acceptance.repairOf !== "161e48fb37a5d602d15fe0f40b305af16ae8d59b" ||
+      parent !== acceptance.repairOf
+    )
       deny("release repair binding");
     const allowed = new Set([
       "package.json",
@@ -122,18 +131,31 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
       "CHANGELOG.md",
     ]);
     const files = get(`pulls/${prs[0].number}/files?per_page=100`);
-    if (!Array.isArray(files) || !files.length || files.length >= 100 ||
-        files.some(file => !allowed.has(file.filename) || file.status !== "modified"))
+    if (
+      !Array.isArray(files) ||
+      !files.length ||
+      files.length >= 100 ||
+      files.some(
+        (file) => !allowed.has(file.filename) || file.status !== "modified",
+      )
+    )
       deny("release repair scope");
-    const manifestPatch = files.find(file => file.filename === "package.json");
-    const changes = (manifestPatch?.patch ?? "").split("\n")
-      .filter(line => /^[+-]/.test(line) && !/^(---|\+\+\+)/.test(line))
-      .map(line => line.trim());
-    if (JSON.stringify(changes) !== JSON.stringify([
-      '-    "assets/screenshots/*.jpg",',
-      '-    "assets/screenshots/*.png"',
-      '+    "assets/screenshots/*.jpg"',
-    ])) deny("release repair manifest");
+    const manifestPatch = files.find(
+      (file) => file.filename === "package.json",
+    );
+    const changes = (manifestPatch?.patch ?? "")
+      .split("\n")
+      .filter((line) => /^[+-]/.test(line) && !/^(---|\+\+\+)/.test(line))
+      .map((line) => line.trim());
+    if (
+      JSON.stringify(changes) !==
+      JSON.stringify([
+        '-    "assets/screenshots/*.jpg",',
+        '-    "assets/screenshots/*.png"',
+        '+    "assets/screenshots/*.jpg"',
+      ])
+    )
+      deny("release repair manifest");
   }
   if (acceptance.status === "owner-authorized-documentation-patch") {
     const allowed = new Set([
@@ -181,7 +203,9 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
       !files.some((file) => file.filename === "package.json")
     )
       deny("documentation patch scope");
-    const manifestPatch = files.find((file) => file.filename === "package.json");
+    const manifestPatch = files.find(
+      (file) => file.filename === "package.json",
+    );
     const changed = (manifestPatch.patch ?? "")
       .split("\n")
       .filter((line) => /^[+-]/.test(line) && !/^(---|\+\+\+)/.test(line));
@@ -196,7 +220,8 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
       versionChanges.length !== 2 ||
       changed.length > 3 ||
       !previous ||
-      version !== [previous[1], previous[2], Number(previous[3]) + 1].join(".") ||
+      version !==
+        [previous[1], previous[2], Number(previous[3]) + 1].join(".") ||
       versionChanges[1]?.trim() !== '+  "version": "' + version + '",'
     )
       deny("documentation patch manifest");

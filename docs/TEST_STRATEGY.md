@@ -2,14 +2,14 @@
 
 Plan, no resultados ejecutados. Separar unit, integración, E2E, manual y release. No declarar PASS sin evidencia.
 
-| Nivel | Objetivo |
-| --- | --- |
-| Unit | Modelos puros, parsing, clasificación, ordering, drift, graph, policy, invariantes, veredictos |
-| Property-based | SQL bounded inputs, quoting, IDs, semántica null, compare y redaction |
-| Integration | Catálogo fixture, drivers, sandbox, Docker inspect, SQLite filesystem, journal, cancellation |
-| Contract | Versioned schemas, dialect capabilities, reports, plan hash, adapter contracts |
-| E2E | Extension Host real, Activity Bar, panel central, analyze→plan→rehearse→report→cleanup |
-| Release | VSIX install, CLI parity, real engine matrix, platform and accessibility gates |
+| Nivel          | Objetivo                                                                                       |
+| -------------- | ---------------------------------------------------------------------------------------------- |
+| Unit           | Modelos puros, parsing, clasificación, ordering, drift, graph, policy, invariantes, veredictos |
+| Property-based | SQL bounded inputs, quoting, IDs, semántica null, compare y redaction                          |
+| Integration    | Catálogo fixture, drivers, sandbox, Docker inspect, SQLite filesystem, journal, cancellation   |
+| Contract       | Versioned schemas, dialect capabilities, reports, plan hash, adapter contracts                 |
+| E2E            | Extension Host real, Activity Bar, panel central, analyze→plan→rehearse→report→cleanup         |
+| Release        | VSIX install, CLI parity, real engine matrix, platform and accessibility gates                 |
 
 ## Fixture suite
 
@@ -42,8 +42,6 @@ The Linux fixed SQL smoke writes and rereads typed checkpoint chains and exercis
 
 Seven framework golden SQL-export fixtures, dependency cycles, ledger native-checksum uncertainty, unsafe paths, tampered sources, strict ecosystem envelope and grouped UI action coverage are included. The fixtures are not actual native framework executions.
 
-
 See [PRODUCT_QUALIFICATION](PRODUCT_QUALIFICATION.md) for the per-statement private-cluster candidate, native review, redacted evidence removal, combined interactive Docker qualification and exact installed VSIX/Extension Host checks. Candidate execution remains subject to the documented gates; no publication or production authority.
-
 
 See [RELEASE_DOSSIER](RELEASE_DOSSIER.md) for exact source revalidation, strict risk waivers, parent-bound statement Docker candidate, native revision projections, qualification history, fail-closed release dossier, measured offline performance/core coverage and unsigned build-to-VSIX inventory. Actual Docker and release acceptance remain independently gated.

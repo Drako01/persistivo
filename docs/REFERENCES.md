@@ -2,20 +2,20 @@
 
 Referencias de diseño a comprobar durante cada spike; no constituyen auditoría actual de versiones, licencias ni compatibilidad.
 
-| Tema | Referencia |
-| --- | --- |
-| PostgreSQL | https://www.postgresql.org/docs/ |
-| MySQL | https://dev.mysql.com/doc/ |
-| MariaDB | https://mariadb.com/docs/ |
-| SQLite | https://www.sqlite.org/docs.html |
-| SQL Server | https://learn.microsoft.com/sql/ |
-| MongoDB | https://www.mongodb.com/docs/ |
-| Docker security | https://docs.docker.com/engine/security/ |
-| VS Code webviews | https://code.visualstudio.com/api/extension-guides/webview |
-| Workspace Trust | https://code.visualstudio.com/api/extension-guides/workspace-trust |
-| WCAG 2.2 | https://www.w3.org/TR/WCAG22/ |
-| Publishing | https://code.visualstudio.com/api/working-with-extensions/publishing-extension |
-| SBOM | https://cyclonedx.org/ |
+| Tema             | Referencia                                                                     |
+| ---------------- | ------------------------------------------------------------------------------ |
+| PostgreSQL       | https://www.postgresql.org/docs/                                               |
+| MySQL            | https://dev.mysql.com/doc/                                                     |
+| MariaDB          | https://mariadb.com/docs/                                                      |
+| SQLite           | https://www.sqlite.org/docs.html                                               |
+| SQL Server       | https://learn.microsoft.com/sql/                                               |
+| MongoDB          | https://www.mongodb.com/docs/                                                  |
+| Docker security  | https://docs.docker.com/engine/security/                                       |
+| VS Code webviews | https://code.visualstudio.com/api/extension-guides/webview                     |
+| Workspace Trust  | https://code.visualstudio.com/api/extension-guides/workspace-trust             |
+| WCAG 2.2         | https://www.w3.org/TR/WCAG22/                                                  |
+| Publishing       | https://code.visualstudio.com/api/working-with-extensions/publishing-extension |
+| SBOM             | https://cyclonedx.org/                                                         |
 
 ## Landscape inicial
 

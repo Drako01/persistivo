@@ -6,13 +6,18 @@ import {
   parseNativeSelection,
   compareMigrationVersions,
   normalizeNativeLedger,
+  nativeVersion,
 } from "../../core/src/native-framework.js";
 import { parseFrameworkManifest } from "../../core/src/framework-manifest.js";
 import { compareFrameworkLedger } from "../../core/src/framework-ledger.js";
 import { limits } from "../../core/src/migrations.js";
 import { readBounded, readLocalJson } from "./local-file.js";
 import { rootGuard } from "./runtime-journal-store.js";
-import { checkedPath, analyzeFramework } from "./framework-analysis.js";
+import {
+  checkedPath,
+  analyzeFramework,
+  verifyFrameworkInputs,
+} from "./framework-analysis.js";
 import { hash } from "./runtime-preflight.js";
 
 export async function generateNativeManifest(
@@ -87,10 +92,11 @@ export async function nativeVersionReview(
   before: string,
   after: string,
 ) {
-  const a = await verifiedManifest(root, before),
-    b = await verifiedManifest(root, after);
-  if (hash((await readLocalJson(root, before, 262144)).bytes) !== a.digest)
-    throw Error("FRAMEWORK_MANIFEST_CHANGED");
+  const guard = await rootGuard(root),
+    a = await verifiedManifest(guard.selected, before),
+    b = await verifiedManifest(guard.selected, after);
+  await verifyFrameworkInputs(guard, before, a.digest, a.manifest.entries);
+  await verifyFrameworkInputs(guard, after, b.digest, b.manifest.entries);
   return {
     ...compareMigrationVersions(a.manifest, b.manifest),
     beforeSha256: a.digest,
@@ -102,14 +108,29 @@ export async function nativeLedgerReview(
   file: string,
   ledgerFile: string,
 ) {
-  const a = await verifiedManifest(root, file),
-    raw = await readLocalJson(root, ledgerFile, 262144);
+  const guard = await rootGuard(root),
+    a = await verifiedManifest(guard.selected, file),
+    raw = await readLocalJson(guard.selected, ledgerFile, 262144);
+  const framework = a.manifest.framework;
+  if (framework === "flyway" || framework === "prisma")
+    for (const entry of a.manifest.entries)
+      if (entry.id !== nativeVersion(framework, entry.path))
+        throw Error("FRAMEWORK_NATIVE_IDENTITY");
   const ledger =
     a.manifest.framework === "liquibase"
       ? normalizeLiquibaseLedger(raw.value)
-      : normalizeNativeLedger(raw.value);
+      : normalizeNativeLedger(raw.value, a.manifest);
+  const review = compareFrameworkLedger(a.manifest, ledger);
+  await verifyFrameworkInputs(guard, file, a.digest, a.manifest.entries);
+  if (
+    !(await readLocalJson(guard.selected, ledgerFile, 262144)).bytes.equals(
+      raw.bytes,
+    )
+  )
+    throw Error("FRAMEWORK_LEDGER_CHANGED");
+  await guard.verify();
   return {
-    ...compareFrameworkLedger(a.manifest, ledger),
+    ...review,
     manifestSha256: a.digest,
     ledgerSha256: hash(raw.bytes),
   };
@@ -120,10 +141,24 @@ export async function nativeStateReview(
   file: string,
   stateFile: string,
 ) {
-  const a = await verifiedManifest(root, file),
-    raw = await readLocalJson(root, stateFile, 262144);
+  const guard = await rootGuard(root),
+    a = await verifiedManifest(guard.selected, file),
+    raw = await readLocalJson(guard.selected, stateFile, 262144);
+  if (a.manifest.framework === "go-migrate")
+    for (const entry of a.manifest.entries)
+      if (entry.id !== nativeVersion("go-migrate", entry.path))
+        throw Error("FRAMEWORK_NATIVE_IDENTITY");
+  const review = reviewNativeState(a.manifest, raw.value);
+  await verifyFrameworkInputs(guard, file, a.digest, a.manifest.entries);
+  if (
+    !(await readLocalJson(guard.selected, stateFile, 262144)).bytes.equals(
+      raw.bytes,
+    )
+  )
+    throw Error("FRAMEWORK_LEDGER_CHANGED");
+  await guard.verify();
   return {
-    ...reviewNativeState(a.manifest, raw.value),
+    ...review,
     manifestSha256: a.digest,
     stateSha256: hash(raw.bytes),
   };

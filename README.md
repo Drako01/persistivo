@@ -16,6 +16,54 @@ Analyze configured SQL migrations offline: order, exact hashes, destructive chan
 schema differences and migration ledgers. Open findings in their verified source files.
 Static findings describe potential risks, separately from observed execution outcomes.
 
+## Static Intelligence — M2 (0.2.0)
+
+Review versioned risk rules with severity, qualitative confidence, source positions, manual
+validation preconditions and alternatives. Compare declared schemas, inspect dependency graphs
+and reconcile migration history without running migrations. The integrated review combines
+these results with strict or regression-only risk policies and scope-bound, expiring waivers.
+
+The four engine profiles are PostgreSQL, MySQL, MariaDB and SQLite. Native history projections
+are available for Flyway, Liquibase, Prisma, TypeORM, Alembic, Goose and golang-migrate.
+A declared history is not proof of complete application; missing entries and unavailable
+checksums remain explicit. PostgreSQL capture v2 binds the approved connection scope by hash;
+imported captures remain unverified and never authorize execution.
+
+To use the integrated directory review, create a local `persistivo-engine.json`:
+
+```json
+{
+  "schemaVersion": 2,
+  "engine": "postgresql",
+  "version": "16.16",
+  "directory": "migrations",
+  "mode": "offline",
+  "evidence": {
+    "ledger": "ledger.json",
+    "before": "before.json",
+    "after": "after.json"
+  }
+}
+```
+
+Select **Analyze selected project offline**. Review the risk and ledger tables, before/after
+catalog graphs, drift filters, verified source navigation and redacted exports. The three
+JSON evidence files must follow the documented engine-specific contracts. An optional `policy` JSON filename applies the same scoped policy in the CLI and Control Center.
+Existing v1 configurations remain supported; v2 is exclusively for offline review.
+
+From a built repository, use:
+
+```bash
+pnpm persistivo engine-static-gate . persistivo-engine.json
+pnpm persistivo engine-framework-gate . manifest.json
+```
+
+Integrated gate exit codes: 1 = blocking risk policy; 3 = inconclusive static evidence;
+4 = blocked input; 2 = invalid invocation. An offline policy-only PASS is not production
+qualification. No SQL is executed by these gates. See the
+[M2 contracts](https://github.com/Drako01/persistivo/blob/main/docs/M2_STATIC_INTELLIGENCE.md)
+for evidence formats, policy wrappers, baselines and security boundaries.
+
 ## Rehearse and verify recovery
 
 Review the exact plan, limits and cleanup policy. Approve provisioning and execution separately with
@@ -32,7 +80,7 @@ A local rehearsal result does not approve a production deployment; release quali
 
 ![A redacted Markdown summary beside the Control Center](https://raw.githubusercontent.com/Drako01/persistivo/5cbeff068ea596a799399b6149a9dcb894e8bd83/assets/screenshots/evidence-es.jpg)
 
-These are real screenshots of the installed extension working with synthetic data in VS Code 1.149.0.
+These are real screenshots of the previously installed version working with synthetic data in VS Code 1.149.0.
 No customer database or production records are used.
 
 ## Get started
