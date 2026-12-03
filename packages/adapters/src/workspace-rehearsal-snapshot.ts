@@ -107,7 +107,7 @@ export async function persistWorkspaceRehearsalSnapshot(
     journalChainSha256: sha256(journalChainSha256),
     baselineArtifactSha256: hash((await readLocalJson(root, artifactName(binding.runId, "before"), maxBytes)).bytes),
   };
-  const artifact = { schemaVersion: 1, kind: "workspace-owned-snapshot", ...binding, point, capture, ...chain };
+  const artifact = { schemaVersion: 1, adapterVersion: "postgresql-workspace-snapshot-v1", kind: "workspace-owned-snapshot", ...binding, point, capture, ...chain };
   const bytes = JSON.stringify(artifact) + "\n";
   const artifactSha256 = await publishRuntimeArtifact(root, artifactName(binding.runId, point), bytes);
   return { artifactSha256, schemaSha256: summary?.schemaSha256 ?? null, dataSha256: summary?.dataSha256 ?? null, complete: summary?.complete === true };
@@ -117,9 +117,9 @@ export async function reviewWorkspaceRehearsalSnapshots(root: string, binding: B
   const read = async (point: Point, baselineArtifactSha256?: string) => {
     const raw = await readLocalJson(guard.selected, artifactName(binding.runId, point), maxBytes);
     const bound = point === "after" && journalChainSha256 !== undefined;
-    const r = exactRecord(raw.value, ["schemaVersion", "kind", "runId", "planSha256", "targetSha256", "point", "capture", ...(bound ? ["journalChainSha256", "baselineArtifactSha256"] : [])]);
+    const r = exactRecord(raw.value, ["schemaVersion", "adapterVersion", "kind", "runId", "planSha256", "targetSha256", "point", "capture", ...(bound ? ["journalChainSha256", "baselineArtifactSha256"] : [])]);
     if (bound && (r.journalChainSha256 !== sha256(journalChainSha256) || r.baselineArtifactSha256 !== baselineArtifactSha256)) throw Error("WORKSPACE_SNAPSHOT_CHAIN");
-    if (r.schemaVersion !== 1 || r.kind !== "workspace-owned-snapshot" ||
+    if (r.schemaVersion !== 1 || r.adapterVersion !== "postgresql-workspace-snapshot-v1" || r.kind !== "workspace-owned-snapshot" ||
       r.runId !== binding.runId || r.planSha256 !== binding.planSha256 ||
       r.targetSha256 !== binding.targetSha256 || r.point !== point)
       throw Error("WORKSPACE_SNAPSHOT_BINDING");
