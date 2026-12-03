@@ -82,6 +82,8 @@ export async function captureWorkspaceRehearsal(binding: Binding, query: Query) 
     if (rows > maxRows) throw Error("WORKSPACE_SNAPSHOT_BUDGET");
     data.push({ tableSha256: hash(table.name), rows: values.length, dataSha256: hash(payload) });
   }
+  const finalCatalog = await query(workspaceCatalogQuery);
+  if (Buffer.byteLength(finalCatalog) > maxBytes || digest(parseStrictJson(finalCatalog)) !== digest(original)) throw Error("WORKSPACE_CATALOG_CHANGED");
   const capture = { catalog, data };
   parseCapture(capture, binding);
   return capture;
@@ -94,8 +96,12 @@ export async function persistWorkspaceRehearsalSnapshot(
   sha256(binding.planSha256);
   sha256(binding.targetSha256);
   if (point !== "before" && point !== "after") throw Error("WORKSPACE_SNAPSHOT_POINT");
-  const capture = await captureWorkspaceRehearsal(binding, query);
-  const summary = parseCapture(capture, binding);
+  let capture: Awaited<ReturnType<typeof captureWorkspaceRehearsal>> | null = null;
+  let summary: ReturnType<typeof parseCapture> | null = null;
+  try {
+    capture = await captureWorkspaceRehearsal(binding, query);
+    summary = parseCapture(capture, binding);
+  } catch { capture = null; }
   if (journalChainSha256 !== undefined && point !== "after") throw Error("WORKSPACE_SNAPSHOT_CHAIN");
   const chain = journalChainSha256 === undefined ? {} : {
     journalChainSha256: sha256(journalChainSha256),
@@ -104,7 +110,7 @@ export async function persistWorkspaceRehearsalSnapshot(
   const artifact = { schemaVersion: 1, kind: "workspace-owned-snapshot", ...binding, point, capture, ...chain };
   const bytes = JSON.stringify(artifact) + "\n";
   const artifactSha256 = await publishRuntimeArtifact(root, artifactName(binding.runId, point), bytes);
-  return { artifactSha256, schemaSha256: summary.schemaSha256, dataSha256: summary.dataSha256, complete: summary.complete };
+  return { artifactSha256, schemaSha256: summary?.schemaSha256 ?? null, dataSha256: summary?.dataSha256 ?? null, complete: summary?.complete === true };
 }
 export async function reviewWorkspaceRehearsalSnapshots(root: string, binding: Binding, journalChainSha256?: string) {
   const guard = await rootGuard(root);
@@ -117,12 +123,13 @@ export async function reviewWorkspaceRehearsalSnapshots(root: string, binding: B
       r.runId !== binding.runId || r.planSha256 !== binding.planSha256 ||
       r.targetSha256 !== binding.targetSha256 || r.point !== point)
       throw Error("WORKSPACE_SNAPSHOT_BINDING");
-    return { ...parseCapture(r.capture, binding), artifactSha256: hash(raw.bytes) };
+    const summary = r.capture === null ? {snapshot:null,data:[],schemaSha256:null,dataSha256:null,complete:false} : parseCapture(r.capture, binding);
+    return { ...summary, artifactSha256: hash(raw.bytes) };
   };
   const before = await read("before");
   const after = await read("after", before.artifactSha256);
   await guard.verify();
-  const drift = compareSchemas(before.snapshot, after.snapshot);
+  const drift = before.snapshot && after.snapshot && before.complete && after.complete ? compareSchemas(before.snapshot, after.snapshot) : {comparable:false,differences:[],verdict:"INCONCLUSIVE" as const,limitations:["SNAPSHOT_INCOMPLETE"]};
   return {
     before, after, drift,
     completeness: before.complete && after.complete && drift.comparable ? "SUPPORTED_SUBSET" : "INCOMPLETE",

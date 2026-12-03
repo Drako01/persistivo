@@ -1,7 +1,7 @@
 type Snapshot = {
   artifactSha256: string;
-  schemaSha256: string;
-  dataSha256: string;
+  schemaSha256: string | null;
+  dataSha256: string | null;
   complete: boolean;
 };
 type Review = {
@@ -12,10 +12,10 @@ type Review = {
     completeness: string;
     beforeSha256: string;
     afterSha256: string;
-    beforeSchemaSha256: string;
-    afterSchemaSha256: string;
-    beforeDataSha256: string;
-    afterDataSha256: string;
+    beforeSchemaSha256: string | null;
+    afterSchemaSha256: string | null;
+    beforeDataSha256: string | null;
+    afterDataSha256: string | null;
     comparable: boolean;
   } | null;
 };
@@ -30,7 +30,7 @@ export function reconcileWorkspaceObservations(observed: readonly Observation[],
     const review = reviews[i], before = stage.ownedBefore, after = stage.ownedAfter;
     const s = review?.rehearsalSnapshots;
     if (!review?.parentMatched || !review.parentClean || review.claimedResult !== "PASS" ||
-      !before?.complete || !after?.complete || !s?.comparable || s.completeness !== "SUPPORTED_SUBSET" ||
+      !before?.complete || !after?.complete || !before.schemaSha256 || !after.schemaSha256 || !before.dataSha256 || !after.dataSha256 || !s?.comparable || s.completeness !== "SUPPORTED_SUBSET" ||
       before.artifactSha256 !== s.beforeSha256 || after.artifactSha256 !== s.afterSha256 ||
       before.schemaSha256 !== s.beforeSchemaSha256 || after.schemaSha256 !== s.afterSchemaSha256 ||
       before.dataSha256 !== s.beforeDataSha256 || after.dataSha256 !== s.afterDataSha256 ||

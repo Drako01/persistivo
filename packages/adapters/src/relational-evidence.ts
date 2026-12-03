@@ -1,3 +1,4 @@
+import { reviewCleanupAttempts } from "./cleanup-attempt.js";
 import { reconcileRelationalPlan } from "./relational-plan-evidence.js";
 import { reviewRehearsalSnapshots } from "./rehearsal-snapshot.js";
 import { createHash } from "node:crypto";
@@ -342,6 +343,7 @@ export async function relationalHistory(root: string) {
         evidence,
         residual: journal.residual,
         lifecycle: journal.lifecycle,
+        cleanupAttempts: await reviewCleanupAttempts(root, id).catch(() => null),
       });
     } catch {
       runs.push({
@@ -353,6 +355,7 @@ export async function relationalHistory(root: string) {
         evidence: false,
         residual: true,
         lifecycle: "UNKNOWN" as const,
+        cleanupAttempts: null,
       });
     }
   }

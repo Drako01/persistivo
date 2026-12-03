@@ -46,3 +46,19 @@ test("owned PostgreSQL snapshot uses M2 catalog comparison and binds observed da
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("failed PostgreSQL capture is durable incomplete evidence, never unchanged", async () => {
+  const root = await mkdtemp(join(await realpath(tmpdir()), "persistivo-m3-incomplete-"));
+  try {
+    const binding={runId:"a".repeat(32),planSha256:"b".repeat(64),targetSha256:"c".repeat(64)};
+    const fail = async () => { throw Error("CONNECTION_LOST"); };
+    const before = await persistWorkspaceRehearsalSnapshot(root,binding,"before",fail);
+    const after = await persistWorkspaceRehearsalSnapshot(root,binding,"after",fail,"d".repeat(64));
+    assert.equal(before.complete,false);
+    assert.equal(after.schemaSha256,null);
+    const review=await reviewWorkspaceRehearsalSnapshots(root,binding,"d".repeat(64));
+    assert.equal(review.effect,"UNKNOWN");
+    assert.equal(review.completeness,"INCOMPLETE");
+    assert.equal(review.drift.comparable,false);
+  } finally { await rm(root,{recursive:true,force:true}); }
+});
