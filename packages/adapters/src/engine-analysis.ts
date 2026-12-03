@@ -134,7 +134,8 @@ export async function readEngineDirectoryReview(
         .filter(
           (m) =>
             m.inspection.status !== "partial" ||
-            m.inspection.statements.length === 0,
+            m.inspection.statements.length === 0 ||
+            m.inspection.statements.some((statement) => statement.features?.includes("dependency-scope-unknown")),
         )
         .map((m) => m.ordinal),
     ),

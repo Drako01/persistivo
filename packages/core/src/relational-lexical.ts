@@ -35,7 +35,8 @@ export type DialectFeature =
   | "default-change"
   | "composite-key"
   | "constraint-not-valid"
-  | "nulls-not-distinct";
+  | "nulls-not-distinct"
+  | "dependency-scope-unknown";
 export type DialectReference = {
   role: "defines" | "reads" | "mutates" | "drops";
   span: Span;
@@ -594,6 +595,9 @@ function features(
   if (kind === "create-table" && family === "sqlite" && pair("WITHOUT", "ROWID"))
     result.add("without-rowid");
   if (kind === "transaction-control") result.add("transaction-control");
+  if ((family === "sqlite" && kind === "rebuild-index") ||
+      (family !== "sqlite" && kind === "drop-index" && !has("ON")))
+    result.add("dependency-scope-unknown");
   return [...result];
 }
 function references(tokens: Token[], kind: string, family: RelationalFamily): DialectReference[] {

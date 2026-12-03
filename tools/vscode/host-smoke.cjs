@@ -73,6 +73,26 @@ exports.run = async () => {
   const workspace = fs
     .realpathSync(vscode.workspace.workspaceFolders[0].uri.fsPath)
     .replace(/^[a-z]:/, (drive) => drive.toUpperCase());
+  // Exercise M2 with the exact installed extension modules, not the checkout.
+  const installed = (path) => import(pathToFileURL(join(ext.extensionPath, "dist/packages", path)).href);
+  const { analyzeEngineProject } = await installed("adapters/src/engine-project.js");
+  const { projectProductResult } = await installed("ui/src/product-result.js");
+  const { render } = await installed("ui/src/panel.js");
+  const { exportProductResult } = await installed("ui/src/result-export.js");
+  const staticReview = await analyzeEngineProject(workspace, "persistivo-engine.json");
+  assert.equal(staticReview.staticGate.verdict, "FAIL");
+  assert.equal(staticReview.staticGate.baseline.complete, true);
+  assert.equal(staticReview.executable, false);
+  assert.deepEqual(
+    (await analyzeEngineProject(workspace, "persistivo-engine.json")).staticGate,
+    staticReview.staticGate,
+  );
+  for (const locale of ["en", "es-AR", "pt-BR"]) {
+    const projection = projectProductResult(locale, "engineProject", staticReview);
+    assert.ok(projection.metrics.some(([, value]) => value === "FAIL"));
+    assert.doesNotMatch(render(locale, {kind: "product", result: projection}, "a".repeat(32)), /DROP TABLE items/);
+    assert.doesNotMatch(exportProductResult(projection, locale, "json").content, /DROP TABLE items/);
+  }
   const { DatabaseSync } = require("node:sqlite");
   const probe = new DatabaseSync(":memory:");
   const sqliteVersion = probe

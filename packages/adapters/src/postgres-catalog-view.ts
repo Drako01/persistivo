@@ -89,6 +89,7 @@ export async function postgresDriftView(
     family: "postgresql",
     version: a.snapshot.engine.version,
     comparable: diff.comparable,
+    limitations: diff.limitations,
     changes: diff.differences
       .filter((d) => d.object === "table")
       .map((d) => ({

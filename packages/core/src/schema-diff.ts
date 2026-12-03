@@ -74,6 +74,7 @@ export function compareSchemas(before: Snapshot, after: Snapshot) {
     same(before.engine, after.engine) &&
     same(before.scope, after.scope) &&
     before.provenance === after.provenance &&
+    before.sourceSha256 === after.sourceSha256 &&
     before.completeness === after.completeness &&
     same([...before.omissions].sort(), [...after.omissions].sort());
   const differences: Difference[] = [];
@@ -108,6 +109,7 @@ export function compareSchemas(before: Snapshot, after: Snapshot) {
               "type",
               "nullable",
               "defaultPresent",
+              "defaultSha256",
               "collation",
               "identity",
               "generated",
@@ -151,6 +153,8 @@ export function compareSchemas(before: Snapshot, after: Snapshot) {
         ...before.omissions,
         ...after.omissions,
         "DECLARED_METADATA_ONLY",
+        ...(!before.sourceSha256 || !after.sourceSha256 ? ["SOURCE_IDENTITY_UNVERIFIED"] : []),
+        ...(before.sourceSha256 !== after.sourceSha256 ? ["INCOMPATIBLE_SOURCE_IDENTITY"] : []),
         ...(!comparable ? ["INCOMPATIBLE_SCOPE_OR_ENGINE"] : []),
       ]),
     ].sort(),

@@ -4,6 +4,7 @@ export type Column = {
   type: string;
   nullable: boolean;
   defaultPresent: boolean;
+  defaultSha256?: string;
   collation?: { namespace: string; name: string };
   identity?: "always" | "by-default" | "none";
   generated?: boolean;
@@ -48,6 +49,7 @@ export type Snapshot = {
   engine: { family: "postgresql"; version: string };
   scope: string[];
   provenance: "declared-metadata";
+  sourceSha256?: string;
   completeness: "partial";
   omissions: string[];
   tables: Table[];
@@ -118,7 +120,7 @@ function column(value: unknown): Column {
   const row = record(
     value,
     ["name", "ordinal", "type", "nullable", "defaultPresent"],
-    ["collation", "identity", "generated"],
+    ["collation", "identity", "generated", "defaultSha256"],
   );
   if (
     typeof row.ordinal !== "number" ||
@@ -142,6 +144,12 @@ function column(value: unknown): Column {
     nullable: bool(row.nullable),
     defaultPresent: bool(row.defaultPresent),
   };
+  if (Object.hasOwn(row, "defaultSha256")) {
+    if (!result.defaultPresent || typeof row.defaultSha256 !== "string" ||
+        !/^[a-f0-9]{64}$/.test(row.defaultSha256))
+      throw Error("INVALID_DEFAULT_DIGEST");
+    result.defaultSha256 = row.defaultSha256;
+  }
   if (Object.hasOwn(row, "collation")) {
     const c = record(row.collation, ["namespace", "name"]);
     result.collation = {
@@ -285,7 +293,11 @@ function table(value: unknown): Table {
 
 // Explicit offline metadata, not observed catalog evidence. No expressions, raw rows or credentials.
 export function normalizeCatalog(input: unknown): Snapshot {
-  const root = record(input, ["version", "scope", "tables"]);
+  const root = record(input, ["version", "scope", "tables"], ["sourceSha256"]);
+  const sourceSha256 = root.sourceSha256;
+  if (Object.hasOwn(root, "sourceSha256") &&
+      (typeof sourceSha256 !== "string" || !/^[a-f0-9]{64}$/.test(sourceSha256)))
+    throw Error("INVALID_CATALOG_SOURCE_DIGEST");
   if (
     typeof root.version !== "string" ||
     !/^[0-9]{1,2}(?:\.[0-9]{1,3}){0,2}$/.test(root.version)
@@ -307,6 +319,7 @@ export function normalizeCatalog(input: unknown): Snapshot {
     engine: { family: "postgresql", version: root.version },
     scope,
     provenance: "declared-metadata",
+    ...(typeof sourceSha256 === "string" ? { sourceSha256 } : {}),
     completeness: "partial",
     omissions: [
       "DEFAULT_EXPRESSIONS",

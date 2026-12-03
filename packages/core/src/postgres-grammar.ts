@@ -475,8 +475,20 @@ class Parser {
       this.require(this.keyword("not"));
       this.require(this.keyword("exists"));
     }
-    this.qualified("defines", "index");
+    const indexStart = this.input[this.cursor]?.start;
+    this.identifier();
+    const indexEnd = this.input[this.cursor - 1]!.end;
     this.require(this.keyword("on"));
+    const qualifiedTable = this.input[this.cursor + 1]?.value === ".";
+    if (!qualifiedTable && indexStart !== undefined)
+      this.references.push({
+        role: "defines",
+        objectKind: "index",
+        span: { start: indexStart + this.offset, end: indexEnd + this.offset },
+      });
+    // Without a catalog/search path, a schema-qualified table's index cannot
+    // be bound to an unqualified reference to that index.
+    if (qualifiedTable) this.features.add("dependency-scope-unknown");
     this.qualified("mutates");
     if (this.columnList(true) > 1) this.features.add("composite-key");
     this.end();

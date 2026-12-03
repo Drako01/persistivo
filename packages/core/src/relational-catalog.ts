@@ -242,9 +242,14 @@ export function compareRelationalCatalogs(a: unknown, b: unknown) {
       else if (
         value.digest !== next.digest ||
         JSON.stringify([...value.dependencies].sort()) !==
-          JSON.stringify([...next.dependencies].sort())
+          JSON.stringify([...next.dependencies].sort()) ||
+        JSON.stringify(value.components) !== JSON.stringify(next.components)
       )
-        changes.push({ key, kind: "changed", certainty: "declared-only" });
+        changes.push({
+          key,
+          kind: "changed",
+          certainty: Boolean(value.components) !== Boolean(next.components) ? "unknown" : "declared-only",
+        });
     }
     for (const key of right.keys())
       if (!left.has(key))
@@ -277,6 +282,7 @@ export function compareRelationalCatalogs(a: unknown, b: unknown) {
             component: c.kind,
             kind: "changed",
             certainty:
+              c.kind !== next.kind ||
               Boolean(c.typeShape) !== Boolean(next.typeShape)
                 ? "unknown"
                 : "declared-only",
