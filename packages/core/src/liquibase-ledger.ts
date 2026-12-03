@@ -6,6 +6,7 @@ import {
   ledgerCoverageFields,
 } from "./framework-manifest.js";
 import { limits } from "./migrations.js";
+import { observedRankGaps } from "./native-framework.js";
 // Single explicitly exported changelog scope. The exporter must exclude rows from other
 // changelogs; the native MD5 checksum is not a raw SQL SHA-256 digest.
 export function normalizeLiquibaseLedger(value: unknown) {
@@ -58,10 +59,13 @@ export function normalizeLiquibaseLedger(value: unknown) {
     .sort((a, b) => a.rank - b.rank);
   if (new Set(rows.map((e) => e.rank)).size !== rows.length)
     throw Error("AMBIGUOUS_LEDGER_ORDER");
-  return parseFrameworkLedger({
-    ...ledgerCoverageFields(coverage),
-    kind: "framework-ledger-export",
-    framework: "liquibase",
-    entries: rows.map(({ rank, ...e }) => e),
-  });
+  return {
+    ...parseFrameworkLedger({
+      ...ledgerCoverageFields(coverage),
+      kind: "framework-ledger-export",
+      framework: "liquibase",
+      entries: rows.map(({ rank, ...e }) => e),
+    }),
+    rankGaps: observedRankGaps(rows),
+  };
 }
