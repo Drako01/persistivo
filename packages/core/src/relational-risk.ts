@@ -177,9 +177,16 @@ export function reviewRelationalDependencies(
       definitions.set(ref.key, list);
     }
   }
+  const ambiguousDefinitions = new Set<number>();
   for (const r of refs) {
     const live = active.get(r.key) ?? [];
     if (r.role === "defines") {
+      // Conflicting live definitions make the scope uncertain even without a
+      // subsequent consumer. DROP followed by CREATE is a separate lifecycle.
+      if (live.length) {
+        ambiguousDefinitions.add(live[0]!.ordinal);
+        ambiguousDefinitions.add(r.ordinal);
+      }
       live.push(r);
       active.set(r.key, live);
       consumed.set(r.key, (consumed.get(r.key) ?? 0) + 1);
@@ -211,10 +218,11 @@ export function reviewRelationalDependencies(
     });
     if (r.role === "drops" && kind === "resolved") active.delete(r.key);
   }
+  const unknown = [...new Set([...unknownOrdinals, ...ambiguousDefinitions])].sort((a, b) => a - b);
   const nodes = [
     ...new Set([
       ...ordinals,
-      ...unknownOrdinals,
+      ...unknown,
       ...refs.map((r) => r.ordinal),
     ]),
   ]
@@ -251,10 +259,10 @@ export function reviewRelationalDependencies(
     edges,
     unresolved,
     cycles,
-    unknownOrdinals: [...new Set(unknownOrdinals)].sort((a, b) => a - b),
+    unknownOrdinals: unknown,
     duplicateOrdinals: [...duplicates].sort((a, b) => a - b),
     order:
-      unresolved || cycles.length || unknownOrdinals.length || duplicates.size
+      unresolved || cycles.length || unknown.length || duplicates.size
         ? null
         : ordered,
     release: "INCONCLUSIVE" as const,
