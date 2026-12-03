@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import {runReadOnlySmoke} from "./read-only-capture-smoke.mjs";
 import {runTypedSmoke} from "./typed-fixture-smoke.mjs";
 import {runStatementSmoke} from "./statement-smoke.mjs";
+import {runM2Semantics} from "./m2-semantics-smoke.mjs";
 import {runSourceTlsSmoke} from "./source-tls-smoke.mjs";
 import {runWorkspaceSmoke} from "./workspace-smoke.mjs";
 import {workspaceBackupProgram,independentWorkspaceSnapshot} from "../../dist/packages/adapters/src/workspace-independent-program.js";
@@ -26,6 +27,7 @@ function program(c,args,archive){const [exe,...argv]=args;return call(exe,argv.m
 try{
  const a=await cluster("origin"),b=await cluster("destination");
  const version=sql(a,"SHOW server_version_num");assert.match(version,/^160\d{3}$/);
+ runM2Semantics(statement=>sql(a,statement));
  for(const step of fixtureProgram)assert.equal(sql(a,step.sql),step.expected,step.id);
  const before=parseFixtureSnapshot(sql(a,independentProgram.snapshot));
  const archive=join(root,"source.dump"),copy=join(root,"destination.dump");
