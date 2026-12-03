@@ -1,5 +1,5 @@
 import { ownershipRecorder } from "../../dist/packages/adapters/src/workspace-owned-recovery.js";
-import { withOwnedRun } from "../../dist/packages/adapters/src/owned-run.js";
+import { withOwnedRun, verifyOwnedRun } from "../../dist/packages/adapters/src/owned-run.js";
 // Explicit Linux operator qualification; no downloaded images, source or imported SQL.
 import { createInterface } from "node:readline/promises";
 import { loadRuntimeConfig } from "../../dist/packages/adapters/src/runtime-preflight.js";
@@ -79,6 +79,7 @@ if (
             }
           },
           cancelled: () => stop.signal.aborted,
+          ownershipCurrent: () => verifyOwnedRun(root),
         },
         undefined,
         journal.append,

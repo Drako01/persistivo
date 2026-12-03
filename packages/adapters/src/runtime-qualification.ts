@@ -67,6 +67,7 @@ type Outcome = "NOT_RUN" | "PASS" | "FAIL" | "BLOCKED" | "INCONCLUSIVE";
 export type RuntimeGuard = {
   current: () => Promise<boolean>;
   cancelled: () => boolean;
+  ownershipCurrent?: () => Promise<void>;
 };
 
 export type StatementRuntimeOptions = {
@@ -168,6 +169,7 @@ export async function qualifyRuntime(
     if (!d.ready || d.id !== daemonId) throw new Error("DAEMON_CHANGED");
   };
   const assertConfig = async () => {
+    await guard.ownershipCurrent?.();
     if (!(await guard.current())) throw new Error("CONFIG_CHANGED");
   };
   const inspect = async (command: DockerCommand) =>
@@ -514,7 +516,8 @@ export async function qualifyRuntime(
         /* verified cleanup still attempted */
       }
       const cleanupDeadline = now() + 20000;
-      const clean: DockerCommand = (args, timeout) => {
+      const clean: DockerCommand = async (args, timeout) => {
+        await guard.ownershipCurrent?.();
         const ms = Math.min(timeout, cleanupDeadline - now());
         if (ms < 1) throw new Error("CLEANUP_EXPIRED");
         return run(args, ms);

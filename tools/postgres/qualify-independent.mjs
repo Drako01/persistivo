@@ -1,5 +1,5 @@
 import { interactiveRelational } from "../../dist/packages/cli/src/relational-command.js";
-import { withOwnedRun } from "../../dist/packages/adapters/src/owned-run.js";
+import { withOwnedRun, verifyOwnedRun } from "../../dist/packages/adapters/src/owned-run.js";
 import { ownershipRecorder } from "../../dist/packages/adapters/src/workspace-owned-recovery.js";
 import { reviewIndependentWorkspace } from "../../dist/packages/adapters/src/workspace-runtime-store.js";
 import { buildWorkspacePlan } from "../../dist/packages/adapters/src/workspace-plan.js";
@@ -93,6 +93,7 @@ if (
             }
           },
           cancelled: () => stop.signal.aborted,
+          ownershipCurrent: () => verifyOwnedRun(root),
         },
         journal.append,
         undefined,

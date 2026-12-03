@@ -143,6 +143,7 @@ export async function qualifyIndependentRecovery(
     return abortableDockerCommand(run,args,ms,guard.cancelled,input);
   };
   const current = async () => {
+    await guard.ownershipCurrent?.();
     if (!(await guard.current())) throw new Error("CONFIG_CHANGED");
   };
   const assertDaemon = async (command: DockerCommand) => {
@@ -597,7 +598,8 @@ export async function qualifyIndependentRecovery(
         const target = targets[side];
         if (!target) continue;
         const end = now() + 20000;
-        const clean: DockerCommand = (args, timeout) => {
+        const clean: DockerCommand = async (args, timeout) => {
+          await guard.ownershipCurrent?.();
           const ms = Math.min(timeout, end - now());
           if (ms < 1) throw new Error("CLEANUP_EXPIRED");
           return run(args, ms);

@@ -357,6 +357,7 @@ async function rehearseSqliteInternal(
           if (persisted) await statement(stageName, "ROLLBACK;", false);
           else {
             await guard.verify();
+            await verifyOwnedRun(guard.selected);
             await dirGuard?.verify();
             for (const file of owned) await verifyFile(file);
             db!.exec("ROLLBACK;");
@@ -494,6 +495,7 @@ async function rehearseSqliteInternal(
     });
     authority = await ownedDisposable(targetSha256, async () => {
       await guard.verify();
+      await verifyOwnedRun(guard.selected);
       await dirGuard!.verify();
       for (const f of owned) await verifyFile(f);
     });
@@ -628,6 +630,7 @@ async function rehearseSqliteInternal(
     } catch {}
     try {
       if (db && plan.journalMode === "wal") {
+        await verifyOwnedRun(guard.selected);
         await dirGuard?.verify();
         for (const f of owned) await verifyFile(f);
         if (

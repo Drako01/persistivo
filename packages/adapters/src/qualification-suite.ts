@@ -1,4 +1,4 @@
-import { withOwnedRun } from "./owned-run.js";
+import { withOwnedRun, verifyOwnedRun } from "./owned-run.js";
 import { ownershipRecorder } from "./workspace-owned-recovery.js";
 import { exactRecord, sha256 } from "../../core/src/rehearsal-contract.js";
 import { runtimeRunId } from "../../core/src/runtime-journal.js";
@@ -203,5 +203,6 @@ async function qualifyDockerSuiteInternal(
 }
 
 export async function qualifyDockerSuite(...args: Parameters<typeof qualifyDockerSuiteInternal>) {
-  return withOwnedRun(args[0], () => qualifyDockerSuiteInternal(...args));
+  const [root, config, digest, run, approve, guard] = args;
+  return withOwnedRun(root, () => qualifyDockerSuiteInternal(root,config,digest,run,approve,{...guard,ownershipCurrent:()=>verifyOwnedRun(root)}));
 }

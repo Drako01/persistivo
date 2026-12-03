@@ -17,6 +17,7 @@ export function postgresCommerceProgram(spec: unknown) {
   const negatives = prefix + "DO $commerce$ BEGIN " +
     "BEGIN INSERT INTO m3_payments(id,order_id,amount_cents,amount_decimal) VALUES (999,999,0,0.00); RAISE EXCEPTION 'missing FK failure'; EXCEPTION WHEN foreign_key_violation THEN NULL; END; " +
     "BEGIN INSERT INTO m3_tenants(id) VALUES (1); RAISE EXCEPTION 'missing duplicate failure'; EXCEPTION WHEN unique_violation THEN NULL; END; " +
+    "BEGIN INSERT INTO m3_payments(id,order_id,amount_cents,amount_decimal) VALUES (999,1,NULL,0.00); RAISE EXCEPTION 'missing NOT NULL failure'; EXCEPTION WHEN not_null_violation THEN NULL; END; " +
     "END $commerce$; ROLLBACK;";
   const rows = prefix + "SELECT jsonb_build_array(" +
     "(SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM m3_tenants t)," +
@@ -36,5 +37,5 @@ export async function runPostgresCommerce(spec: unknown, query: (sql: string) =>
   if ((await query(program.negatives)).trim() !== "") throw Error("COMMERCE_NEGATIVE");
   const after = (await query(program.rows)).trim();
   if (after !== before) throw Error("COMMERCE_ROLLBACK");
-  return { programSha256: program.programSha256, dataSha256: hash(before), rows: program.manifest.materializedRows, negativeSqlStates: ["23503", "23505"], checks: program.checks.length, result: "PASS" as const };
+  return { programSha256: program.programSha256, dataSha256: hash(before), rows: program.manifest.materializedRows, negativeSqlStates: ["23503", "23505", "23502"], checks: program.checks.length, result: "PASS" as const };
 }

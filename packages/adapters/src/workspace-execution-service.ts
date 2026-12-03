@@ -86,7 +86,7 @@ async function executeOwnedWorkspaceInternal(o: Options) {
       config,
       configSha256,
       o.approve,
-      { current, cancelled: o.cancelled },
+      { current, cancelled: o.cancelled, ownershipCurrent: () => verifyOwnedRun(o.root) },
       undefined,
       async (checkpoint) => {
         await parent.append(checkpoint);
@@ -184,7 +184,7 @@ async function executeIndependentWorkspaceInternal(o: Options) {
       config,
       configSha256,
       o.approve,
-      { current, cancelled: o.cancelled },
+      { current, cancelled: o.cancelled, ownershipCurrent: () => verifyOwnedRun(o.root) },
       async (checkpoint) => {
         await journal.append(checkpoint);
         notify(checkpoint.phase);
