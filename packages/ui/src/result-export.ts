@@ -116,6 +116,7 @@ export function exportProductResult(
     metrics: result.metrics,
     tables: result.tables,
     graph: result.graph ?? null,
+    ...(result.catalogGraphs ? { catalogGraphs: result.catalogGraphs } : {}),
   };
   if (format === "json")
     return {
@@ -165,11 +166,14 @@ export function exportProductResult(
     parts.push("## " + md(x.title), table(x.columns, x.rows));
     if (x.truncated) parts.push(t.notice);
   }
-  if (result.graph) {
-    const graph = result.graph,
-      nodes = new Map(graph.nodes.map((n) => [n.id, n.label]));
+  const graphs = [
+    ...(result.graph ? [{ heading: g.heading, graph: result.graph }] : []),
+    ...(result.catalogGraphs ?? []).map(({ role, graph }) => ({ heading: g[role], graph })),
+  ];
+  for (const { heading, graph } of graphs) {
+    const nodes = new Map(graph.nodes.map((n) => [n.id, n.label]));
     parts.push(
-      "## " + g.heading,
+      "## " + heading,
       table(
         [g.from, g.to, g.status],
         graph.edges.map((e) => [

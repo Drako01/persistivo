@@ -90,3 +90,39 @@ test("drift review priority is visible without promoting uncertain absence", () 
   assert.match(html, /<option value="high">/);
   assert.notEqual(result.tables[0].rows[0][1], "removed");
 });
+
+test("integrated catalogs preserve distinct graphs, metadata fields and redacted export", () => {
+  const key = "a".repeat(64);
+  const target = "b".repeat(64);
+  const result = projectProductResult("en", "engineProject", {
+    staticGate: {
+      kind: "static-policy-gate",
+      verdict: "INCONCLUSIVE",
+      integrated: {
+        kind: "integrated-static-review",
+        catalogs: {
+          before: { objects: [{ key, dependencies: [target] }, { key: target, dependencies: [] }] },
+          after: { objects: [{ key, dependencies: [target] }] },
+        },
+        drift: { componentChanges: [{
+          object: key, key: target, component: "index", kind: "changed",
+          priority: "high", fields: ["ready", "nullOrder", "SECRET_CANARY"],
+        }] },
+      },
+    },
+  });
+  assert.equal(result.catalogGraphs.length, 2);
+  assert.equal(result.catalogGraphs[0].graph.edges[0].status, "resolved");
+  assert.equal(result.catalogGraphs[1].graph.edges[0].status, "missing");
+  for (const locale of ["en", "es-AR", "pt-BR"]) {
+    const html = render(locale, { kind: "product", result }, "a".repeat(32));
+    assert.match(html, /id="dependency-arrow-before"/);
+    assert.match(html, /id="dependency-arrow-after"/);
+    assert.match(html, /url\(#dependency-arrow-before\)/);
+    assert.doesNotMatch(html, /SECRET_CANARY/);
+    const exported = exportProductResult(result, locale, "json").content;
+    assert.equal(JSON.parse(exported).catalogGraphs.length, 2);
+    assert.match(exported, /ready, nullOrder/);
+    assert.doesNotMatch(exported, /SECRET_CANARY/);
+  }
+});

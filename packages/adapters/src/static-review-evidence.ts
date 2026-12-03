@@ -12,7 +12,7 @@ import {
 } from "../../core/src/relational-catalog.js";
 import { compareSchemas } from "../../core/src/schema-diff.js";
 import { readLocalJson } from "./local-file.js";
-import { projectPostgresDrift } from "./postgres-catalog-view.js";
+import { projectPostgresDrift, projectPostgresCatalog } from "./postgres-catalog-view.js";
 import type { rootGuard } from "./runtime-journal-store.js";
 import { snapshotSource } from "./snapshot-source.js";
 import { maxReviewSources } from "../../core/src/review-source-slots.js";
@@ -137,6 +137,21 @@ export async function readStaticReviewEvidence<T extends LedgerSummary>(
   let catalogUnresolved: number;
   let catalogCycles: number;
   let drift: ReturnType<typeof projectPostgresDrift> | ReturnType<typeof compareRelationalCatalogs>;
+  type CatalogGraph = {
+    objects: readonly { key: string; dependencies: readonly string[] }[];
+    dependencyIssues?: readonly { from: string; to: string; status: string }[];
+  };
+  let catalogs: { before: CatalogGraph; after: CatalogGraph };
+  const postgresGraph = (snapshot: ReturnType<typeof normalizePostgresReviewSnapshot>): CatalogGraph => {
+    const projected = projectPostgresCatalog(snapshot);
+    return {
+      objects: projected.objects.map(({ key, dependencies }) => ({ key, dependencies })),
+      dependencyIssues: projected.dependencyIssues,
+    };
+  };
+  const relationalGraph = (snapshot: ReturnType<typeof parseRelationalCatalog>): CatalogGraph => ({
+    objects: snapshot.objects.map(({ key, dependencies }) => ({ key, dependencies })),
+  });
   if (project.engine === "postgresql") {
     const a = normalizePostgresReviewSnapshot(before.value),
       b = normalizePostgresReviewSnapshot(after.value);
@@ -149,6 +164,7 @@ export async function readStaticReviewEvidence<T extends LedgerSummary>(
     const first = postgresDependencies(a),
       second = postgresDependencies(b);
     drift = projectPostgresDrift(diff);
+    catalogs = { before: postgresGraph(a), after: postgresGraph(b) };
     comparable = diff.comparable;
     fingerprintBound = !!a.sourceSha256 && a.sourceSha256 === b.sourceSha256;
     changes = diff.differences.length;
@@ -171,6 +187,7 @@ export async function readStaticReviewEvidence<T extends LedgerSummary>(
     const first = catalogDependencies(a),
       second = catalogDependencies(b);
     drift = diff;
+    catalogs = { before: relationalGraph(a), after: relationalGraph(b) };
     comparable = diff.comparable;
     fingerprintBound = a.sourceSha256 === b.sourceSha256;
     changes = diff.changes.length + diff.componentChanges.length;
@@ -197,6 +214,7 @@ export async function readStaticReviewEvidence<T extends LedgerSummary>(
     ledgerCounts,
     ledgerIssues,
     drift,
+    catalogs,
     comparable,
     fingerprintBound,
     changes,

@@ -29,6 +29,7 @@ export type ProductTable = {
 export type ProductResult = {
   locale?: Locale;
   graph?: DependencyView;
+  catalogGraphs?: readonly { role: "before" | "after"; graph: DependencyView }[];
   action:
     | Action
     | "onboarding"
@@ -711,6 +712,7 @@ export function projectProductResult(
       t.component,
       t.kind,
       guidance.typeTransition,
+      guidance.changedFields,
       t.reviewPriority,
     ],
     componentRows,
@@ -734,6 +736,13 @@ export function projectProductResult(
         "equivalent",
         "conversion-unknown",
       ]),
+      list(x.fields).slice(0, 32).map((field) => allowed(field, [
+        "ordinal", "type", "nullable", "defaultPresent", "defaultSha256",
+        "collation", "identity", "generated", "kind", "columns", "validated",
+        "references", "deferrable", "initiallyDeferred", "unique", "valid",
+        "method", "order", "ready", "live", "nullsNotDistinct", "nullOrder",
+        "digest", "flags", "typeShape",
+      ])).filter((field) => field !== "—").join(", ") || "—",
       priority(x),
     ],
   );
@@ -1128,12 +1137,17 @@ export function projectProductResult(
     ],
   );
   const runtime = runtimeProductDetails(locale, value);
+  const catalogGraphs = (["before", "after"] as const).flatMap((role) => {
+    const graph = dependencyView(record(integrated.catalogs)[role]);
+    return graph?.kind === "catalog" ? [{ role, graph }] : [];
+  });
   return {
     locale,
     action,
     tables: [...tables, ...runtime.tables],
     metrics: [...metrics, ...runtime.metrics],
     graph: dependencyView(value),
+    ...(catalogGraphs.length ? { catalogGraphs } : {}),
   };
 }
 

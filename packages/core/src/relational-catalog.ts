@@ -237,6 +237,7 @@ export function compareRelationalCatalogs(a: unknown, b: unknown) {
       kind: "added" | "removed" | "changed";
       certainty: "declared-only" | "unknown";
       typeTransition?: TypeTransition;
+      fields?: string[];
     }[] = [];
   if (comparable) {
     const left = new Map(before.objects.map((o) => [o.key, o])),
@@ -294,6 +295,12 @@ export function compareRelationalCatalogs(a: unknown, b: unknown) {
               Boolean(c.typeShape) !== Boolean(next.typeShape)
                 ? "unknown"
                 : "declared-only",
+            fields: [
+              ...(c.digest !== next.digest ? ["digest"] : []),
+              ...(c.kind !== next.kind ? ["kind"] : []),
+              ...(JSON.stringify(c.flags) !== JSON.stringify(next.flags) ? ["flags"] : []),
+              ...(JSON.stringify(c.typeShape) !== JSON.stringify(next.typeShape) ? ["typeShape"] : []),
+            ],
             ...(c.kind === "column" &&
             next.kind === "column" &&
             JSON.stringify(c.typeShape) !== JSON.stringify(next.typeShape)
