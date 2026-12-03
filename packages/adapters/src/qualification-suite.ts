@@ -1,3 +1,5 @@
+import { withOwnedRun } from "./owned-run.js";
+import { ownershipRecorder } from "./workspace-owned-recovery.js";
 import { exactRecord, sha256 } from "../../core/src/rehearsal-contract.js";
 import { runtimeRunId } from "../../core/src/runtime-journal.js";
 import { splitRecoveryBudget } from "../../core/src/independent-recovery-contract.js";
@@ -106,7 +108,7 @@ export async function reviewQualificationSuiteFile(root: string, file: string) {
   return { ...review, inputSha256: hash(raw.bytes) };
 }
 // Same explicitly reviewed draft, separate fresh resource sets and four independent approvals.
-export async function qualifyDockerSuite(
+async function qualifyDockerSuiteInternal(
   root: string,
   config: RuntimeConfig,
   configSha256: string,
@@ -129,6 +131,9 @@ export async function qualifyDockerSuite(
       parentRunId: parent.runId,
       open: (b) => createTypedExecutionJournal(root, b),
     },
+    undefined,
+    undefined,
+    await ownershipRecorder(root,parent.runId,configSha256),
   );
   if (runtime.journalPersisted)
     await persistRuntimeEvidence(root, parent.runId, runtime);
@@ -158,6 +163,9 @@ export async function qualifyDockerSuite(
     approve,
     guard,
     j.append,
+    undefined,
+    undefined,
+    await ownershipRecorder(root,j.runId,configSha256),
   );
   if (!independent.journalPersisted || independent.result !== "PASS")
     return {
@@ -192,4 +200,8 @@ export async function qualifyDockerSuite(
     binding,
     review,
   };
+}
+
+export async function qualifyDockerSuite(...args: Parameters<typeof qualifyDockerSuiteInternal>) {
+  return withOwnedRun(args[0], () => qualifyDockerSuiteInternal(...args));
 }

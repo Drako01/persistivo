@@ -1,6 +1,7 @@
+import { abortableDockerCommand } from "./abortable-docker.js";
 import { postgresCommerceProgram, runPostgresCommerce } from "./postgres-commerce-fixture.js";
 import { type persistWorkspaceRehearsalSnapshot } from "./workspace-rehearsal-snapshot.js";
-import { ownedDisposable, useOwned } from "./runtime-authority.js";
+import { ownedDisposable, useOwned, type OwnedDisposable } from "./runtime-authority.js";
 import type { RecordOwnership } from "./workspace-owned-recovery.js";
 import {
   workspaceBackupProgram,
@@ -96,7 +97,9 @@ export async function qualifyIndependentRecovery(
   sink: (c: IndependentCheckpoint) => Promise<void>,
   now = () => Date.now(),
   workspace?: IndependentWorkspace,
+  ownership?: RecordOwnership,
 ) {
+  const receipt = workspace?.recordOwnership ?? ownership;
   sha256(configSha256);
   if (workspace) {
     workspaceReviewProgram(workspace.plan, input);
@@ -111,6 +114,7 @@ export async function qualifyIndependentRecovery(
   let commerceEvidence: { origin: Awaited<ReturnType<typeof runPostgresCommerce>>; destination: Awaited<ReturnType<typeof runPostgresCommerce>> } | null = null;
   const config = splitRecoveryBudget(input),
     deadline = now() + input.budgets.runSeconds * 1000;
+  const authorities: Partial<Record<RecoverySide, OwnedDisposable>> = {};
   const targets: Partial<Record<RecoverySide, OwnedTarget>> = {},
     cleanup: Record<RecoverySide, RecoveryCleanup> = {
       origin: "NOT_REQUIRED",
@@ -136,7 +140,7 @@ export async function qualifyIndependentRecovery(
   const call: DockerCommand = (args, timeout, input) => {
     const ms = Math.min(timeout, remaining());
     if (ms < 1 || guard.cancelled()) throw new Error("EXPIRED_OR_CANCELLED");
-    return run(args, ms, input);
+    return abortableDockerCommand(run,args,ms,guard.cancelled,input);
   };
   const current = async () => {
     if (!(await guard.current())) throw new Error("CONFIG_CHANGED");
@@ -181,20 +185,25 @@ export async function qualifyIndependentRecovery(
       input,
     );
   };
+  const useTarget = <T>(side: RecoverySide, operation: () => Promise<T>) => {
+    const token=authorities[side], target=targets[side];
+    if (!token || !target) throw Error("WORKSPACE_AUTHORITY_BLOCKED");
+    return useOwned(token,hash(target.id),operation);
+  };
   const sql = async (side: RecoverySide, statement: string) => {
     await verify(side, true);
-    return call(
+    return useTarget(side, () => call(
       psqlArguments(targets[side]!.id, statement),
       config.budgets.statementSeconds * 1000,
-    );
+    ));
   };
   const restricted = async (side: RecoverySide, statement: string) => {
     await verify(side, true);
     return (
-      await call(
+      await useTarget(side, () => call(
         restrictedWorkspaceArgs(targets[side]!.id, statement),
         config.budgets.statementSeconds * 1000,
-      )
+      ))
     ).trim();
   };
   const mark = async (
@@ -351,14 +360,14 @@ export async function qualifyIndependentRecovery(
       if (!again.ready || again.id !== image.id)
         throw new Error("IMAGE_CHANGED");
       await mark(side === "origin" ? "create-origin" : "create-destination");
-      await workspace?.recordOwnership?.intent?.(side, {imageId: image.id, nonce: nonces[side]}, hash(daemonId), planSha256);
+      await receipt?.intent?.(side, {imageId: image.id, nonce: nonces[side]}, hash(daemonId), planSha256);
       cleanup[side] = "UNKNOWN";
       const id = exactContainerId((await call(args[side], 30000)).trim());
       if (targets.origin?.id === id) throw new Error("DUPLICATE_TARGET");
       targets[side] = { id, imageId: image.id, nonce: nonces[side] };
       await verify(side, false);
-      if (workspace?.recordOwnership)
-        await workspace.recordOwnership(
+      if (receipt)
+        await receipt(
           side,
           targets[side]!,
           hash(daemonId),
@@ -389,6 +398,7 @@ export async function qualifyIndependentRecovery(
     if (!distinctNamespaces(await n("origin"), await n("destination")))
       throw new Error("SHARED_NAMESPACE");
     checks.push("namespace-isolation");
+    for (const side of ["origin","destination"] as const) authorities[side] = await ownedDisposable(hash(targets[side]!.id), () => verify(side,true));
     await mark("fixture");
     if (input.commerceFixture) {
       const spec = input.commerceFixture;
