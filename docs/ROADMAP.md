@@ -437,3 +437,28 @@ Rama `feat/m2-static-intelligence-020`; base `1af4281700248e355ea7f2fc7a19fc6689
 - RF-08.2/09.2/10.2/11.2: `0e0f92d73e2cd89fb6cfdc86c076bdedb2d5956f` incorpora fixtures reales de restricciones, conversiones, índices fallidos y commits implícitos en harnesses existentes de PostgreSQL, MySQL y MariaDB (NOT_RUN). SQLite: `tests/m2-sqlite-semantics.test.mjs`, blob exacto `a45c1876fb7fa7d4e3175b52bce6140d3d2afaf4`, cotejado con git hash-object. `node --test` en Node 22.16.0 / SQLite 3.49.1: 5 PASS, 0 FAIL, sobre archivo idéntico al versionado. Evidencia acotada a semántica nativa, no calificación del adapter o de M2.
 
 Pendientes: cobertura completa de RF-07–15; semánticas nativas de ledger no cubiertas, drift/severidad/navegación y accesibilidad de UI, integración y validación exacta del conjunto. Checkout local sigue bloqueado por DNS; pnpm no disponible; planes F: inaccesibles. Formato, build, typecheck, suite integral, coverage, benchmark, CI, Extension Host e Installed VSIX E2E NOT_RUN para este HEAD. No se modifican protecciones, manifest 0.1.1 ni autoridad de ejecución. No se abre PR parcial. CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO; PR_CREATED=NO; AUTOMERGE=NO.
+
+
+### M2 — Continuity checkpoint (2026-12-03, owner formatting preserved)
+
+- Owner formatting commit `5e59c4a` retained as ancestor.
+- `b3ed810`: final source/manifest/ledger revalidation for native and
+  declared framework reviews; guarded catalog reads; canonical server row
+  digests and sorted dependency identities. The `CANONICAL_ROW_DIGEST`
+  marker prevents comparison with historical noncanonical captures; recapture
+  both baselines instead of claiming false drift.
+- `b1d1b79`: localized severity and drift-category filters, stable original
+  source row indexes, component digest identities and standalone ledger
+  findings/counts in Control Center. Filters affect display only; exported
+  summaries retain the bounded unfiltered projection and remain nonexecutable.
+- Added regression candidates for input binding, order-independent MySQL and
+  MariaDB snapshots, ordinal changes, localization, filter identity, exports
+  and standalone ledger findings. Full build, formatting, tests and engine
+  qualification remain NOT_RUN for these commits.
+- Prior SQLite semantic smoke evidence remains limited to its five standalone
+  tests; it is not a qualification result for the new HEAD.
+- Remaining: native framework coverage, static rule and policy completeness,
+  full four-engine qualification, installed VSIX and host checks. No version
+  change, release, PR or automatic merge authorized by this checkpoint.
+  CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO;
+  PR_CREATED=NO; AUTOMERGE=NO.
