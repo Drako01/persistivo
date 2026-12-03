@@ -45,20 +45,26 @@ export async function rehearseRelational(
     observer,
   });
   let evidencePersisted = false;
+  let sourceTrace: Awaited<ReturnType<typeof readRelationalEvidence>>["sourceTrace"] = [];
+  let rejectionProbes: Awaited<ReturnType<typeof readRelationalEvidence>>["rejectionProbes"] = [];
   let rehearsalSnapshots: Awaited<
     ReturnType<typeof readRelationalEvidence>
   >["rehearsalSnapshots"] = [];
   if (report.journalPersisted) {
     try {
       await persistRelationalEvidence(root, report);
-      rehearsalSnapshots = (await readRelationalEvidence(root, report.runId))
-        .rehearsalSnapshots;
+      const evidence=await readRelationalEvidence(root,report.runId);
+      rehearsalSnapshots=evidence.rehearsalSnapshots;
+      sourceTrace=evidence.sourceTrace;
+      rejectionProbes=evidence.rejectionProbes;
       evidencePersisted = true;
     } catch {}
   }
   return {
     ...report,
     evidencePersisted,
+    sourceTrace,
+    rejectionProbes,
     rehearsalSnapshots,
     result:
       report.result === "PASS" && !evidencePersisted

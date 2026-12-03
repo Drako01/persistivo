@@ -1,3 +1,4 @@
+import { relationalTraceTargets } from "../../adapters/src/relational-trace-targets.js";
 import type { FindingTarget } from "../../adapters/src/finding-targets.js";
 import {
   relationalFailure,
@@ -486,7 +487,8 @@ export async function relationalCommand(
         }
       },
     );
-    await show(report);
+    const targets=await relationalTraceTargets(root,file,report.sourceTrace);
+    await show({...report,traceSourceLinks:targets.map(Boolean)},false,targets);
   } catch (error) {
     if (current()) {
       const reason = relationalFailure(error);
