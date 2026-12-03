@@ -617,6 +617,30 @@ export function projectProductResult(
   );
   metric(extra.cycleGroups, r.cycleGroups);
   metric(t.unknown, r.unresolved);
+  const dependencyReview = record(r.dependencies);
+  for (const [label, items] of [
+    [extra.dependencyUnknown, dependencyReview.unknownOrdinals],
+    [extra.dependencyDuplicate, dependencyReview.duplicateOrdinals],
+  ] as const) {
+    table(
+      label,
+      [t.ordinal],
+      list(items).map((ordinal) => ({ ordinal })),
+      (x) => [bounded(x.ordinal)],
+    );
+  }
+  if (Object.hasOwn(dependencyReview, "order")) {
+    metric(extra.dependencyOrderAvailable, Array.isArray(dependencyReview.order));
+    table(
+      extra.dependencyOrder,
+      [t.ordinal, t.id],
+      list(dependencyReview.order).map((ordinal, index) => ({
+        ordinal,
+        index: index + 1,
+      })),
+      (x) => [bounded(x.index), bounded(x.ordinal)],
+    );
+  }
 
   const planRows = ["setup", "up", "down", "forward"].flatMap((stage) =>
     list(r[stage])
@@ -856,6 +880,10 @@ const extraCopy = {
     catalogIssues: "Unresolved catalog references",
     catalogComponents: "Catalog components",
     cycleGroups: "Dependency cycle groups",
+    dependencyUnknown: "Migrations with unknown dependencies",
+    dependencyDuplicate: "Ambiguous migration ordinals",
+    dependencyOrderAvailable: "Static dependency order available",
+    dependencyOrder: "Static dependency order (not execution permission)",
     plan: "Planned operations",
     durability: "Durability",
     checks: "Planned invariant checks",
@@ -881,6 +909,10 @@ const extraCopy = {
     catalogIssues: "Referencias de catálogo no resueltas",
     catalogComponents: "Componentes del catálogo",
     cycleGroups: "Grupos de ciclos de dependencias",
+    dependencyUnknown: "Migraciones con dependencias desconocidas",
+    dependencyDuplicate: "Ordinales de migración ambiguos",
+    dependencyOrderAvailable: "Orden estático de dependencias disponible",
+    dependencyOrder: "Orden estático (no autoriza ejecución)",
     plan: "Operaciones planificadas",
     durability: "Durabilidad",
     checks: "Invariantes planificadas",
@@ -906,6 +938,10 @@ const extraCopy = {
     catalogIssues: "Referências de catálogo não resolvidas",
     catalogComponents: "Componentes do catálogo",
     cycleGroups: "Grupos de ciclos de dependências",
+    dependencyUnknown: "Migrações com dependências desconhecidas",
+    dependencyDuplicate: "Ordinais de migração ambíguos",
+    dependencyOrderAvailable: "Ordem estática de dependências disponível",
+    dependencyOrder: "Ordem estática (não autoriza execução)",
     plan: "Operações planejadas",
     durability: "Durabilidade",
     checks: "Invariantes planejadas",

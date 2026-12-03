@@ -137,9 +137,12 @@ export function dependencyView(value: unknown): DependencyView | undefined {
       }
     }
   } else {
-    const refs = list(record(r.dependencies).edges);
-    if (!refs.length) return;
-    const ids = new Set<number>();
+    const dependencies = record(r.dependencies),
+      refs = list(dependencies.edges),
+      nodes = list(dependencies.nodes).filter(ordinal);
+    if (!refs.length && !nodes.length) return;
+    const ids = new Set<number>(nodes.slice(0, 40));
+    graph.truncated = new Set(nodes).size > 40;
     for (const raw of refs.slice(0, 120)) {
       const e = record(raw),
         status = statuses.find((x) => x === (e.kind ?? e.status));

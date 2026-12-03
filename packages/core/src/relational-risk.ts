@@ -123,11 +123,23 @@ export type DependencyRef = {
 export function reviewRelationalDependencies(
   refs: readonly DependencyRef[],
   ordinals: readonly number[] = [],
+  unknownOrdinals: readonly number[] = [],
 ) {
   if (refs.length > 20000 || ordinals.length > 10000)
     throw Error("DEPENDENCY_LIMIT");
-  if (ordinals.some((n) => !Number.isSafeInteger(n) || n < 0))
+  if (
+    [...ordinals, ...unknownOrdinals].some(
+      (n) => !Number.isSafeInteger(n) || n < 0,
+    ) ||
+    unknownOrdinals.length > 10000
+  )
     throw Error("DEPENDENCY_SHAPE");
+  const seenOrdinals = new Set<number>(),
+    duplicates = new Set<number>();
+  for (const ordinal of ordinals) {
+    if (seenOrdinals.has(ordinal)) duplicates.add(ordinal);
+    seenOrdinals.add(ordinal);
+  }
   const definitions = new Map<string, DependencyRef[]>(),
     consumed = new Map<string, number>(),
     active = new Map<string, DependencyRef[]>(),
@@ -187,7 +199,9 @@ export function reviewRelationalDependencies(
     });
     if (r.role === "drops" && kind === "resolved") active.delete(r.key);
   }
-  const nodes = [...new Set([...ordinals, ...refs.map((r) => r.ordinal)])]
+  const nodes = [
+    ...new Set([...ordinals, ...unknownOrdinals, ...refs.map((r) => r.ordinal)]),
+  ]
     .sort((a, b) => a - b)
     .map(String);
   const forward = new Map(nodes.map((n) => [n, [] as string[]])),
@@ -217,10 +231,16 @@ export function reviewRelationalDependencies(
     }
   }
   return {
+    nodes: nodes.map(Number),
     edges,
     unresolved,
     cycles,
-    order: unresolved || cycles.length ? null : ordered,
+    unknownOrdinals: [...new Set(unknownOrdinals)].sort((a, b) => a - b),
+    duplicateOrdinals: [...duplicates].sort((a, b) => a - b),
+    order:
+      unresolved || cycles.length || unknownOrdinals.length || duplicates.size
+        ? null
+        : ordered,
     release: "INCONCLUSIVE" as const,
   };
 }

@@ -124,6 +124,13 @@ export async function analyzeEngineDirectory(
     dependencies: reviewRelationalDependencies(
       refs,
       order.files.map((file) => file.ordinal),
+      migrations
+        .filter(
+          (m) =>
+            m.inspection.status !== "partial" ||
+            m.inspection.statements.length === 0,
+        )
+        .map((m) => m.ordinal),
     ),
     verdict: "INCONCLUSIVE" as const,
     executable: false as const,

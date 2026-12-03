@@ -116,7 +116,7 @@ export async function analyzeEngineProject(
     profile.versionStatus !== "candidate" ||
       report.duplicates.length > 0 ||
       report.gaps.length > 0 ||
-      report.dependencies.unresolved > 0 ||
+      report.dependencies.order === null ||
       report.migrations.length === 0 ||
       report.migrations.some(
         (m) =>
