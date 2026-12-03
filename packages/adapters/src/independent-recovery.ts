@@ -222,13 +222,17 @@ export async function qualifyIndependentRecovery(
     }
   };
   const review = async (kind: "provision" | "execute", details: unknown) => {
-    const digest = hash(JSON.stringify(details));
+    const reviewed = structuredClone(details);
+    const digest = hash(JSON.stringify(reviewed));
     if (kind === "provision") planSha256 = digest;
     else executionSha256 = digest;
     if (
       remaining() < 1 ||
       guard.cancelled() ||
-      !(await approve({ phase: kind, digest, details, expiresAt: deadline })) ||
+      !(await guard.current()) ||
+      !(await approve({ phase: kind, digest, details: reviewed, expiresAt: deadline })) ||
+      hash(JSON.stringify(reviewed)) !== digest ||
+      !(await guard.current()) ||
       remaining() < 1 ||
       guard.cancelled()
     )

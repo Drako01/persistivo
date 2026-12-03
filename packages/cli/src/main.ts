@@ -12,7 +12,9 @@ if (args[0] === "relational-source") {
     });
 } else if (
   args[0] === "relational-rehearse" ||
-  args[0] === "relational-cleanup"
+  args[0] === "relational-cleanup" ||
+  args[0] === "workspace-rehearse" ||
+  args[0] === "workspace-rehearse-independent"
 ) {
   void import("./relational-command.js")
     .then((m) => m.interactiveRelational(args))

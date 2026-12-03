@@ -180,15 +180,19 @@ export async function qualifyRuntime(
       throw new Error("TARGET_ISOLATION_BLOCKED");
   };
   const review = async (phase: Review["phase"], details: unknown) => {
-    const digest = hash(JSON.stringify(details));
+    const reviewed = structuredClone(details);
+    const digest = hash(JSON.stringify(reviewed));
     if (phase === "provision") planSha256 = digest;
     else executionSha256 = digest;
     return (
       remaining() > 0 &&
       !guard.cancelled() &&
-      (await approve({ phase, digest, details, expiresAt: deadline })) &&
+      (await guard.current()) &&
+      (await approve({ phase, digest, details: reviewed, expiresAt: deadline })) &&
+      hash(JSON.stringify(reviewed)) === digest &&
       remaining() > 0 &&
-      !guard.cancelled()
+      !guard.cancelled() &&
+      (await guard.current())
     );
   };
   try {

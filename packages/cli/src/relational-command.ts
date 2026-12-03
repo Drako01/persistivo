@@ -4,14 +4,17 @@ import { rehearseRelational } from "../../adapters/src/relational-service.js";
 export async function interactiveRelational(args: readonly string[]) {
   const piped = args.at(-1) === "--approval-stdin";
   const positional = piped ? args.slice(0, -1) : args;
-  const [command, root, file, digest] = positional;
+  const [command, root, file, digest, selection] = positional;
+  const postgres = command === "workspace-rehearse" || command === "workspace-rehearse-independent";
   if (
-    (command !== "relational-rehearse" && command !== "relational-cleanup") ||
+    (!postgres && command !== "relational-rehearse" && command !== "relational-cleanup") ||
+    (postgres && !digest) ||
+    (command === "workspace-rehearse-independent" && selection !== undefined) ||
     (command === "relational-cleanup" && !digest) ||
     !root ||
     !file ||
     positional.length < 3 ||
-    positional.length > 4 ||
+    positional.length > (postgres ? 5 : 4) ||
     positional.some((value) => value.startsWith("--")) ||
     (!piped && (!process.stdin.isTTY || !process.stderr.isTTY))
   ) {
@@ -54,6 +57,20 @@ export async function interactiveRelational(args: readonly string[]) {
         answer === review.digest
       );
     };
+    if (postgres) {
+      const { resolveOperationalEngine } = await import("../../adapters/src/engine-operational-adapter.js");
+      const result = await resolveOperationalEngine("postgresql").rehearse({
+        root,
+        project: file,
+        draft: digest!,
+        ...(selection ? { selection } : {}),
+        approve,
+        current: () => !cancel.signal.aborted,
+        cancelled: () => cancel.signal.aborted,
+      }, command === "workspace-rehearse-independent");
+      process.stdout.write(JSON.stringify(result, null, 2) + "\n");
+      return result.report.result === "PASS" ? 0 : 4;
+    }
     if (command === "relational-cleanup") {
       const { recoverRelationalOwnership } = await import(
         "../../adapters/src/relational-ownership.js"

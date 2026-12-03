@@ -14,10 +14,12 @@ export function progressCounter(observer?: RuntimeObserver) {
       checkpoint.startsWith("cleanup") || checkpoint === "terminal"
         ? "cleanup"
         : checkpoint === "provision-approval" ||
-            checkpoint === "provision-review"
+            checkpoint === "provision-review" ||
+            checkpoint.startsWith("provision:provision-")
           ? "provision"
           : checkpoint === "execution-approval" ||
-              checkpoint === "execute-review"
+              checkpoint === "execute-review" ||
+            checkpoint === "provision:target"
             ? "execute"
             : checkpoint === "preflight" || checkpoint === "provision:start"
               ? "preparing"

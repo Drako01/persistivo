@@ -85,6 +85,8 @@ export async function ownedServerSnapshot(
 ) {
   const catalog = await readOwnedServerCatalog(query, family);
   const data = [];
+  let totalRows = 0, totalBytes = Buffer.byteLength(JSON.stringify(catalog));
+  if (totalBytes > 1048576) throw Error("SERVER_SNAPSHOT_BUDGET");
   for (const [table] of catalog.tables) {
     const name = identifier(table!),
       cols = catalog.columns.filter((c) => c[0] === name),
@@ -114,6 +116,9 @@ export async function ownedServerSnapshot(
       cols.length,
       1024,
     );
+    totalRows += records.length;
+    totalBytes += Buffer.byteLength(JSON.stringify(records));
+    if (totalRows > 1024 || totalBytes > 1048576) throw Error("SERVER_SNAPSHOT_BUDGET");
     data.push({ name, rows: records.length, sha256: hash(records) });
   }
   return {

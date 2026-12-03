@@ -92,6 +92,8 @@ function metric(db: DatabaseSync, check: CompiledCheck) {
 }
 function snapshot(db: DatabaseSync) {
   const catalog = readSqliteCatalog(db);
+  let totalRows = 0, totalBytes = Buffer.byteLength(JSON.stringify(catalog));
+  if (totalBytes > 1048576) throw Error("SQLITE_SNAPSHOT_BUDGET");
   const rows = catalog.tables.map((t) => {
     if (
       !/^[a-z][a-z0-9_]{0,47}$/.test(t.name) ||
@@ -115,7 +117,9 @@ function snapshot(db: DatabaseSync) {
           " LIMIT 1025",
       )
       .all();
-    if (data.length > 1024) throw Error("SQLITE_TARGET_ROWS");
+    totalRows += data.length;
+    totalBytes += Buffer.byteLength(JSON.stringify(data));
+    if (totalRows > 1024 || totalBytes > 1048576) throw Error("SQLITE_SNAPSHOT_BUDGET");
     return { table: t.name, count: data.length, digest: digest(data) };
   });
   // The compiler never creates triggers, virtual tables, CHECK expressions or expression indexes.
