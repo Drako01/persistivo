@@ -24,7 +24,7 @@ import { summarizeGrammar } from "../../core/src/postgres-grammar.js";
 import { staticRisks } from "../../core/src/risk-rules.js";
 import { limits } from "../../core/src/migrations.js";
 import { readLocalJson, readBounded } from "./local-file.js";
-import { checkedPath } from "./framework-analysis.js";
+import { checkedPath, verifyFrameworkInputs } from "./framework-analysis.js";
 import { rootGuard } from "./runtime-journal-store.js";
 const hash = (v: Buffer) => createHash("sha256").update(v).digest("hex");
 export function parseEngineFramework(input: unknown) {
@@ -145,21 +145,6 @@ export async function analyzeEngineFramework(
       findings: risks,
     });
   }
-  for (const e of manifest.entries)
-    if (
-      hash(
-        await readBounded(
-          await checkedPath(guard.selected, e.path),
-          limits.bytes,
-        ),
-      ) !== e.sha256
-    )
-      throw Error("FRAMEWORK_SOURCE_CHANGED");
-  if (
-    hash((await readLocalJson(guard.selected, file, 262144)).bytes) !==
-    hash(raw.bytes)
-  )
-    throw Error("FRAMEWORK_MANIFEST_CHANGED");
   let ledger = null;
   if (ledgerFile !== undefined) {
     const input = await readLocalJson(guard.selected, ledgerFile, 262144),
@@ -179,12 +164,15 @@ export async function analyzeEngineFramework(
       ...reviewEngineFrameworkLedger(manifest, r.ledger),
       ledgerSha256: hash(input.bytes),
     };
-    if (
-      hash((await readLocalJson(guard.selected, ledgerFile, 262144)).bytes) !==
-      hash(input.bytes)
-    )
-      throw Error("FRAMEWORK_LEDGER_CHANGED");
   }
+  await verifyFrameworkInputs(guard, file, hash(raw.bytes), manifest.entries);
+  if (
+    ledgerFile !== undefined &&
+    ledger &&
+    hash((await readLocalJson(guard.selected, ledgerFile, 262144)).bytes) !==
+      ledger.ledgerSha256
+  )
+    throw Error("FRAMEWORK_LEDGER_CHANGED");
   await guard.verify();
   onSources?.(
     findingTargets({

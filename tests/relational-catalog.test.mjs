@@ -328,3 +328,45 @@ test("catalog type shape changes and historical omissions stay distinguishable",
   assert.equal(absent.changes[0].certainty, "unknown");
   assert.equal(absent.release, "INCONCLUSIVE");
 });
+
+test("server catalog digest ignores row ordering but retains ordinal changes", () => {
+  const sections = {
+    tables: [["t", "InnoDB"]],
+    columns: [
+      ["t", "a", "1", "int", "NO", "NULL", ""],
+      ["t", "b", "2", "bigint", "YES", "NULL", ""],
+    ],
+    constraints: [],
+    indexes: [],
+    foreignKeys: [],
+    rules: [],
+  };
+  for (const [family, version] of [
+    ["mysql", "8.4.4"],
+    ["mariadb", "11.4.5"],
+  ]) {
+    const capture = (rows) =>
+      normalizeServerCatalog(family, version, "s", "src", {
+        ...sections,
+        columns: rows,
+      });
+    const a = capture(sections.columns);
+    const b = capture([...sections.columns].reverse());
+    assert.deepEqual(a, b);
+    assert.deepEqual(compareRelationalCatalogs(a, b).changes, []);
+    const moved = capture(
+      sections.columns.map((r) => [
+        ...r.slice(0, 2),
+        r[2] === "1" ? "2" : "1",
+        ...r.slice(3),
+      ]),
+    );
+    assert.equal(compareRelationalCatalogs(a, moved).changes.length, 1);
+    assert.equal(compareRelationalCatalogs(a, moved).componentChanges.length, 2);
+    const legacy = {
+      ...a,
+      omissions: a.omissions.filter((o) => o !== "CANONICAL_ROW_DIGEST"),
+    };
+    assert.equal(compareRelationalCatalogs(legacy, a).comparable, false);
+  }
+});

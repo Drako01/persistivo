@@ -32,6 +32,25 @@ export async function checkedPath(root: string, path: string) {
   }
   return current;
 }
+// Revalidate all bound inputs immediately before returning a static review.
+export async function verifyFrameworkInputs(
+  guard: Awaited<ReturnType<typeof rootGuard>>,
+  file: string,
+  digest: string,
+  entries: readonly { path: string; sha256: string }[],
+) {
+  await guard.verify();
+  for (const entry of entries) {
+    await guard.verify();
+    const path = await checkedPath(guard.selected, entry.path);
+    if (hash(await readBounded(path, limits.bytes)) !== entry.sha256)
+      throw Error("FRAMEWORK_SOURCE_CHANGED");
+  }
+  if (hash((await readLocalJson(guard.selected, file, 262144)).bytes) !== digest)
+    throw Error("FRAMEWORK_MANIFEST_CHANGED");
+  await guard.verify();
+}
+
 export async function analyzeFramework(
   root: string,
   file: string,
@@ -129,14 +148,23 @@ export async function frameworkLedgerReview(
   file: string,
   ledgerFile: string,
 ) {
-  const first = await readLocalJson(root, file, 262144),
-    report = await analyzeFramework(root, file),
+  const guard = await rootGuard(root),
+    first = await readLocalJson(guard.selected, file, 262144),
+    report = await analyzeFramework(guard.selected, file),
     manifest = parseFrameworkManifest(first.value);
   if (report.inputSha256 !== hash(first.bytes))
     throw Error("FRAMEWORK_MANIFEST_CHANGED");
-  const raw = await readLocalJson(root, ledgerFile, 262144),
+  const raw = await readLocalJson(guard.selected, ledgerFile, 262144),
     ledger = parseFrameworkLedger(raw.value);
   const review = compareFrameworkLedger(manifest, ledger);
+  await verifyFrameworkInputs(guard, file, report.inputSha256, manifest.entries);
+  if (
+    !(await readLocalJson(guard.selected, ledgerFile, 262144)).bytes.equals(
+      raw.bytes,
+    )
+  )
+    throw Error("FRAMEWORK_LEDGER_CHANGED");
+  await guard.verify();
   return {
     ...review,
     inputSha256: report.inputSha256,

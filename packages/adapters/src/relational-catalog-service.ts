@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { readLocalJson } from "./local-file.js";
+import { rootGuard } from "./runtime-journal-store.js";
 import {
   parseRelationalCatalog,
   compareRelationalCatalogs,
@@ -122,7 +123,15 @@ export function normalizeServerCatalog(
       const name = t[0]!;
       return {
         key: key(scope, name),
-        digest: hash([t, ...groups.map((g) => g.filter((r) => r[0] === name))]),
+        digest: hash([
+          t,
+          ...groups.map((g) =>
+            g
+              .filter((r) => r[0] === name)
+              .map((r) => JSON.stringify(r))
+              .sort(),
+          ),
+        ]),
         dependencies: [
           ...new Set(
             foreignKeys
@@ -188,6 +197,7 @@ export function normalizeServerCatalog(
       "CHECK_EXPRESSIONS",
       "FUNCTIONAL_INDEX_EXPRESSIONS",
       "COMPONENT_METADATA_HASHED",
+      "CANONICAL_ROW_DIGEST",
     ],
   });
 }
@@ -196,19 +206,30 @@ export async function reviewCatalogFiles(
   before: string,
   after?: string,
 ) {
-  const limit = 1024 * 1024,
-    first = await readLocalJson(root, before, limit),
+  const guard = await rootGuard(root),
+    limit = 1024 * 1024,
+    first = await readLocalJson(guard.selected, before, limit),
     a = parseRelationalCatalog(first.value);
-  if (after === undefined)
-    return { snapshot: a, dependencies: catalogDependencies(a) };
-  const second = await readLocalJson(root, after, limit),
-    b = parseRelationalCatalog(second.value);
+  const second =
+    after === undefined
+      ? null
+      : await readLocalJson(guard.selected, after, limit);
+  const result = second
+    ? compareRelationalCatalogs(a, second.value)
+    : { snapshot: a, dependencies: catalogDependencies(a) };
   if (
-    !(await readLocalJson(root, before, limit)).bytes.equals(first.bytes) ||
-    !(await readLocalJson(root, after, limit)).bytes.equals(second.bytes)
+    !(await readLocalJson(guard.selected, before, limit)).bytes.equals(
+      first.bytes,
+    ) ||
+    (after !== undefined &&
+      second &&
+      !(await readLocalJson(guard.selected, after, limit)).bytes.equals(
+        second.bytes,
+      ))
   )
     throw Error("CATALOG_CHANGED");
-  return compareRelationalCatalogs(a, b);
+  await guard.verify();
+  return result;
 }
 export async function captureLocalSqliteCatalog(root: string, file: string) {
   const { inspectSqliteSource } = await import("./sqlite-catalog.js");

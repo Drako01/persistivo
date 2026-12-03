@@ -108,7 +108,7 @@ export function parseRelationalCatalog(input: unknown): CatalogSnapshot {
     const result: CatalogObject = {
       key: o.key,
       digest: o.digest,
-      dependencies: [...o.dependencies] as string[],
+      dependencies: [...o.dependencies].sort() as string[],
     };
     if (Object.hasOwn(o, "components")) {
       if (!Array.isArray(o.components) || o.components.length > 2048)
