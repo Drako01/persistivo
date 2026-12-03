@@ -71,3 +71,8 @@ test("abrupt provisioning exit requires new consent and preserves unknown residu
     assert.ok((await readdir(root)).includes("relational-cleanup-"+id+".json"));
   }finally{await rm(base,{recursive:true,force:true});}
 });
+
+test("Windows interrupted cleanup does not grant private ownership authority", {skip:process.platform!=="win32"}, async()=>{
+  const {privateStore}=await import("../dist/packages/adapters/src/workspace-owned-recovery.js");
+  await assert.rejects(privateStore(),/OWNERSHIP_STORE_LINUX_REQUIRED/);
+});
