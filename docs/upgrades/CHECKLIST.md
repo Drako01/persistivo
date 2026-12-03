@@ -211,3 +211,9 @@ RF-12.1/12.2/12.3: comparación PostgreSQL verifica cobertura y omisiones equiva
 RF-13.2: detectar ordinal duplicado en ledger aplicado, gaps explícitos en review y revalidación de bytes del ledger antes de retornar.
 RF-14.1/14.2: referencias a objetos eliminados no apuntan a definiciones pasadas; varias definiciones activas o futuras quedan ambiguas; ordinal cero válido en el modelo de discovery.
 Regresiones incorporadas; pruebas exactas, formato, matriz y gates NOT_RUN por entorno sin DNS/pnpm. M2 sigue pendiente; no PR ni release. No se modifica la autoridad de ejecución.
+
+### M2 — comprobación aislada (2026-12-03 UTC)
+
+- SHA de código `603b07edabe2f2c5b5c96502819aa55580e768f6`: subconsultas continúan unsupported y el backfill exige predicado simple exacto, sin eliminar tokens de expresiones anidadas. Se corrigió la expectativa del test correspondiente; suite del repositorio NOT_RUN.
+- RF-14.1 / RF-14.2: comprobación local aislada con Node 22.16.0 y TypeScript 5.8.3, `tsc --strict --noUncheckedIndexedAccess --target ES2022 --module commonjs` y `node:test`: 3 PASS, 0 FAIL (ciclos superpuestos, self-loop/componente desconectado, cadena de 10.000 nodos). Blob exacto `dependency-cycles.ts`: `3f948e1bec0c38f3540e4b3ef6776c298527a4ec`, verificado con git hash-object. No acredita integración, cobertura ni M2.G.
+- Ledger aislado: NOT_RUN, copia local no coincidió con SHA del blob informado por conector. Checkout completo sigue bloqueado por DNS; pnpm y matriz completa NOT_RUN. No se reducen gates, no se marca PASS integral. CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO.
