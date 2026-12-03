@@ -366,7 +366,7 @@ export function projectProductResult(
   }
   table(
     t.findings,
-    [t.source, t.rule, t.severity, t.line, t.column],
+    [t.source, t.rule, t.severity, t.line, t.column, riskGuidanceCopy[locale].scope],
     findings,
     (f) => [
       path(f.sourceName),
@@ -374,6 +374,7 @@ export function projectProductResult(
       allowed(f.severity, riskLevels),
       bounded(f.line),
       bounded(f.column),
+      allowed(f.scope, ["schema-object", "rows-unfiltered", "rows-filtered", "transaction-boundary", "unknown"]),
     ],
   );
   if (findings.length) {

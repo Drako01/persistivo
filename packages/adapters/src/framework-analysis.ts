@@ -155,6 +155,8 @@ export async function analyzeFramework(
         rationale: f.rationale,
         ruleVersion: f.ruleVersion,
         confidence: f.confidence,
+        scope: f.scope,
+        span: f.span,
         line: f.line,
         column: f.column,
       })),

@@ -183,3 +183,12 @@ test("ambiguous insert conflicts and incomplete DML never receive partial classi
     ]) assert.equal(inspect(sql).status, "unsupported", sql);
   }
 });
+
+test("static scopes describe syntax rather than observed effects", () => {
+  for (const inspect of [inspectMysql, inspectMariaDb, inspectSqlite]) {
+    const findings = relationalRisks(inspect("DROP TABLE t; DELETE FROM t; UPDATE t SET x=1 WHERE x IS NULL;"), hash);
+    assert.equal(findings.find(f => f.rationale === "IRREVERSIBLE_DATA_OR_OBJECT_LOSS").scope, "schema-object");
+    assert.equal(findings.find(f => f.rationale === "UNFILTERED_DELETE").scope, "rows-unfiltered");
+    assert.equal(findings.find(f => f.rationale === "FILTER_SELECTIVITY_UNKNOWN").scope, "rows-filtered");
+  }
+});

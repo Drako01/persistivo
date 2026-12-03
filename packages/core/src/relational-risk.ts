@@ -6,6 +6,7 @@ import {
   RULE_VERSION,
   defineRiskRule as rule,
   riskConfidence,
+  riskScope,
   type Finding,
   type Rule,
 } from "./risk-rules.js";
@@ -98,6 +99,7 @@ export function relationalRisks(
     risks(s).map((r) => ({
       ...r,
       confidence: riskConfidence(r),
+      scope: riskScope(s.kind),
       ruleVersion: RULE_VERSION,
       sourceHash,
       span: s.span,

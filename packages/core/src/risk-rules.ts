@@ -97,8 +97,21 @@ export function riskConfidence(rule: Rule): RiskConfidence {
     return "explicit-syntax";
   return "context-dependent";
 }
+export type RiskScope = "schema-object" | "rows-unfiltered" | "rows-filtered" | "transaction-boundary" | "unknown";
+
+export function riskScope(kind: string): RiskScope {
+  if (kind === "unsupported") return "unknown";
+  if (kind === "transaction-control") return "transaction-boundary";
+  if (kind === "truncate" || kind === "update-unfiltered" || kind === "delete-unfiltered")
+    return "rows-unfiltered";
+  if (kind.startsWith("update-") || kind.startsWith("delete-"))
+    return "rows-filtered";
+  if (kind === "insert") return "unknown";
+  return "schema-object";
+}
 export type Finding = Rule & {
   confidence?: RiskConfidence;
+  scope?: RiskScope;
   ruleVersion: string;
   sourceHash: string;
   span: Span;
@@ -131,6 +144,7 @@ export function staticRisks(
     return selected.map((r) => ({
       ...r,
       confidence: riskConfidence(r),
+      scope: riskScope(statement.kind),
       ruleVersion: RULE_VERSION,
       sourceHash,
       span: statement.span,
