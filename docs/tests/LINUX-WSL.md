@@ -419,13 +419,14 @@ Si falla el preflight, revisar primero el enlace exacto, la copia protegida y el
 
 - SHA 60076246bc36b9a4f6653b17e69c2e505490fe57: Windows y Linux offline, SQLite 3.49.1 y PostgreSQL 16.16 PASS según ejecución del owner. MySQL BLOCKED por LOCAL_DOCKER_UNVERIFIED; MariaDB y Linux Installed VSIX NOT_RUN. Daemon Docker Desktop 29.9.3: todos los controles de inspectDaemon PASS; el enlace de integración fue el bloqueante confirmado.
 - SHA 69f791214b6bbf72c469f6b483deb2085b737127: evidencia del owner del 2026-12-03: typecheck/build PASS; regresiones Docker 5/5 PASS; copia CLI root:root 0755 con bytes cotejados; LOCAL_DOCKER, DAEMON_POLICY (7/7) y DOCKER_DESKTOP_COMPATIBILITY_PREFLIGHT PASS. MySQL 8.4.4 rehearsal PASS (setup/up/down/forward, backup/restauración, limpieza y escenarios negativos de rollback y efectos parciales); imagen sha256:23818b7d7de427096ab1427b2e3d9d5e14a5b933f9a4431a482d6414bc879091. Cliente nativo MySQL 8.4.13 instalado. MySQL TLS FAIL por ERROR 2002 (socket ausente durante creación de fixture), MariaDB NOT_RUN, matriz global no aprobada. Los FAIL intencionales de rehearsal negativo no son fallos del harness.
+- SHA a2829112532e42f3f91f9441c7c2803d89e0da05: owner confirma TypeScript y build PASS; regresiones Docker/readiness 9/9 PASS, servidor MySQL definitivo listo, restricciones nativas, precisión decimal e índice fallido con commit implícito PASS, captura TLS con IP/CA/cliente fijados, privilegios mínimos y rechazo de aprobación/digest inválido PASS. Servidor MySQL 8.4.4, digest sha256:23818b7d7de427096ab1427b2e3d9d5e14a5b933f9a4431a482d6414bc879091; cliente 8.4.13-0ubuntu0.26.04.2; Node 22.16.0. Error 2002 no reproducido tras la corrección. MariaDB y calificación integral de ese SHA NOT_RUN.
 - Cualquier SHA posterior, incluso documental, necesita su propia calificación cuando sea candidato a release. No abrir PR ni publicar por el mero resultado de un preflight.
 
 ### ERROR 2002 al inicializar la fixture TLS
 
-El contenedor de captura TLS es independiente de los contenedores del rehearsal. La condición de readiness anterior (SELECT 1 por socket) podía aceptar el servidor temporal de inicialización de la imagen oficial, antes del arranque del servidor definitivo. El síntoma observado fue la desaparición del socket inmediatamente después del readiness. Es una causa probable, pendiente de confirmación mediante nueva ejecución real.
+El contenedor de captura TLS es independiente de los contenedores del rehearsal. La condición de readiness anterior (SELECT 1 por socket) podía aceptar el servidor temporal de inicialización de la imagen oficial, antes del arranque del servidor definitivo. El síntoma observado fue la desaparición del socket inmediatamente después del readiness. El reintento real sobre a282911 confirmó que la corrección permitió completar la prueba; no se reprodujo el error 2002.
 
-Corrección candidata: esperar por socket autenticado hasta que @@GLOBAL.skip_networking sea 0 y @@GLOBAL.port coincida con el puerto publicado; timeout de 90 segundos y máximo de 3 segundos por sondeo. No se desactiva TLS ni se reintentan escrituras DDL ambiguas. Se añade regresión de bootstrap, socket intermitente, puerto incorrecto, timeout y argumentos inválidos. Los errores del harness no deben imprimir las credenciales sintéticas de los procesos hijos. Referencias: tools/relational/server-source-readiness.mjs y tests/server-source-readiness.test.mjs.
+Corrección validada en MySQL 8.4.4: esperar por socket autenticado hasta que @@GLOBAL.skip_networking sea 0 y @@GLOBAL.port coincida con el puerto publicado; timeout de 90 segundos y máximo de 3 segundos por sondeo. No se desactiva TLS ni se reintentan escrituras DDL ambiguas. Se añade regresión de bootstrap, socket intermitente, puerto incorrecto, timeout y argumentos inválidos. Los errores del harness no deben imprimir las credenciales sintéticas de los procesos hijos. Referencias: tools/relational/server-source-readiness.mjs y tests/server-source-readiness.test.mjs.
 
 Para reintentar únicamente la captura MySQL tras actualizar al SHA corregido, desde el checkout Linux limpio:
 
@@ -452,3 +453,42 @@ echo "MYSQL_TLS=PASS"
 ~~~
 
 No reinstalar la copia protegida Docker si la instalación y sus bytes no cambiaron. Si esta prueba pasa, ejecutar la sección 7 completa para validar ambos motores sobre el mismo SHA y luego el gate VSIX Linux. Si falla TLS_FIXTURE_NOT_READY, preservar el código de error y revisar inicialización y disponibilidad del puerto, sin publicar contraseñas ni ejecutar limpiezas globales de Docker.
+
+### Reintento selectivo MariaDB 11.4.5
+
+Una vez validada la captura TLS MySQL, continuar sobre el mismo SHA de diagnóstico, sin reinstalar la toolchain o la copia Docker. El cambio del paquete cliente puede reemplazar el cliente MySQL; es esperado en Ubuntu. No usar este procedimiento en un host con dependencias de producción. El bloque completo de la sección 7 sigue siendo necesario para calificar ambos motores en la revisión definitiva.
+
+~~~bash
+(
+set -eo pipefail
+cd "$HOME/persistivo-linux"
+source "$HOME/.nvm/nvm.sh"
+nvm use 22.16.0
+test -z "$(git status --porcelain)"
+test "$(node --version)" = v22.16.0
+test "$(id -u)" -ne 0
+SOURCE_SHA="$(git rev-parse HEAD)"
+run_mariadb() {
+  echo "SOURCE_SHA=$SOURCE_SHA"
+  docker pull docker.io/library/mariadb:11.4.5
+  ref="$(docker image inspect docker.io/library/mariadb:11.4.5 --format '{{index .RepoDigests 0}}')"
+  digest="${ref#*@}"
+  [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+  echo "IMAGE_DIGEST=$digest"
+  pnpm build
+  node tools/relational/test-server-real.mjs mariadb 11.4.5 "$digest"
+  echo "MARIADB_REHEARSAL=PASS"
+  sudo apt-get install -y --no-install-recommends mariadb-client-core
+  client="$(command -v mariadb)"
+  "$client" --version
+  node tools/relational/test-server-source-real.mjs mariadb 11.4.5 "$digest" "$client"
+  echo "MARIADB_TLS=PASS"
+  test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+  test -z "$(git status --porcelain)"
+  echo "MARIADB_REAL=PASS"
+}
+run_mariadb 2>&1 | tee "$HOME/persistivo-mariadb-$SOURCE_SHA.log"
+)
+~~~
+
+No marcar el gate global de motores a partir de resultados de SHAs diferentes. Conservar los logs como evidencia histórica y repetir la matriz en el SHA final de release.
