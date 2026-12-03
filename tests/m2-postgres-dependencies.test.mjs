@@ -85,3 +85,10 @@ test("index lifecycle has a separate identity from table references", () => {
     ["drops", "index", "ix"],
   ]);
 });
+
+test("schema-qualified index ownership remains unknown without search path evidence", () => {
+  const report = summarizeGrammar("CREATE INDEX ix ON s.t(id);");
+  assert.equal(report.status, "partial");
+  assert.ok(report.statements[0].features.includes("dependency-scope-unknown"));
+  assert.ok(!report.statements[0].references.some((r) => r.objectKind === "index"));
+});

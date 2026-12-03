@@ -188,7 +188,11 @@ export async function analyzeEngineFramework(
     refs,
     files.map((m) => m.ordinal),
     files
-      .filter((m) => m.inspection.status !== "partial" || !m.inspection.statements.length)
+      .filter((m) =>
+        m.inspection.status !== "partial" ||
+        !m.inspection.statements.length ||
+        m.inspection.statements.some((statement) => statement.features?.includes("dependency-scope-unknown")),
+      )
       .map((m) => m.ordinal),
   );
   const dependencyAssessment = combineFrameworkDependencies(dependencies, sqlDependencies);

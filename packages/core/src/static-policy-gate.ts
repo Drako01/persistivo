@@ -86,7 +86,7 @@ export function evaluateStaticGate(
     baseline.scopeSha256 === scopeSha256 &&
     baseline.ruleVersion === RULE_VERSION;
   const prior = new Set(comparable ? baseline.findings : []);
-  const priorWaived = new Set(comparable && baseline.schemaVersion === 2 ? baseline.waivedFindings : []);
+  const priorWaived = new Set(comparable && baseline?.schemaVersion === 2 ? baseline.waivedFindings : []);
   const waivedKeys = new Set<string>();
   let revokedWaivers = 0;
   let blockingRevocations = 0;

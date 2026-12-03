@@ -111,7 +111,11 @@ export async function analyzeFramework(
     refs,
     migrations.map((m) => m.ordinal),
     migrations
-      .filter((m) => m.grammar.status !== "partial" || !m.grammar.statements.length)
+      .filter((m) =>
+        m.grammar.status !== "partial" ||
+        !m.grammar.statements.length ||
+        m.grammar.statements.some((statement) => statement.features?.includes("dependency-scope-unknown")),
+      )
       .map((m) => m.ordinal),
   );
   const dependencyAssessment = combineFrameworkDependencies(dependencies, sqlDependencies);

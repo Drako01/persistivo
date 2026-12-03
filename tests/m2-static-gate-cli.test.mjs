@@ -72,6 +72,29 @@ for (const [engine, version] of [
       assert.equal(sameReview.sourceSetSha256, review.sourceSetSha256);
       assert.match(sameReview.policySha256, /^[a-f0-9]{64}$/);
       assert.ok(Number.isFinite(Date.parse(sameReview.evaluatedAt)));
+      // An active exception accepted in an earlier baseline must not become
+      // permanent grandfathering after expiry, even with identical SQL.
+      const { report: directory } = await readEngineDirectoryReview(root, engine, version, "migrations");
+      const f = directory.migrations[0].findings.find((item) => item.waivable && item.severity === "high");
+      assert.ok(f);
+      const waiver = {
+        ruleId: f.id, ruleVersion: f.ruleVersion, sourceHash: f.sourceHash,
+        start: f.span.start, end: f.span.end, owner: "fixture-owner",
+        reason: "fixture-only exception", expiresAt: "9999-12-31T23:59:59.999Z",
+      };
+      const activePolicy = { ...policy, policy: { ...policy.policy, waivers: [waiver] } };
+      await writeFile(join(root, "policy.json"), JSON.stringify(activePolicy));
+      const accepted = await dispatch(args);
+      assert.equal(accepted.code, 0);
+      const acceptedBaseline = JSON.parse(accepted.stdout).baseline;
+      assert.equal(acceptedBaseline.waivedFindings.length, 1);
+      const expiredPolicy = { ...activePolicy, baseline: acceptedBaseline,
+        policy: { ...activePolicy.policy, waivers: [{...waiver, expiresAt: "2021-01-01T00:00:00.000Z"}] } };
+      await writeFile(join(root, "policy.json"), JSON.stringify(expiredPolicy));
+      const expired = await dispatch(args);
+      assert.equal(expired.code, 1);
+      assert.ok(JSON.parse(expired.stdout).reasons.includes("WAIVER_NO_LONGER_ACTIVE"));
+      await writeFile(join(root, "policy.json"), JSON.stringify(policy));
       await writeFile(join(root, "migrations", "2_drop.sql"), "DROP TABLE t;");
       const regression = await dispatch(args);
       assert.equal(regression.code, 1);
