@@ -1,0 +1,197 @@
+# Persistivo — Checklist integral de implementación y aceptación
+
+**Revisión:** 2026-12-03 | **Roadmap:** [ROADMAP.md](ROADMAP.md) | **Mandato:** [PROMPT_MAESTRO.md](PROMPT_MAESTRO.md).
+
+Esta matriz contiene 167 criterios del roadmap. El estado inicial es **POR_RECONCILIAR**, no significa que el código falte: existen capacidades y evidencia previa en main/PRs #29–33. No marcar nada automáticamente. El baseline del 03/12/2026 es main fe6bfe6b820147ef972f71a323d69c029c13d005, release v0.1.1 y cuatro checks Quality SUCCESS. Consultar HEAD real, documentación, test y artefacto antes de acreditar.
+
+## Estados y formato obligatorio
+
+POR_RECONCILIAR = sin clasificación actual; PENDIENTE = falta código; EN_CURSO = implementación iniciada; IMPLEMENTADO = código y tests presentes pero calificación incompleta; PASS = criterio acreditado; FAIL = prueba ejecutada falló; BLOCKED = impedimento real con acción; NOT_RUN = gate no ejecutado; UNSUPPORTED = capacidad fuera de soporte explícito, sin simular PASS; N/A = exclusivamente fuera de alcance con ADR y aprobación. Solo marcar [x] para PASS acreditado (o N/A explícitamente autorizado, con razón). Mantener los estados y evidencia históricos; no reemplazar FAIL por NOT_RUN.
+
+Cada registro de evidencia: ID | estado | fecha UTC | SHA exacto | PR/issue | comando/test | entorno/engine/version | resultado y enlace/artefacto | limitaciones/acción. Usar la sección de registro al final. Un PASS de otro SHA se reutiliza solo si el alcance y dependencias no cambiaron y se justifica comparabilidad; release requiere exact artifact. Registrar gate humano por nombre/rol y entorno, no inventar aprobación. Sin pruebas o autoridad suficientes, PRODUCTION_GO=NO.
+
+## Checklist operativo
+
+- [ ] **M0.01** — Validar licencia MIT, publisher armotusitio, manifest, metadatos, enlaces de repositorio y nombres; conservar identidad aprobada y versionar ADR de cambios. | Estado: POR_RECONCILIAR
+- [ ] **M0.02** — Consolidar AGENTS, PRODUCT_SCOPE, ARCHITECTURE, ENGINE_SUPPORT, MIGRATION_MODEL, REHEARSAL_RECOVERY, DATA_INTEGRITY, SECURITY_PRIVACY, EVIDENCE, UX_UI, TEST_STRATEGY, CLI_CI_RELEASE, ECOSYSTEM, ROADMAP, ACCEPTANCE_CHECKLIST y CONTINUITY_STATE; no sustituir evidencia histórica. | Estado: POR_RECONCILIAR
+- [ ] **M0.03** — Verificar branding original: logo, iconos PNG 128/256/512, Activity Bar SVG monocromo, variantes, tokens, moodboard, fuentes y capturas reales; prohibido estilo retro o rediseño no autorizado. README EN/ES/PT-BR honesto y consistente con capacidades. | Estado: POR_RECONCILIAR
+- [ ] **M0.04** — Establecer mapa código↔RF/RNF↔tests↔UI/CLI↔evidencia; reconciliar HEAD/PR/CI/release y anotar pendientes, bloqueantes y decisiones. Validar links internos y ausencia de credenciales. | Estado: POR_RECONCILIAR
+- [ ] **M0.G** — Salida: documentación versionada, decisiones explícitas, backlog trazable y marca preservada; sin recrear repositorio ni código existente. | Estado: POR_RECONCILIAR
+- [ ] **RF-01.1** — Detectar roots/subproyectos y configuraciones declaradas; selector explícito, estado y storage por ProjectId, rutas canónicas Windows/POSIX, límites de descubrimiento. | Estado: POR_RECONCILIAR
+- [ ] **RF-01.2** — Invalidar resultados, planes y consentimientos al cambiar root/config/engine/archivos; rechazar mensajes stale por projectId/runId y preservar contexto al navegar. | Estado: POR_RECONCILIAR
+- [ ] **RF-01.3** — Probar multi-root, monorepo, cambios concurrentes, symlinks, roots virtuales/no confiables, aislamiento de historial y errores recuperables. | Estado: POR_RECONCILIAR
+- [ ] **RF-02.1** — Configurar directorios/manifest explícitos, orden por adapter, up/down separados; registrar SHA-256 de bytes reales, archivo relativo, ordinal, tamaño y procedencia. | Estado: POR_RECONCILIAR
+- [ ] **RF-02.2** — Detectar duplicados, gaps según framework, nombres ambiguos, archivos faltantes, cambios entre revisión y ejecución; leer con límites y protección de identidad/rutas. | Estado: POR_RECONCILIAR
+- [ ] **RF-02.3** — Probar orden numérico, LF/CRLF exacto, codificación inválida, exceso de archivos/bytes, TOCTOU y fuente modificada; navegar a ubicación exacta desde UI. | Estado: POR_RECONCILIAR
+- [ ] **RF-03.1** — Mantener registry tipado por familia/version/capability, contrato de adapters y perfiles explícitos; separar declarado, observado y no soportado. | Estado: POR_RECONCILIAR
+- [ ] **RF-03.2** — Detectar versión real solo mediante probe aprobado; bloquear mismatch de engine/version/config/driver y fallar cerrado ante operaciones no calificadas. | Estado: POR_RECONCILIAR
+- [ ] **RF-03.3** — Probar dispatch independiente y matriz de capacidades; mantener compatibilidad con PostgreSQL existente al agregar adapters. | Estado: POR_RECONCILIAR
+- [ ] **RF-04.1** — Lexer/parser acotado por dialecto, source spans, comentarios, strings, quoted identifiers, dollar quotes, delimitadores y batch boundaries; nunca split(';'). | Estado: POR_RECONCILIAR
+- [ ] **RF-04.2** — AST/modelo tipado para DDL/DML admitido; separar análisis parcial de compilación ejecutable. Clasificar funciones/SQL dinámico, privilege, filesystem y networking como bloqueados si no son demostrablemente seguros. | Estado: POR_RECONCILIAR
+- [ ] **RF-04.3** — Probar inputs malformados/hostiles, escapes, múltiples statements, Unicode y profundidad/size; ningún SQL ambiguo obtiene permiso de ejecución. | Estado: POR_RECONCILIAR
+- [ ] **RF-05.1** — Modelo versionado con schema/table/column/type/default/nullability, constraints, indexes y FK; identifiers calificados, scope, fuente, completeness y digest. | Estado: POR_RECONCILIAR
+- [ ] **RF-05.2** — Captura local/import y catálogo PostgreSQL metadata-only mediante consultas allowlisted, least privilege, aprobación DNS/TLS y versión exacta; no filas de negocio. | Estado: POR_RECONCILIAR
+- [ ] **RF-05.3** — Normalizar sin perder semántica de quoting/case/tipo/orden; omitir/redactar metadata sensible. Probar catálogo real, permisos parciales y snapshots corruptos. | Estado: POR_RECONCILIAR
+- [ ] **RF-06.1** — Un clic sobre icono Activity Bar abre/revela el WebviewPanel en área central; jamás dashboard Side Bar/Secondary Side Bar ni segundo clic. Singleton, command alternativa, dispose/reopen, conservar selección y foco. | Estado: POR_RECONCILIAR
+- [ ] **RF-06.2** — Completar nueve vistas: Overview, Migrations, Schema, Environments, Rehearsal, Integrity, Recovery, Evidence y Settings. Cada vista con estado vacío/cargando/error/partial/stale/blocked/cancelled/success, acción primaria contextual y navegación a código. | Estado: POR_RECONCILIAR
+- [ ] **RF-06.3** — Mantener branding forest/mint/amber y referencia directa de Vivativo; layout responsive, jerarquía, acciones claras, tablas/grafos accesibles, filtros, búsqueda y feedback real. No rediseñar identidad ni usar mockups retro. | Estado: POR_RECONCILIAR
+- [ ] **RF-06.4** — Host bridge con schemas, allowlist, CSP nonce y validación de workspace trust; no secretos en webview, no comandos/red automáticos, evitar focus theft en dialogs. | Estado: POR_RECONCILIAR
+- [ ] **RF-06.5** — E2E real: clic físico, tab central, singleton, cambio de proyecto, cierre/reapertura, teclado, export, aprobación y cancelación; capturas reales con datos sintéticos, comparación visual y revisión humana con Vivativo. | Estado: POR_RECONCILIAR
+- [ ] **M1.G** — Salida: análisis offline y catálogo seguro, navegación central real, core sin IO y pruebas positivas/negativas de RF-01–06. | Estado: POR_RECONCILIAR
+- [ ] **RF-07.1** — Clasificar DROP TABLE/COLUMN, TRUNCATE, alteraciones destructivas y efectos dependientes del dialecto; source span, ruleVersion, severidad, alcance y rationale. | Estado: POR_RECONCILIAR
+- [ ] **RF-07.2** — Diferenciar riesgo potencial, efecto observado y desconocido; incluir alternativas manuales seguras y fixtures de false positives (comentarios/strings/identifiers). | Estado: POR_RECONCILIAR
+- [ ] **RF-08.1** — Detectar narrowing, precision/scale, conversiones, NOT NULL, defaults y cambios de collation según dialecto/version; no deducir rewrite sin evidencia. | Estado: POR_RECONCILIAR
+- [ ] **RF-08.2** — Generar precondiciones explícitas de validación/backfill; probar límites numéricos, valores nulos, truncamiento y conversions con fixtures por motor. | Estado: POR_RECONCILIAR
+- [ ] **RF-09.1** — Detectar cambios PK/FK/unique/check, acciones ON DELETE/UPDATE, validación diferida, índices y constraints compuestos; representar dependencias. | Estado: POR_RECONCILIAR
+- [ ] **RF-09.2** — Probar duplicados, huérfanos, null semantics y restricciones nuevas con control positivo/negativo; unsupported no equivale a validado. | Estado: POR_RECONCILIAR
+- [ ] **RF-10.1** — Reglas versionadas sobre creación/remoción/rebuild, concurrent index, online DDL, lock/rewrite e implicit commits; explicar límites por engine/version. | Estado: POR_RECONCILIAR
+- [ ] **RF-10.2** — Requerir observación acotada en sandbox para afirmar tiempo/bloqueo; no estimar downtime productivo. Probar casos de índice inválido y partial commit. | Estado: POR_RECONCILIAR
+- [ ] **RF-11.1** — Detectar UPDATE/DELETE amplio, predicate incierto, backfill masivo, transformaciones irreversibles y orden incorrecto; no ejecutar en análisis. | Estado: POR_RECONCILIAR
+- [ ] **RF-11.2** — Proponer preconditions e invariantes explícitas; probar where, joins/CTE no soportadas, nulls y operaciones ambiguas sin falsos PASS. | Estado: POR_RECONCILIAR
+- [ ] **RF-12.1** — Diff determinista added/removed/changed/unknown entre snapshots comparables; validar engine, scope, completeness y fingerprint. | Estado: POR_RECONCILIAR
+- [ ] **RF-12.2** — Comparar objeto/campo, tipo/default/constraint/index/orden/foreign key; rename solo con evidencia explícita. No tratar falta de permiso como eliminación. | Estado: POR_RECONCILIAR
+- [ ] **RF-12.3** — UI con filtros, severidad, navegación a origen y export; fixtures de drift real, metadata parcial y snapshots no comparables. | Estado: POR_RECONCILIAR
+- [ ] **RF-13.1** — Importar ledger o metadata read-only con semántica nativa de framework; reconciliar version, ordinal, checksum disponible, status/dirty y múltiples heads. | Estado: POR_RECONCILIAR
+- [ ] **RF-13.2** — Detectar pendientes, duplicados, reordered, checksum changed y gaps reales; no inventar checksum faltante ni editar ledger. Probar ledger parcial/corrupto y diferencias de herramientas. | Estado: POR_RECONCILIAR
+- [ ] **RF-14.1** — Construir grafo de FK, objetos y dependencias de migraciones con origen/resolución; detectar cycles, referencias no resueltas y alcance desconocido. | Estado: POR_RECONCILIAR
+- [ ] **RF-14.2** — Orden topológico solo cuando evidencia permite; bloqueo ante ciclo relevante. Vista grafo y alternativa tabular/teclado, source navigation y tests deterministas. | Estado: POR_RECONCILIAR
+- [ ] **RF-15.1** — Registry versionado de rules/severity, rationale, confidence cualitativa y policy; waivers explícitos con owner, reason, expiry, rule/scope/hash. | Estado: POR_RECONCILIAR
+- [ ] **RF-15.2** — Nunca permitir waiver de seguridad/ownership; invalidar excepciones stale. Gate strict y regression-only trazable, tests de expiración y manipulación. | Estado: POR_RECONCILIAR
+- [ ] **M2.G** — Salida: riesgo, ledger, diff y dependencia reproducibles; no ejecutar SQL, no confundir inferencia estática con prueba runtime. | Estado: POR_RECONCILIAR
+- [ ] **RF-16.1** — Tipos separados SourceReadOnly y OwnedDisposable; offline default, fuente metadata-only opcional; ningún path de escritura a origen, producción o compartido. | Estado: POR_RECONCILIAR
+- [ ] **RF-16.2** — Perfiles por proyecto/engine, aliases SecretStorage, aprobación separada DNS/conexión y TLS; sin auto-red, no SQL arbitrario en fuente. | Estado: POR_RECONCILIAR
+- [ ] **RF-16.3** — Probar credenciales sin permiso de write, identidad equivocada, fuente caída, ACL parcial y rechazo de target/source interchange. | Estado: POR_RECONCILIAR
+- [ ] **RF-17.1** — PostgreSQL/MySQL/MariaDB: trusted local Docker, imagen/version/digest exactos, no descarga implícita, IDs/nonce/labels/receipt privado; SQLite: archivo nuevo propio y realpath/file identity. | Estado: POR_RECONCILIAR
+- [ ] **RF-17.2** — Aislamiento sin host mounts, docker socket, privileged, host networking o egress no verificado; rol mínimo, límites CPU/RAM/disk/tiempo según capacidad real. | Estado: POR_RECONCILIAR
+- [ ] **RF-17.3** — Rechazar contexto remoto, imagen desconocida, permisos excesivos y recursos preexistentes; comprobar ownership antes de ejecutar y cleanup. Tests de colisión y target reemplazado. | Estado: POR_RECONCILIAR
+- [ ] **RF-18.1** — Plan canónico con proyecto, hashes, orden, statements tipados, engine, image digest, fixture/seed, límites, riesgos, cleanup y recovery; digest y expiry. | Estado: POR_RECONCILIAR
+- [ ] **RF-18.2** — Dos etapas: aprobar provisioning, verificar target concreto y aprobar ejecución ligada a su identidad. Mostrar plan exacto y cambios; rechazo o stale no ejecutan. | Estado: POR_RECONCILIAR
+- [ ] **RF-18.3** — Probar edición de SQL/config/target/policy, doble clic, expiración, cancelación y manipulación de plan; CLI no interactiva exige política explícita equivalente. | Estado: POR_RECONCILIAR
+- [ ] **RF-19.1** — Dataset determinista con seed/clock/hash, tenants, órdenes, pagos, FKs, nulls, precisión, duplicados y límites; baseline good y variantes negativas. | Estado: POR_RECONCILIAR
+- [ ] **RF-19.2** — Generar únicamente dentro del target verificado, registrar exclusiones y precondiciones, presupuesto de filas/bytes. No copiar dumps/PII; comprobar repetibilidad. | Estado: POR_RECONCILIAR
+- [ ] **RF-20.1** — Compilar solo subset tipado permitido, revalidar bytes/identidad/role antes de statements; ejecutar orden exacto y journal de intent/result por statement. | Estado: POR_RECONCILIAR
+- [ ] **RF-20.2** — Respetar transaction groups, savepoints, expected SQLSTATE, DDL no transaccional/concurrent index e implicit commit; detener ante error inesperado o estado incierto. | Estado: POR_RECONCILIAR
+- [ ] **RF-20.3** — Timeout, cancelación, bounded stdout/stderr, no shell/auto retry/replay. Distinguir error SQL, transporte, disconnect y unknown; pruebas reales de atomicidad y partial commit. | Estado: POR_RECONCILIAR
+- [ ] **RF-21.1** — Capturar schema e invariantes baseline, checkpoints y post; hashes, scope, adapter version, completeness y evidencia por fase. | Estado: POR_RECONCILIAR
+- [ ] **RF-21.2** — Reconciliar efectos esperados/observados, detectar no comparabilidad, registrar resultado parcial sin PASS. Probar estado alterado y snapshot fallido. | Estado: POR_RECONCILIAR
+- [ ] **RF-22.1** — Cancel propio por AbortSignal/timeout con exclusión de reentrada, conservar journal e identificar operación incierta; no matar procesos ajenos. | Estado: POR_RECONCILIAR
+- [ ] **RF-22.2** — Cleanup con identidad/ownership revalidado, solo recursos propios autorizados, no prune ni borrar por nombre; reportar residuos y acción segura. | Estado: POR_RECONCILIAR
+- [ ] **RF-22.3** — Pruebas cancel during provisioning, SQL y cleanup; disco lleno, fallo de Docker, proceso terminado y target reemplazado. UI mantiene cancel y estado real visible. | Estado: POR_RECONCILIAR
+- [ ] **RF-23.1** — Journal durable, chain/digests, intent antes del efecto y receipt host privado; distinguir interruption, cleanup pending, unknown y completed. | Estado: POR_RECONCILIAR
+- [ ] **RF-23.2** — Detectar run stale, comprobar proceso original muerto e identidad exacta, nuevo consentimiento para cleanup. Nunca ejecutar SQL de nuevo ni usar journal importado como autoridad. | Estado: POR_RECONCILIAR
+- [ ] **RF-23.3** — Probar abrupt exit y tampering por plataforma; Windows interrupted cleanup se mantiene bloqueado mientras no exista prueba segura equivalente. | Estado: POR_RECONCILIAR
+- [ ] **M3.G** — Salida: rehearsal real del subset calificado, approvals e isolation, journal y cleanup verificables; sin escritura a fuente incluso ante fallos. | Estado: POR_RECONCILIAR
+- [ ] **RF-24.1** — Schema versionado y tipado para rowCount, nullCount, uniqueness compuesta, FK violations, ranges, constraints, aggregate sum/min/max y requiredObject; NULL y decimal explícitos. | Estado: POR_RECONCILIAR
+- [ ] **RF-24.2** — Generar consultas allowlisted parametrizadas con identifiers validados; no eval, arbitrary SELECT o funciones del usuario; límites de datos y consultas. | Estado: POR_RECONCILIAR
+- [ ] **RF-24.3** — UI/CLI config, preview y resultados por ID; probar operador no soportado, datos truncados, absent vs null, coerción y comparación exacta. | Estado: POR_RECONCILIAR
+- [ ] **RF-25.1** — Comparar keys sintéticas, conteos, valores seleccionados y hashes canónicos con orden/tipo/collation definidos; registrar scope y exclusiones. | Estado: POR_RECONCILIAR
+- [ ] **RF-25.2** — Detectar pérdida, duplicación y alteración aunque conteos coincidan; no inferir integridad global. Tests con filas distintas de igual cantidad y precisión decimal. | Estado: POR_RECONCILIAR
+- [ ] **RF-26.1** — Declarar preconditions, expectativa por fase y checks remaining nulls, duplicates, ranges y aggregate reconciliation; observar antes y después. | Estado: POR_RECONCILIAR
+- [ ] **RF-26.2** — Probar backfill incompleto, concurrent/partial failure y segundo pase idempotente cuando declarado; no asumir backfill por código exit 0. | Estado: POR_RECONCILIAR
+- [ ] **RF-27.1** — Distinguir rollback transaccional de down migration; down explícitamente authored y hash-bound, solo sandbox verificado con plan aprobado. | Estado: POR_RECONCILIAR
+- [ ] **RF-27.2** — Comparar schema y data con baseline, tratar implicit commit/DDL parcial y pérdida irreversible; no generar rollback automático. | Estado: POR_RECONCILIAR
+- [ ] **RF-27.3** — Pruebas reales successful rollback, expected rejection, down incorrecto, falta de datos, cancelación y unknown sin replay. | Estado: POR_RECONCILIAR
+- [ ] **RF-28.1** — Crear backup únicamente de fixture propia, bounded bytes/timeout, digest, metadata y formato native por motor; nunca fuente real. | Estado: POR_RECONCILIAR
+- [ ] **RF-28.2** — Restaurar a segundo target recién creado y verificado con autorización independiente; comprobar schema, data, constraints, invariantes y hashes comparables. | Estado: POR_RECONCILIAR
+- [ ] **RF-28.3** — Probar backup corrupto, restore incompleto, target mismatch, cleanup de ambos y storage exhaustion. No afirmar RPO/RTO productivos. | Estado: POR_RECONCILIAR
+- [ ] **RF-29.1** — Selección explícita de compensating migration, source hashes, nuevas preconditions, target/plan y journal independiente. | Estado: POR_RECONCILIAR
+- [ ] **RF-29.2** — Verificar estado resultante e invariantes; recovery fallida permanece FAIL/INCONCLUSIVE. Probar efecto parcial y rechazo de compensación inventada. | Estado: POR_RECONCILIAR
+- [ ] **RF-30.1** — Modelar expand, coexistencia, backfill, compatibilidad antigua/nueva y contract con gates explícitos y ventana declarada. | Estado: POR_RECONCILIAR
+- [ ] **RF-30.2** — Fixtures de consumidores antiguos/nuevos y evidencia Contractivo opt-in; bloquear contract si faltan checks obligatorios. No inferir compatibilidad de producción. | Estado: POR_RECONCILIAR
+- [ ] **RF-31.1** — Fixture own-only con errores SQL, constraints, disconnect, cancel, partial DDL, timeout y crash; deterministic failure checkpoints. | Estado: POR_RECONCILIAR
+- [ ] **RF-31.2** — Registrar efectos durables, journal, recuperación posible e incertidumbre; testear no replay automático y cleanup exacto. | Estado: POR_RECONCILIAR
+- [ ] **RF-32.1** — Medir lock/wait/timeout/timing de fixture con conexiones propias acotadas, UTC/monotonic clock y versión/entorno. | Estado: POR_RECONCILIAR
+- [ ] **RF-32.2** — Probar contención real por engine y cancelación; diferenciar observación de estimación estática, no extrapolar SLA ni downtime. | Estado: POR_RECONCILIAR
+- [ ] **M4.G** — Salida: invariantes y recuperación comprobadas en fixtures reales, escenarios negativos y estados parciales sin ocultar. | Estado: POR_RECONCILIAR
+- [ ] **RF-33.1** — JSON canónico con schemaVersion, run/project IDs, engine/version, config/source/fixture/plan hashes, target kind, timestamps, findings, observations, verdicts, recovery y cleanup. | Estado: POR_RECONCILIAR
+- [ ] **RF-33.2** — Separar STATIC_RISK, OBSERVED y assertion verdict; reconciliar totals/completeness/omissions. Export Markdown/JUnit con escaping y sin falsos PASS. | Estado: POR_RECONCILIAR
+- [ ] **RF-33.3** — Golden reports, version migration y validación de import; distinguir evidencia local no autenticada y calificación de release firmada. | Estado: POR_RECONCILIAR
+- [ ] **RF-34.1** — Baseline explícito con digest; match por check/object/source y semántica, engine/fixture/seed/scope/adapter/policy comparables. | Estado: POR_RECONCILIAR
+- [ ] **RF-34.2** — Clasificar introduced, existing, resolved, stable, new finding, changed-expectation y unknown; no atribuir causalidad a commit. | Estado: POR_RECONCILIAR
+- [ ] **RF-34.3** — UI compare con motivos, filtros y source links; tests de no comparabilidad, fail preexistente, changed scope y run incompleto. | Estado: POR_RECONCILIAR
+- [ ] **RF-35.1** — Storage por proyecto y schemaVersion, atomicidad donde soportada, límites por bytes/retención, validación y recuperación no destructiva de corrupción. | Estado: POR_RECONCILIAR
+- [ ] **RF-35.2** — Búsqueda, filtros y drilldown de run/journal; import no confiable, archive removal exact-hash-bound y consentimiento. No borrar evidence crítica ni recursos físicos por retención. | Estado: POR_RECONCILIAR
+- [ ] **RF-35.3** — Probar crash write, symlink, race, tampering, retention y permisos; preservar original y reportar partial history. | Estado: POR_RECONCILIAR
+- [ ] **RF-36.1** — Política versionada de strict/regression-only; PASS, FAIL, INCONCLUSIVE, BLOCKED, SKIP, CANCELLED, UNSUPPORTED separados; estado de ejecución independiente. | Estado: POR_RECONCILIAR
+- [ ] **RF-36.2** — Gate fail-closed para evidencia obligatoria ausente, limpieza pendiente, baseline incompatible o scope parcial; razones y exit codes estables. | Estado: POR_RECONCILIAR
+- [ ] **RF-36.3** — Separar gate de ensayo local y release dossier con exact artifact/provenance/owner acceptance; no certificar producción con reportes sintéticos/importados. | Estado: POR_RECONCILIAR
+- [ ] **RF-37.1** — SecretStorage/env efímero, redacción de DSN, SQL literals, schema/default sensibles, paths y errores; omitir si no se puede sanear, sin filas crudas. | Estado: POR_RECONCILIAR
+- [ ] **RF-37.2** — Preview y confirmación de destino, atomic export, schema validation y límites; JSON/MD/JUnit con escaping y razón de omisiones. | Estado: POR_RECONCILIAR
+- [ ] **RF-37.3** — Canary secrets en UI, clipboard, logs, stdout/stderr, reportes, history y artifacts; prueba de cancelación de export preserva revisión. | Estado: POR_RECONCILIAR
+- [ ] **RF-38.1** — Resumen accionable por file/line/digest, regla, severidad, riesgo estático, observación, sugerencia y limitaciones; navegación al editor. | Estado: POR_RECONCILIAR
+- [ ] **RF-38.2** — Comparar revisión con baseline, stale detection y export profesional; no editar SQL automáticamente ni publicar sin aprobación. | Estado: POR_RECONCILIAR
+- [ ] **M5.G** — Salida: cada veredicto y gate tiene evidencia verificable, datos sensibles protegidos y comparabilidad honesta. | Estado: POR_RECONCILIAR
+- [ ] **RF-39.1** — Inventariar comandos reales del CLI y mapear validate/analyze/plan/rehearse/compare/report/gate a use cases compartidos; mantener nombres y compatibilidad existentes. | Estado: POR_RECONCILIAR
+- [ ] **RF-39.2** — Validar args/config, stdout machine-readable/stderr diagnóstico, exit codes y cancelación; no secreto en argv, network/owned sandbox opt-in separado. | Estado: POR_RECONCILIAR
+- [ ] **RF-39.3** — Paridad UI/CLI sobre fixture y reports golden; probar help, invalid input, denied approval, unsupported y output parcial. | Estado: POR_RECONCILIAR
+- [ ] **RF-40.1** — Ejemplos offline y sandbox opt-in para GitHub Actions; presupuesto, artifacts redacted, policy gates y least privilege; ningún secreto productivo. | Estado: POR_RECONCILIAR
+- [ ] **RF-40.2** — Mantener Quality de Ubuntu/Windows/macOS e Installed VSIX E2E; inspeccionar nombres exactos del ruleset antes de merge. Reutilizar artifacts, cache y ejecutar pruebas locales primero. | Estado: POR_RECONCILIAR
+- [ ] **RF-40.3** — Pruebas reales por motor en runners elegibles, salida fail-closed, workflow pinned SHA y recovery sin reintentar mutaciones. No neutralizar checks para ahorrar minutos. | Estado: POR_RECONCILIAR
+- [ ] **RF-41.1** — Flyway y Liquibase: discovery explícito, orden/repeatables y ledger metadata; cambiosets XML/YAML solo subset seguro, no includes remotos ni ejecución native implícita. | Estado: POR_RECONCILIAR
+- [ ] **RF-41.2** — Prisma, TypeORM, Alembic, golang-migrate y goose: SQL exportado/manifest y native metadata; up/down separados, heads/dirty/IDs y checksums solo si existen. | Estado: POR_RECONCILIAR
+- [ ] **RF-41.3** — Fixtures por formato: gaps, duplicate, version ambiguity, source changes y unsupported scripts. No ejecutar Python, TypeScript, ORM hooks o scripts importados. | Estado: POR_RECONCILIAR
+- [ ] **RF-41.4** — UI onboarding por framework, mapeo de archivos/ledger y source spans, CLI parity; documentar alcance real por adapter y casos no soportados. | Estado: POR_RECONCILIAR
+- [ ] **RF-42.1** — Envelope versionado producer/version/digest/scope/provenance/limitations; imports external-unverified, validar schema y tamper, sin permisos por evidencia. | Estado: POR_RECONCILIAR
+- [ ] **RF-42.2** — Integrar opt-in: Noditrivo impacto, Probato PR review, Orquestivo CI, Vinculivo contexto (schema real), Contractivo consumidores, Vivativo entorno; cada adapter con contrato y tests contra consumidor real antes de afirmar integración. | Estado: POR_RECONCILIAR
+- [ ] **RF-42.3** — Intercambio por archivos primero, APIs públicas solo si se justifican. Sin dependencia obligatoria, secretos, DB de terceros ni mutaciones en sus repositorios; distinguir producer-only de E2E. | Estado: POR_RECONCILIAR
+- [ ] **RF-43.1** — EN/es-AR/pt-BR completos para comandos, errores, dialogs, settings, nueve vistas, documentación y ayuda; catálogo de keys, placeholders/plural/long strings. | Estado: POR_RECONCILIAR
+- [ ] **RF-43.2** — Wizard por engine/proyecto/framework, configuración create-only revisada, manejo de credenciales, demo sintética y setup checks offline; acción siguiente clara. | Estado: POR_RECONCILIAR
+- [ ] **RF-43.3** — Validar flujo completo de instalación normal con datos sintéticos, capturas reales EN/ES/PT cuando proceda, enlaces públicos inmutables y troubleshooting; no mockups presentados como real. | Estado: POR_RECONCILIAR
+- [ ] **RF-44.1** — PostgreSQL 16.16: conservar parser/runtime, metadata TLS, roles, typed DDL/DML, concurrent indexes, transaction groups, journal, backup independiente y recovery. | Estado: POR_RECONCILIAR
+- [ ] **RF-44.2** — MySQL 8.4.4: adapter propio InnoDB, SQL mode/collation, TLS metadata y catálogo, DDL implicit commit, DML savepoints, native dump/restore y cleanup exacto. | Estado: POR_RECONCILIAR
+- [ ] **RF-44.3** — MariaDB 11.4.5: adapter independiente, metadata y sintaxis propia, InnoDB, native mariadb-dump, rollback/restore y partial DDL; no asumir equivalencia con MySQL. | Estado: POR_RECONCILIAR
+- [ ] **RF-44.4** — SQLite: runtime exacto registrado, read-only source, WAL/sidecar policy fail-closed, owned native files, FK/PRAGMA, table rebuild, transactions, checkpoint y native backup; límites reales y cancel entre statements. | Estado: POR_RECONCILIAR
+- [ ] **RF-44.5** — Matriz por engine/version/platform/capability con scope, commands, fixture, CI/host evidence y unsupported; Linux trusted Docker para servers, no anunciar Windows Docker ni remote sin calificación independiente. | Estado: POR_RECONCILIAR
+- [ ] **RF-44.6** — E2E por cada motor: onboarding, analysis, plan approvals, rehearsal good/regressed, invariants, rollback/forward/restore, failure/cancel/cleanup, reports y CLI; preservar todos los escenarios PostgreSQL anteriores. | Estado: POR_RECONCILIAR
+- [ ] **M6.G** — Salida: cuatro motores relacionales con contrato y pruebas independientes, CLI/UI parity, adapters honestos, i18n y onboarding completos. | Estado: POR_RECONCILIAR
+- [ ] **RNF-01.1** — Probar source read-only y aislamiento end-to-end: ningún SQL mutante a origen; role, identity, network y cleanup fail-closed; test adversarial de resource swap. | Estado: POR_RECONCILIAR
+- [ ] **RNF-02.1** — Local-first, no telemetría/red implícita; SecretStorage y redacción de todos los canales, pruebas canary y no PII/dumps. | Estado: POR_RECONCILIAR
+- [ ] **RNF-03.1** — TypeScript strict, fronteras core/application/adapters/CLI/extension/UI según arquitectura real; prohibir IO/vscode/DB/shell en dominio, evitar duplicación, verificar dependencias. | Estado: POR_RECONCILIAR
+- [ ] **RNF-04.1** — Aplicar límites verificables: por defecto 100 archivos, 5 MiB SQL, 60 s/statement, 300 s/run y un run/proyecto; override explícito acotado, bounded parser/outputs y cancel. | Estado: POR_RECONCILIAR
+- [ ] **RNF-05.1** — Verificar 2 CPU/2 GiB RAM/2 GiB disco donde enforceable; documentar límites nativos SQLite y bloquear si política exige recurso no verificable. | Estado: POR_RECONCILIAR
+- [ ] **RNF-06.1** — Reproducibilidad: engine/version/image digest, fixture seed/hash, adapter/config/plan/source hashes, orden y UTC; comparar solo scope equivalente. | Estado: POR_RECONCILIAR
+- [ ] **RNF-07.1** — Calificar Windows/Linux/macOS por separado; VS Code mínimo y versión estable soportada, exact native runtime; WSL/SSH/Dev Containers solo si pruebas reales justifican soporte. | Estado: POR_RECONCILIAR
+- [ ] **RNF-08.1** — Validación Nielsen y objetivo WCAG 2.2 AA: teclado, focus, labels, landmarks, screen reader humano, contraste, 200% zoom, 320px, reduced motion, temas e i18n; evidencia visual real y aprobación comparada con Vivativo. | Estado: POR_RECONCILIAR
+- [ ] **RNF-09.1** — Benchmark reproducible: 500 migraciones o 5 MiB en <=5 s en hardware/fixture documentados, separando límites de runtime y análisis; medir tiempo y memoria, comparar baseline sin claims universales. | Estado: POR_RECONCILIAR
+- [ ] **RNF-10.1** — Frozen install, format, typecheck, build, tests, cobertura branches core >=80% y sin regresión no justificada, todos los casos críticos ejecutados. No reducir thresholds ni esconder skips/fails. | Estado: POR_RECONCILIAR
+- [ ] **RNF-11.1** — Persistencia bounded y atomic, schema migrations, corruption recovery y security races; comprobar no pérdida de originales ni borrado de evidencia crítica. | Estado: POR_RECONCILIAR
+- [ ] **RNF-12.1** — Supply chain: lockfile, acciones pinned, imagen digest, least privilege, SBOM, checksums, provenance exacta, artifact reuse y revisión de dependencias. | Estado: POR_RECONCILIAR
+- [ ] **M7.01** — Auditar parser/transport/CSP/SecretStorage/FS/Docker: SSRF, IPv4/IPv6, rebinding, TLS, privilege, host paths, symlink/TOCTOU, SQL injection, XSS y replay; convertir fallas en correcciones y tests, no informe aislado. | Estado: POR_RECONCILIAR
+- [ ] **M7.02** — Verificar recuperación tras kill/reload, resource exhaustion, race de workspace, cancellation, permisos y corrupción; errores localizados y pasos manuales seguros. | Estado: POR_RECONCILIAR
+- [ ] **M7.03** — Ejecutar UI/CLI normal con VSIX exacto en hosts elegibles, pruebas de instalación limpia, update/compatibilidad, desinstalación sin borrar datos ajenos y verificación de inventario antes/después. | Estado: POR_RECONCILIAR
+- [ ] **M7.04** — Confirmar documentación, README y screenshots EN/ES/PT: contenido real, links absolutos/públicos donde registry exige, extensión de imagen coincide con magic bytes, bytes remotos iguales, sin GIF retro. | Estado: POR_RECONCILIAR
+- [ ] **M7.05** — Resolver gates pendientes de aceptación humana, operador Docker y plataforma; registrar quién/fecha/entorno y pruebas. Si un gate depende del owner, solicitar acción puntual únicamente cuando no se pueda ejecutar legítimamente. | Estado: POR_RECONCILIAR
+- [ ] **M7.G** — Salida: candidato exacto calificado por matriz, sin fallas críticas abiertas; cada límite y unsupported visible. No equivaler test interno con certificación externa. | Estado: POR_RECONCILIAR
+- [ ] **M8.01** — Revisar RF-01–44, RNF-01–12 y gates M0–M7; cerrar cada criterio de alcance estable con evidencia actual o compatible justificada. RF-45/46 no son requisito de 1.0. | Estado: POR_RECONCILIAR
+- [ ] **M8.02** — Preparar versión SemVer autorizada, changelog EN/ES/PT cuando corresponda, manifest/publisher/engine/icon, instrucciones y release acceptance; no bajar versión ni republicar sin autorización. | Estado: POR_RECONCILIAR
+- [ ] **M8.03** — Ejecutar comandos existentes de package/candidate, inspect, installed y release con argumentos/versions del repo; construir VSIX una sola vez, inventario, SHA-256, SBOM, qualification receipt y provenance verificable. | Estado: POR_RECONCILIAR
+- [ ] **M8.04** — Verificar PR exact-head y tree integrado, cuatro checks verdes, sin conflictos, ruleset activo, review threads resueltos; AutoMerge solo autorizado y por protección, jamás bypass. No merge de paquete funcional incompleto. | Estado: POR_RECONCILIAR
+- [ ] **M8.05** — Merge de nueva versión autorizada a main dispara publicación automática de mismo VSIX en GitHub Releases, Marketplace y Open VSX. Tag/dispatch solo recovery autorizado, no rebuild, overwrite ni downgrade; OIDC/secret config externa verificable. | Estado: POR_RECONCILIAR
+- [ ] **M8.06** — Validar tag→commit/tree, seis assets release, firmas/checksums y versión descargable en tres destinos; comprobar README renderizado e instalación de artifact real. Partial publish se registra y repara por destino sin reemplazar bytes. | Estado: POR_RECONCILIAR
+- [ ] **M8.07** — Registrar release dossier, PR, checks, registry receipts, limitaciones, rollback/recovery permitido y decisión del owner. Mantener docs/CONTINUITY_STATE actualizado. | Estado: POR_RECONCILIAR
+- [ ] **M8.G** — Salida: PRODUCTION_GO=YES únicamente si todos los gates de alcance estable y aceptación son verificables y el owner aprobó. Significa producto apto para su alcance declarado, no garantía de seguridad de bases productivas. | Estado: POR_RECONCILIAR
+- [ ] **RF-45.1** — ADR/RFC de alcance, versiones soportadas, licencia de imagen, driver, TLS, metadata catalog y política de sandbox; fixture y capacidades independientes. | Estado: POR_RECONCILIAR
+- [ ] **RF-45.2** — Parser T-SQL/batches GO, identifiers, tipos, constraints/indexes, transacciones/DDL, dependencias y ledger; unknown fail-closed, sin ejecución de procedimientos arbitrarios. | Estado: POR_RECONCILIAR
+- [ ] **RF-45.3** — Own-only runtime con roles mínimos, identity/approval/journal, fixtures, invariants, rollback/forward/independent backup restore, cancellation/cleanup y evidencia por statement. | Estado: POR_RECONCILIAR
+- [ ] **RF-45.4** — Integrar registry, CLI y nueve vistas con onboarding/i18n; matrix real de SQL Server y regresiones de cuatro motores existentes. Publicar solo capacidades verificadas. | Estado: POR_RECONCILIAR
+- [ ] **RF-46.1** — RFC separado para colecciones, validators, indexes, document schema y transformaciones; no simular SQL ni asumir equivalencia relacional. | Estado: POR_RECONCILIAR
+- [ ] **RF-46.2** — Captura metadata-only con credencial mínima, normalización de documentos/validators, drift, index/dependency policy y cambios tipados; no ejecutar JavaScript/arbitrary scripts. | Estado: POR_RECONCILIAR
+- [ ] **RF-46.3** — Own-only disposable MongoDB con versión/digest, approvals, synthetic documents, invariants, transactions según topology, recovery/backup restore independiente y safe cleanup. | Estado: POR_RECONCILIAR
+- [ ] **RF-46.4** — UI/CLI/evidence/i18n y matriz real MongoDB con good/regressed, cancel/partial effects; preservar adapters relacionales, no afirmar ACID global ni recovery no probada. | Estado: POR_RECONCILIAR
+- [ ] **M9.G** — Salida: release incremental por motor después de RFC, implementación completa y calificación propia; nunca bloquear ni degradar el producto relacional estable. | Estado: POR_RECONCILIAR
+
+## Registro de evidencia
+
+| ID | Estado | UTC | SHA | PR | Comando / prueba | Entorno y versión | Resultado / evidencia | Limitación / acción |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| — | POR_RECONCILIAR | — | — | — | — | — | — | — |
+
+## Resumen de cierre
+
+- Hitos M0–M9: recalcular desde sus criterios; no contar archivos ni commits como avance.
+- RF-01–44: alcance relacional estable; RF-45–46: expansión posterior.
+- RNF-01–12 y gates de release: independientes del porcentaje funcional.
+- Paquete en curso / rama / HEAD / base / PR / siguiente criterio: completar en cada sesión.
+- CODE_COMPLETE=NO hasta completar el alcance de código acordado y tests.
+- QUALIFICATION_GO=NO hasta checks y evidencia exigidos.
+- PRODUCTION_GO=NO hasta aceptación integral del alcance estable y autorización.

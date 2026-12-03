@@ -1,0 +1,317 @@
+# Persistivo — Roadmap maestro de desarrollo y cierre productivo
+
+**Revisión:** 2026-12-03 | **Repositorio:** https://github.com/Drako01/persistivo | **Owner:** ArmoTuSitio
+**Archivos complementarios:** [CHECKLIST.md](CHECKLIST.md) y [PROMPT_MAESTRO.md](PROMPT_MAESTRO.md).
+
+## 0. Mandato, estado real y criterio de alcance
+
+Este plan es acumulativo: conserva M0–M9 y RF-01–46 del alcance original, RNF-01–12, y agrega criterios ejecutables de producto, release y seguridad. Los hitos son familias de alcance, no obligación de reinstalar versiones históricas. No reiniciar el proyecto, degradar la versión ni duplicar capacidades. La primera tarea de cada sesión es contrastar este plan con código, pruebas, documentación, PRs y CI del HEAD vigente. Cerrar pendientes reales mediante implementación, no otra auditoría independiente.
+
+**Baseline verificado el 03/12/2026:** main fe6bfe6b820147ef972f71a323d69c029c13d005; PR #33 fusionado (https://github.com/Drako01/persistivo/pull/33); manifest 0.1.1, VS Code ^1.147.0, Node >=22.16.0, pnpm 10.11.0. Quality https://github.com/Drako01/persistivo/actions/runs/46978554397: offline-core Ubuntu, Windows y macOS e Installed VSIX E2E SUCCESS. Publish https://github.com/Drako01/persistivo/actions/runs/46978554332: authorize, artifact, github-release, marketplace y open-vsx SUCCESS. GitHub Release v0.1.1 publicada con VSIX, SHA256SUMS, SBOM, qualification, inspection y build inventory: https://github.com/Drako01/persistivo/releases/tag/v0.1.1. Los checks de publicación no sustituyen una comprobación independiente de descarga y renderizado de cada registry.
+
+La documentación de PR #29 y #30 describe los cuatro motores, runtimes tipados, catálogo, journal, backup/restore, CLI y nueve secciones del Control Center. Existen pruebas reales históricas de PostgreSQL 16.16, MySQL 8.4.4, MariaDB 11.4.5 y SQLite nativo, y validación Windows de VS Code 1.147.0/1.149.0. No extrapolar a versiones, plataformas, SQL arbitrario, motores o flujos no probados. La evidencia histórica de UI/operador no se convierte automáticamente en aceptación del VSIX vigente. Resolver las notas obsoletas de documentación sin borrar el historial. **No se declara PRODUCTION_GO=YES** por el solo hecho de publicar 0.1.1.
+
+### Secuencia y política de entrega
+
+| Hito | Versión objetivo histórica | Alcance | Dependencia |
+| --- | --- | --- | --- |
+| M0 | Foundation | Identidad, contratos, documentación | Ninguna |
+| M1 | 0.1.0-dev | Core, PostgreSQL, parser, Control Center | M0 |
+| M2 | 0.2.0-dev | Riesgos, drift, ledger y dependencias | M1 |
+| M3 | 0.3.0-dev | Ensayo aislado | M2 |
+| M4 | 0.4.0-dev | Integridad, rollback, restore | M3 |
+| M5 | 0.5.0-dev | Evidencia, comparación y gates | M4 |
+| M6 | 0.7.0-beta | CLI, CI, interoperabilidad y cuatro motores | M5 |
+| M7 | 0.9.0-rc | Hardening, UX y calificación | M1–M6 |
+| M8 | 1.0.0 | Release relacional estable | M0–M7 |
+| M9 | 1.x | SQL Server y MongoDB | M8 |
+
+Cada ítem numerado es verificable; el checklist contiene exactamente los mismos IDs. Para cada paquete acordar internamente su alcance a partir de pendientes relacionados, implementar código, UI/CLI, pruebas y docs integrados, ejecutar gates y abrir un solo PR completo. Priorizar paquetes amplios con cohesión funcional; no inflar commits/archivos ni fraccionar funcionalidades para aparentar avance. No abrir PR de paquete incompleto. Diferenciar implementación completa, calificación CI y aceptación humana. Las ampliaciones fuera del alcance estable requieren ADR y no deben bloquear una versión si están explícitamente fuera de su contrato.
+
+## M0 — Foundation y gobierno
+
+- **M0.01** Validar licencia MIT, publisher armotusitio, manifest, metadatos, enlaces de repositorio y nombres; conservar identidad aprobada y versionar ADR de cambios.
+- **M0.02** Consolidar AGENTS, PRODUCT_SCOPE, ARCHITECTURE, ENGINE_SUPPORT, MIGRATION_MODEL, REHEARSAL_RECOVERY, DATA_INTEGRITY, SECURITY_PRIVACY, EVIDENCE, UX_UI, TEST_STRATEGY, CLI_CI_RELEASE, ECOSYSTEM, ROADMAP, ACCEPTANCE_CHECKLIST y CONTINUITY_STATE; no sustituir evidencia histórica.
+- **M0.03** Verificar branding original: logo, iconos PNG 128/256/512, Activity Bar SVG monocromo, variantes, tokens, moodboard, fuentes y capturas reales; prohibido estilo retro o rediseño no autorizado. README EN/ES/PT-BR honesto y consistente con capacidades.
+- **M0.04** Establecer mapa código↔RF/RNF↔tests↔UI/CLI↔evidencia; reconciliar HEAD/PR/CI/release y anotar pendientes, bloqueantes y decisiones. Validar links internos y ausencia de credenciales.
+- **M0.G** Salida: documentación versionada, decisiones explícitas, backlog trazable y marca preservada; sin recrear repositorio ni código existente.
+
+## M1 — Core, PostgreSQL, parser y Control Center
+
+### RF-01 — Workspace y multiproyecto
+- **RF-01.1** Detectar roots/subproyectos y configuraciones declaradas; selector explícito, estado y storage por ProjectId, rutas canónicas Windows/POSIX, límites de descubrimiento.
+- **RF-01.2** Invalidar resultados, planes y consentimientos al cambiar root/config/engine/archivos; rechazar mensajes stale por projectId/runId y preservar contexto al navegar.
+- **RF-01.3** Probar multi-root, monorepo, cambios concurrentes, symlinks, roots virtuales/no confiables, aislamiento de historial y errores recuperables.
+
+### RF-02 — Descubrimiento y orden de migraciones
+- **RF-02.1** Configurar directorios/manifest explícitos, orden por adapter, up/down separados; registrar SHA-256 de bytes reales, archivo relativo, ordinal, tamaño y procedencia.
+- **RF-02.2** Detectar duplicados, gaps según framework, nombres ambiguos, archivos faltantes, cambios entre revisión y ejecución; leer con límites y protección de identidad/rutas.
+- **RF-02.3** Probar orden numérico, LF/CRLF exacto, codificación inválida, exceso de archivos/bytes, TOCTOU y fuente modificada; navegar a ubicación exacta desde UI.
+
+### RF-03 — Engine registry y capacidades
+- **RF-03.1** Mantener registry tipado por familia/version/capability, contrato de adapters y perfiles explícitos; separar declarado, observado y no soportado.
+- **RF-03.2** Detectar versión real solo mediante probe aprobado; bloquear mismatch de engine/version/config/driver y fallar cerrado ante operaciones no calificadas.
+- **RF-03.3** Probar dispatch independiente y matriz de capacidades; mantener compatibilidad con PostgreSQL existente al agregar adapters.
+
+### RF-04 — Inspección SQL
+- **RF-04.1** Lexer/parser acotado por dialecto, source spans, comentarios, strings, quoted identifiers, dollar quotes, delimitadores y batch boundaries; nunca split(';').
+- **RF-04.2** AST/modelo tipado para DDL/DML admitido; separar análisis parcial de compilación ejecutable. Clasificar funciones/SQL dinámico, privilege, filesystem y networking como bloqueados si no son demostrablemente seguros.
+- **RF-04.3** Probar inputs malformados/hostiles, escapes, múltiples statements, Unicode y profundidad/size; ningún SQL ambiguo obtiene permiso de ejecución.
+
+### RF-05 — Schema snapshots y catálogo PostgreSQL
+- **RF-05.1** Modelo versionado con schema/table/column/type/default/nullability, constraints, indexes y FK; identifiers calificados, scope, fuente, completeness y digest.
+- **RF-05.2** Captura local/import y catálogo PostgreSQL metadata-only mediante consultas allowlisted, least privilege, aprobación DNS/TLS y versión exacta; no filas de negocio.
+- **RF-05.3** Normalizar sin perder semántica de quoting/case/tipo/orden; omitir/redactar metadata sensible. Probar catálogo real, permisos parciales y snapshots corruptos.
+
+### RF-06 — Control Center y UX central
+- **RF-06.1** Un clic sobre icono Activity Bar abre/revela el WebviewPanel en área central; jamás dashboard Side Bar/Secondary Side Bar ni segundo clic. Singleton, command alternativa, dispose/reopen, conservar selección y foco.
+- **RF-06.2** Completar nueve vistas: Overview, Migrations, Schema, Environments, Rehearsal, Integrity, Recovery, Evidence y Settings. Cada vista con estado vacío/cargando/error/partial/stale/blocked/cancelled/success, acción primaria contextual y navegación a código.
+- **RF-06.3** Mantener branding forest/mint/amber y referencia directa de Vivativo; layout responsive, jerarquía, acciones claras, tablas/grafos accesibles, filtros, búsqueda y feedback real. No rediseñar identidad ni usar mockups retro.
+- **RF-06.4** Host bridge con schemas, allowlist, CSP nonce y validación de workspace trust; no secretos en webview, no comandos/red automáticos, evitar focus theft en dialogs.
+- **RF-06.5** E2E real: clic físico, tab central, singleton, cambio de proyecto, cierre/reapertura, teclado, export, aprobación y cancelación; capturas reales con datos sintéticos, comparación visual y revisión humana con Vivativo.
+- **M1.G** Salida: análisis offline y catálogo seguro, navegación central real, core sin IO y pruebas positivas/negativas de RF-01–06.
+
+## M2 — Riesgos, schema drift y dependencias
+
+### RF-07 — DDL destructivo
+- **RF-07.1** Clasificar DROP TABLE/COLUMN, TRUNCATE, alteraciones destructivas y efectos dependientes del dialecto; source span, ruleVersion, severidad, alcance y rationale.
+- **RF-07.2** Diferenciar riesgo potencial, efecto observado y desconocido; incluir alternativas manuales seguras y fixtures de false positives (comentarios/strings/identifiers).
+
+### RF-08 — Tipos, defaults y nullability
+- **RF-08.1** Detectar narrowing, precision/scale, conversiones, NOT NULL, defaults y cambios de collation según dialecto/version; no deducir rewrite sin evidencia.
+- **RF-08.2** Generar precondiciones explícitas de validación/backfill; probar límites numéricos, valores nulos, truncamiento y conversions con fixtures por motor.
+
+### RF-09 — Constraints
+- **RF-09.1** Detectar cambios PK/FK/unique/check, acciones ON DELETE/UPDATE, validación diferida, índices y constraints compuestos; representar dependencias.
+- **RF-09.2** Probar duplicados, huérfanos, null semantics y restricciones nuevas con control positivo/negativo; unsupported no equivale a validado.
+
+### RF-10 — Índices y bloqueo
+- **RF-10.1** Reglas versionadas sobre creación/remoción/rebuild, concurrent index, online DDL, lock/rewrite e implicit commits; explicar límites por engine/version.
+- **RF-10.2** Requerir observación acotada en sandbox para afirmar tiempo/bloqueo; no estimar downtime productivo. Probar casos de índice inválido y partial commit.
+
+### RF-11 — DML y data migrations
+- **RF-11.1** Detectar UPDATE/DELETE amplio, predicate incierto, backfill masivo, transformaciones irreversibles y orden incorrecto; no ejecutar en análisis.
+- **RF-11.2** Proponer preconditions e invariantes explícitas; probar where, joins/CTE no soportadas, nulls y operaciones ambiguas sin falsos PASS.
+
+### RF-12 — Schema drift
+- **RF-12.1** Diff determinista added/removed/changed/unknown entre snapshots comparables; validar engine, scope, completeness y fingerprint.
+- **RF-12.2** Comparar objeto/campo, tipo/default/constraint/index/orden/foreign key; rename solo con evidencia explícita. No tratar falta de permiso como eliminación.
+- **RF-12.3** UI con filtros, severidad, navegación a origen y export; fixtures de drift real, metadata parcial y snapshots no comparables.
+
+### RF-13 — Migration ledger
+- **RF-13.1** Importar ledger o metadata read-only con semántica nativa de framework; reconciliar version, ordinal, checksum disponible, status/dirty y múltiples heads.
+- **RF-13.2** Detectar pendientes, duplicados, reordered, checksum changed y gaps reales; no inventar checksum faltante ni editar ledger. Probar ledger parcial/corrupto y diferencias de herramientas.
+
+### RF-14 — Dependencias y orden
+- **RF-14.1** Construir grafo de FK, objetos y dependencias de migraciones con origen/resolución; detectar cycles, referencias no resueltas y alcance desconocido.
+- **RF-14.2** Orden topológico solo cuando evidencia permite; bloqueo ante ciclo relevante. Vista grafo y alternativa tabular/teclado, source navigation y tests deterministas.
+
+### RF-15 — Risk policy y excepciones
+- **RF-15.1** Registry versionado de rules/severity, rationale, confidence cualitativa y policy; waivers explícitos con owner, reason, expiry, rule/scope/hash.
+- **RF-15.2** Nunca permitir waiver de seguridad/ownership; invalidar excepciones stale. Gate strict y regression-only trazable, tests de expiración y manipulación.
+- **M2.G** Salida: riesgo, ledger, diff y dependencia reproducibles; no ejecutar SQL, no confundir inferencia estática con prueba runtime.
+
+## M3 — Ensayo de migraciones aisladas
+
+### RF-16 — Entornos y autoridad
+- **RF-16.1** Tipos separados SourceReadOnly y OwnedDisposable; offline default, fuente metadata-only opcional; ningún path de escritura a origen, producción o compartido.
+- **RF-16.2** Perfiles por proyecto/engine, aliases SecretStorage, aprobación separada DNS/conexión y TLS; sin auto-red, no SQL arbitrario en fuente.
+- **RF-16.3** Probar credenciales sin permiso de write, identidad equivocada, fuente caída, ACL parcial y rechazo de target/source interchange.
+
+### RF-17 — Provisioning y ownership
+- **RF-17.1** PostgreSQL/MySQL/MariaDB: trusted local Docker, imagen/version/digest exactos, no descarga implícita, IDs/nonce/labels/receipt privado; SQLite: archivo nuevo propio y realpath/file identity.
+- **RF-17.2** Aislamiento sin host mounts, docker socket, privileged, host networking o egress no verificado; rol mínimo, límites CPU/RAM/disk/tiempo según capacidad real.
+- **RF-17.3** Rechazar contexto remoto, imagen desconocida, permisos excesivos y recursos preexistentes; comprobar ownership antes de ejecutar y cleanup. Tests de colisión y target reemplazado.
+
+### RF-18 — Plan y aprobación
+- **RF-18.1** Plan canónico con proyecto, hashes, orden, statements tipados, engine, image digest, fixture/seed, límites, riesgos, cleanup y recovery; digest y expiry.
+- **RF-18.2** Dos etapas: aprobar provisioning, verificar target concreto y aprobar ejecución ligada a su identidad. Mostrar plan exacto y cambios; rechazo o stale no ejecutan.
+- **RF-18.3** Probar edición de SQL/config/target/policy, doble clic, expiración, cancelación y manipulación de plan; CLI no interactiva exige política explícita equivalente.
+
+### RF-19 — Fixtures sintéticas
+- **RF-19.1** Dataset determinista con seed/clock/hash, tenants, órdenes, pagos, FKs, nulls, precisión, duplicados y límites; baseline good y variantes negativas.
+- **RF-19.2** Generar únicamente dentro del target verificado, registrar exclusiones y precondiciones, presupuesto de filas/bytes. No copiar dumps/PII; comprobar repetibilidad.
+
+### RF-20 — Migration runner
+- **RF-20.1** Compilar solo subset tipado permitido, revalidar bytes/identidad/role antes de statements; ejecutar orden exacto y journal de intent/result por statement.
+- **RF-20.2** Respetar transaction groups, savepoints, expected SQLSTATE, DDL no transaccional/concurrent index e implicit commit; detener ante error inesperado o estado incierto.
+- **RF-20.3** Timeout, cancelación, bounded stdout/stderr, no shell/auto retry/replay. Distinguir error SQL, transporte, disconnect y unknown; pruebas reales de atomicidad y partial commit.
+
+### RF-21 — Snapshots antes/después
+- **RF-21.1** Capturar schema e invariantes baseline, checkpoints y post; hashes, scope, adapter version, completeness y evidencia por fase.
+- **RF-21.2** Reconciliar efectos esperados/observados, detectar no comparabilidad, registrar resultado parcial sin PASS. Probar estado alterado y snapshot fallido.
+
+### RF-22 — Cancelación y limpieza
+- **RF-22.1** Cancel propio por AbortSignal/timeout con exclusión de reentrada, conservar journal e identificar operación incierta; no matar procesos ajenos.
+- **RF-22.2** Cleanup con identidad/ownership revalidado, solo recursos propios autorizados, no prune ni borrar por nombre; reportar residuos y acción segura.
+- **RF-22.3** Pruebas cancel during provisioning, SQL y cleanup; disco lleno, fallo de Docker, proceso terminado y target reemplazado. UI mantiene cancel y estado real visible.
+
+### RF-23 — Recovery durable
+- **RF-23.1** Journal durable, chain/digests, intent antes del efecto y receipt host privado; distinguir interruption, cleanup pending, unknown y completed.
+- **RF-23.2** Detectar run stale, comprobar proceso original muerto e identidad exacta, nuevo consentimiento para cleanup. Nunca ejecutar SQL de nuevo ni usar journal importado como autoridad.
+- **RF-23.3** Probar abrupt exit y tampering por plataforma; Windows interrupted cleanup se mantiene bloqueado mientras no exista prueba segura equivalente.
+- **M3.G** Salida: rehearsal real del subset calificado, approvals e isolation, journal y cleanup verificables; sin escritura a fuente incluso ante fallos.
+
+## M4 — Integridad, rollback y recuperación
+
+### RF-24 — Invariant DSL
+- **RF-24.1** Schema versionado y tipado para rowCount, nullCount, uniqueness compuesta, FK violations, ranges, constraints, aggregate sum/min/max y requiredObject; NULL y decimal explícitos.
+- **RF-24.2** Generar consultas allowlisted parametrizadas con identifiers validados; no eval, arbitrary SELECT o funciones del usuario; límites de datos y consultas.
+- **RF-24.3** UI/CLI config, preview y resultados por ID; probar operador no soportado, datos truncados, absent vs null, coerción y comparación exacta.
+
+### RF-25 — Preservación de datos
+- **RF-25.1** Comparar keys sintéticas, conteos, valores seleccionados y hashes canónicos con orden/tipo/collation definidos; registrar scope y exclusiones.
+- **RF-25.2** Detectar pérdida, duplicación y alteración aunque conteos coincidan; no inferir integridad global. Tests con filas distintas de igual cantidad y precisión decimal.
+
+### RF-26 — Backfill
+- **RF-26.1** Declarar preconditions, expectativa por fase y checks remaining nulls, duplicates, ranges y aggregate reconciliation; observar antes y después.
+- **RF-26.2** Probar backfill incompleto, concurrent/partial failure y segundo pase idempotente cuando declarado; no asumir backfill por código exit 0.
+
+### RF-27 — Rollback
+- **RF-27.1** Distinguir rollback transaccional de down migration; down explícitamente authored y hash-bound, solo sandbox verificado con plan aprobado.
+- **RF-27.2** Comparar schema y data con baseline, tratar implicit commit/DDL parcial y pérdida irreversible; no generar rollback automático.
+- **RF-27.3** Pruebas reales successful rollback, expected rejection, down incorrecto, falta de datos, cancelación y unknown sin replay.
+
+### RF-28 — Backup / restore independiente
+- **RF-28.1** Crear backup únicamente de fixture propia, bounded bytes/timeout, digest, metadata y formato native por motor; nunca fuente real.
+- **RF-28.2** Restaurar a segundo target recién creado y verificado con autorización independiente; comprobar schema, data, constraints, invariantes y hashes comparables.
+- **RF-28.3** Probar backup corrupto, restore incompleto, target mismatch, cleanup de ambos y storage exhaustion. No afirmar RPO/RTO productivos.
+
+### RF-29 — Forward recovery
+- **RF-29.1** Selección explícita de compensating migration, source hashes, nuevas preconditions, target/plan y journal independiente.
+- **RF-29.2** Verificar estado resultante e invariantes; recovery fallida permanece FAIL/INCONCLUSIVE. Probar efecto parcial y rechazo de compensación inventada.
+
+### RF-30 — Expand/contract
+- **RF-30.1** Modelar expand, coexistencia, backfill, compatibilidad antigua/nueva y contract con gates explícitos y ventana declarada.
+- **RF-30.2** Fixtures de consumidores antiguos/nuevos y evidencia Contractivo opt-in; bloquear contract si faltan checks obligatorios. No inferir compatibilidad de producción.
+
+### RF-31 — Failure injection
+- **RF-31.1** Fixture own-only con errores SQL, constraints, disconnect, cancel, partial DDL, timeout y crash; deterministic failure checkpoints.
+- **RF-31.2** Registrar efectos durables, journal, recuperación posible e incertidumbre; testear no replay automático y cleanup exacto.
+
+### RF-32 — Lock observations
+- **RF-32.1** Medir lock/wait/timeout/timing de fixture con conexiones propias acotadas, UTC/monotonic clock y versión/entorno.
+- **RF-32.2** Probar contención real por engine y cancelación; diferenciar observación de estimación estática, no extrapolar SLA ni downtime.
+- **M4.G** Salida: invariantes y recuperación comprobadas en fixtures reales, escenarios negativos y estados parciales sin ocultar.
+
+## M5 — Evidencia, regresiones y quality gates
+
+### RF-33 — Reporte versionado
+- **RF-33.1** JSON canónico con schemaVersion, run/project IDs, engine/version, config/source/fixture/plan hashes, target kind, timestamps, findings, observations, verdicts, recovery y cleanup.
+- **RF-33.2** Separar STATIC_RISK, OBSERVED y assertion verdict; reconciliar totals/completeness/omissions. Export Markdown/JUnit con escaping y sin falsos PASS.
+- **RF-33.3** Golden reports, version migration y validación de import; distinguir evidencia local no autenticada y calificación de release firmada.
+
+### RF-34 — Baseline y regresiones
+- **RF-34.1** Baseline explícito con digest; match por check/object/source y semántica, engine/fixture/seed/scope/adapter/policy comparables.
+- **RF-34.2** Clasificar introduced, existing, resolved, stable, new finding, changed-expectation y unknown; no atribuir causalidad a commit.
+- **RF-34.3** UI compare con motivos, filtros y source links; tests de no comparabilidad, fail preexistente, changed scope y run incompleto.
+
+### RF-35 — Historial y persistencia
+- **RF-35.1** Storage por proyecto y schemaVersion, atomicidad donde soportada, límites por bytes/retención, validación y recuperación no destructiva de corrupción.
+- **RF-35.2** Búsqueda, filtros y drilldown de run/journal; import no confiable, archive removal exact-hash-bound y consentimiento. No borrar evidence crítica ni recursos físicos por retención.
+- **RF-35.3** Probar crash write, symlink, race, tampering, retention y permisos; preservar original y reportar partial history.
+
+### RF-36 — Release readiness
+- **RF-36.1** Política versionada de strict/regression-only; PASS, FAIL, INCONCLUSIVE, BLOCKED, SKIP, CANCELLED, UNSUPPORTED separados; estado de ejecución independiente.
+- **RF-36.2** Gate fail-closed para evidencia obligatoria ausente, limpieza pendiente, baseline incompatible o scope parcial; razones y exit codes estables.
+- **RF-36.3** Separar gate de ensayo local y release dossier con exact artifact/provenance/owner acceptance; no certificar producción con reportes sintéticos/importados.
+
+### RF-37 — Redacción y export
+- **RF-37.1** SecretStorage/env efímero, redacción de DSN, SQL literals, schema/default sensibles, paths y errores; omitir si no se puede sanear, sin filas crudas.
+- **RF-37.2** Preview y confirmación de destino, atomic export, schema validation y límites; JSON/MD/JUnit con escaping y razón de omisiones.
+- **RF-37.3** Canary secrets en UI, clipboard, logs, stdout/stderr, reportes, history y artifacts; prueba de cancelación de export preserva revisión.
+
+### RF-38 — Change review
+- **RF-38.1** Resumen accionable por file/line/digest, regla, severidad, riesgo estático, observación, sugerencia y limitaciones; navegación al editor.
+- **RF-38.2** Comparar revisión con baseline, stale detection y export profesional; no editar SQL automáticamente ni publicar sin aprobación.
+- **M5.G** Salida: cada veredicto y gate tiene evidencia verificable, datos sensibles protegidos y comparabilidad honesta.
+
+## M6 — CLI, CI/CD, interoperabilidad y motores adicionales
+
+### RF-39 — CLI parity
+- **RF-39.1** Inventariar comandos reales del CLI y mapear validate/analyze/plan/rehearse/compare/report/gate a use cases compartidos; mantener nombres y compatibilidad existentes.
+- **RF-39.2** Validar args/config, stdout machine-readable/stderr diagnóstico, exit codes y cancelación; no secreto en argv, network/owned sandbox opt-in separado.
+- **RF-39.3** Paridad UI/CLI sobre fixture y reports golden; probar help, invalid input, denied approval, unsupported y output parcial.
+
+### RF-40 — CI integration
+- **RF-40.1** Ejemplos offline y sandbox opt-in para GitHub Actions; presupuesto, artifacts redacted, policy gates y least privilege; ningún secreto productivo.
+- **RF-40.2** Mantener Quality de Ubuntu/Windows/macOS e Installed VSIX E2E; inspeccionar nombres exactos del ruleset antes de merge. Reutilizar artifacts, cache y ejecutar pruebas locales primero.
+- **RF-40.3** Pruebas reales por motor en runners elegibles, salida fail-closed, workflow pinned SHA y recovery sin reintentar mutaciones. No neutralizar checks para ahorrar minutos.
+
+### RF-41 — Framework adapters
+- **RF-41.1** Flyway y Liquibase: discovery explícito, orden/repeatables y ledger metadata; cambiosets XML/YAML solo subset seguro, no includes remotos ni ejecución native implícita.
+- **RF-41.2** Prisma, TypeORM, Alembic, golang-migrate y goose: SQL exportado/manifest y native metadata; up/down separados, heads/dirty/IDs y checksums solo si existen.
+- **RF-41.3** Fixtures por formato: gaps, duplicate, version ambiguity, source changes y unsupported scripts. No ejecutar Python, TypeScript, ORM hooks o scripts importados.
+- **RF-41.4** UI onboarding por framework, mapeo de archivos/ledger y source spans, CLI parity; documentar alcance real por adapter y casos no soportados.
+
+### RF-42 — Ecosistema
+- **RF-42.1** Envelope versionado producer/version/digest/scope/provenance/limitations; imports external-unverified, validar schema y tamper, sin permisos por evidencia.
+- **RF-42.2** Integrar opt-in: Noditrivo impacto, Probato PR review, Orquestivo CI, Vinculivo contexto (schema real), Contractivo consumidores, Vivativo entorno; cada adapter con contrato y tests contra consumidor real antes de afirmar integración.
+- **RF-42.3** Intercambio por archivos primero, APIs públicas solo si se justifican. Sin dependencia obligatoria, secretos, DB de terceros ni mutaciones en sus repositorios; distinguir producer-only de E2E.
+
+### RF-43 — Localización y onboarding
+- **RF-43.1** EN/es-AR/pt-BR completos para comandos, errores, dialogs, settings, nueve vistas, documentación y ayuda; catálogo de keys, placeholders/plural/long strings.
+- **RF-43.2** Wizard por engine/proyecto/framework, configuración create-only revisada, manejo de credenciales, demo sintética y setup checks offline; acción siguiente clara.
+- **RF-43.3** Validar flujo completo de instalación normal con datos sintéticos, capturas reales EN/ES/PT cuando proceda, enlaces públicos inmutables y troubleshooting; no mockups presentados como real.
+
+### RF-44 — Calificación multi-engine
+- **RF-44.1** PostgreSQL 16.16: conservar parser/runtime, metadata TLS, roles, typed DDL/DML, concurrent indexes, transaction groups, journal, backup independiente y recovery.
+- **RF-44.2** MySQL 8.4.4: adapter propio InnoDB, SQL mode/collation, TLS metadata y catálogo, DDL implicit commit, DML savepoints, native dump/restore y cleanup exacto.
+- **RF-44.3** MariaDB 11.4.5: adapter independiente, metadata y sintaxis propia, InnoDB, native mariadb-dump, rollback/restore y partial DDL; no asumir equivalencia con MySQL.
+- **RF-44.4** SQLite: runtime exacto registrado, read-only source, WAL/sidecar policy fail-closed, owned native files, FK/PRAGMA, table rebuild, transactions, checkpoint y native backup; límites reales y cancel entre statements.
+- **RF-44.5** Matriz por engine/version/platform/capability con scope, commands, fixture, CI/host evidence y unsupported; Linux trusted Docker para servers, no anunciar Windows Docker ni remote sin calificación independiente.
+- **RF-44.6** E2E por cada motor: onboarding, analysis, plan approvals, rehearsal good/regressed, invariants, rollback/forward/restore, failure/cancel/cleanup, reports y CLI; preservar todos los escenarios PostgreSQL anteriores.
+- **M6.G** Salida: cuatro motores relacionales con contrato y pruebas independientes, CLI/UI parity, adapters honestos, i18n y onboarding completos.
+
+## M7 — Hardening y requisitos no funcionales
+
+- **RNF-01.1** Probar source read-only y aislamiento end-to-end: ningún SQL mutante a origen; role, identity, network y cleanup fail-closed; test adversarial de resource swap.
+- **RNF-02.1** Local-first, no telemetría/red implícita; SecretStorage y redacción de todos los canales, pruebas canary y no PII/dumps.
+- **RNF-03.1** TypeScript strict, fronteras core/application/adapters/CLI/extension/UI según arquitectura real; prohibir IO/vscode/DB/shell en dominio, evitar duplicación, verificar dependencias.
+- **RNF-04.1** Aplicar límites verificables: por defecto 100 archivos, 5 MiB SQL, 60 s/statement, 300 s/run y un run/proyecto; override explícito acotado, bounded parser/outputs y cancel.
+- **RNF-05.1** Verificar 2 CPU/2 GiB RAM/2 GiB disco donde enforceable; documentar límites nativos SQLite y bloquear si política exige recurso no verificable.
+- **RNF-06.1** Reproducibilidad: engine/version/image digest, fixture seed/hash, adapter/config/plan/source hashes, orden y UTC; comparar solo scope equivalente.
+- **RNF-07.1** Calificar Windows/Linux/macOS por separado; VS Code mínimo y versión estable soportada, exact native runtime; WSL/SSH/Dev Containers solo si pruebas reales justifican soporte.
+- **RNF-08.1** Validación Nielsen y objetivo WCAG 2.2 AA: teclado, focus, labels, landmarks, screen reader humano, contraste, 200% zoom, 320px, reduced motion, temas e i18n; evidencia visual real y aprobación comparada con Vivativo.
+- **RNF-09.1** Benchmark reproducible: 500 migraciones o 5 MiB en <=5 s en hardware/fixture documentados, separando límites de runtime y análisis; medir tiempo y memoria, comparar baseline sin claims universales.
+- **RNF-10.1** Frozen install, format, typecheck, build, tests, cobertura branches core >=80% y sin regresión no justificada, todos los casos críticos ejecutados. No reducir thresholds ni esconder skips/fails.
+- **RNF-11.1** Persistencia bounded y atomic, schema migrations, corruption recovery y security races; comprobar no pérdida de originales ni borrado de evidencia crítica.
+- **RNF-12.1** Supply chain: lockfile, acciones pinned, imagen digest, least privilege, SBOM, checksums, provenance exacta, artifact reuse y revisión de dependencias.
+- **M7.01** Auditar parser/transport/CSP/SecretStorage/FS/Docker: SSRF, IPv4/IPv6, rebinding, TLS, privilege, host paths, symlink/TOCTOU, SQL injection, XSS y replay; convertir fallas en correcciones y tests, no informe aislado.
+- **M7.02** Verificar recuperación tras kill/reload, resource exhaustion, race de workspace, cancellation, permisos y corrupción; errores localizados y pasos manuales seguros.
+- **M7.03** Ejecutar UI/CLI normal con VSIX exacto en hosts elegibles, pruebas de instalación limpia, update/compatibilidad, desinstalación sin borrar datos ajenos y verificación de inventario antes/después.
+- **M7.04** Confirmar documentación, README y screenshots EN/ES/PT: contenido real, links absolutos/públicos donde registry exige, extensión de imagen coincide con magic bytes, bytes remotos iguales, sin GIF retro.
+- **M7.05** Resolver gates pendientes de aceptación humana, operador Docker y plataforma; registrar quién/fecha/entorno y pruebas. Si un gate depende del owner, solicitar acción puntual únicamente cuando no se pueda ejecutar legítimamente.
+- **M7.G** Salida: candidato exacto calificado por matriz, sin fallas críticas abiertas; cada límite y unsupported visible. No equivaler test interno con certificación externa.
+
+## M8 — Versión 1.0 estable y distribución
+
+- **M8.01** Revisar RF-01–44, RNF-01–12 y gates M0–M7; cerrar cada criterio de alcance estable con evidencia actual o compatible justificada. RF-45/46 no son requisito de 1.0.
+- **M8.02** Preparar versión SemVer autorizada, changelog EN/ES/PT cuando corresponda, manifest/publisher/engine/icon, instrucciones y release acceptance; no bajar versión ni republicar sin autorización.
+- **M8.03** Ejecutar comandos existentes de package/candidate, inspect, installed y release con argumentos/versions del repo; construir VSIX una sola vez, inventario, SHA-256, SBOM, qualification receipt y provenance verificable.
+- **M8.04** Verificar PR exact-head y tree integrado, cuatro checks verdes, sin conflictos, ruleset activo, review threads resueltos; AutoMerge solo autorizado y por protección, jamás bypass. No merge de paquete funcional incompleto.
+- **M8.05** Merge de nueva versión autorizada a main dispara publicación automática de mismo VSIX en GitHub Releases, Marketplace y Open VSX. Tag/dispatch solo recovery autorizado, no rebuild, overwrite ni downgrade; OIDC/secret config externa verificable.
+- **M8.06** Validar tag→commit/tree, seis assets release, firmas/checksums y versión descargable en tres destinos; comprobar README renderizado e instalación de artifact real. Partial publish se registra y repara por destino sin reemplazar bytes.
+- **M8.07** Registrar release dossier, PR, checks, registry receipts, limitaciones, rollback/recovery permitido y decisión del owner. Mantener docs/CONTINUITY_STATE actualizado.
+- **M8.G** Salida: PRODUCTION_GO=YES únicamente si todos los gates de alcance estable y aceptación son verificables y el owner aprobó. Significa producto apto para su alcance declarado, no garantía de seguridad de bases productivas.
+
+## M9 — Expansión posterior 1.x
+
+### RF-45 — SQL Server
+- **RF-45.1** ADR/RFC de alcance, versiones soportadas, licencia de imagen, driver, TLS, metadata catalog y política de sandbox; fixture y capacidades independientes.
+- **RF-45.2** Parser T-SQL/batches GO, identifiers, tipos, constraints/indexes, transacciones/DDL, dependencias y ledger; unknown fail-closed, sin ejecución de procedimientos arbitrarios.
+- **RF-45.3** Own-only runtime con roles mínimos, identity/approval/journal, fixtures, invariants, rollback/forward/independent backup restore, cancellation/cleanup y evidencia por statement.
+- **RF-45.4** Integrar registry, CLI y nueve vistas con onboarding/i18n; matrix real de SQL Server y regresiones de cuatro motores existentes. Publicar solo capacidades verificadas.
+
+### RF-46 — MongoDB
+- **RF-46.1** RFC separado para colecciones, validators, indexes, document schema y transformaciones; no simular SQL ni asumir equivalencia relacional.
+- **RF-46.2** Captura metadata-only con credencial mínima, normalización de documentos/validators, drift, index/dependency policy y cambios tipados; no ejecutar JavaScript/arbitrary scripts.
+- **RF-46.3** Own-only disposable MongoDB con versión/digest, approvals, synthetic documents, invariants, transactions según topology, recovery/backup restore independiente y safe cleanup.
+- **RF-46.4** UI/CLI/evidence/i18n y matriz real MongoDB con good/regressed, cancel/partial effects; preservar adapters relacionales, no afirmar ACID global ni recovery no probada.
+- **M9.G** Salida: release incremental por motor después de RFC, implementación completa y calificación propia; nunca bloquear ni degradar el producto relacional estable.
+
+## Política de verificación y continuidad
+
+Comandos reales observados en package.json: pnpm install --frozen-lockfile; pnpm format:check; pnpm typecheck; pnpm build; pnpm test; pnpm test:coverage:gate; pnpm test:benchmark. Para host, installed, package y release leer scripts y documentación vigente antes de ejecutar: requieren ejecutables/paths/digests explícitos. No inventar argumentos ni ejecutar contra recursos del usuario. En cada PR conservar evidencia de SHA exacto, plataforma/engine, comando, salida/resumen, enlaces y límites. Actualizar checklist externo y versión repo sin borrar historial ni marcar ítems por aproximación. Si cambia una especificación, ADR y sincronización explícita. Priorizar el cierre funcional/operativo real antes de sumar motores o publicar versiones.
+
+Fuentes de referencia versionadas: https://github.com/Drako01/persistivo/tree/main/docs ; https://github.com/Drako01/vivativo ; docs/MULTI_ENGINE_QUALIFICATION.md, docs/PRODUCTION_VALIDATION.md, docs/RELEASING.md y docs/CONTINUITY_STATE.md. Reconsultar al comenzar cada sesión.
