@@ -1,3 +1,15 @@
+## M3 — candidato 0.3.0 (2026-12-03)
+
+Rama activa: `feat/m3-isolated-rehearsal-030`. Base main: `88a07a7d6361c5379a53dfded16b746957ca1f14`. Último checkpoint de código antes de congelación: `8d8f4a3b895be494f211cf628f72fe62226b07d9`; el commit que introduce esta entrada cambia el manifest a 0.3.0 y mantiene release/acceptance.json pending. Obtener el SHA exacto del HEAD para calificar, o el descendiente de normalización mecánica de Prettier si fuese necesario. No transferir PASS histórico de `1a92ab984fc54cb4ffed74def0b120df817365cd`.
+
+En esta ejecución: publicación/lectura segura de receipts privados incluso con hardlink temporal tras interrupción; código de error nativo exacto de MySQL/MariaDB; binding del target solo tras receipt+journal; cancelación del cleanup en vuelo; snapshot incompleto enlazado al journal ausente; regresión real de muerte del proceso durante cleanup; harness Docker del servicio workspace PostgreSQL y matriz de provisioning/restore/cancelación para los motores de servidor. Los incrementos anteriores incluyen los cuatro adaptadores, approvals, fixtures, snapshots, autoridad y trazabilidad, journals, UI trilingüe y pruebas. Referencias RF-16–23: docs/M3_ISOLATED_REHEARSAL.md.
+
+La implementación escrita se entrega como candidato, no como acreditación de cobertura integral de cada RF. El entorno de edición remota no pudo ejecutar checkout/build/Prettier/tests/VSIX; las nuevas pruebas son NOT_RUN. No se conocen resultados del candidato y no se garantiza ausencia de defectos. En particular la prueba final de equivalencia de rutas reales y comportamiento de los hosts instalados corresponde a la calificación del owner. Las limitaciones deliberadas son los subsets soportados y la limpieza interrumpida Windows bloqueada; no se aprueban excepciones. La próxima operación es ejecutar la calificación definitiva descrita en docs/tests/M3-CANDIDATE.md, registrar resultados y corregir cualquier defecto reproducible antes de autorizar PR. Ningún gate de producción, publicación o aceptación se ha abierto.
+
+VERSION_TARGET=0.3.0; CANDIDATE_PREPARED=YES; M3_CODE_COMPLETE=UNVERIFIED; M3_IMPLEMENTATION_COMPLETE=UNVERIFIED; RELEASE_CANDIDATE_READY_FOR_QUALIFICATION=YES; QUALIFICATION_GO=NO; PRODUCTION_GO=NO; PUBLICATION_AUTHORIZED=NO; PR_CREATED=NO; AUTOMERGE=NO.
+
+---
+
 ## M3 — integración acumulativa posterior (2026-12-03)
 
 Rama `feat/m3-isolated-rehearsal-030`. Checkpoint previo a la actualización de documentación: `c17e7f69adccaabdf2d332cc3fb6462ca49f170f`. Desde 00b76d03 se incorporaron: binding de plan y orden observado; revalidación de fuente SQLite y publicación atómica; reconciliación PostgreSQL de snapshots y journal; cancelación de transporte; intent/result de cleanup aprobado; probes de constraints; snapshots fallidos persistidos; riesgos y estados en Control Center; CLI con challenge exacto; entrypoints de operador unificados; ENOSPC y harness real de interrupción post-provisioning para PostgreSQL/MySQL/MariaDB. La actualización posterior incluye correcciones al harness y documentación. Consultar HEAD exacto antes de validar.

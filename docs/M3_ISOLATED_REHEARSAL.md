@@ -1,6 +1,6 @@
-# M3 — Isolated Migration Rehearsal (development)
+# M3 — Isolated Migration Rehearsal (0.3.0 candidate)
 
-Target version: 0.3.0. Branch-only implementation, qualification pending. See [master checklist](upgrades/CHECKLIST.md) and [continuity](CONTINUITY_STATE.md).
+Candidate version: 0.3.0. Branch-only implementation; local qualification pending. See [master checklist](upgrades/CHECKLIST.md) and [continuity](CONTINUITY_STATE.md).
 
 ## Execution and authority
 
@@ -26,3 +26,23 @@ After code completion follow [Linux/WSL](tests/LINUX-WSL.md) and [Windows](tests
 Relational evidence binds the approved plan, observed statement order and phase snapshots. PostgreSQL binds its exact child statement chain and baseline; failed snapshots carry INCOMPLETE rather than a fabricated unchanged outcome. Expected constraint rejection probes record expected and observed SQLSTATE/extended code plus unchanged data/schema. A separately approved cleanup attempt has its own intent/result chain and is available through cleanup-review; it cannot authorize replay or release. Operator workspace tools share the CLI/service path.
 
 The explicit Linux harness tools/relational/test-abrupt-provisioning.mjs exercises process exit after provisioning and before execution, followed by denial and fresh approval. It preserves recovery material on failure. The test does not establish coverage of every intermediate create/receipt failure. All new tests are NOT_RUN on the current revision. See continuity for remaining implementation/qualification status.
+
+## Candidate qualification handoff
+
+Code checkpoint before candidate metadata: `8d8f4a3b895be494f211cf628f72fe62226b07d9`. The candidate manifest and acceptance are both version 0.3.0, with acceptance pending. No PR, tag, merge or publication has been created. The owner must qualify the exact clean HEAD including any formatting-only normalization. The prior 0.2.0 results do not transfer to this SHA.
+
+| Requirement | Implementation and qualification entrypoint |
+| --- | --- |
+| RF-16.1–16.3 | source adapters and runtime authority; read-only ACL/TLS, identity, source-target rejection tests |
+| RF-17.1–17.3 | owned target/SQLite identities, private intent/receipt, trusted Docker policy, live claim; actual first/second create-reply loss and post-provision crash harnesses |
+| RF-18.1–18.3 | bound plan, two phases, exact digest and expiry, CLI/Control Center parity, stale/concurrency tests |
+| RF-19.1–19.2 | deterministic commerce fixtures, native decimal or integer minor units, exact rejection codes, bounded rows/bytes and reproducibility |
+| RF-20.1–20.3 | typed real runners, statement intent/result and source references, transaction/DDL boundaries, abort and classified failures |
+| RF-21.1–21.2 | bound baseline/post/failed snapshots, stage continuity, schema drift and actual observed evidence; missing child chain remains incomplete |
+| RF-22.1–22.3 | cancellation, own-run exclusion, exact cleanup, residue projection, actual process-death and Docker tests |
+| RF-23.1–23.3 | private receipt publication, chain-based review and fresh approval, interrupted Linux cleanup, Windows fail-closed |
+| M3.G | exact-SHA quality, four-engine real tests, source TLS, installed VSIX; all new results pending |
+
+See [Windows and WSL candidate qualification](tests/M3-CANDIDATE.md). The three-engine real Docker matrix is `pnpm test:m3:docker POSTGRES_DIGEST MYSQL_DIGEST MARIADB_DIGEST`. It requires official preinstalled pinned images; does not pull, prune, or authorize production operations. SQLite runs in the regular Node test suite and installed VSIX. The local test runner is not a release authorization.
+
+Known capability boundaries: metadata-only source, explicitly supported typed SQL, bounded synthetic data, same-host/PID-namespace run exclusion, no imported execution authority; interrupted Windows cleanup remains blocked. SQLite synchronous statements are bounded and cancellation is checked between operations, not an assertion of asynchronous interruption inside DatabaseSync. Unsupported states remain blocked/inconclusive. New code has not been built, formatted, or tested in the connector environment.

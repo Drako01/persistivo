@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased] — M3 (0.3.0 target)
+## [0.3.0] — 2026-12-03
 
 - Bind rehearsal evidence to the reviewed plan and observed statement order.
 - Persist incomplete snapshots and separately approved cleanup attempts.
@@ -17,7 +17,9 @@
 - Extend commerce fixtures to PostgreSQL and use native decimal checks on server engines.
 - Bind PostgreSQL stage snapshots to statement journal chains and trace relational statements to source pointers.
 - Add adversarial recovery, concurrency and tampering regressions.
-- Development branch only: implementation incomplete and qualification not run.
+- Add exact engine constraint codes, durable recovery of interrupted private receipts and source-linked migration evidence.
+- Add a real PostgreSQL workspace service harness and one owner Docker qualification matrix for all three server engines.
+- Candidate only: all new qualification gates remain NOT RUN; publication is not authorized.
 
 ## [0.2.0] — 2026-12-03
 

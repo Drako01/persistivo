@@ -73,8 +73,8 @@ Consulte os [contratos M2](https://github.com/Drako01/persistivo/blob/main/docs/
 [ArmotuSitio](https://armotusitio.com.ar).
 
 
-### Desenvolvimento: M3 (não publicado)
+### Ensaio isolado de migrações — M3 (candidato 0.3.0)
 
-A branch de desenvolvimento 0.3.0 amplia aprovações do ensaio descartável, fixtures sintéticas, evidências do ciclo de vida e drift observado. Ainda não está qualificada nem integra a versão 0.2.0 publicada. Veja [contratos M3](https://github.com/Drako01/persistivo/blob/main/docs/M3_ISOLATED_REHEARSAL.md).
+O candidato 0.3.0 inclui autoridade separada para fontes somente leitura e execução descartável, aprovações em duas fases, ensaios sintéticos em quatro motores, snapshots limitados e drift, evidências duráveis de interrupções e limpeza com novo consentimento. PostgreSQL usa um workspace próprio restrito; MySQL, MariaDB e SQLite executam planos relacionais tipados. Sem replay de SQL produtivo nem recuperação automática. A limpeza interrompida no Windows permanece bloqueada sem prova privada equivalente de propriedade. Qualificação e publicação pendentes; não se afirma uma versão aprovada.
 
-O desenvolvimento inclui journals vinculados ao plano, desafios de aprovação exata, rejeições de restrições observadas, snapshots incompletos e limpeza com nova aprovação e cadeia durável. Não são afirmações sobre a versão 0.2.0 publicada.
+[Contratos e qualificação M3](https://github.com/Drako01/persistivo/blob/main/docs/M3_ISOLATED_REHEARSAL.md).
