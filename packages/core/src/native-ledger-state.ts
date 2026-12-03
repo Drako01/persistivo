@@ -22,12 +22,17 @@ export function reviewNativeState(
     typeof value === "object" &&
     (value as { schemaVersion?: unknown }).schemaVersion === 2;
   const r = exactRecord(value, [
-    "schemaVersion", "kind", "framework", "state", ...(v2 ? ["coverage"] : []),
+    "schemaVersion",
+    "kind",
+    "framework",
+    "state",
+    ...(v2 ? ["coverage"] : []),
   ]);
   if (
     r.schemaVersion !== (v2 ? 2 : 1) ||
-    (v2 && (r.framework !== "typeorm" ||
-      (r.coverage !== "partial" && r.coverage !== "declared-complete"))) ||
+    (v2 &&
+      (r.framework !== "typeorm" ||
+        (r.coverage !== "partial" && r.coverage !== "declared-complete"))) ||
     r.kind !== "native-state-projection" ||
     r.framework !== manifest.framework
   )
@@ -102,6 +107,7 @@ export function reviewNativeState(
       framework: r.framework,
       baselineObserved,
       observedRows: rows.length,
+      rankGaps: observedRankGaps(rows),
       appliedOrdinals: appliedOrdinals.sort((a, b) => a - b),
       revertedOrdinals: revertedOrdinals.sort((a, b) => a - b),
       unlistedOrdinals,
@@ -159,7 +165,13 @@ export function reviewNativeState(
       manifest,
       {
         ...parseFrameworkLedger({
-          ...ledgerCoverageFields(v2 && r.coverage === "declared-complete" ? "declared-complete" : v2 ? "partial" : "legacy-unverified"),
+          ...ledgerCoverageFields(
+            v2 && r.coverage === "declared-complete"
+              ? "declared-complete"
+              : v2
+                ? "partial"
+                : "legacy-unverified",
+          ),
           kind: "framework-ledger-export",
           framework: "typeorm",
           entries: rows.map(({ rank, ...e }) => e),
