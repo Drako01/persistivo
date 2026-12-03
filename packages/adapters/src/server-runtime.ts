@@ -1,3 +1,4 @@
+import { recordRelationalPlan } from "./relational-plan-evidence.js";
 import { ownedDisposable, useOwned, type OwnedDisposable } from "./runtime-authority.js";
 import {
   recordRehearsalSnapshot,
@@ -134,9 +135,11 @@ async function rehearseServerInternal(
       throw Error("SERVER_INTERRUPTED");
   };
   const review = ownedApproval(journal.runId, deadline, approve, active);
+  const planArtifactSha256 = await recordRelationalPlan(guard.selected, {runId: journal.runId, planSha256, sourceSha256}, plan, p.image);
   await append({
     stage: "provision",
     phase: "start",
+    planArtifactSha256,
     targetSha256: null,
     statementSha256: null,
     result: null,

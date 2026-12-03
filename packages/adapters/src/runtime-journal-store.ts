@@ -123,9 +123,10 @@ export async function publishRuntimeArtifact(
     /^relational-snapshot-[a-f0-9]{32}-(?:setup|up|down|forward)-snapshot-(?:before|after)\.json$/.test(
       file,
     ) || /^workspace-snapshot-[a-f0-9]{32}-(?:before|after)\.json$/.test(file);
-  const maxBytes = snapshot ? 1048576 : 65536;
+  const plan = /^relational-plan-[a-f0-9]{32}\.json$/.test(file);
+  const maxBytes = snapshot ? 1048576 : plan ? 262144 : 65536;
   if (
-    (!snapshot &&
+    (!snapshot && !plan &&
       !/^(?:relational-cleanup-[a-f0-9]{32}|relational-evidence-[a-f0-9]{32}|relational-[a-f0-9]{32}-\d{3}|runtime-[a-f0-9]{32}-\d{3}|runtime-evidence-[a-f0-9]{32}|independent-[a-f0-9]{32}-\d{3}|typed-[a-f0-9]{32}-\d{3}|statement-[a-f0-9]{32}-\d{3}|statement-binding-[a-f0-9]{32}|workspace-[a-f0-9]{32}-\d{3}|workspace-binding-[a-f0-9]{32}|workspace-evidence-[a-f0-9]{32}|workspace-independent-binding-[a-f0-9]{32}|workspace-independent-evidence-[a-f0-9]{32}|workspace-cleanup-[a-f0-9]{32}-(?:runtime|origin|destination))\.json$/.test(
         file,
       )) ||

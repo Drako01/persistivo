@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appendFile, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdtemp, realpath, rm, writeFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -121,11 +121,18 @@ test("real SQLite applies the synthetic commerce fixture only to its owned targe
       assert.equal(journal.sourceTrace.at(-1).sourceRef.pointer, "/up/0");
       assert.equal(new Set(journal.sourceTrace.map(x=>x.sourceRef.sourceSha256)).size, 1);
       const evidence = await readRelationalEvidence(root, result.runId);
+      assert.equal(evidence.planBinding.bound, true);
+      assert.equal(evidence.planBinding.statements, 22);
       assert.equal(evidence.rehearsalSnapshots.length, 2);
       assert.equal(evidence.rehearsalSnapshots[0].drift.comparable, true);
       assert.equal(evidence.rehearsalSnapshots[0].drift.changes.length, 3);
       assert.equal(evidence.rehearsalSnapshots[1].drift.comparable, true);
       if (profile === "commerce") {
+        const manifest = join(root, "relational-plan-" + result.runId + ".json");
+        const original = await readFile(manifest);
+        await appendFile(manifest, "\n");
+        await assert.rejects(readRelationalEvidence(root, result.runId), /RELATIONAL_PLAN_EVIDENCE_UNBOUND/);
+        await writeFile(manifest, original);
         const file = `relational-snapshot-${result.runId}-up-snapshot-after.json`;
         await appendFile(join(root, file), "\n");
         await assert.rejects(

@@ -47,6 +47,7 @@ export type RelationalEvent = {
   failure?: OperationFailure;
   sqlState?: string;
   sourceRef?: RelationalSourceRef;
+  planArtifactSha256?: string;
 };
 type Entry = RelationalEvent & {
   schemaVersion: 1 | 2;
@@ -88,7 +89,7 @@ function validate(raw: unknown): Entry {
     Object.keys(r).some(
       (k) =>
         !keys.includes(k) &&
-        !(r.schemaVersion === 2 && ["failure", "sqlState", "sourceRef"].includes(k)),
+        !(r.schemaVersion === 2 && ["failure", "sqlState", "sourceRef", "planArtifactSha256"].includes(k)),
     ) ||
     keys.some((k) => !Object.hasOwn(r, k)) ||
     (r.schemaVersion !== 1 && r.schemaVersion !== 2) ||
@@ -139,6 +140,7 @@ function validate(raw: unknown): Entry {
       !/^[0-9A-Z]{5}$/.test(r.sqlState))
   )
     throw Error("RELATIONAL_JOURNAL_FAILURE");
+  if (Object.hasOwn(r, "planArtifactSha256") && (r.phase !== "start" || !hex(r.planArtifactSha256))) throw Error("RELATIONAL_PLAN_BINDING");
   if (Object.hasOwn(r, "sourceRef")) {
     const v = r.sourceRef as Record<string, unknown> | null;
     if (!v || typeof v !== "object" || Object.keys(v).length !== 2 || !hex(v.sourceSha256) || typeof v.pointer !== "string" || !["intent","observed"].includes(String(r.phase)) || !["setup","up","down","forward"].includes(String(r.stage)) || !new RegExp("^/" + r.stage + "/(?:0|[1-9][0-9]{0,2})$").test(v.pointer) && !(r.stage === "setup" && /^\\/fixture\\/generated\\/(?:0|[1-9][0-9]?)$/.test(v.pointer))) throw Error("RELATIONAL_SOURCE_REF");
@@ -416,6 +418,7 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
     runId: first?.runId ?? null,
     engine: first?.engine ?? null,
     planSha256: first?.planSha256 ?? null,
+    planArtifactSha256: first?.planArtifactSha256 ?? null,
     records: records.length,
     observed,
     failed,

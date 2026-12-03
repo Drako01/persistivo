@@ -1,3 +1,4 @@
+import { recordRelationalPlan } from "./relational-plan-evidence.js";
 import { ownedDisposable, useOwned, type OwnedDisposable } from "./runtime-authority.js";
 import { normalizeSqliteCatalog } from "./relational-catalog-service.js";
 import {
@@ -379,9 +380,11 @@ async function rehearseSqliteInternal(
     return after!;
   };
   try {
+    const planArtifactSha256 = await recordRelationalPlan(guard.selected, {runId: journal.runId, planSha256, sourceSha256}, plan, null);
     await append({
       stage: "provision",
       phase: "start",
+      planArtifactSha256,
       targetSha256: null,
       statementSha256: null,
       result: null,

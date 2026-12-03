@@ -1,3 +1,4 @@
+import { reconcileRelationalPlan } from "./relational-plan-evidence.js";
 import { reviewRehearsalSnapshots } from "./rehearsal-snapshot.js";
 import { createHash } from "node:crypto";
 import { opendir } from "node:fs/promises";
@@ -270,6 +271,7 @@ export async function persistRelationalEvidence(root: string, report: Report) {
     release: "INCONCLUSIVE",
   });
   assertSnapshotBinding(evidence, snapshots, journal.schemaVersion);
+  await reconcileRelationalPlan(root, journal, evidence);
   await publishRuntimeArtifact(
     root,
     "relational-evidence-" + report.runId + ".json",
@@ -298,9 +300,11 @@ export async function readRelationalEvidence(root: string, id: string) {
     throw Error("RELATIONAL_EVIDENCE_UNBOUND");
   const rehearsalSnapshots = await reviewRehearsalSnapshots(root, journal);
   assertSnapshotBinding(evidence, rehearsalSnapshots, journal.schemaVersion);
+  const planBinding = await reconcileRelationalPlan(root, journal, evidence);
   return {
     evidence,
     rehearsalSnapshots,
+    planBinding,
     sha256: hash(evidence),
     provenance: "local-unverified" as const,
     release: "INCONCLUSIVE" as const,
@@ -461,8 +465,11 @@ function assertSnapshotBinding(
   schemaVersion: number | null,
 ) {
   if (schemaVersion !== 2) return;
+  let previous: (typeof snapshots)[number] | undefined;
   for (const stage of evidence.stages) {
     const snapshot = snapshots.find((item) => item.stage === stage.stage);
+    if (previous?.after && snapshot?.before && (previous.after.schemaSha256 !== snapshot.before.schemaSha256 || previous.after.dataSha256 !== snapshot.before.dataSha256)) throw Error("REHEARSAL_SNAPSHOT_DISCONTINUITY");
+    previous = snapshot;
     if (
       (snapshot?.after?.schemaSha256 ?? null) !== stage.schemaSha256 ||
       (snapshot?.after?.dataSha256 ?? null) !== stage.dataSha256 ||
