@@ -487,6 +487,15 @@ async function rehearseSqliteInternal(
     if (result === "BLOCKED" && executionSha256) result = "INCONCLUSIVE";
   } finally {
     try {
+      await append({
+        stage: "cleanup",
+        phase: "cleanup-start",
+        targetSha256,
+        statementSha256: null,
+        result: null,
+      });
+    } catch {}
+    try {
       if (db && plan.journalMode === "wal") {
         await dirGuard?.verify();
         for (const f of owned) await verifyFile(f);
@@ -526,6 +535,18 @@ async function rehearseSqliteInternal(
     )
       result = "INCONCLUSIVE";
     try {
+      await append({
+        stage: "cleanup",
+        phase: "cleanup-result",
+        targetSha256,
+        statementSha256: null,
+        result:
+          cleanup === "CLEANED"
+            ? "OK"
+            : cleanup === "NOT_REQUIRED"
+              ? "BLOCKED"
+              : "UNKNOWN",
+      });
       await append({
         stage: "cleanup",
         phase: "terminal",

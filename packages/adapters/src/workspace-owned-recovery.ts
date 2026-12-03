@@ -1,3 +1,4 @@
+import { withOwnedRun } from "./owned-run.js";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { mkdir, lstat, open, realpath } from "node:fs/promises";
@@ -222,7 +223,7 @@ type CleanupOptions = {
   current: () => boolean;
   cancelled: () => boolean;
 };
-export async function recoverOwnedWorkspace(o: CleanupOptions) {
+async function recoverOwnedWorkspaceInternal(o: CleanupOptions) {
   const { selected, verify: verifyRoot } = await rootGuard(o.root),
     runId = runtimeRunId(o.runId);
   const { receipt, sha256: receiptSha256 } = await readReceipt(runId, o.side),
@@ -374,4 +375,8 @@ export async function recoverOwnedWorkspace(o: CleanupOptions) {
     );
     return result;
   });
+}
+
+export async function recoverOwnedWorkspace(o: CleanupOptions) {
+  return withOwnedRun(o.root, () => recoverOwnedWorkspaceInternal(o));
 }

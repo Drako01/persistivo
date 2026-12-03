@@ -82,6 +82,7 @@ async function rehearseServerInternal(
     backupSha256: string | null = null;
   const targets: OwnedTarget[] = [];
   let createUncertain = false;
+  let cleanupStarted = false;
   const stages: {
     stage: Stage;
     result: Result;
@@ -596,6 +597,16 @@ async function rehearseServerInternal(
         }
       } finally {
         // Cleanup is independent of cancellation and never acts on imported journal identifiers.
+        cleanupStarted = true;
+        try {
+          await append({
+            stage: "cleanup",
+            phase: "cleanup-start",
+            targetSha256,
+            statementSha256: null,
+            result: null,
+          });
+        } catch {}
         let clean = targets.length > 0 && !createUncertain;
         for (const t of targets) {
           try {
@@ -642,6 +653,26 @@ async function rehearseServerInternal(
   )
     result = "INCONCLUSIVE";
   try {
+    if (!cleanupStarted)
+      await append({
+        stage: "cleanup",
+        phase: "cleanup-start",
+        targetSha256,
+        statementSha256: null,
+        result: null,
+      });
+    await append({
+      stage: "cleanup",
+      phase: "cleanup-result",
+      targetSha256,
+      statementSha256: null,
+      result:
+        cleanupOutcome() === "CLEANED"
+          ? "OK"
+          : cleanupOutcome() === "NOT_REQUIRED"
+            ? "BLOCKED"
+            : "UNKNOWN",
+    });
     await append({
       stage: "cleanup",
       phase: "terminal",

@@ -231,7 +231,8 @@ export async function persistRelationalEvidence(root: string, report: Report) {
     journal.planSha256 !== report.planSha256 ||
     journal.engine !== report.engine ||
     journal.targetSha256 !== report.targetSha256 ||
-    journal.terminalResult !== terminalResult(report.result)
+    journal.terminalResult !== terminalResult(report.result) ||
+    (journal.schemaVersion === 2 && journal.cleanup !== report.cleanup)
   )
     throw Error("RELATIONAL_EVIDENCE_UNBOUND");
   const evidence = parse({
@@ -287,7 +288,8 @@ export async function readRelationalEvidence(root: string, id: string) {
     evidence.targetSha256 === journal.targetSha256 &&
     evidence.chainSha256 === journal.chainSha256 &&
     journal.terminal &&
-    !journal.pending;
+    !journal.pending &&
+    (journal.schemaVersion !== 2 || journal.cleanup === evidence.cleanup);
   const terminal = terminalResult(evidence.result);
   if (!bound || terminal !== journal.terminalResult)
     throw Error("RELATIONAL_EVIDENCE_UNBOUND");
@@ -328,7 +330,7 @@ export async function relationalHistory(root: string) {
         pending: journal.pending,
         result: journal.terminalResult,
         evidence,
-        residual: !journal.terminal || journal.terminalResult !== "OK",
+        residual: journal.residual,
       });
     } catch {
       runs.push({
