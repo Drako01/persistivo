@@ -1,7 +1,7 @@
 import { publishPrivateReceipt } from "./private-receipt-publication.js";
 import { createCleanupAttempt } from "./cleanup-attempt.js";
 import type { RuntimeObserver } from "./operation-progress.js";
-import { withOwnedRun } from "./owned-run.js";
+import { withOwnedRun, verifyOwnedRun } from "./owned-run.js";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { mkdir, lstat, open, realpath } from "node:fs/promises";
@@ -290,6 +290,7 @@ async function recoverOwnedWorkspaceInternal(o: CleanupOptions) {
   const deadline = Date.now() + 60000,
     current = async () => {
       await verifyRoot();
+      await verifyOwnedRun(selected);
       const j = await journal();
       return (
         o.current() &&

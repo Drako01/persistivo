@@ -5,7 +5,15 @@ import { rootGuard } from "./runtime-journal-store.js";
 
 // Every contender publishes its own unique claim before checking competitors.
 // A competing live claim blocks entry. A dead claim never grants cleanup authority.
-const activeRoots = new Set<string>();
+const activeRoots = new Map<string, () => Promise<void>>();
+
+/** Check the exact live claim again before any new owned effect. */
+export async function verifyOwnedRun(root: string) {
+  const guard = await rootGuard(root);
+  const verify=activeRoots.get(guard.selected);
+  if (!verify) throw Error("OWNED_RUN_CLAIM_MISSING");
+  await verify();
+}
 const claim = /^\.persistivo-owned-run-([1-9]\d{0,9})-([a-f0-9]{32})\.lock$/;
 function gone(pid: number) {
   try {
@@ -22,14 +30,14 @@ export async function withOwnedRun<T>(
 ): Promise<T> {
   const guard = await rootGuard(root);
   if (activeRoots.has(guard.selected)) throw Error("OWNED_RUN_BUSY");
-  activeRoots.add(guard.selected);
+  activeRoots.set(guard.selected, async () => { throw Error("OWNED_RUN_CLAIM_MISSING"); });
   const name = ".persistivo-owned-run-" + process.pid + "-" +
     randomBytes(16).toString("hex") + ".lock";
   const path = join(guard.selected, name);
   let own: { dev: bigint; ino: bigint } | undefined;
   const verifyOwn = async () => {
     await guard.verify();
-    const s = await lstat(path, { bigint: true });
+    const s = await lstat(path, { bigint: true }).catch(() => { throw Error("OWNED_RUN_CLAIM_CHANGED"); });
     if (!own || !s.isFile() || s.isSymbolicLink() || s.nlink !== 1n || (await realpath(path)) !== path) throw Error("OWNED_RUN_CLAIM_CHANGED");
     const h = await open(path, "r");
     try {
@@ -59,7 +67,10 @@ export async function withOwnedRun<T>(
     }
     if (!self) throw Error("OWNED_RUN_CLAIM_CHANGED");
     await verifyOwn();
-    return await operation();
+    activeRoots.set(guard.selected,verifyOwn);
+    const result = await operation();
+    await verifyOwn();
+    return result;
   } finally {
     try {
       if (own) {

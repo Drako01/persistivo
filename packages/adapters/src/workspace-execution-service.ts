@@ -1,6 +1,6 @@
 import { reconcileWorkspaceObservations } from "./workspace-evidence-reconciliation.js";
 import { persistWorkspaceRehearsalSnapshot } from "./workspace-rehearsal-snapshot.js";
-import { withOwnedRun } from "./owned-run.js";
+import { withOwnedRun, verifyOwnedRun } from "./owned-run.js";
 import { progressCounter, type RuntimeObserver } from "./operation-progress.js";
 import { ownershipRecorder } from "./workspace-owned-recovery.js";
 import {
@@ -54,6 +54,7 @@ async function executeOwnedWorkspaceInternal(o: Options) {
     { config, configSha256 } = await loadRuntimeConfig(o.root, o.draft);
   const current = async () => {
     try {
+      await verifyOwnedRun(o.root);
       if (!o.current() || o.cancelled()) return false;
       const latest = o.selection
         ? await buildWorkspaceRecovery(o.root, o.project, o.selection)
@@ -154,6 +155,7 @@ async function executeIndependentWorkspaceInternal(o: Options) {
     { config, configSha256 } = await loadRuntimeConfig(o.root, o.draft);
   const current = async () => {
     try {
+      await verifyOwnedRun(o.root);
       return (
         o.current() &&
         !o.cancelled() &&

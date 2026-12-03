@@ -6,7 +6,7 @@ import {
   snapshotDigest,
 } from "./rehearsal-snapshot.js";
 import type { OperationFailure } from "../../core/src/operation-failure.js";
-import { withOwnedRun } from "./owned-run.js";
+import { withOwnedRun, verifyOwnedRun } from "./owned-run.js";
 import { ownedApproval } from "./owned-approval.js";
 import { progressCounter, type RuntimeObserver } from "./operation-progress.js";
 import {
@@ -218,6 +218,7 @@ async function rehearseSqliteInternal(
     if (signal?.aborted || Date.now() >= deadline)
       throw Error("SQLITE_RUN_INTERRUPTED");
     await guard.verify();
+    await verifyOwnedRun(guard.selected);
     if (
       hash((await readLocalJson(guard.selected, file, 262144)).bytes) !==
       sourceSha256
@@ -438,6 +439,7 @@ async function rehearseSqliteInternal(
     };
     await append({ ...provision, phase: "provision-intent", result: null });
     cleanup = "UNKNOWN";
+    await active();
     dir = await mkdtemp(join(guard.selected, ".persistivo-sqlite-"));
     dirGuard = await rootGuard(dir);
     const directory = process.platform === "win32" ? undefined : await relationalSqliteDirectoryIdentity(dir);
@@ -446,9 +448,11 @@ async function rehearseSqliteInternal(
       { kind: "sqlite", directory: directory!, targets: owned.map((o) => ({ name: o.path, dev: String(o.dev), ino: String(o.ino) })) },
     );
     if (process.platform !== "win32") await recordProvision();
+    await active();
     const origin = await ownFile(join(dir, "origin.db"));
     owned.push(origin);
     if (process.platform !== "win32") await recordProvision();
+    await active();
     const destination = await ownFile(join(dir, "restored.db"));
     owned.push(destination);
     if (process.platform !== "win32") await recordProvision();
@@ -646,10 +650,12 @@ async function rehearseSqliteInternal(
         await guard.verify();
         await dirGuard.verify();
         for (const f of owned) {
+          await verifyOwnedRun(guard.selected);
           await verifyFile(f);
           await unlink(f.path);
         }
         await dirGuard.verify();
+        await verifyOwnedRun(guard.selected);
         await rmdir(dir);
         cleanup = "CLEANED";
       } catch {

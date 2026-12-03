@@ -9,7 +9,7 @@ import {
   OperationError,
   type OperationFailure,
 } from "../../core/src/operation-failure.js";
-import { withOwnedRun } from "./owned-run.js";
+import { withOwnedRun, verifyOwnedRun } from "./owned-run.js";
 import { ownedApproval } from "./owned-approval.js";
 import { progressCounter, type RuntimeObserver } from "./operation-progress.js";
 import { recordRelationalOwnership, recordRelationalProvision, recordRelationalServerIntent } from "./relational-ownership.js";
@@ -127,6 +127,7 @@ async function rehearseServerInternal(
     if (signal?.aborted || Date.now() >= deadline)
       throw Error("SERVER_INTERRUPTED");
     await guard.verify();
+    await verifyOwnedRun(guard.selected);
     if (
       hash((await readLocalJson(guard.selected, file, 262144)).bytes) !==
       sourceSha256
@@ -769,6 +770,7 @@ async function rehearseServerInternal(
         let clean = targets.length > 0 && !createUncertain;
         for (const t of targets) {
           try {
+            await verifyOwnedRun(guard.selected);
             const cleanupDaemon = await daemonObservation(run);
             if (!cleanupDaemon.ready || cleanupDaemon.id !== daemon.id)
               throw Error("SERVER_CLEANUP_OWNERSHIP");

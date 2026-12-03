@@ -1,7 +1,7 @@
 import { publishPrivateReceipt } from "./private-receipt-publication.js";
 import { createCleanupAttempt } from "./cleanup-attempt.js";
 import type { RuntimeObserver } from "./operation-progress.js";
-import { withOwnedRun } from "./owned-run.js";
+import { withOwnedRun, verifyOwnedRun } from "./owned-run.js";
 import { createHash } from "node:crypto";
 import {
   lstat,
@@ -366,6 +366,7 @@ async function recoverRelationalOwnershipInternal(o: Options) {
   const expiresAt = Date.now() + 60000;
   const active = async () => {
     await guard.verify();
+    await verifyOwnedRun(guard.selected);
     const now = await reviewRelationalJournal(guard.selected, id);
     if (
       !o.current() ||
