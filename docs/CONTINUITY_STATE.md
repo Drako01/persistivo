@@ -1,3 +1,29 @@
+## M3 — implementación acumulativa (2026-12-03)
+
+Rama: `feat/m3-isolated-rehearsal-030`. Base main: `88a07a7d6361c5379a53dfded16b746957ca1f14`. Último checkpoint de código: `37da7d1d1497ff6bbbc44d20ecb172a822298268`; el commit documental posterior no cambia el código. Resolver HEAD exacto antes de calificar.
+
+M2: PR #35 y #36 merged; Quality del #36, SHA 2a79f968c5ab6547abe41dfb17d6e0c636b87082, run 47195765040, cuatro jobs SUCCESS. GitHub Release v0.2.0 publicado; owner confirmó publicación. Receipts de registries no verificados independientemente en esta sesión.
+
+Código incorporado en M3:
+- 4d531506: exclusión local por root, approvals de un solo uso ligados a ejecución y expiración, guardas de rollback.
+- 9fbc6197: journal v2 y cleanup explícito, lectura v1 conservada, estados de interrupción y residuos.
+- 6076d845: fixture comercio determinista en SQLite/MySQL/MariaDB, seed/clock, tenants, orders, payments, FKs, nulos y duplicados; dinero en unidades menores enteras; Docker sin pull implícito y sin reconexión automática.
+- ce538c2e: canal CLI opt-in para aprobar cada digest exacto, estados localizados de historial.
+- ad69af3f: intent durable de provisioning y revalidación de identidad del receipt.
+- 4307f2f2: clasificación de fallos de operación sin volcar secretos.
+- 2df4ca2b: CLI de rehearsal PostgreSQL, verificación de approvals y límites de snapshots.
+- 833bc313, a0f82c00, 37da7d1d: snapshots antes/después, hashes por etapa, drift M2 reutilizado, evidencia enlazada, límites y detección de adulteración; UI en tres idiomas.
+
+Pruebas nuevas: `tests/m3-*.test.mjs`, incluidas regresiones de aprobación, journal, fixture real SQLite, CLI, clasificación de errores y presupuesto de snapshots. Todas NOT_RUN. Checkout local no disponible (DNS), pnpm/Prettier no disponibles. Typecheck, formato, build, suites de cuatro motores, Quality y VSIX instalado NOT_RUN para este HEAD. No se reutiliza PASS de M2.
+
+Pendientes concretos: RF-16, tipos de autoridad separados y prueba adversarial de intercambio source/target; RF-17/23, receipts recuperables por recurso individual ante crash antes de completar provisioning; RF-19, fixture común en PostgreSQL y DECIMAL nativo; RF-20/21, integrar fallos y snapshots/drift PostgreSQL con evidencia persistida, asegurar equivalencia entre engines; RF-22/23, pruebas adicionales de disco lleno, cancelación de cleanup, interrupción abrupta y tampering por plataforma. Windows interrupted cleanup sigue bloqueado. Reentrada excluida en proceso, no se afirma exclusión entre procesos. No ejecutar fuentes ni reintentar SQL por recovery. Continuar estos pendientes en la misma rama; no crear PR parcial ni cambiar manifest hasta cierre integral.
+
+M3_IMPLEMENTATION_COMPLETE=NO; M3_CODE_COMPLETE=NO; VERSION_TARGET=0.3.0; RELEASE_CANDIDATE_READY_FOR_QUALIFICATION=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO; PUBLICATION_AUTHORIZED=NO; PR_CREATED=NO; AUTOMERGE=NO.
+
+Ver [M3_ISOLATED_REHEARSAL.md](M3_ISOLATED_REHEARSAL.md) para contratos y alcance.
+
+---
+
 ## M2 — cierre bajo mandato del owner
 
 Rama acumulativa: `feat/m2-static-intelligence-020`. Base del paquete: `1af4281700248e355ea7f2fc7a19fc668903273e`. Checkpoint previo: `78e420728e5928d98595787db01fda84ad7b955e`.

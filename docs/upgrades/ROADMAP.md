@@ -128,6 +128,8 @@ Cada ítem numerado es verificable; el checklist contiene exactamente los mismos
 
 ## M3 — Ensayo de migraciones aisladas
 
+M3 en desarrollo en `feat/m3-isolated-rehearsal-030`, checkpoint de código `37da7d1d1497ff6bbbc44d20ecb172a822298268`: mejoras de approvals, provisioning, journal v2, fixtures sintéticas, CLI, clasificación de fallos, snapshots y drift con evidencia enlazada. Alcance y pendientes en [M3_ISOLATED_REHEARSAL.md](../M3_ISOLATED_REHEARSAL.md). Tests NOT_RUN para este SHA; no se cierran RF ni gates, no hay candidato 0.3.0 completo ni PR.
+
 ### RF-16 — Entornos y autoridad
 
 - **RF-16.1** Tipos separados SourceReadOnly y OwnedDisposable; offline default, fuente metadata-only opcional; ningún path de escritura a origen, producción o compartido.

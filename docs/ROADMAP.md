@@ -1,5 +1,10 @@
 # Roadmap — Persistivo
 
+## M3 — checkpoint de desarrollo
+
+M3 en desarrollo en `feat/m3-isolated-rehearsal-030`, checkpoint de código `37da7d1d1497ff6bbbc44d20ecb172a822298268`: mejoras de approvals, provisioning, journal v2, fixtures sintéticas, CLI, clasificación de fallos, snapshots y drift con evidencia enlazada. Alcance y pendientes en [M3_ISOLATED_REHEARSAL.md](M3_ISOLATED_REHEARSAL.md). Tests NOT_RUN para este SHA; no se cierran RF ni gates, no hay candidato 0.3.0 completo ni PR.
+
+
 ## 0.1.1 — automatic release repair (2026-12-02)
 
 - PR #32 merged at `161e48fb37a5d602d15fe0f40b305af16ae8d59b` with failed installed E2E (Quality 46974168438): all three offline-core jobs and public JPEG byte checks passed, but VSCE packaging failed before host startup. Its original stderr was suppressed. Remove the unmatched PNG screenshot glob and surface bounded VSCE subprocess diagnostics; exact cause awaits a successful rerun.

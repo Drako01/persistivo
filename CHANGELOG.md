@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased] — M3 (0.3.0 target)
+
+- Harden disposable rehearsal approvals, local reentry exclusion and provisioning intents.
+- Extend journal lifecycle and owned cleanup observations while retaining historical journal review.
+- Add deterministic commerce fixtures for SQLite, MySQL and MariaDB.
+- Add explicit digest challenges for CLI rehearsals, including PostgreSQL workspace execution.
+- Persist bounded per-stage schema snapshots and reconcile observed drift with M2.
+- Development branch only: implementation incomplete and qualification not run.
+
 ## [0.2.0] — 2026-12-03
 
 - Add integrated offline risk, ledger, schema drift and dependency review for four engine profiles.

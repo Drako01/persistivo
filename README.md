@@ -125,3 +125,8 @@ See [release preparation and publisher setup](https://github.com/Drako01/persist
 ## License
 
 [MIT](https://github.com/Drako01/persistivo/blob/main/LICENSE). Developed by **Alejandro Daniel Di Stefano** · [ArmotuSitio](https://armotusitio.com.ar).
+
+
+### Development: M3 (not released)
+
+The 0.3.0 development branch extends disposable rehearsal approvals, synthetic fixtures, lifecycle evidence and observed drift. This work is not yet qualified or included in the published 0.2.0 release. See [M3 development contracts](docs/M3_ISOLATED_REHEARSAL.md).

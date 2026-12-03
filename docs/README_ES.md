@@ -71,3 +71,8 @@ Consultá los [contratos M2](https://github.com/Drako01/persistivo/blob/main/doc
 
 [MIT](https://github.com/Drako01/persistivo/blob/main/LICENSE). Desarrollado por **Alejandro Daniel Di Stefano** ·
 [ArmotuSitio](https://armotusitio.com.ar).
+
+
+### Desarrollo: M3 (sin publicar)
+
+La rama de desarrollo 0.3.0 amplía las aprobaciones del ensayo descartable, fixtures sintéticas, evidencia de ciclo de vida y drift observado. No está calificada ni forma parte de 0.2.0 publicada. Ver [contratos M3](M3_ISOLATED_REHEARSAL.md).
