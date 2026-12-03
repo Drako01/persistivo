@@ -1,6 +1,7 @@
 import { sqlPath } from "../../core/src/framework-manifest.js";
 import { limits } from "../../core/src/migrations.js";
 export type FindingTarget = {
+  sourceKind?: "snapshot";
   relativePath: string;
   sha256: string;
   bytes: number;

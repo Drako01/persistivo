@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { readLocalJson } from "./local-file.js";
 import { rootGuard } from "./runtime-journal-store.js";
+import { bindSnapshotBytes } from "./snapshot-source.js";
+import type { FindingTarget } from "./finding-targets.js";
 import {
   parseRelationalCatalog,
   compareRelationalCatalogs,
@@ -205,6 +207,7 @@ export async function reviewCatalogFiles(
   root: string,
   before: string,
   after?: string,
+  onSources?: (targets: readonly FindingTarget[]) => void,
 ) {
   const guard = await rootGuard(root),
     limit = 1024 * 1024,
@@ -229,6 +232,14 @@ export async function reviewCatalogFiles(
   )
     throw Error("CATALOG_CHANGED");
   await guard.verify();
+  if (after !== undefined && second) {
+    const inputs = [
+      bindSnapshotBytes(before, "before", first.bytes),
+      bindSnapshotBytes(after, "after", second.bytes),
+    ];
+    onSources?.(inputs.map((input) => input.target));
+    return { ...result, driftSources: inputs.map((input) => input.summary) };
+  }
   return result;
 }
 export async function captureLocalSqliteCatalog(root: string, file: string) {

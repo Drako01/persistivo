@@ -99,6 +99,9 @@ export const tableCopy = {
     stages: "Observed stages",
     catalog: "Catalog objects",
     drift: "Catalog changes",
+    driftSources: "Snapshot sources",
+    previousSnapshot: "Previous snapshot",
+    currentSnapshot: "Current snapshot",
     components: "Component changes",
     capabilities: "Engine capabilities",
     truncated:
@@ -150,6 +153,9 @@ export const tableCopy = {
     stages: "Etapas observadas",
     catalog: "Objetos del catálogo",
     drift: "Cambios del catálogo",
+    driftSources: "Fuentes de snapshots",
+    previousSnapshot: "Snapshot anterior",
+    currentSnapshot: "Snapshot actual",
     components: "Cambios de componentes",
     capabilities: "Capacidades del motor",
     truncated:
@@ -202,6 +208,9 @@ export const tableCopy = {
     stages: "Etapas observadas",
     catalog: "Objetos do catálogo",
     drift: "Alterações do catálogo",
+    driftSources: "Fontes dos snapshots",
+    previousSnapshot: "Snapshot anterior",
+    currentSnapshot: "Snapshot atual",
     components: "Alterações de componentes",
     capabilities: "Capacidades do motor",
     truncated:
@@ -532,6 +541,22 @@ export function projectProductResult(
           ? messages(locale).onlyAfter
           : t.unknown
       : allowed(x.kind, ["added", "removed", "changed"]);
+  const driftSources = list(r.driftSources).slice(0, 2);
+  table(
+    t.driftSources,
+    [t.kind, t.digest, t.bytes],
+    driftSources,
+    (x) => [
+      x.role === "before"
+        ? t.previousSnapshot
+        : x.role === "after"
+          ? t.currentSnapshot
+          : "—",
+      hash(x.sha256),
+      bounded(x.bytes),
+    ],
+  );
+  if (driftSources.length) tables[tables.length - 1]!.sourceLinked = true;
   const driftRows = list(r.changes),
     componentRows = list(r.componentChanges);
   const driftFilter = (x: unknown) => {

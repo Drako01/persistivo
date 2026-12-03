@@ -590,6 +590,7 @@ export function activate(
         return;
       }
       if (request.action === "catalog" || request.action === "compare") {
+        let targets: readonly FindingTarget[] | undefined;
         const value =
           request.action === "catalog"
             ? await postgresCatalogView(filesystemRoot, request.file)
@@ -597,12 +598,20 @@ export function activate(
                 filesystemRoot,
                 request.before,
                 request.after,
+                (value) => {
+                  targets = value;
+                },
               );
-        if (projectValid())
+        if (projectValid()) {
+          if (targets) {
+            sources = targets;
+            sourceRoot = root;
+          }
           state = {
             kind: "product",
             result: projectProductResult(locale(), request.action, value),
           };
+        }
         return;
       }
       if (request.action === "releasePrepare") {

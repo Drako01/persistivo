@@ -7,6 +7,8 @@ import { compareSchemas, type Difference } from "../../core/src/schema-diff.js";
 import type { Snapshot } from "../../core/src/catalog.js";
 import { driftReviewPriority } from "../../core/src/drift-priority.js";
 import { rootGuard } from "./runtime-journal-store.js";
+import { snapshotSource } from "./snapshot-source.js";
+import type { FindingTarget } from "./finding-targets.js";
 
 const hash = (value: unknown) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -64,6 +66,7 @@ export async function postgresDriftView(
   root: string,
   before: string,
   after: string,
+  onSources?: (targets: readonly FindingTarget[]) => void,
 ) {
   const guard = await rootGuard(root),
     a = await loadCatalog(guard.selected, before),
@@ -75,6 +78,11 @@ export async function postgresDriftView(
   )
     throw Error("CATALOG_CHANGED");
   await guard.verify();
+  const inputs = [
+    snapshotSource(before, "before", a.inputSha256, a.inputBytes),
+    snapshotSource(after, "after", b.inputSha256, b.inputBytes),
+  ];
+  onSources?.(inputs.map((input) => input.target));
   const kind = (d: Difference) =>
     d.certainty === "unknown" ? "unknown" : "changed";
   return {
@@ -105,6 +113,7 @@ export async function postgresDriftView(
       })),
     beforeSha256: a.normalizedSha256,
     afterSha256: b.normalizedSha256,
+    driftSources: inputs.map((input) => input.summary),
     release: "INCONCLUSIVE",
   };
 }

@@ -35,6 +35,7 @@ export async function loadCatalog(root: string, file: string) {
   return {
     snapshot,
     inputSha256: digest(raw.bytes),
+    inputBytes: raw.bytes.length,
     normalizedSha256: digest(JSON.stringify(snapshot)),
   };
 }
