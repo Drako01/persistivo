@@ -1,3 +1,4 @@
+import type { OperationFailure } from "../../core/src/operation-failure.js";
 import { randomBytes } from "node:crypto";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import type { CommandOutcome } from "../../core/src/typed-migration-outcome.js";
@@ -5,6 +6,7 @@ export type BoundedPsqlSession = {
   execute: (sql: string, timeoutMs: number) => Promise<CommandOutcome>;
   close: () => Promise<boolean>;
   abort?: () => void;
+  failureReason?: () => OperationFailure | undefined;
 };
 type Pending = {
   marker: string;
@@ -38,6 +40,7 @@ export function fixedPsqlSession(
   const exited = new Promise<void>((resolve) => {
     resolveExit = resolve;
   });
+  let failure: OperationFailure | undefined;
   const stop = () => {
     killed = true;
     try {
@@ -51,7 +54,8 @@ export function fixedPsqlSession(
     clearTimeout(p.timer);
     p.resolve(outcome);
   };
-  const invalidate = () => {
+  const invalidate = (reason: OperationFailure = "UNKNOWN") => {
+    failure = reason;
     stop();
     complete(unknown());
   };
@@ -60,7 +64,7 @@ export function fixedPsqlSession(
   child.stdout.on("data", (chunk: string) => {
     stdout += chunk;
     if (Buffer.byteLength(stdout) > 16384) {
-      invalidate();
+      invalidate("OUTPUT_LIMIT");
       return;
     }
     if (pending && stdout.split(/\r?\n/).includes(pending.marker)) {
@@ -73,12 +77,13 @@ export function fixedPsqlSession(
   });
   child.stderr.on("data", (chunk: string) => {
     stderr += chunk;
-    if (Buffer.byteLength(stderr) > 16384) invalidate();
+    if (Buffer.byteLength(stderr) > 16384) invalidate("OUTPUT_LIMIT");
   });
   child.stdin.on("error", () => {
-    if (!ended && !closing) invalidate();
+    if (!ended && !closing) invalidate("TRANSPORT");
   });
   child.on("error", () => {
+    failure = "TRANSPORT";
     killed = true;
     complete(unknown());
   });
@@ -94,13 +99,17 @@ export function fixedPsqlSession(
       if (match) {
         knownSqlError = true;
         complete({ kind: "sql-error", sqlState: match[1]! });
-      } else complete(unknown());
+      } else {
+        failure = /(?:server closed the connection|connection (?:reset|lost|refused)|ERROR (?:2002|2003|2006|2013|2055))/i.test(stderr) ? "DISCONNECTED" : "UNKNOWN";
+        complete(unknown());
+      }
     }
     resolveExit();
   });
   return {
+    failureReason: () => failure,
     abort() {
-      if (!ended && !closing) invalidate();
+      if (!ended && !closing) invalidate("CANCELLED");
     },
     execute(sql, timeoutMs) {
       if (
@@ -116,9 +125,10 @@ export function fixedPsqlSession(
         return Promise.resolve(unknown());
       stdout = "";
       stderr = "";
+      failure = undefined;
       return new Promise((resolve) => {
         const marker = "persistivo_" + randomBytes(16).toString("hex");
-        pending = { marker, resolve, timer: setTimeout(invalidate, timeoutMs) };
+        pending = { marker, resolve, timer: setTimeout(() => invalidate("TIMEOUT"), timeoutMs) };
         try {
           child.stdin.write(sql + ";\n\\echo " + marker + "\n");
         } catch {

@@ -1,3 +1,4 @@
+import type { OperationFailure } from "../../core/src/operation-failure.js";
 import { serverSqlRejection } from "../../core/src/server-runtime-policy.js";
 import { randomBytes } from "node:crypto";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
@@ -42,13 +43,15 @@ export function fixedServerSession(
     clearTimeout(p.timer);
     p.resolve(outcome);
   };
+  let failure: OperationFailure | undefined;
   const stop = () => {
     killed = true;
     try {
       child.kill("SIGKILL");
     } catch {}
   };
-  const invalidate = () => {
+  const invalidate = (reason: OperationFailure = "UNKNOWN") => {
+    failure = reason;
     stop();
     finish(unknown());
   };
@@ -57,7 +60,7 @@ export function fixedServerSession(
   child.stdout.on("data", (chunk: string) => {
     stdout += chunk;
     if (Buffer.byteLength(stdout) > 16384) {
-      invalidate();
+      invalidate("OUTPUT_LIMIT");
       return;
     }
     if (pending && stdout.split(/\r?\n/).includes(pending.marker)) {
@@ -70,12 +73,13 @@ export function fixedServerSession(
   });
   child.stderr.on("data", (chunk: string) => {
     stderr += chunk;
-    if (Buffer.byteLength(stderr) > 16384) invalidate();
+    if (Buffer.byteLength(stderr) > 16384) invalidate("OUTPUT_LIMIT");
   });
   child.stdin.on("error", () => {
-    if (!ended && !closing) invalidate();
+    if (!ended && !closing) invalidate("TRANSPORT");
   });
   child.on("error", () => {
+    failure = "TRANSPORT";
     killed = true;
     finish(unknown());
   });
@@ -92,13 +96,17 @@ export function fixedServerSession(
       if (state) {
         sqlFailure = true;
         finish({ kind: "sql-error", sqlState: state });
-      } else finish(unknown());
+      } else {
+        failure = /(?:server closed the connection|connection (?:reset|lost|refused)|ERROR (?:2002|2003|2006|2013|2055))/i.test(stderr) ? "DISCONNECTED" : "UNKNOWN";
+        finish(unknown());
+      }
     }
     resolveExit();
   });
   return {
+    failureReason: () => failure,
     abort() {
-      if (!ended && !closing) invalidate();
+      if (!ended && !closing) invalidate("CANCELLED");
     },
     execute(sql, timeoutMs) {
       if (
@@ -114,9 +122,10 @@ export function fixedServerSession(
         return Promise.resolve(unknown());
       stdout = "";
       stderr = "";
+      failure = undefined;
       return new Promise((resolve) => {
         const marker = "persistivo_ack_" + randomBytes(16).toString("hex");
-        pending = { marker, resolve, timer: setTimeout(invalidate, timeoutMs) };
+        pending = { marker, resolve, timer: setTimeout(() => invalidate("TIMEOUT"), timeoutMs) };
         try {
           child.stdin.write(sql + ";\nSELECT '" + marker + "';\n");
         } catch {

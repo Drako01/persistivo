@@ -225,6 +225,7 @@ export async function executeWorkspaceRuntime(
               }
             },
             abort: () => session.abort?.(),
+            failureReason: () => session.failureReason?.(),
             close: () => session.close(),
           };
         },

@@ -1,3 +1,4 @@
+import { commandFailure, OperationError } from "../../core/src/operation-failure.js";
 import { selectLocalDockerBinary } from "./docker-binary.js";
 import { serverSqlRejection } from "../../core/src/server-runtime-policy.js";
 import { fixedServerSession } from "./fixed-server-session.js";
@@ -122,7 +123,7 @@ export async function withLocalDocker<T>(
           reject(
             state
               ? new DockerSqlError(state)
-              : new Error("DOCKER_COMMAND_FAILED"),
+              : new OperationError(commandFailure(err, stderr, signal?.aborted)),
           );
         },
       );
@@ -184,6 +185,7 @@ export async function withLocalDocker<T>(
           return session.execute(sql, timeoutMs);
         },
         abort: () => session.abort?.(),
+        failureReason: () => session.failureReason?.(),
         close: async () => {
           try {
             return await session.close();
@@ -235,6 +237,7 @@ export async function withLocalDocker<T>(
           return session.execute(sql, timeout);
         },
         abort: () => session.abort?.(),
+        failureReason: () => session.failureReason?.(),
         close: async () => {
           try {
             return await session.close();

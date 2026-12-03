@@ -1,3 +1,4 @@
+import { operationFailures, type OperationFailure } from "../../core/src/operation-failure.js";
 import { createHash, randomBytes } from "node:crypto";
 import { opendir } from "node:fs/promises";
 import type { RelationalFamily } from "../../core/src/relational-plan.js";
@@ -33,6 +34,8 @@ export type RelationalEvent = {
   targetSha256: string | null;
   statementSha256: string | null;
   result: "OK" | "FAIL" | "UNKNOWN" | "BLOCKED" | null;
+  failure?: OperationFailure;
+  sqlState?: string;
 };
 type Entry = RelationalEvent & {
   schemaVersion: 1 | 2;
@@ -71,7 +74,7 @@ function validate(raw: unknown): Entry {
     "result",
   ];
   if (
-    Object.keys(r).length !== keys.length ||
+    Object.keys(r).some((k) => !keys.includes(k) && !(r.schemaVersion === 2 && ["failure", "sqlState"].includes(k))) ||
     keys.some((k) => !Object.hasOwn(r, k)) ||
     (r.schemaVersion !== 1 && r.schemaVersion !== 2) ||
     !id(r.runId) ||
@@ -99,6 +102,10 @@ function validate(raw: unknown): Entry {
       !["OK", "FAIL", "UNKNOWN", "BLOCKED"].includes(String(r.result)))
   )
     throw Error("RELATIONAL_JOURNAL_INVALID");
+  if (Object.hasOwn(r, "failure") && (r.phase !== "observed" || !["FAIL", "UNKNOWN"].includes(String(r.result)) || !operationFailures.includes(r.failure as OperationFailure)))
+    throw Error("RELATIONAL_JOURNAL_FAILURE");
+  if (Object.hasOwn(r, "sqlState") && (r.failure !== "SQL" || r.result !== "FAIL" || typeof r.sqlState !== "string" || !/^[0-9A-Z]{5}$/.test(r.sqlState)))
+    throw Error("RELATIONAL_JOURNAL_FAILURE");
   return raw as Entry;
 }
 function inspect(records: readonly { entry: Entry; sha256: string }[]) {
@@ -117,6 +124,7 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
   let cleanup: "CLEANED" | "NOT_REQUIRED" | "UNKNOWN" | null = null;
   const visited: Stage[] = [];
   const stageObservations: Partial<Record<Stage, number>> = {};
+  const failures: Partial<Record<OperationFailure, number>> = {};
   const first = records[0]?.entry;
   const strict = first?.schemaVersion === 2;
   for (const [index, record] of records.entries()) {
@@ -218,6 +226,7 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
         throw Error("RELATIONAL_JOURNAL_OBSERVATION");
       observed++;
       stageObservations[e.stage] = (stageObservations[e.stage] ?? 0) + 1;
+      if (e.failure) failures[e.failure] = (failures[e.failure] ?? 0) + 1;
       if (e.result === "FAIL") failed++;
       if (e.result === "UNKNOWN") unknown++;
       pending = null;
@@ -302,6 +311,7 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
     residual,
     lifecycle,
     stageObservations,
+    failures,
     targetSha256: target,
     chainSha256: previous,
     provenance: "local-unverified" as const,

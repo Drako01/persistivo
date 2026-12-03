@@ -1,3 +1,4 @@
+import type { OperationFailure } from "../../core/src/operation-failure.js";
 import { withOwnedRun } from "./owned-run.js";
 import { ownedApproval } from "./owned-approval.js";
 import { progressCounter, type RuntimeObserver } from "./operation-progress.js";
@@ -216,6 +217,7 @@ async function rehearseSqliteInternal(
     if (requireActive) await active();
     await append({ ...base, phase: "intent", result: null });
     let outcome: "OK" | "FAIL" | "UNKNOWN" = "UNKNOWN";
+    let failure: OperationFailure | undefined;
     try {
       if (requireActive) await active();
       else {
@@ -226,10 +228,12 @@ async function rehearseSqliteInternal(
       db!.exec(sql);
       outcome = "OK";
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === "ERR_SQLITE_ERROR")
+      if ((e as NodeJS.ErrnoException).code === "ERR_SQLITE_ERROR") {
         outcome = "FAIL";
+        failure = "SQL";
+      } else failure = signal?.aborted ? "CANCELLED" : Date.now() >= deadline ? "TIMEOUT" : "UNKNOWN";
     }
-    await append({ ...base, phase: "observed", result: outcome });
+    await append({ ...base, phase: "observed", result: outcome, ...(failure ? { failure } : {}) });
     if (outcome !== "OK")
       throw Error(
         outcome === "FAIL"

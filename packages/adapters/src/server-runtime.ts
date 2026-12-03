@@ -1,3 +1,4 @@
+import { OperationError, type OperationFailure } from "../../core/src/operation-failure.js";
 import { withOwnedRun } from "./owned-run.js";
 import { ownedApproval } from "./owned-approval.js";
 import { progressCounter, type RuntimeObserver } from "./operation-progress.js";
@@ -362,14 +363,19 @@ async function rehearseServerInternal(
           await active();
           await append({ ...base, phase: "intent", result: null });
           let outcome: "OK" | "FAIL" | "UNKNOWN" = "UNKNOWN";
+          let failure: OperationFailure | undefined, sqlState: string | undefined;
           try {
             await active();
             await operation();
             outcome = "OK";
           } catch (e) {
-            if (e instanceof DockerSqlError) outcome = "FAIL";
+            if (e instanceof DockerSqlError) {
+              outcome = "FAIL";
+              failure = "SQL";
+              if (/^[0-9A-Z]{5}$/.test(e.sqlState)) sqlState = e.sqlState;
+            } else failure = signal?.aborted ? "CANCELLED" : Date.now() >= deadline ? "TIMEOUT" : e instanceof OperationError ? e.failure : "UNKNOWN";
           }
-          await append({ ...base, phase: "observed", result: outcome });
+          await append({ ...base, phase: "observed", result: outcome, ...(failure ? { failure } : {}), ...(sqlState ? { sqlState } : {}) });
           if (outcome !== "OK")
             throw Error(
               outcome === "FAIL"
@@ -467,7 +473,7 @@ async function rehearseServerInternal(
                   if (r.kind === "sql-error")
                     throw new DockerSqlError(r.sqlState);
                   if (r.kind !== "success")
-                    throw Error("SERVER_SESSION_UNCERTAIN");
+                    throw new OperationError(handle.failureReason?.() ?? "UNKNOWN");
                 } finally {
                   signal?.removeEventListener("abort", abort);
                 }
