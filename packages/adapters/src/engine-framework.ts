@@ -2,6 +2,7 @@ import {
   appendStaticReviewSources,
   parseStaticReviewSelection,
   readStaticReviewEvidence,
+  verifyStaticReviewFiles,
 } from "./static-review-evidence.js";
 import { reviewStaticPolicy } from "./static-review-policy.js";
 import { findingTargets, type FindingTarget } from "./finding-targets.js";
@@ -171,6 +172,8 @@ export async function analyzeEngineFramework(
     (typeof waiver !== "string" || !/^[A-Za-z0-9_-]{1,80}\.json$/.test(waiver))
   )
     throw Error("ENGINE_POLICY_BINDING");
+  if (selection)
+    verifyStaticReviewFiles(file, selection, typeof waiver === "string" ? waiver : undefined);
   const dependencies = inspectFrameworkDependencies(manifest.entries),
     files = [];
   const refs: DependencyRef[] = [];
@@ -260,6 +263,7 @@ export async function analyzeEngineFramework(
           }
           return {
             report,
+            ledgerDetails: report,
             ledgerCounts,
             ledgerIssues: Object.values(ledgerCounts).reduce(
               (a, b) => a + b,

@@ -107,6 +107,9 @@ for (const [engine, version] of [
       await put("ledger.json", { ...ledger, entries: [] });
       const changed = JSON.parse((await dispatch(args)).stdout);
       assert.ok(changed.integrated.reasons.includes("LEDGER_REVIEW_REQUIRED"));
+      assert.deepEqual(changed.integrated.ledgerDetails.findings, [
+        { code: "NOT_LISTED_AS_APPLIED", ordinal: 1 },
+      ]);
       assert.notEqual(
         changed.integrated.ledgerSha256,
         gate.integrated.ledgerSha256,
@@ -122,6 +125,29 @@ for (const [engine, version] of [
       await put("ledger.json", { ...ledger, version: "1.0" });
       assert.equal((await dispatch(args)).code, 4);
       await put("ledger.json", ledger);
+      await put(config.evidence.after, snapshot);
+      const policy = {
+        schemaVersion: 3,
+        engine,
+        version,
+        mode: "regression-only",
+        baseline: gate.baseline,
+        scopeSha256: gate.baseline.scopeSha256,
+        policy: {
+          schemaVersion: 1,
+          kind: "risk-waiver-policy",
+          asOf: "2020-01-01T00:00:00.000Z",
+          waivers: [],
+        },
+      };
+      await put("policy.json", policy);
+      await put("config.json", { ...config, policy: "policy.json" });
+      const configured = JSON.parse((await dispatch(args)).stdout);
+      assert.equal(configured.baseline.scopeSha256, gate.baseline.scopeSha256);
+      assert.match(configured.policySha256, /^[a-f0-9]{64}$/);
+      assert.equal((await dispatch([...args, "other.json"])).code, 4);
+      await put("config.json", { ...config, policy: "ledger.json" });
+      assert.equal((await dispatch(args)).code, 4);
       await put("config.json", {
         ...config,
         evidence: { ...config.evidence, ledger: "../outside.json" },

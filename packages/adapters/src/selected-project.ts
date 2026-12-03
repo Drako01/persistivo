@@ -49,6 +49,7 @@ export async function inspectSelectedProject(
             ...(staticConfig.evidence
               ? { evidence: staticConfig.evidence }
               : {}),
+            ...(staticConfig.policy ? { policy: staticConfig.policy } : {}),
           }
         : parseProjectConfig(raw.value);
       files.push({

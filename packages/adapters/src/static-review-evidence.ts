@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { normalizePostgresReviewSnapshot } from "../../core/src/catalog-capture.js";
 import { catalogDependencies as postgresDependencies } from "../../core/src/dependencies.js";
 import { parseEngineProjectConfig } from "../../core/src/engine-project-config.js";
+import { orderMigrations } from "../../core/src/migrations.js";
 import { compareLedger, type LedgerEntry } from "../../core/src/ledger.js";
 import { parseLedger } from "../../core/src/ledger-input.js";
 import { exactRecord } from "../../core/src/rehearsal-contract.js";
@@ -27,13 +28,25 @@ const limit = 1024 * 1024;
 type Project = ReturnType<typeof parseEngineProjectConfig>;
 type Selection = { ledger: string; before: string; after: string };
 
+export function staticReviewFilename(v: unknown): string {
+  if (typeof v !== "string" || !/^[A-Za-z0-9_-]{1,80}\.json$/.test(v))
+    throw Error("STATIC_REVIEW_INPUT");
+  return v;
+}
+
+export function verifyStaticReviewFiles(
+  file: string,
+  selection: Selection,
+  policy?: string,
+) {
+  const names = [file, ...Object.values(selection), ...(policy ? [policy] : [])];
+  if (new Set(names.map((name) => name.toLowerCase())).size !== names.length)
+    throw Error("STATIC_REVIEW_DUPLICATE_INPUT");
+}
+
 export function parseStaticReviewSelection(input: unknown): Selection {
   const e = exactRecord(input, ["ledger", "before", "after"]);
-  const filename = (v: unknown) => {
-    if (typeof v !== "string" || !/^[A-Za-z0-9_-]{1,80}\.json$/.test(v))
-      throw Error("STATIC_REVIEW_INPUT");
-    return v;
-  };
+  const filename = staticReviewFilename;
   const evidence = {
     ledger: filename(e.ledger),
     before: filename(e.before),
@@ -48,13 +61,14 @@ export function parseStaticReviewSelection(input: unknown): Selection {
 export function parseStaticReviewConfig(input: unknown): {
   project: Project;
   evidence: Selection | null;
+  policy: string | null;
 } {
   if (
     !input ||
     typeof input !== "object" ||
     (input as { schemaVersion?: unknown }).schemaVersion !== 2
   )
-    return { project: parseEngineProjectConfig(input), evidence: null };
+    return { project: parseEngineProjectConfig(input), evidence: null, policy: null };
   const r = exactRecord(input, [
     "schemaVersion",
     "engine",
@@ -62,8 +76,10 @@ export function parseStaticReviewConfig(input: unknown): {
     "directory",
     "mode",
     "evidence",
+    ...(Object.hasOwn(input, "policy") ? ["policy"] : []),
   ]);
   const evidence = parseStaticReviewSelection(r.evidence);
+  const policy = r.policy == null ? null : staticReviewFilename(r.policy);
   return {
     project: parseEngineProjectConfig({
       schemaVersion: 1,
@@ -73,6 +89,7 @@ export function parseStaticReviewConfig(input: unknown): {
       mode: r.mode,
     }),
     evidence,
+    policy,
   };
 }
 
@@ -80,6 +97,7 @@ type Profile = Pick<Project, "engine" | "version">;
 type LedgerSummary = {
   ledgerCounts: Record<string, number>;
   ledgerIssues: number;
+  ledgerDetails: object;
 };
 
 export function reviewDeclaredLedger(
@@ -109,7 +127,21 @@ export function reviewDeclaredLedger(
   ledgerCounts.LOCAL_GAPS = comparison.localGaps.length;
   ledgerCounts.LEDGER_GAPS = comparison.ledgerGaps.length;
   const ledgerIssues = Object.values(ledgerCounts).reduce((a, b) => a + b, 0);
-  return { ledgerCounts, ledgerIssues };
+  return {
+    ledgerCounts,
+    ledgerIssues,
+    ledgerDetails: {
+      kind: "declared-directory-ledger",
+      coverage: "legacy-unverified",
+      completeHistory: false,
+      findings: comparison.findings.map(({ code, name }) => ({
+        code,
+        ordinal: orderMigrations([name]).files[0]!.ordinal,
+      })),
+      localGaps: comparison.localGaps,
+      ledgerGaps: comparison.ledgerGaps,
+    },
+  };
 }
 
 export async function readStaticReviewEvidence<T extends LedgerSummary>(
@@ -232,6 +264,7 @@ export async function readStaticReviewEvidence<T extends LedgerSummary>(
     afterSha256: after.sha256,
     ledgerCounts,
     ledgerIssues,
+    ledgerDetails: ledgerReview.ledgerDetails,
     drift,
     catalogs,
     comparable,

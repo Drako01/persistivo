@@ -4,6 +4,8 @@ import {
   readStaticReviewEvidence,
   reviewDeclaredLedger,
   appendStaticReviewSources,
+  staticReviewFilename,
+  verifyStaticReviewFiles,
 } from "./static-review-evidence.js";
 import { createHash } from "node:crypto";
 import { resolveEngine } from "../../core/src/engine-registry.js";
@@ -20,7 +22,14 @@ export async function analyzeEngineProject(
 ) {
   const guard = await rootGuard(root),
     raw = await readLocalJson(guard.selected, file, 16384),
-    { project: r, evidence: selection } = parseStaticReviewConfig(raw.value);
+    { project: r, evidence: selection, policy: configuredPolicy } =
+      parseStaticReviewConfig(raw.value);
+  if (selection) {
+    if (configuredPolicy && waiver !== undefined && waiver !== configuredPolicy)
+      throw Error("ENGINE_POLICY_BINDING");
+    if (waiver !== undefined) staticReviewFilename(waiver);
+    verifyStaticReviewFiles(file, selection, configuredPolicy ?? waiver);
+  }
   const profile = resolveEngine(r.engine).describe(r.version);
   const { report, verify } = await readEngineDirectoryReview(
     guard.selected,
@@ -57,8 +66,10 @@ export async function analyzeEngineProject(
           m.inspection.status !== "partial" ||
           m.inspection.statements.length === 0,
       ),
-    waiver,
-    hash(raw.bytes),
+    configuredPolicy ?? waiver,
+    selection
+      ? hash(Buffer.from(JSON.stringify([file, r, selection])))
+      : hash(raw.bytes),
     integrated !== null,
   );
   const sources = appendStaticReviewSources(
