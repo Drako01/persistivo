@@ -448,7 +448,10 @@ export async function qualifyIndependentRecovery(
       const query = (q: string) => useOwned(authority, binding.targetSha256, () => restricted("origin", q));
       if (workspace.snapshot) {
         ownedBefore = await workspace.snapshot(binding, "before", query);
-        if (!ownedBefore.complete) throw Error("WORKSPACE_SNAPSHOT_INCOMPLETE");
+        if (!ownedBefore.complete) {
+          ownedAfter = await workspace.snapshot(binding, "after", async () => { throw Error("WORKSPACE_BASELINE_INCOMPLETE"); }).catch(() => null);
+          throw Error("WORKSPACE_SNAPSHOT_INCOMPLETE");
+        }
       }
       workspaceExecution = await runWorkspaceStatements(
         workspace.plan,

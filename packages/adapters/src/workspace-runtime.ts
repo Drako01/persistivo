@@ -190,7 +190,10 @@ export async function executeWorkspaceRuntime(
     );
     const snapshotBinding = { runId: child.runId, planSha256: plan.planSha256, targetSha256: binding };
     const ownedBefore = options.snapshot ? await options.snapshot(snapshotBinding, "before", query) : null;
-    if (ownedBefore && !ownedBefore.complete) throw Error("WORKSPACE_SNAPSHOT_INCOMPLETE");
+    if (ownedBefore && !ownedBefore.complete) {
+      await options.snapshot?.(snapshotBinding, "after", async () => { throw Error("WORKSPACE_BASELINE_INCOMPLETE"); }).catch(() => null);
+      throw Error("WORKSPACE_SNAPSHOT_INCOMPLETE");
+    }
     const locks: { total: number; waiting: number }[] = [];
     let lockObservationIncomplete = false,
       extraSamples = 0;

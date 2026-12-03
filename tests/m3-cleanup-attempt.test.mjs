@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, realpath, rm, writeFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 import { createCleanupAttempt, reviewCleanupAttempt } from "../dist/packages/adapters/src/cleanup-attempt.js";
 
 const binding={runId:"a".repeat(32),receiptSha256:"b".repeat(64),parentChainSha256:"c".repeat(64),approvalSha256:"d".repeat(64)};
@@ -61,4 +63,22 @@ test("offline cleanup projection binds parent chain without granting authority",
     assert.equal(wrong.cleanupReviewStatus,"UNBOUND");
     assert.deepEqual(wrong.cleanupAttempts,[]);
   }finally{await rm(root,{recursive:true,force:true});}
+});
+
+test("actual process death between cleanup effect and observation leaves an unresolved intent",async()=>{
+  const root=await mkdtemp(join(await realpath(tmpdir()),"m3-cleanup-crash-"));
+  try {
+    const module=pathToFileURL(join(process.cwd(),"dist/packages/adapters/src/cleanup-attempt.js")).href;
+    const child=spawnSync(process.execPath,["--input-type=module","-e",
+      "import {createCleanupAttempt} from "+JSON.stringify(module)+";import {writeFile} from 'node:fs/promises';const root=process.argv[1];const a=await createCleanupAttempt(root,JSON.parse(process.argv[2]));await a.remove('file','e'.repeat(64),async()=>{await writeFile(root+'/effect','observed-by-test');process.exit(77);},async()=>true);",root,JSON.stringify(binding)],{encoding:"utf8",timeout:20000});
+    assert.equal(child.status,77,child.stderr);
+    const {reviewCleanupAttempts}=await import("../dist/packages/adapters/src/cleanup-attempt.js");
+    const attempts=await reviewCleanupAttempts(root,binding.runId);
+    assert.equal(attempts.length,1);
+    assert.equal(attempts[0].pending,true);
+    assert.equal(attempts[0].completed,false);
+    assert.equal(attempts[0].cleanupAuthorized,false);
+    assert.equal(attempts[0].resumeAuthorized,false);
+    assert.ok((await readdir(root)).includes("effect"));
+  } finally {await rm(root,{recursive:true,force:true});}
 });

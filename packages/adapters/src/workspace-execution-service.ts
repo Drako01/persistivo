@@ -103,7 +103,7 @@ async function executeOwnedWorkspaceInternal(o: Options) {
         snapshot: async (binding, point, query) => {
           const stage = [plan, recovery?.down, recovery?.forward].find((p) => p?.planSha256 === binding.planSha256);
           if (!stage) throw Error("WORKSPACE_SNAPSHOT_PLAN");
-          const chain = point === "after" ? (await readWorkspaceJournal(o.root, binding.runId, stage.planSha256, stage.steps)).chainSha256 : undefined;
+          const chain = point === "after" ? await readWorkspaceJournal(o.root, binding.runId, stage.planSha256, stage.steps).then(j => j.chainSha256).catch(() => null) : undefined;
           return persistWorkspaceRehearsalSnapshot(o.root, binding, point, query, chain);
         },
         open: (binding, stage) =>
@@ -196,7 +196,7 @@ async function executeIndependentWorkspaceInternal(o: Options) {
         recordOwnership,
         snapshot: async (binding, point, query) => {
           if (binding.planSha256 !== plan.planSha256) throw Error("WORKSPACE_SNAPSHOT_PLAN");
-          const chain = point === "after" ? (await readWorkspaceJournal(o.root, binding.runId, plan.planSha256, plan.steps)).chainSha256 : undefined;
+          const chain = point === "after" ? await readWorkspaceJournal(o.root, binding.runId, plan.planSha256, plan.steps).then(j => j.chainSha256).catch(() => null) : undefined;
           return persistWorkspaceRehearsalSnapshot(o.root, binding, point, query, chain);
         },
         open: async (binding) => {

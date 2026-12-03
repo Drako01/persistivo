@@ -62,3 +62,16 @@ test("failed PostgreSQL capture is durable incomplete evidence, never unchanged"
     assert.equal(review.drift.comparable,false);
   } finally { await rm(root,{recursive:true,force:true}); }
 });
+
+test("missing child journal cannot turn an unobserved operation into complete evidence", async () => {
+  const root = await mkdtemp(join(await realpath(tmpdir()), "persistivo-m3-unbound-"));
+  const binding = {runId:"a".repeat(32),planSha256:"b".repeat(64),targetSha256:"c".repeat(64)};
+  try {
+    const fail = async () => {throw Error("BASELINE_UNAVAILABLE");};
+    await persistWorkspaceRehearsalSnapshot(root,binding,"before",fail);
+    const after = await persistWorkspaceRehearsalSnapshot(root,binding,"after",async()=>{assert.fail("unbound capture must not query");},null);
+    assert.equal(after.complete,false);
+    assert.equal((await reviewWorkspaceRehearsalSnapshots(root,binding,null)).completeness,"INCOMPLETE");
+    await assert.rejects(reviewWorkspaceRehearsalSnapshots(root,binding,"d".repeat(64)),/SNAPSHOT_CHAIN/);
+  } finally {await rm(root,{recursive:true,force:true});}
+});

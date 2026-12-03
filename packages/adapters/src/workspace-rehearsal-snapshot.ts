@@ -90,7 +90,7 @@ export async function captureWorkspaceRehearsal(binding: Binding, query: Query) 
 }
 export async function persistWorkspaceRehearsalSnapshot(
   root: string, binding: Binding, point: Point, query: Query,
-  journalChainSha256?: string,
+  journalChainSha256?: string | null,
 ) {
   runtimeRunId(binding.runId);
   sha256(binding.planSha256);
@@ -99,12 +99,13 @@ export async function persistWorkspaceRehearsalSnapshot(
   let capture: Awaited<ReturnType<typeof captureWorkspaceRehearsal>> | null = null;
   let summary: ReturnType<typeof parseCapture> | null = null;
   try {
+    if (journalChainSha256 === null) throw Error("WORKSPACE_SNAPSHOT_JOURNAL_UNAVAILABLE");
     capture = await captureWorkspaceRehearsal(binding, query);
     summary = parseCapture(capture, binding);
   } catch { capture = null; }
   if (journalChainSha256 !== undefined && point !== "after") throw Error("WORKSPACE_SNAPSHOT_CHAIN");
   const chain = journalChainSha256 === undefined ? {} : {
-    journalChainSha256: sha256(journalChainSha256),
+    journalChainSha256: journalChainSha256 === null ? null : sha256(journalChainSha256),
     baselineArtifactSha256: hash((await readLocalJson(root, artifactName(binding.runId, "before"), maxBytes)).bytes),
   };
   const artifact = { schemaVersion: 1, adapterVersion: "postgresql-workspace-snapshot-v1", kind: "workspace-owned-snapshot", ...binding, point, capture, ...chain };
@@ -112,17 +113,18 @@ export async function persistWorkspaceRehearsalSnapshot(
   const artifactSha256 = await publishRuntimeArtifact(root, artifactName(binding.runId, point), bytes);
   return { artifactSha256, schemaSha256: summary?.schemaSha256 ?? null, dataSha256: summary?.dataSha256 ?? null, complete: summary?.complete === true };
 }
-export async function reviewWorkspaceRehearsalSnapshots(root: string, binding: Binding, journalChainSha256?: string) {
+export async function reviewWorkspaceRehearsalSnapshots(root: string, binding: Binding, journalChainSha256?: string | null) {
   const guard = await rootGuard(root);
   const read = async (point: Point, baselineArtifactSha256?: string) => {
     const raw = await readLocalJson(guard.selected, artifactName(binding.runId, point), maxBytes);
     const bound = point === "after" && journalChainSha256 !== undefined;
     const r = exactRecord(raw.value, ["schemaVersion", "adapterVersion", "kind", "runId", "planSha256", "targetSha256", "point", "capture", ...(bound ? ["journalChainSha256", "baselineArtifactSha256"] : [])]);
-    if (bound && (r.journalChainSha256 !== sha256(journalChainSha256) || r.baselineArtifactSha256 !== baselineArtifactSha256)) throw Error("WORKSPACE_SNAPSHOT_CHAIN");
+    if (bound && (r.journalChainSha256 !== (journalChainSha256 === null ? null : sha256(journalChainSha256)) || r.baselineArtifactSha256 !== baselineArtifactSha256)) throw Error("WORKSPACE_SNAPSHOT_CHAIN");
     if (r.schemaVersion !== 1 || r.adapterVersion !== "postgresql-workspace-snapshot-v1" || r.kind !== "workspace-owned-snapshot" ||
       r.runId !== binding.runId || r.planSha256 !== binding.planSha256 ||
       r.targetSha256 !== binding.targetSha256 || r.point !== point)
       throw Error("WORKSPACE_SNAPSHOT_BINDING");
+    if (bound && journalChainSha256 === null && r.capture !== null) throw Error("WORKSPACE_SNAPSHOT_CHAIN");
     const summary = r.capture === null ? {snapshot:null,data:[],schemaSha256:null,dataSha256:null,complete:false} : parseCapture(r.capture, binding);
     return { ...summary, artifactSha256: hash(raw.bytes) };
   };
