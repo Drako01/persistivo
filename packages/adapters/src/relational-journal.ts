@@ -22,6 +22,11 @@ type Stage =
   | "forward"
   | "backup"
   | "cleanup";
+export type RelationalSourceRef = { sourceSha256: string; pointer: string };
+export function relationalSourceRef(sourceSha256: string, stage: "setup" | "up" | "down" | "forward", index: number, generated = 0): RelationalSourceRef {
+  if (!hex(sourceSha256) || !Number.isInteger(index) || index < 0 || index > 127 || !Number.isInteger(generated) || generated < 0 || generated > 64) throw Error("RELATIONAL_SOURCE_REF");
+  return {sourceSha256, pointer: stage === "setup" && index < generated ? "/fixture/generated/" + index : "/" + stage + "/" + (stage === "setup" ? index - generated : index)};
+}
 export type RelationalEvent = {
   stage: Stage;
   phase:
@@ -41,6 +46,7 @@ export type RelationalEvent = {
   result: "OK" | "FAIL" | "UNKNOWN" | "BLOCKED" | null;
   failure?: OperationFailure;
   sqlState?: string;
+  sourceRef?: RelationalSourceRef;
 };
 type Entry = RelationalEvent & {
   schemaVersion: 1 | 2;
@@ -82,7 +88,7 @@ function validate(raw: unknown): Entry {
     Object.keys(r).some(
       (k) =>
         !keys.includes(k) &&
-        !(r.schemaVersion === 2 && ["failure", "sqlState"].includes(k)),
+        !(r.schemaVersion === 2 && ["failure", "sqlState", "sourceRef"].includes(k)),
     ) ||
     keys.some((k) => !Object.hasOwn(r, k)) ||
     (r.schemaVersion !== 1 && r.schemaVersion !== 2) ||
@@ -133,6 +139,10 @@ function validate(raw: unknown): Entry {
       !/^[0-9A-Z]{5}$/.test(r.sqlState))
   )
     throw Error("RELATIONAL_JOURNAL_FAILURE");
+  if (Object.hasOwn(r, "sourceRef")) {
+    const v = r.sourceRef as Record<string, unknown> | null;
+    if (!v || typeof v !== "object" || Object.keys(v).length !== 2 || !hex(v.sourceSha256) || typeof v.pointer !== "string" || !["intent","observed"].includes(String(r.phase)) || !["setup","up","down","forward"].includes(String(r.stage)) || !new RegExp("^/" + r.stage + "/(?:0|[1-9][0-9]{0,2})$").test(v.pointer) && !(r.stage === "setup" && /^\\/fixture\\/generated\\/(?:0|[1-9][0-9]?)$/.test(v.pointer))) throw Error("RELATIONAL_SOURCE_REF");
+  }
   return raw as Entry;
 }
 function inspect(records: readonly { entry: Entry; sha256: string }[]) {
@@ -153,6 +163,9 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
   const visited: Stage[] = [];
   let rollbackAttempted = false;
   const stageObservations: Partial<Record<Stage, number>> = {};
+  const sourceTrace: { stage: Stage; statementSha256: string; sourceRef: RelationalSourceRef; result: Entry["result"] }[] = [];
+  const pointers = new Set<string>();
+  let sourceSha256: string | undefined;
   const failures: Partial<Record<OperationFailure, number>> = {};
   const snapshotRefs: Record<
     string,
@@ -293,6 +306,11 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
           throw Error("RELATIONAL_JOURNAL_BACKUP_REPEAT");
         }
       }
+      if (e.sourceRef) {
+        if ((sourceSha256 && sourceSha256 !== e.sourceRef.sourceSha256) || pointers.has(e.sourceRef.pointer)) throw Error("RELATIONAL_SOURCE_REF");
+        sourceSha256 = e.sourceRef.sourceSha256;
+        pointers.add(e.sourceRef.pointer);
+      }
       pending = e;
     } else if (e.phase === "observed") {
       if (
@@ -300,11 +318,13 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
         e.targetSha256 !== target ||
         e.statementSha256 !== pending.statementSha256 ||
         e.stage !== pending.stage ||
+        JSON.stringify(e.sourceRef) !== JSON.stringify(pending.sourceRef) ||
         e.result === null ||
         e.result === "BLOCKED"
       )
         throw Error("RELATIONAL_JOURNAL_OBSERVATION");
       observed++;
+      if (e.sourceRef) sourceTrace.push({stage:e.stage, statementSha256:e.statementSha256!, sourceRef:e.sourceRef, result:e.result});
       stageObservations[e.stage] = (stageObservations[e.stage] ?? 0) + 1;
       if (e.failure) failures[e.failure] = (failures[e.failure] ?? 0) + 1;
       if (e.result === "FAIL") failed++;
@@ -410,6 +430,7 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
     residual,
     lifecycle,
     stageObservations,
+    sourceTrace,
     failures,
     snapshotRefs,
     targetSha256: target,

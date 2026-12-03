@@ -40,6 +40,8 @@ import {
 import { rootGuard } from "./runtime-journal-store.js";
 import {
   createRelationalJournal,
+  relationalSourceRef,
+  type RelationalSourceRef,
   type RelationalEvent,
 } from "./relational-journal.js";
 import { readSqliteCatalog } from "./sqlite-catalog.js";
@@ -226,9 +228,9 @@ async function rehearseSqliteInternal(
       throw Error("SQLITE_RUN_INTERRUPTED");
   };
   const review = ownedApproval(journal.runId, deadline, approve, active);
-  const statement = async (stage: Stage, sql: string, requireActive = true) => {
+  const statement = async (stage: Stage, sql: string, requireActive = true, sourceRef?: RelationalSourceRef) => {
     const statementSha256 = hash(sql),
-      base = { stage, targetSha256, statementSha256 };
+      base = { stage, targetSha256, statementSha256, ...(sourceRef ? {sourceRef} : {}) };
     if (requireActive) await active();
     await append({ ...base, phase: "intent", result: null });
     let outcome: "OK" | "FAIL" | "UNKNOWN" = "UNKNOWN";
@@ -302,7 +304,7 @@ async function rehearseSqliteInternal(
     try {
       await statement(stageName, "BEGIN IMMEDIATE;");
       transaction = true;
-      for (const s of steps) await statement(stageName, s.sql);
+      for (const [index, s] of steps.entries()) await statement(stageName, s.sql, true, relationalSourceRef(sourceSha256, stageName, index, stageName === "setup" && plan.fixture ? plan.fixture.materializedRows + 3 : 0));
       await active();
       for (const c of checks) observations.push(metric(db!, c));
       after = capture(db!);

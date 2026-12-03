@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { relationalCommerceFixture } from "../dist/packages/core/src/relational-commerce-fixture.js";
 import { compileRelationalPlan, compilePostgresCommerceFixture } from "../dist/packages/core/src/relational-plan.js";
 import { rehearseRelational } from "../dist/packages/adapters/src/relational-service.js";
+import { reviewRelationalJournal } from "../dist/packages/adapters/src/relational-journal.js";
 import { readRelationalEvidence } from "../dist/packages/adapters/src/relational-evidence.js";
 
 const fixture = {
@@ -114,6 +115,11 @@ test("real SQLite applies the synthetic commerce fixture only to its owned targe
       assert.equal(result.evidencePersisted, true);
       assert.equal(result.stages[0].checks.length, 10);
       assert.equal(result.result, profile === "commerce" ? "PASS" : "FAIL");
+      const journal = await reviewRelationalJournal(root, result.runId);
+      assert.equal(journal.sourceTrace.length, 22);
+      assert.equal(journal.sourceTrace[0].sourceRef.pointer, "/fixture/generated/0");
+      assert.equal(journal.sourceTrace.at(-1).sourceRef.pointer, "/up/0");
+      assert.equal(new Set(journal.sourceTrace.map(x=>x.sourceRef.sourceSha256)).size, 1);
       const evidence = await readRelationalEvidence(root, result.runId);
       assert.equal(evidence.rehearsalSnapshots.length, 2);
       assert.equal(evidence.rehearsalSnapshots[0].drift.comparable, true);

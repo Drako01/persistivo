@@ -41,6 +41,8 @@ import { readLocalJson } from "./local-file.js";
 import { rootGuard } from "./runtime-journal-store.js";
 import {
   createRelationalJournal,
+  relationalSourceRef,
+  type RelationalSourceRef,
   type RelationalEvent,
 } from "./relational-journal.js";
 import type { Approve } from "./runtime-qualification.js";
@@ -400,9 +402,10 @@ async function rehearseServerInternal(
           stage: Stage,
           statement: string,
           operation: () => Promise<void>,
+          sourceRef?: RelationalSourceRef,
         ) => {
           const statementSha256 = hash(statement),
-            base = { stage, targetSha256, statementSha256 };
+            base = { stage, targetSha256, statementSha256, ...(sourceRef ? {sourceRef} : {}) };
           await active();
           await append({ ...base, phase: "intent", result: null });
           let outcome: "OK" | "FAIL" | "UNKNOWN" = "UNKNOWN";
@@ -485,6 +488,7 @@ async function rehearseServerInternal(
                 lockSamples.push(Number(raw));
             } catch {}
           };
+          const trace = (index: number) => relationalSourceRef(sourceSha256, name, index, name === "setup" && plan.fixture ? plan.fixture.materializedRows + 3 : 0);
           const preamble = session
             .trim()
             .split("; ")
@@ -496,12 +500,13 @@ async function rehearseServerInternal(
               if (step.durability === "implicit-commit") {
                 await execute(name, step.sql, async () => {
                   await query(step.sql);
-                });
+                }, trace(i));
                 acknowledged++;
                 implicitCommits++;
                 i++;
                 continue;
               }
+              const groupStart = i;
               const group: CompiledStatement[] = [];
               while (
                 i < steps.length &&
@@ -554,8 +559,8 @@ async function rehearseServerInternal(
                 await execute(name, transaction[1]!, () =>
                   runStatement(transaction[1]!),
                 );
-                for (const item of group) {
-                  await execute(name, item.sql, () => runStatement(item.sql));
+                for (const [offset, item] of group.entries()) {
+                  await execute(name, item.sql, () => runStatement(item.sql), trace(groupStart + offset));
                   acknowledged++;
                 }
                 await execute(name, transaction[2]!, () =>
