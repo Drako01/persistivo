@@ -768,7 +768,22 @@ export function projectProductResult(
       .map((code) => ({ code, count: counts[code] })),
     (x) => [allowed(x.code, ledgerCodes), bounded(x.count)],
   );
-  const frameworkLedger = record(r.ledger);
+  const frameworkLedger = record(
+    r.ledger ?? (r.kind === "native-state-review" ? r : undefined),
+  );
+  if (frameworkLedger.kind === "native-state-review") {
+    metric(detail.completeHistory, frameworkLedger.completeHistory);
+    metric(detail.dirty, frameworkLedger.dirty);
+    metric(detail.matchedCurrent, frameworkLedger.matchedCurrent);
+    metric(detail.currentOrdinal, frameworkLedger.currentOrdinal);
+    metric(detail.unknownHeads, frameworkLedger.unknownHeads);
+    table(
+      detail.matchedHeads,
+      [t.ordinal],
+      list(frameworkLedger.matchedHeads).map((ordinal) => ({ ordinal })),
+      (x) => [bounded(x.ordinal)],
+    );
+  }
   table(
     extra.ledger,
     [t.ordinal, t.rule],
@@ -919,6 +934,12 @@ const detailCopy = {
     execution: "Database execution status",
     recovery: "Recovery status",
     snapshots: "Synthetic recovery snapshots",
+    completeHistory: "Complete ledger history",
+    dirty: "Dirty migration state",
+    matchedCurrent: "Current version matched",
+    currentOrdinal: "Current migration ordinal",
+    unknownHeads: "Unknown migration heads",
+    matchedHeads: "Matched migration heads",
   },
   "es-AR": {
     assertions: "Verificaciones de invariantes",
@@ -930,6 +951,12 @@ const detailCopy = {
     execution: "Estado de ejecución de base de datos",
     recovery: "Estado de recuperación",
     snapshots: "Snapshots sintéticos de recuperación",
+    completeHistory: "Historial completo del registro",
+    dirty: "Estado de migración inconsistente",
+    matchedCurrent: "Versión actual identificada",
+    currentOrdinal: "Ordinal de migración actual",
+    unknownHeads: "Revisiones cabeza desconocidas",
+    matchedHeads: "Revisiones cabeza identificadas",
   },
   "pt-BR": {
     assertions: "Verificações de invariantes",
@@ -941,6 +968,12 @@ const detailCopy = {
     execution: "Estado da execução do banco",
     recovery: "Estado da recuperação",
     snapshots: "Snapshots sintéticos de recuperação",
+    completeHistory: "Histórico completo do registro",
+    dirty: "Estado de migração inconsistente",
+    matchedCurrent: "Versão atual identificada",
+    currentOrdinal: "Ordinal da migração atual",
+    unknownHeads: "Revisões de ponta desconhecidas",
+    matchedHeads: "Revisões de ponta identificadas",
   },
 } as const;
 export function localizeProductResult(

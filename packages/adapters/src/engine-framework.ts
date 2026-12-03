@@ -12,6 +12,12 @@ import {
   type FrameworkEntry,
 } from "../../core/src/framework-manifest.js";
 import { compareFrameworkLedger } from "../../core/src/framework-ledger.js";
+import {
+  nativeVersion,
+  normalizeNativeLedger,
+} from "../../core/src/native-framework.js";
+import { normalizeLiquibaseLedger } from "../../core/src/liquibase-ledger.js";
+import { reviewNativeState } from "../../core/src/native-ledger-state.js";
 import { inspectFrameworkDependencies } from "../../core/src/framework-dependencies.js";
 import { relationalRisks } from "../../core/src/relational-risk.js";
 import { summarizeGrammar } from "../../core/src/postgres-grammar.js";
@@ -66,6 +72,37 @@ export function parseEngineFramework(input: unknown) {
     throw Error("ENGINE_FRAMEWORK_DUPLICATE");
   return { framework, profile, entries };
 }
+export function reviewEngineFrameworkLedger(
+  manifest: ReturnType<typeof parseEngineFramework>,
+  input: unknown,
+) {
+  if (!input || typeof input !== "object" || Array.isArray(input))
+    throw Error("FRAMEWORK_LEDGER_BINDING");
+  const kind = (input as Record<string, unknown>).kind;
+  if (kind === "framework-ledger-export")
+    return compareFrameworkLedger(manifest, parseFrameworkLedger(input));
+  const framework = manifest.framework;
+  if (
+    framework === "flyway" ||
+    framework === "prisma" ||
+    framework === "go-migrate"
+  ) {
+    for (const entry of manifest.entries)
+      if (entry.id !== nativeVersion(framework, entry.path))
+        throw Error("FRAMEWORK_NATIVE_IDENTITY");
+  }
+  if (kind === "native-state-projection")
+    return reviewNativeState(manifest, input);
+  if (kind !== "native-ledger-projection")
+    throw Error("FRAMEWORK_LEDGER_BINDING");
+  return compareFrameworkLedger(
+    manifest,
+    framework === "liquibase"
+      ? normalizeLiquibaseLedger(input)
+      : normalizeNativeLedger(input),
+  );
+}
+
 export async function analyzeEngineFramework(
   root: string,
   file: string,
@@ -139,7 +176,7 @@ export async function analyzeEngineFramework(
     )
       throw Error("FRAMEWORK_LEDGER_BINDING");
     ledger = {
-      ...compareFrameworkLedger(manifest, parseFrameworkLedger(r.ledger)),
+      ...reviewEngineFrameworkLedger(manifest, r.ledger),
       ledgerSha256: hash(input.bytes),
     };
     if (

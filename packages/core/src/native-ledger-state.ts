@@ -10,7 +10,10 @@ function fail(): never {
   throw Error("INVALID_NATIVE_LEDGER_STATE");
 }
 // Current-state metadata is not a complete ledger. Never infer all previous versions applied.
-export function reviewNativeState(manifest: FrameworkManifest, value: unknown) {
+export function reviewNativeState(
+  manifest: Pick<FrameworkManifest, "framework" | "entries">,
+  value: unknown,
+) {
   const r = exactRecord(value, ["schemaVersion", "kind", "framework", "state"]);
   if (
     r.schemaVersion !== 1 ||
@@ -22,7 +25,7 @@ export function reviewNativeState(manifest: FrameworkManifest, value: unknown) {
     const s = exactRecord(r.state, ["version", "dirty"]);
     if (
       typeof s.version !== "string" ||
-      !/^\d{1,18}$/.test(s.version) ||
+      !/^(?:-1|\d{1,18})$/.test(s.version) ||
       typeof s.dirty !== "boolean"
     )
       return fail();
