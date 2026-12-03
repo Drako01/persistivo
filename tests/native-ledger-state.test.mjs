@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseFrameworkManifest } from "../dist/packages/core/src/framework-manifest.js";
+import { projectProductResult } from "../dist/packages/ui/src/product-result.js";
 import { reviewNativeState } from "../dist/packages/core/src/native-ledger-state.js";
 const m = (framework, entries) =>
   parseFrameworkManifest({
@@ -121,6 +122,11 @@ test("Goose latest observed state never invents missing history or checksums", (
   assert.deepEqual(r.revertedOrdinals, [2]);
   assert.deepEqual(r.unlistedOrdinals, [3]);
   assert.equal(r.unknownVersions, 1);
+  assert.deepEqual(r.rankGaps, [{ after: 3, before: 5 }]);
+  for (const locale of ["en", "es-AR", "pt-BR"]) {
+    const view = projectProductResult(locale, "engineFramework", { ledger: r });
+    assert.ok(view.tables.some((t) => t.rows.some((row) => row[0] === 3 && row[1] === 5)));
+  }
   assert.equal(r.completeHistory, false);
   assert.equal(r.executable, false);
   assert.deepEqual(review([...rows].reverse()), r);
