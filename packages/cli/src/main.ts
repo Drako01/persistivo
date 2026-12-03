@@ -14,7 +14,8 @@ if (args[0] === "relational-source") {
   args[0] === "relational-rehearse" ||
   args[0] === "relational-cleanup" ||
   args[0] === "workspace-rehearse" ||
-  args[0] === "workspace-rehearse-independent"
+  args[0] === "workspace-rehearse-independent" ||
+  args[0] === "workspace-cleanup"
 ) {
   void import("./relational-command.js")
     .then((m) => m.interactiveRelational(args))

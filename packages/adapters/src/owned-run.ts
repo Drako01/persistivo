@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { lstat, open, opendir, unlink } from "node:fs/promises";
+import { lstat, open, opendir, unlink, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { rootGuard } from "./runtime-journal-store.js";
 
@@ -30,8 +30,12 @@ export async function withOwnedRun<T>(
   const verifyOwn = async () => {
     await guard.verify();
     const s = await lstat(path, { bigint: true });
-    if (!own || !s.isFile() || s.isSymbolicLink() || s.nlink !== 1n ||
-        s.dev !== own.dev || s.ino !== own.ino) throw Error("OWNED_RUN_CLAIM_CHANGED");
+    if (!own || !s.isFile() || s.isSymbolicLink() || s.nlink !== 1n || (await realpath(path)) !== path) throw Error("OWNED_RUN_CLAIM_CHANGED");
+    const h = await open(path, "r");
+    try {
+      const actual = await h.stat({bigint:true});
+      if (!actual.isFile() || actual.ino === 0n || actual.nlink !== 1n || actual.dev !== own.dev || actual.ino !== own.ino || actual.size !== 0n || (process.platform !== "win32" && (s.dev !== actual.dev || s.ino !== actual.ino))) throw Error("OWNED_RUN_CLAIM_CHANGED");
+    } finally { await h.close(); }
   };
   try {
     await guard.verify();

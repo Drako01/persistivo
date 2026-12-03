@@ -5,20 +5,22 @@ export async function interactiveRelational(args: readonly string[]) {
   const piped = args.at(-1) === "--approval-stdin";
   const positional = piped ? args.slice(0, -1) : args;
   const [command, root, file, digest, selection] = positional;
+  const cleanupWorkspace = command === "workspace-cleanup";
   const postgres =
     command === "workspace-rehearse" ||
     command === "workspace-rehearse-independent";
   if (
-    (!postgres &&
+    (!postgres && !cleanupWorkspace &&
       command !== "relational-rehearse" &&
       command !== "relational-cleanup") ||
     (postgres && !digest) ||
+    (cleanupWorkspace && (!digest || !selection || !["runtime","origin","destination"].includes(selection) || positional.length !== 5)) ||
     (command === "workspace-rehearse-independent" && selection !== undefined) ||
     (command === "relational-cleanup" && !digest) ||
     !root ||
     !file ||
     positional.length < 3 ||
-    positional.length > (postgres ? 5 : 4) ||
+    positional.length > (postgres || cleanupWorkspace ? 5 : 4) ||
     positional.some((value) => value.startsWith("--")) ||
     (!piped && (!process.stdin.isTTY || !process.stderr.isTTY))
   ) {
@@ -32,6 +34,8 @@ export async function interactiveRelational(args: readonly string[]) {
   const cancel = new AbortController(),
     onSignal = () => cancel.abort();
   process.once("SIGINT", onSignal);
+  process.once("SIGTERM", onSignal);
+  input.once("close", onSignal);
   try {
     const approve = async (review: {
       digest: string;
@@ -60,6 +64,12 @@ export async function interactiveRelational(args: readonly string[]) {
         answer === review.digest
       );
     };
+    if (cleanupWorkspace) {
+      const {recoverOwnedWorkspace} = await import("../../adapters/src/workspace-owned-recovery.js");
+      const result = await recoverOwnedWorkspace({root, draft: file, runId: digest!, side: selection as "runtime" | "origin" | "destination", current: () => !cancel.signal.aborted, cancelled: () => cancel.signal.aborted, approve});
+      process.stdout.write(JSON.stringify(result, null, 2) + "\n");
+      return 3; // local cleanup observation is never release attestation
+    }
     if (postgres) {
       const { resolveOperationalEngine } = await import(
         "../../adapters/src/engine-operational-adapter.js"
@@ -110,6 +120,8 @@ export async function interactiveRelational(args: readonly string[]) {
     return 4;
   } finally {
     process.removeListener("SIGINT", onSignal);
+    process.removeListener("SIGTERM", onSignal);
+    input.removeListener("close", onSignal);
     input.close();
   }
 }
