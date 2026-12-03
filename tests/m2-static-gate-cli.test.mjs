@@ -161,3 +161,29 @@ test("final directory verification rejects changed bytes and added migrations", 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+for (const [engine, version] of [
+  ["postgresql", "16.16"],
+  ["mysql", "8.4.4"],
+  ["mariadb", "11.4.5"],
+  ["sqlite", "3.49.1"],
+])
+  test("duplicate live definitions cannot pass static CLI gate: " + engine, async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), "persistivo-m2-duplicate-")));
+    try {
+      await mkdir(join(root, "migrations"));
+      await writeFile(join(root, "engine.json"), JSON.stringify({
+        schemaVersion: 1, engine, version, directory: "migrations", mode: "offline",
+      }));
+      for (const file of ["1_init.sql", "2_duplicate.sql"])
+        await writeFile(join(root, "migrations", file), "CREATE TABLE t (id INT);");
+      const result = await dispatch(["engine-static-gate", root, "engine.json"]);
+      assert.notEqual(result.code, 0);
+      const gate = JSON.parse(result.stdout);
+      assert.ok(gate.reasons.includes("INCOMPLETE_ANALYSIS"));
+      assert.equal(gate.baseline.complete, false);
+      assert.equal(gate.executable, false);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
