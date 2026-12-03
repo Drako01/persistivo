@@ -537,3 +537,13 @@ node tools/relational/test-lost-create-reply.mjs ENGINE VERSION sha256:DIGEST_VE
 ```
 
 En PostgreSQL second ejercita recovery independiente origin/destination. En MySQL/MariaDB utiliza el mismo lifecycle de provisioning, las políticas y los receipts que el adaptador productivo. La recuperación no recibe IDs del test: los resuelve por el receipt privado. Verifica rechazo sin consentimiento, nueva aprobación, eliminación exacta, cadena original intacta y cadena de cleanup separada. En caso de fallo conserva el proyecto y sus receipts; no ejecutar prune. El resultado PARTIAL de un journal relacional sin target final es intencional: no acredita una limpieza global.
+
+### M3 — matriz real unificada del candidato
+
+Con las tres imágenes oficiales previamente instaladas, registrar y verificar los digests correspondientes a PostgreSQL 16.16, MySQL 8.4.4 y MariaDB 11.4.5. Ejecutar sobre el mismo SHA limpio luego del build:
+
+```bash
+pnpm test:m3:docker "$POSTGRES_DIGEST" "$MYSQL_DIGEST" "$MARIADB_DIGEST"
+```
+
+La matriz ejecuta SQL PostgreSQL local, los servicios productivos PostgreSQL en Docker (rehearsal, down/forward, restore independiente), MySQL/MariaDB reales, abrupt exit y pérdida de respuesta de create en ambos límites. No descarga imágenes. No reemplaza las pruebas TLS de fuente ni el VSIX instalado. No ejecutar sobre un proyecto productivo.
