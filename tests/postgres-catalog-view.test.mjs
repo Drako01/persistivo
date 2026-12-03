@@ -68,3 +68,23 @@ test("PostgreSQL catalog view preserves verified dependency edges and hides iden
   assert.ok(!JSON.stringify(ui).includes("secret_"));
   assert.ok(ui.tables.some((t) => t.title === "Catalog components"));
 });
+
+test("drift presentation never labels uncertain absence a confirmed removal", () => {
+  for (const locale of ["en", "es-AR", "pt-BR"]) {
+    const report = projectProductResult(locale, "relationalDrift", {
+      changes: [
+        {
+          key: "a".repeat(64),
+          kind: "unknown",
+          difference: "only-before",
+          certainty: "unknown",
+        },
+      ],
+      release: "INCONCLUSIVE",
+    });
+    const row = report.tables.find((t) => t.rows[0]?.[0] === "a".repeat(64))
+      .rows[0];
+    assert.notEqual(row[1], "removed");
+    assert.notEqual(row[1], "—");
+  }
+});

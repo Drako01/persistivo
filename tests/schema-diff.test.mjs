@@ -87,3 +87,13 @@ test("unresolved references and cycles are explicit", () => {
     "unvalidated-target",
   );
 });
+
+test("different metadata omissions make declared snapshots noncomparable", () => {
+  const before = snap([table("a")]);
+  const after = {
+    ...before,
+    omissions: [...before.omissions, "PARTIAL_PRIVILEGES"],
+  };
+  assert.equal(compareSchemas(before, after).comparable, false);
+  assert.deepEqual(compareSchemas(before, after).differences, []);
+});

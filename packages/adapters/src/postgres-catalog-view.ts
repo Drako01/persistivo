@@ -3,7 +3,7 @@ import { importCatalogCapture } from "../../core/src/catalog-capture.js";
 import { readLocalJson } from "./local-file.js";
 import { loadCatalog } from "./metadata-analysis.js";
 import { catalogDependencies } from "../../core/src/dependencies.js";
-import { compareSchemas } from "../../core/src/schema-diff.js";
+import { compareSchemas, type Difference } from "../../core/src/schema-diff.js";
 import type { Snapshot } from "../../core/src/catalog.js";
 
 const hash = (value: unknown) =>
@@ -66,22 +66,29 @@ export async function postgresDriftView(
   const a = await loadCatalog(root, before),
     b = await loadCatalog(root, after),
     diff = compareSchemas(a.snapshot, b.snapshot);
-  const kind = (v: string) =>
-    v === "only-before" ? "removed" : v === "only-after" ? "added" : "changed";
+  const kind = (d: Difference) =>
+    d.certainty === "unknown" ? "unknown" : "changed";
   return {
     family: "postgresql",
     version: a.snapshot.engine.version,
     comparable: diff.comparable,
     changes: diff.differences
       .filter((d) => d.object === "table")
-      .map((d) => ({ key: hash(d.identity), kind: kind(d.kind) })),
+      .map((d) => ({
+        key: hash(d.identity),
+        kind: kind(d),
+        difference: d.kind,
+        certainty: d.certainty,
+      })),
     componentChanges: diff.differences
       .filter((d) => d.object !== "table")
       .map((d) => ({
         object: hash(d.identity.slice(0, 2)),
         key: hash(d.identity),
         component: d.object,
-        kind: kind(d.kind),
+        kind: kind(d),
+        difference: d.kind,
+        certainty: d.certainty,
       })),
     beforeSha256: a.normalizedSha256,
     afterSha256: b.normalizedSha256,

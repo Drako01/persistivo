@@ -1,7 +1,7 @@
 import type { StatementKind, GrammarReport } from "./postgres-grammar.js";
 import type { Span } from "./lexical.js";
 
-export const RULE_VERSION = "1.1.0";
+export const RULE_VERSION = "1.2.0";
 export type Severity = "critical" | "high" | "medium" | "low" | "info";
 export type Rule = {
   id: string;

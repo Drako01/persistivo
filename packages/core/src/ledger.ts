@@ -42,7 +42,11 @@ export function compareLedger(
   }
   const left = collect(local, "DUPLICATE_LOCAL"),
     right = collect(applied, "DUPLICATE_LEDGER");
-  const ordered = orderMigrations([...left.keys()]);
+  const ordered = orderMigrations([...left.keys()]),
+    ledgerOrder = orderMigrations([...right.keys()]);
+  for (const e of ledgerOrder.files)
+    if (ledgerOrder.duplicates.includes(e.ordinal))
+      findings.push({ code: "DUPLICATE_LEDGER", name: e.name });
   for (const e of ordered.files) {
     if (ordered.duplicates.includes(e.ordinal))
       findings.push({ code: "DUPLICATE_LOCAL", name: e.name });
@@ -65,6 +69,8 @@ export function compareLedger(
   return {
     provenance: "declared-ledger" as const,
     findings,
+    localGaps: ordered.gaps,
+    ledgerGaps: ledgerOrder.gaps,
     verdict: "INCONCLUSIVE" as const,
     writes: false as const,
   };

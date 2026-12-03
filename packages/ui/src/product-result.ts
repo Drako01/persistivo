@@ -436,9 +436,17 @@ export function projectProductResult(
       list(x.components).length,
     ],
   );
+  const driftKind = (x: Record<string, unknown>) =>
+    x.kind === "unknown"
+      ? x.difference === "only-before"
+        ? messages[locale].onlyBefore
+        : x.difference === "only-after"
+          ? messages[locale].onlyAfter
+          : t.unknown
+      : allowed(x.kind, ["added", "removed", "changed"]);
   table(t.drift, [t.object, t.kind], list(r.changes), (x) => [
     hash(x.key),
-    allowed(x.kind, ["added", "removed", "changed"]),
+    driftKind(x),
   ]);
   table(
     t.components,
@@ -455,7 +463,7 @@ export function projectProductResult(
         "rule",
         "definition",
       ]),
-      allowed(x.kind, ["added", "removed", "changed"]),
+      driftKind(x),
     ],
   );
   const caps = record(p.capabilities ?? r.capabilities);

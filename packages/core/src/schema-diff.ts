@@ -63,7 +63,9 @@ export function compareSchemas(before: Snapshot, after: Snapshot) {
     before.schemaVersion === after.schemaVersion &&
     same(before.engine, after.engine) &&
     same(before.scope, after.scope) &&
-    before.provenance === after.provenance;
+    before.provenance === after.provenance &&
+    before.completeness === after.completeness &&
+    same([...before.omissions].sort(), [...after.omissions].sort());
   const differences: Difference[] = [];
   if (comparable) {
     const old = new Map(

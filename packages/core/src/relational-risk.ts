@@ -21,16 +21,19 @@ function risks(s: DialectStatement): Rule[] {
       "drop-column",
       "drop-sequence",
       "truncate",
-      "delete-unfiltered",
     ].includes(s.kind)
   )
     out.push(
       rule("DDL-001", "critical", "IRREVERSIBLE_DATA_OR_OBJECT_LOSS", false),
     );
+  if (s.kind === "delete-unfiltered")
+    out.push(rule("DML-001", "critical", "UNFILTERED_DELETE", false));
   if (s.kind === "delete-filtered")
     out.push(rule("DML-001", "high", "FILTERED_DELETE_IMPACT_UNKNOWN", false));
   if (s.kind === "update-unfiltered")
     out.push(rule("DML-001", "high", "UNFILTERED_UPDATE"));
+  if (s.kind === "update-filtered")
+    out.push(rule("DML-001", "medium", "FILTER_SELECTIVITY_UNKNOWN"));
   if (s.kind.startsWith("update"))
     out.push(
       rule(
@@ -115,7 +118,8 @@ export type DependencyRef = {
 export function reviewRelationalDependencies(refs: readonly DependencyRef[]) {
   if (refs.length > 20000) throw Error("DEPENDENCY_LIMIT");
   const definitions = new Map<string, DependencyRef[]>(),
-    seen = new Map<string, DependencyRef>(),
+    consumed = new Map<string, number>(),
+    active = new Map<string, DependencyRef[]>(),
     edges: {
       from: number;
       to: number | null;
@@ -125,8 +129,9 @@ export function reviewRelationalDependencies(refs: readonly DependencyRef[]) {
   for (const ref of refs) {
     if (
       !/^[a-f0-9]{64}$/.test(ref.key) ||
+      !["defines", "reads", "mutates", "drops"].includes(ref.role) ||
       !Number.isSafeInteger(ref.ordinal) ||
-      ref.ordinal < 1 ||
+      ref.ordinal < 0 ||
       !Number.isSafeInteger(ref.statement) ||
       ref.statement < 1
     )
@@ -138,25 +143,38 @@ export function reviewRelationalDependencies(refs: readonly DependencyRef[]) {
     }
   }
   for (const r of refs) {
+    const live = active.get(r.key) ?? [];
     if (r.role === "defines") {
-      seen.set(r.key, r);
+      live.push(r);
+      active.set(r.key, live);
+      consumed.set(r.key, (consumed.get(r.key) ?? 0) + 1);
       continue;
     }
-    const prior = seen.get(r.key),
-      all = definitions.get(r.key) ?? [];
+    const all = definitions.get(r.key) ?? [],
+      offset = consumed.get(r.key) ?? 0,
+      future = all.length - offset;
+    const kind =
+      live.length > 1
+        ? "ambiguous"
+        : live.length === 1
+          ? "resolved"
+          : future > 1
+            ? "ambiguous"
+            : future === 1
+              ? "forward"
+              : "missing";
     edges.push({
       from: r.ordinal,
-      to: prior?.ordinal ?? all[0]?.ordinal ?? null,
+      to:
+        kind === "resolved"
+          ? live[0]!.ordinal
+          : kind === "forward"
+            ? all[offset]!.ordinal
+            : null,
       statement: r.statement,
-      kind: prior
-        ? "resolved"
-        : all.length === 1
-          ? "forward"
-          : all.length > 1
-            ? "ambiguous"
-            : "missing",
+      kind,
     });
-    if (r.role === "drops") seen.delete(r.key);
+    if (r.role === "drops" && kind === "resolved") active.delete(r.key);
   }
   return {
     edges,

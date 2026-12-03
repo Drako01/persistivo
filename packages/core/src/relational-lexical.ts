@@ -237,6 +237,17 @@ function scan(sql: string, p: Policy): Token[][] {
   finish();
   return batches;
 }
+// Only an outer WHERE constrains the affected target rows.
+function topLevelTokens(tokens: Token[]): Token[] {
+  const result: Token[] = [];
+  let depth = 0;
+  for (const token of tokens) {
+    if (token.kind === "symbol" && token.value === "(") depth++;
+    else if (token.kind === "symbol" && token.value === ")") depth--;
+    else if (depth === 0) result.push(token);
+  }
+  return result;
+}
 function classify(
   tokens: Token[],
   family: RelationalFamily,
@@ -285,6 +296,18 @@ function classify(
   }
   if (at(0, "TRUNCATE") && family !== "sqlite") return ddl("truncate", true);
   if (at(0, "ALTER") && at(1, "TABLE")) {
+    const outer = topLevelTokens(tokens);
+    // Never classify only the first action of a compound ALTER. Engine
+    // options may follow a single action, but other actions remain unknown.
+    if (
+      outer.some(
+        (t, i) =>
+          t.kind === "symbol" &&
+          t.value === "," &&
+          !["ALGORITHM", "LOCK"].includes(outer[i + 1]?.value ?? ""),
+      )
+    )
+      return unknown;
     // Qualified identifiers are skipped by recognizing the operation only at the exact target boundary.
     const identifier = (i: number) =>
       ["word", "quoted"].includes(tokens[i]?.kind ?? "");
@@ -339,15 +362,19 @@ function classify(
     };
   if (at(0, "INSERT") && at(1, "INTO") && w.includes("VALUES"))
     return dml("insert", false);
-  if (at(0, "UPDATE") && w.includes("SET"))
+  const outerWords = topLevelTokens(tokens)
+    .filter((t) => t.kind === "word")
+    .map((t) => t.value);
+  const filtered = outerWords.includes("WHERE");
+  if (at(0, "UPDATE") && outerWords.includes("SET"))
     return dml(
-      w.includes("WHERE") ? "update-filtered" : "update-unfiltered",
-      !w.includes("WHERE"),
+      filtered ? "update-filtered" : "update-unfiltered",
+      !filtered,
     );
   if (at(0, "DELETE") && at(1, "FROM"))
     return dml(
-      w.includes("WHERE") ? "delete-filtered" : "delete-unfiltered",
-      !w.includes("WHERE"),
+      filtered ? "delete-filtered" : "delete-unfiltered",
+      !filtered,
     );
   return unknown;
 }
@@ -373,8 +400,23 @@ function features(
   if (has("DEFAULT")) result.add("default");
   if (pair("NOT", "NULL")) result.add("not-null");
   if (kind === "change-column-definition") result.add("type-change");
-  if (kind.startsWith("update") && pair("IS", "NULL")) result.add("backfill");
-  if (has("WHERE") && /^(update|delete)/.test(kind)) result.add("filter");
+  if (kind === "update-filtered" || kind === "delete-filtered") {
+    result.add("filter");
+    const outer = topLevelTokens(tokens),
+      where = outer.findIndex((t) => t.kind === "word" && t.value === "WHERE"),
+      predicate = outer.slice(where + 1).filter((t) => t.value !== ";");
+    if (
+      kind === "update-filtered" &&
+      where >= 0 &&
+      predicate.length === 3 &&
+      ["word", "quoted"].includes(predicate[0]!.kind) &&
+      predicate[1]!.kind === "word" &&
+      predicate[1]!.value === "IS" &&
+      predicate[2]!.kind === "word" &&
+      predicate[2]!.value === "NULL"
+    )
+      result.add("backfill");
+  }
   if (family !== "sqlite" && (has("ALGORITHM") || has("LOCK")))
     result.add("online-ddl");
   if (family !== "sqlite" && has("ENGINE")) result.add("storage-engine");

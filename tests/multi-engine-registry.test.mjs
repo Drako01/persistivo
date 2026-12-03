@@ -157,3 +157,26 @@ test("DDL and DML categories never grant execution authority", () => {
     assert.equal(result.statements.at(-1).risk, "destructive");
   }
 });
+
+test("relational DML only treats outer predicates as target filters", () => {
+  for (const inspect of [inspectMysql, inspectMariaDb, inspectSqlite]) {
+    const update = inspect(
+      "UPDATE t SET v=(SELECT v FROM other WHERE id=1);",
+    ).statements[0];
+    assert.equal(update.kind, "update-unfiltered");
+    assert.ok(!update.features.includes("filter"));
+    assert.ok(!update.features.includes("backfill"));
+    const backfill = inspect("UPDATE t SET v=0 WHERE v IS NULL;").statements[0];
+    assert.equal(backfill.kind, "update-filtered");
+    assert.ok(backfill.features.includes("filter"));
+    assert.ok(backfill.features.includes("backfill"));
+    const assignment = inspect(
+      "UPDATE t SET v=(x IS NULL) WHERE id=1;",
+    ).statements[0];
+    assert.ok(!assignment.features.includes("backfill"));
+    assert.equal(
+      inspect("ALTER TABLE t ADD COLUMN a INT, DROP COLUMN b;").status,
+      "unsupported",
+    );
+  }
+});
