@@ -1,3 +1,5 @@
+import { describeTypeShape } from "./type-transition.js";
+
 export type Column = {
   name: string;
   ordinal: number;
@@ -132,9 +134,11 @@ function column(value: unknown): Column {
   // Only allow an explicit safe type descriptor, not a raw expression or SQL fragment.
   if (
     typeof row.type !== "string" ||
-    !/^[a-zA-Z_][a-zA-Z0-9_. ]{0,79}(?:\([0-9]{1,7}(?:, ?[0-9]{1,7})?\))?(?:\[\])?$/.test(
+    (!/^[a-zA-Z_][a-zA-Z0-9_. ]{0,79}(?:\([0-9]{1,7}(?:, ?[0-9]{1,7})?\))?(?:\[\])?$/.test(
       row.type,
-    )
+    ) &&
+      !(/^(?:numeric|decimal)\(\d{1,4}, ?-\d{1,4}\)$/i.test(row.type) &&
+        describeTypeShape("postgresql", row.type) !== null))
   )
     throw new Error("INVALID_TYPE");
   const result: Column = {
