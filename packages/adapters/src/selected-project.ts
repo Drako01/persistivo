@@ -40,11 +40,15 @@ export async function inspectSelectedProject(
       }
       const raw = await readLocalJson(guard.selected, file, 16384);
       const staticConfig =
-        file === engineConfigFilename ? parseStaticReviewConfig(raw.value) : null;
+        file === engineConfigFilename
+          ? parseStaticReviewConfig(raw.value)
+          : null;
       const config = staticConfig
         ? {
             ...staticConfig.project,
-            ...(staticConfig.evidence ? { evidence: staticConfig.evidence } : {}),
+            ...(staticConfig.evidence
+              ? { evidence: staticConfig.evidence }
+              : {}),
           }
         : parseProjectConfig(raw.value);
       files.push({

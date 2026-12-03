@@ -128,9 +128,16 @@ test("PostgreSQL metadata tracks constraint deferral, default digest and index r
   before.constraints[0].deferrable = false;
   before.constraints[0].initiallyDeferred = false;
   before.indexes.push({
-    name: "ix", columns: ["id"], unique: true, valid: true,
-    ready: true, live: true, nullsNotDistinct: false,
-    method: "btree", order: ["asc"], nullOrder: ["last"],
+    name: "ix",
+    columns: ["id"],
+    unique: true,
+    valid: true,
+    ready: true,
+    live: true,
+    nullsNotDistinct: false,
+    method: "btree",
+    order: ["asc"],
+    nullOrder: ["last"],
   });
   const after = structuredClone(before);
   after.columns[0].defaultSha256 = "b".repeat(64);
@@ -142,15 +149,21 @@ test("PostgreSQL metadata tracks constraint deferral, default digest and index r
   after.indexes[0].nullOrder = ["first"];
   const diff = compareSchemas(snap([before]), snap([after]));
   assert.equal(diff.comparable, true);
-  assert.deepEqual(diff.differences.map((d) => d.fields), [
-    ["defaultSha256"],
-    ["deferrable", "initiallyDeferred"],
-    ["valid", "ready", "nullsNotDistinct", "nullOrder"],
-  ]);
+  assert.deepEqual(
+    diff.differences.map((d) => d.fields),
+    [
+      ["defaultSha256"],
+      ["deferrable", "initiallyDeferred"],
+      ["valid", "ready", "nullsNotDistinct", "nullOrder"],
+    ],
+  );
   assert.ok(diff.differences.every((d) => d.certainty === "declared-only"));
   const legacy = structuredClone(before);
   delete legacy.indexes[0].ready;
-  assert.equal(compareSchemas(snap([legacy]), snap([before])).differences[0].certainty, "unknown");
+  assert.equal(
+    compareSchemas(snap([legacy]), snap([before])).differences[0].certainty,
+    "unknown",
+  );
   const invalid = structuredClone(before);
   invalid.constraints[0].initiallyDeferred = true;
   assert.throws(() => snap([invalid]), /INVALID_DEFERRED_CONSTRAINT/);

@@ -168,7 +168,10 @@ export function exportProductResult(
   }
   const graphs = [
     ...(result.graph ? [{ heading: g.heading, graph: result.graph }] : []),
-    ...(result.catalogGraphs ?? []).map(({ role, graph }) => ({ heading: g[role], graph })),
+    ...(result.catalogGraphs ?? []).map(({ role, graph }) => ({
+      heading: g[role],
+      graph,
+    })),
   ];
   for (const { heading, graph } of graphs) {
     const nodes = new Map(graph.nodes.map((n) => [n.id, n.label]));

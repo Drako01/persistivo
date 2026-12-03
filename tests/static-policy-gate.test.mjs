@@ -4,7 +4,10 @@ import {
   evaluateStaticGate,
   parseStaticBaseline,
 } from "../dist/packages/core/src/static-policy-gate.js";
-import { riskAlternatives, riskGuidance } from "../dist/packages/core/src/risk-guidance.js";
+import {
+  riskAlternatives,
+  riskGuidance,
+} from "../dist/packages/core/src/risk-guidance.js";
 import { projectProductResult } from "../dist/packages/ui/src/product-result.js";
 import { RULE_VERSION } from "../dist/packages/core/src/risk-rules.js";
 
@@ -103,7 +106,10 @@ test("manual checks remain fixed and localized in the product view", () => {
     "truncation",
   ]);
   assert.deepEqual(riskGuidance("constructor"), []);
-  assert.deepEqual(riskAlternatives("DDL-002"), ["shadowColumn", "verifiedRecovery"]);
+  assert.deepEqual(riskAlternatives("DDL-002"), [
+    "shadowColumn",
+    "verifiedRecovery",
+  ]);
   assert.deepEqual(riskAlternatives("constructor"), []);
   for (const locale of ["en", "es-AR", "pt-BR"]) {
     const value = {
@@ -125,7 +131,9 @@ test("manual checks remain fixed and localized in the product view", () => {
           (r) =>
             r[0] === "DDL-002" &&
             typeof r[1] === "string" &&
-            r[1].includes("; ") && typeof r[2] === "string" && r[2].includes("; "),
+            r[1].includes("; ") &&
+            typeof r[2] === "string" &&
+            r[2].includes("; "),
         ),
       ),
     );

@@ -298,8 +298,12 @@ export function compareRelationalCatalogs(a: unknown, b: unknown) {
             fields: [
               ...(c.digest !== next.digest ? ["digest"] : []),
               ...(c.kind !== next.kind ? ["kind"] : []),
-              ...(JSON.stringify(c.flags) !== JSON.stringify(next.flags) ? ["flags"] : []),
-              ...(JSON.stringify(c.typeShape) !== JSON.stringify(next.typeShape) ? ["typeShape"] : []),
+              ...(JSON.stringify(c.flags) !== JSON.stringify(next.flags)
+                ? ["flags"]
+                : []),
+              ...(JSON.stringify(c.typeShape) !== JSON.stringify(next.typeShape)
+                ? ["typeShape"]
+                : []),
             ],
             ...(c.kind === "column" &&
             next.kind === "column" &&

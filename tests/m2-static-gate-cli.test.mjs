@@ -44,7 +44,9 @@ for (const [engine, version] of [
       assert.match(review.sourceSetSha256, /^[a-f0-9]{64}$/);
       assert.match(review.configSha256, /^[a-f0-9]{64}$/);
       assert.equal(review.policySha256, null);
-      assert.ok(review.riskFindings.some((finding) => finding.severity === "high"));
+      assert.ok(
+        review.riskFindings.some((finding) => finding.severity === "high"),
+      );
       for (const finding of review.riskFindings) {
         assert.ok(review.baseline.findings.includes(finding.key));
         assert.match(finding.sourceHash, /^[a-f0-9]{64}$/);

@@ -51,11 +51,7 @@ export async function withLocalDocker<T>(
 ): Promise<T> {
   if (process.platform !== "linux") throw new Error("LOCAL_LINUX_REQUIRED");
   const sock = await lstat(socket);
-  if (
-    !sock.isSocket() ||
-    sock.uid !== 0 ||
-    (await realpath(socket)) !== socket
-  )
+  if (!sock.isSocket() || sock.uid !== 0 || (await realpath(socket)) !== socket)
     throw new Error("LOCAL_DOCKER_UNVERIFIED");
   const selected = await selectLocalDockerBinary();
   const binary = selected.path;

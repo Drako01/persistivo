@@ -679,7 +679,9 @@ export function render(
           ? renderDependencyView(locale, state.result.graph, e)
           : "") +
         (state.result.catalogGraphs ?? [])
-          .map(({ role, graph }) => renderDependencyView(locale, graph, e, role))
+          .map(({ role, graph }) =>
+            renderDependencyView(locale, graph, e, role),
+          )
           .join("") +
         state.result.tables
           .map(

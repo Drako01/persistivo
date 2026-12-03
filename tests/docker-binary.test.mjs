@@ -21,16 +21,25 @@ function fixture(useDesktop = false) {
     ctimeMs: 100,
   });
   const files = new Map(
-    ["/", "/usr", "/usr/bin", "/usr/local", "/usr/local/lib", "/usr/local/lib/persistivo"].map(
-      (path) => [path, info("directory", 0o755)],
-    ),
+    [
+      "/",
+      "/usr",
+      "/usr/bin",
+      "/usr/local",
+      "/usr/local/lib",
+      "/usr/local/lib/persistivo",
+    ].map((path) => [path, info("directory", 0o755)]),
   );
-  files.set(native, info(useDesktop ? "link" : "file", useDesktop ? 0o777 : 0o755));
+  files.set(
+    native,
+    info(useDesktop ? "link" : "file", useDesktop ? 0o777 : 0o755),
+  );
   files.set(installed, info("file", 0o755));
   let target = desktop;
   const fs = {
     async lstat(path) {
-      if (!files.has(path)) throw Object.assign(Error("missing"), { code: "ENOENT" });
+      if (!files.has(path))
+        throw Object.assign(Error("missing"), { code: "ENOENT" });
       return { ...files.get(path) };
     },
     async readlink() {
@@ -64,9 +73,15 @@ test("Desktop link selects a separately installed trusted Linux CLI", async () =
 test("missing Desktop CLI and unapproved symlinks fail closed", async () => {
   const f = fixture(true);
   f.files.delete(installed);
-  await assert.rejects(selectLocalDockerBinary(f.fs), /LOCAL_DOCKER_DESKTOP_CLI_REQUIRED/);
+  await assert.rejects(
+    selectLocalDockerBinary(f.fs),
+    /LOCAL_DOCKER_DESKTOP_CLI_REQUIRED/,
+  );
   f.target("/tmp/docker");
-  await assert.rejects(selectLocalDockerBinary(f.fs), /LOCAL_DOCKER_UNVERIFIED/);
+  await assert.rejects(
+    selectLocalDockerBinary(f.fs),
+    /LOCAL_DOCKER_UNVERIFIED/,
+  );
 });
 
 test("untrusted files and ancestors cannot be used", async () => {
@@ -79,7 +94,10 @@ test("untrusted files and ancestors cannot be used", async () => {
   ]) {
     const { fs, files } = fixture(true);
     Object.assign(files.get(path), patch);
-    await assert.rejects(selectLocalDockerBinary(fs), /LOCAL_DOCKER_UNVERIFIED/);
+    await assert.rejects(
+      selectLocalDockerBinary(fs),
+      /LOCAL_DOCKER_UNVERIFIED/,
+    );
   }
   const { fs, files } = fixture();
   files.get(native).mode = 0o775;

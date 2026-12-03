@@ -35,7 +35,10 @@ import { collectSqlDependencies } from "./sql-dependencies.js";
 import { relationalRisks } from "../../core/src/relational-risk.js";
 import { summarizeGrammar } from "../../core/src/postgres-grammar.js";
 import { staticRisks } from "../../core/src/risk-rules.js";
-import { riskAlternatives, riskGuidance } from "../../core/src/risk-guidance.js";
+import {
+  riskAlternatives,
+  riskGuidance,
+} from "../../core/src/risk-guidance.js";
 import { limits } from "../../core/src/migrations.js";
 import { readLocalJson, readBounded } from "./local-file.js";
 import { checkedPath, verifyFrameworkInputs } from "./framework-analysis.js";
@@ -135,8 +138,14 @@ export async function analyzeEngineFramework(
       (raw.value as { schemaVersion?: unknown }).schemaVersion === 2,
     config = v2
       ? exactRecord(raw.value, [
-          "schemaVersion", "kind", "framework", "engine", "version",
-          "entries", "evidence", "policy",
+          "schemaVersion",
+          "kind",
+          "framework",
+          "engine",
+          "version",
+          "entries",
+          "evidence",
+          "policy",
         ])
       : null,
     manifest = parseEngineFramework(
@@ -195,11 +204,18 @@ export async function analyzeEngineFramework(
       inspection,
       findings: risks,
       reviewChecks: [...new Set(risks.flatMap((f) => riskGuidance(f.id)))],
-      reviewAlternatives: [...new Set(risks.flatMap((f) => riskAlternatives(f.id)))],
+      reviewAlternatives: [
+        ...new Set(risks.flatMap((f) => riskAlternatives(f.id))),
+      ],
     });
   }
   const readLedger = (input: unknown) => {
-    const r = exactRecord(input, ["schemaVersion", "engine", "version", "ledger"]);
+    const r = exactRecord(input, [
+      "schemaVersion",
+      "engine",
+      "version",
+      "ledger",
+    ]);
     if (
       r.schemaVersion !== 1 ||
       r.engine !== manifest.profile.family ||
@@ -238,18 +254,26 @@ export async function analyzeEngineFramework(
             ledgerCounts.REVERTED = report.revertedOrdinals.length;
             ledgerCounts.NOT_LISTED = report.unlistedOrdinals.length;
             ledgerCounts.RANK_GAPS = report.rankGaps.length;
-            ledgerCounts.BASELINE_NOT_OBSERVED = Number(!report.baselineObserved);
+            ledgerCounts.BASELINE_NOT_OBSERVED = Number(
+              !report.baselineObserved,
+            );
           }
           return {
             report,
             ledgerCounts,
-            ledgerIssues: Object.values(ledgerCounts).reduce((a, b) => a + b, 0),
+            ledgerIssues: Object.values(ledgerCounts).reduce(
+              (a, b) => a + b,
+              0,
+            ),
           };
         },
       )
     : null;
   let ledger = integrated
-    ? { ...integrated.ledgerReview.report, ledgerSha256: integrated.evidence.ledgerSha256 }
+    ? {
+        ...integrated.ledgerReview.report,
+        ledgerSha256: integrated.evidence.ledgerSha256,
+      }
     : null;
   if (ledgerFile !== undefined) {
     const input = await readLocalJson(guard.selected, ledgerFile, 262144);
@@ -287,17 +311,24 @@ export async function analyzeEngineFramework(
         guard,
         manifest.profile,
         hash(raw.bytes),
-        files.map((f, i) => ({ ...f, relativePath: manifest.entries[i]!.path })),
+        files.map((f, i) => ({
+          ...f,
+          relativePath: manifest.entries[i]!.path,
+        })),
         manifest.profile.versionStatus !== "candidate" ||
           dependencyAssessment.order === null,
         typeof waiver === "string" ? waiver : undefined,
-        hash(Buffer.from(JSON.stringify([
-          file,
-          manifest.framework,
-          manifest.profile.family,
-          manifest.profile.version,
-          selection,
-        ]))),
+        hash(
+          Buffer.from(
+            JSON.stringify([
+              file,
+              manifest.framework,
+              manifest.profile.family,
+              manifest.profile.version,
+              selection,
+            ]),
+          ),
+        ),
         true,
       )
     : null;
@@ -335,9 +366,15 @@ export async function analyzeEngineFramework(
           staticGate: {
             ...policyReview.staticGate,
             dependencies: dependencyAssessment,
-            integrated: { ...integrated.evidence, driftSources: sources.driftSources },
+            integrated: {
+              ...integrated.evidence,
+              driftSources: sources.driftSources,
+            },
             policyVerdict: policyReview.staticGate.verdict,
-            verdict: policyReview.staticGate.verdict === "FAIL" ? "FAIL" : "INCONCLUSIVE",
+            verdict:
+              policyReview.staticGate.verdict === "FAIL"
+                ? "FAIL"
+                : "INCONCLUSIVE",
           },
         }
       : {}),

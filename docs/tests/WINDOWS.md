@@ -12,20 +12,20 @@ Esta guía reproduce la validación local del propietario, con un checkout indep
 
 Abrir UCRT64 (no PowerShell ni WSL). Comprobar:
 
-~~~bash
+```bash
 export PATH="/f/persistivo-toolchain/node-v22.16.0-win-x64:$PATH"
 node --version
 pnpm --version
 git --version
 node -p 'process.platform'
-~~~
+```
 
 Si pnpm no está disponible, con el Node indicado en PATH:
 
-~~~bash
+```bash
 corepack enable
 corepack prepare pnpm@10.11.0 --activate
-~~~
+```
 
 ## 2. Validación reproducible y registro de evidencia
 
@@ -33,7 +33,7 @@ El ejemplo utiliza la rama acumulativa M2. Para próximos paquetes, modificar BR
 
 El bloque registra la evidencia fuera del repositorio, ejecuta Prettier en modo escritura y, tras pasar calidad, deja cualquier corrección de formato en un commit local. La calificación exige un árbol limpio y SHA exacto. No se sube nada automáticamente; la publicación del commit de formato se realiza en el paso 3, después de PASS.
 
-~~~bash
+```bash
 (
 set -euo pipefail
 
@@ -126,7 +126,7 @@ run_validation() {
 
 run_validation 2>&1 | tee "$LOG"
 )
-~~~
+```
 
 El bloque falla si falla algún comando, incluyendo el pipeline de log (pipefail). No ejecutar como condición de un if ni añadir || true, ya que eso puede desactivar el comportamiento de errexit de Bash. Si falla la revisión de formato o la calificación, no publicar el commit hasta corregir y repetir. El artefacto pertenece exclusivamente a SOURCE_SHA.
 
@@ -134,12 +134,12 @@ El bloque falla si falla algún comando, incluyendo el pipeline de log (pipefail
 
 Si el commit local contiene exclusivamente cambios revisados y se acreditó su SHA:
 
-~~~bash
+```bash
 cd /f/persistivo
 git status
 git log -1 --oneline
 git push origin feat/m2-static-intelligence-020
-~~~
+```
 
 Si el push es rechazado por non-fast-forward, no forzar: actualizar y reconciliar los cambios, volver a validar el SHA resultante. No abrir PR, fusionar ni incrementar la versión desde estos comandos.
 

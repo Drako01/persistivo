@@ -38,26 +38,29 @@ export async function analyzeEngineProject(
         reviewDeclaredLedger(r, report.migrations, input),
       )
     : null;
-  const { policy, staticGate: policyGate, verifyPolicy } =
-    await reviewStaticPolicy(
-      guard,
-      profile,
-      hash(raw.bytes),
-      report.migrations,
-      profile.versionStatus !== "candidate" ||
-        report.duplicates.length > 0 ||
-        report.gaps.length > 0 ||
-        report.dependencies.order === null ||
-        report.migrations.length === 0 ||
-        report.migrations.some(
-          (m) =>
-            m.inspection.status !== "partial" ||
-            m.inspection.statements.length === 0,
-        ),
-      waiver,
-      hash(raw.bytes),
-      integrated !== null,
-    );
+  const {
+    policy,
+    staticGate: policyGate,
+    verifyPolicy,
+  } = await reviewStaticPolicy(
+    guard,
+    profile,
+    hash(raw.bytes),
+    report.migrations,
+    profile.versionStatus !== "candidate" ||
+      report.duplicates.length > 0 ||
+      report.gaps.length > 0 ||
+      report.dependencies.order === null ||
+      report.migrations.length === 0 ||
+      report.migrations.some(
+        (m) =>
+          m.inspection.status !== "partial" ||
+          m.inspection.statements.length === 0,
+      ),
+    waiver,
+    hash(raw.bytes),
+    integrated !== null,
+  );
   const sources = appendStaticReviewSources(
     findingTargets({ report }),
     integrated?.snapshots ?? [],
@@ -67,7 +70,10 @@ export async function analyzeEngineProject(
     dependencies: report.dependencies,
     ...(integrated
       ? {
-          integrated: { ...integrated.evidence, driftSources: sources.driftSources },
+          integrated: {
+            ...integrated.evidence,
+            driftSources: sources.driftSources,
+          },
           policyVerdict: policyGate.verdict,
           verdict: policyGate.verdict === "FAIL" ? "FAIL" : "INCONCLUSIVE",
         }

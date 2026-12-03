@@ -12,7 +12,10 @@ import {
 import { readLocalJson } from "./local-file.js";
 import type { rootGuard } from "./runtime-journal-store.js";
 import { riskConfidence, type Finding } from "../../core/src/risk-rules.js";
-import { riskAlternatives, riskGuidance } from "../../core/src/risk-guidance.js";
+import {
+  riskAlternatives,
+  riskGuidance,
+} from "../../core/src/risk-guidance.js";
 const hash = (v: Buffer) => createHash("sha256").update(v).digest("hex");
 const policyBytes = 2 * 1024 * 1024;
 
@@ -143,12 +146,20 @@ export async function reviewStaticPolicy(
       line: finding.line,
       column: finding.column,
       evidence: finding.evidence,
-      waivable: !gateFindings[i]!.nonWaivable && finding.severity !== "critical",
+      waivable:
+        !gateFindings[i]!.nonWaivable && finding.severity !== "critical",
       waived,
       checks: riskGuidance(finding.id),
       alternatives: riskAlternatives(finding.id),
     })),
-    ...(policy ? { waiverReview: { statuses: policy.statuses, decisions: policy.decisions } } : {}),
+    ...(policy
+      ? {
+          waiverReview: {
+            statuses: policy.statuses,
+            decisions: policy.decisions,
+          },
+        }
+      : {}),
     configSha256,
     sourceSetSha256: hash(
       Buffer.from(

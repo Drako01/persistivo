@@ -117,34 +117,63 @@ exports.run = async () => {
     workspace,
     "m2-integrated.json",
     undefined,
-    (targets) => { integratedTargets = targets; },
+    (targets) => {
+      integratedTargets = targets;
+    },
   );
   assert.equal(integrated.staticGate.verdict, "FAIL");
-  assert.equal(integrated.staticGate.integrated.ledgerCounts.NOT_LISTED_AS_APPLIED, 1);
+  assert.equal(
+    integrated.staticGate.integrated.ledgerCounts.NOT_LISTED_AS_APPLIED,
+    1,
+  );
   assert.equal(integrated.staticGate.integrated.comparable, true);
   assert.ok(integrated.staticGate.integrated.changes > 0);
   assert.ok(integrated.staticGate.integrated.catalogUnresolved > 0);
   const { dispatch } = await installed("cli/src/commands.js");
-  const gate = await dispatch(["engine-static-gate", workspace, "m2-integrated.json"]);
+  const gate = await dispatch([
+    "engine-static-gate",
+    workspace,
+    "m2-integrated.json",
+  ]);
   assert.equal(gate.code, 1);
   assert.deepEqual(JSON.parse(gate.stdout), integrated.staticGate);
-  const { readFindingSource } = await installed("adapters/src/finding-source.js");
+  const { readFindingSource } = await installed(
+    "adapters/src/finding-source.js",
+  );
   for (const snapshot of integrated.staticGate.integrated.driftSources) {
     const target = integratedTargets[snapshot.sourceIndex];
     assert.equal(target.sha256, snapshot.sha256);
     assert.equal(target.sourceKind, "snapshot");
-    assert.equal(JSON.parse((await readFindingSource(workspace, target)).text).family, "sqlite");
+    assert.equal(
+      JSON.parse((await readFindingSource(workspace, target)).text).family,
+      "sqlite",
+    );
   }
   for (const locale of ["en", "es-AR", "pt-BR"]) {
-    const projection = projectProductResult(locale, "engineProject", integrated);
+    const projection = projectProductResult(
+      locale,
+      "engineProject",
+      integrated,
+    );
     assert.equal(projection.catalogGraphs.length, 2);
-    const html = render(locale, { kind: "product", result: projection }, "a".repeat(32), {
-      sources: integratedTargets.map(Boolean),
-    });
+    const html = render(
+      locale,
+      { kind: "product", result: projection },
+      "a".repeat(32),
+      {
+        sources: integratedTargets.map(Boolean),
+      },
+    );
     assert.match(html, /dependency-arrow-before/);
     assert.match(html, /dependency-arrow-after/);
-    assert.doesNotMatch(html, /m2-before\.json|m2-after\.json|DROP TABLE items/);
-    assert.doesNotMatch(exportProductResult(projection, locale, "json").content, /m2-before\.json|m2-after\.json|DROP TABLE items/);
+    assert.doesNotMatch(
+      html,
+      /m2-before\.json|m2-after\.json|DROP TABLE items/,
+    );
+    assert.doesNotMatch(
+      exportProductResult(projection, locale, "json").content,
+      /m2-before\.json|m2-after\.json|DROP TABLE items/,
+    );
   }
   const { DatabaseSync } = require("node:sqlite");
   const probe = new DatabaseSync(":memory:");

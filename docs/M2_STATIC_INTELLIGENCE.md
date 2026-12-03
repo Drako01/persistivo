@@ -197,7 +197,6 @@ PUBLICATION_AUTHORIZED=NO
 PR_CREATED=NO
 ```
 
-
 #### Contrato de revisión integrada offline v2
 
 El fichero de proyecto acepta schemaVersion 2 exclusivamente en el análisis:

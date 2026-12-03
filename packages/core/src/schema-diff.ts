@@ -130,14 +130,31 @@ export function compareSchemas(before: Snapshot, after: Snapshot) {
           "constraint",
           a,
           (x, y) =>
-            ["kind", "columns", "validated", "references", "deferrable", "initiallyDeferred"].filter(
+            [
+              "kind",
+              "columns",
+              "validated",
+              "references",
+              "deferrable",
+              "initiallyDeferred",
+            ].filter(
               (k) => !same(x[k as keyof typeof x], y[k as keyof typeof y]),
             ),
         ),
       );
       differences.push(
         ...compareMembers(a.indexes, b.indexes, "index", a, (x, y) =>
-          ["columns", "unique", "valid", "method", "order", "ready", "live", "nullsNotDistinct", "nullOrder"].filter(
+          [
+            "columns",
+            "unique",
+            "valid",
+            "method",
+            "order",
+            "ready",
+            "live",
+            "nullsNotDistinct",
+            "nullOrder",
+          ].filter(
             (k) => !same(x[k as keyof typeof x], y[k as keyof typeof y]),
           ),
         ),

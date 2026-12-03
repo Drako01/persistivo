@@ -12,7 +12,10 @@ import {
 } from "../../core/src/relational-catalog.js";
 import { compareSchemas } from "../../core/src/schema-diff.js";
 import { readLocalJson } from "./local-file.js";
-import { projectPostgresDrift, projectPostgresCatalog } from "./postgres-catalog-view.js";
+import {
+  projectPostgresDrift,
+  projectPostgresCatalog,
+} from "./postgres-catalog-view.js";
 import type { rootGuard } from "./runtime-journal-store.js";
 import { snapshotSource } from "./snapshot-source.js";
 import { maxReviewSources } from "../../core/src/review-source-slots.js";
@@ -74,7 +77,10 @@ export function parseStaticReviewConfig(input: unknown): {
 }
 
 type Profile = Pick<Project, "engine" | "version">;
-type LedgerSummary = { ledgerCounts: Record<string, number>; ledgerIssues: number };
+type LedgerSummary = {
+  ledgerCounts: Record<string, number>;
+  ledgerIssues: number;
+};
 
 export function reviewDeclaredLedger(
   project: Profile,
@@ -115,8 +121,10 @@ export async function readStaticReviewEvidence<T extends LedgerSummary>(
   const inputs = await Promise.all(
     [selection.ledger, selection.before, selection.after].map(async (file) => {
       await guard.verify();
-      const maxBytes = project.engine === "postgresql" && file !== selection.ledger
-        ? 5 * limit : limit;
+      const maxBytes =
+        project.engine === "postgresql" && file !== selection.ledger
+          ? 5 * limit
+          : limit;
       const raw = await readLocalJson(guard.selected, file, maxBytes);
       return {
         file,
@@ -136,21 +144,33 @@ export async function readStaticReviewEvidence<T extends LedgerSummary>(
   let unknownChanges: number;
   let catalogUnresolved: number;
   let catalogCycles: number;
-  let drift: ReturnType<typeof projectPostgresDrift> | ReturnType<typeof compareRelationalCatalogs>;
+  let drift:
+    | ReturnType<typeof projectPostgresDrift>
+    | ReturnType<typeof compareRelationalCatalogs>;
   type CatalogGraph = {
     objects: readonly { key: string; dependencies: readonly string[] }[];
     dependencyIssues?: readonly { from: string; to: string; status: string }[];
   };
   let catalogs: { before: CatalogGraph; after: CatalogGraph };
-  const postgresGraph = (snapshot: ReturnType<typeof normalizePostgresReviewSnapshot>): CatalogGraph => {
+  const postgresGraph = (
+    snapshot: ReturnType<typeof normalizePostgresReviewSnapshot>,
+  ): CatalogGraph => {
     const projected = projectPostgresCatalog(snapshot);
     return {
-      objects: projected.objects.map(({ key, dependencies }) => ({ key, dependencies })),
+      objects: projected.objects.map(({ key, dependencies }) => ({
+        key,
+        dependencies,
+      })),
       dependencyIssues: projected.dependencyIssues,
     };
   };
-  const relationalGraph = (snapshot: ReturnType<typeof parseRelationalCatalog>): CatalogGraph => ({
-    objects: snapshot.objects.map(({ key, dependencies }) => ({ key, dependencies })),
+  const relationalGraph = (
+    snapshot: ReturnType<typeof parseRelationalCatalog>,
+  ): CatalogGraph => ({
+    objects: snapshot.objects.map(({ key, dependencies }) => ({
+      key,
+      dependencies,
+    })),
   });
   if (project.engine === "postgresql") {
     const a = normalizePostgresReviewSnapshot(before.value),
@@ -199,8 +219,7 @@ export async function readStaticReviewEvidence<T extends LedgerSummary>(
   }
   const reasons: string[] = [];
   if (ledgerIssues) reasons.push("LEDGER_REVIEW_REQUIRED");
-  if (!comparable || !fingerprintBound)
-    reasons.push("CATALOG_NOT_COMPARABLE");
+  if (!comparable || !fingerprintBound) reasons.push("CATALOG_NOT_COMPARABLE");
   if (changes) reasons.push("DRIFT_REVIEW_REQUIRED");
   if (catalogUnresolved || catalogCycles)
     reasons.push("CATALOG_DEPENDENCIES_UNRESOLVED");
@@ -228,7 +247,11 @@ export async function readStaticReviewEvidence<T extends LedgerSummary>(
   const verify = async () => {
     for (const input of inputs) {
       await guard.verify();
-      const current = await readLocalJson(guard.selected, input.file, input.maxBytes);
+      const current = await readLocalJson(
+        guard.selected,
+        input.file,
+        input.maxBytes,
+      );
       if (hash(current.bytes) !== input.sha256)
         throw Error("STATIC_REVIEW_INPUT_CHANGED");
     }
@@ -249,7 +272,8 @@ export function appendStaticReviewSources(
 ) {
   const targets = [...existing].slice(0, maxReviewSources);
   const driftSources = snapshots.map(({ summary, target }) => {
-    const sourceIndex = targets.length < maxReviewSources ? targets.length : null;
+    const sourceIndex =
+      targets.length < maxReviewSources ? targets.length : null;
     if (sourceIndex !== null) targets.push(target);
     return { ...summary, sourceIndex };
   });

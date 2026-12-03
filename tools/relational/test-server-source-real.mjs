@@ -34,7 +34,9 @@ const nonce = randomBytes(8).toString("hex"),
 let id;
 const run = async (bin, args, timeout = 30000) => {
   try {
-    return (await exec(bin, args, { timeout, maxBuffer: 5 * 1024 * 1024 })).stdout.trim();
+    return (
+      await exec(bin, args, { timeout, maxBuffer: 5 * 1024 * 1024 })
+    ).stdout.trim();
   } catch (error) {
     // Never surface the original child-process command (contains fixture credentials).
     const stderr = String(error.stderr ?? "").replaceAll(secret, "[REDACTED]");
@@ -133,21 +135,25 @@ try {
   ]);
   assert.match(id, /^[a-f0-9]{64}$/);
   const admin = (sql, timeout) =>
-    docker([
-      "exec",
-      "-e",
-      "MYSQL_PWD=" + secret,
-      id,
-      engine,
-      "--protocol=socket",
-      "-uroot",
-      "--batch",
-      "--skip-column-names",
-      "-e",
-      sql,
-    ], timeout);
+    docker(
+      [
+        "exec",
+        "-e",
+        "MYSQL_PWD=" + secret,
+        id,
+        engine,
+        "--protocol=socket",
+        "-uroot",
+        "--batch",
+        "--skip-column-names",
+        "-e",
+        sql,
+      ],
+      timeout,
+    );
   await waitForServerSource(
-    (timeout) => admin("SELECT @@GLOBAL.skip_networking,@@GLOBAL.port", timeout),
+    (timeout) =>
+      admin("SELECT @@GLOBAL.skip_networking,@@GLOBAL.port", timeout),
     port,
   );
   console.log("TLS_FIXTURE_FINAL_SERVER_READY " + engine + " " + version);

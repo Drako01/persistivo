@@ -6,23 +6,23 @@ Esta guía reproduce los pasos Linux del workflow [Quality](../../.github/workfl
 
 Desde PowerShell:
 
-~~~powershell
+```powershell
 wsl --list --verbose
 wsl -d Ubuntu
-~~~
+```
 
 Usar WSL 2. Ubuntu 24.04 coincide con CI; Ubuntu 26.04 es la distribución del entorno local del owner y no requiere reinstalación. La compatibilidad Docker Desktop aún está pendiente de calificación real. Comprobar /etc/os-release antes de instalar otra distribución. Solo si se necesita una distribución separada:
 
-~~~powershell
+```powershell
 wsl --install -d Ubuntu-24.04
 wsl -d Ubuntu-24.04
-~~~
+```
 
 En Docker Desktop habilitar Settings > General > Use the WSL 2 based engine y Settings > Resources > WSL Integration para la distribución elegida. Aplicar cambios. Dentro de Ubuntu comprobar docker info sin sudo. Alternativamente, un Docker Engine Linux local funcional sirve; no mezclar dos daemons ni cambiar DOCKER_HOST para apuntar a un host remoto. No utilizar Docker en producción para estas pruebas.
 
 Diagnóstico (en Bash Ubuntu, usuario normal; los comandos opcionales pueden mostrar not found):
 
-~~~bash
+```bash
 cat /etc/os-release
 uname -a
 whoami
@@ -40,8 +40,7 @@ openssl version
 git --version
 free -h
 df -h "$HOME"
-~~~
-
+```
 
 ### Docker Desktop en WSL: CLI local de confianza
 
@@ -51,7 +50,7 @@ La compatibilidad requiere una copia explícitamente instalada por el administra
 
 Después de actualizar a una revisión que incluya docker-binary.ts, y solo si se confía en la instalación oficial de Docker Desktop:
 
-~~~bash
+```bash
 (
 set -euo pipefail
 source_cli=/mnt/wsl/docker-desktop/cli-tools/usr/bin/docker
@@ -80,7 +79,7 @@ cmp "$source_cli" "$target_dir/docker"
 "$target_dir/docker" --version
 stat -c '%F UID=%u GID=%g MODE=%a' "$target_dir/docker"
 )
-~~~
+```
 
 El hash se registra para comparar los bytes, no constituye una firma ni una certificación del proveedor. La confianza en la instalación origen es responsabilidad del administrador. Repetir la copia y la calificación tras actualizar Docker Desktop. No cambiar ni reemplazar /usr/bin/docker ni /run/docker.sock. No ejecutar los harnesses con sudo, ni modificar los permisos del socket. Si no hay copia, LOCAL_DOCKER_DESKTOP_CLI_REQUIRED es un bloqueo intencional. En otros tipos de enlaces o destinos, usar Docker Engine nativo en un entorno de pruebas. La selección protegida y los controles de aislamiento del rehearsal MySQL 8.4.4 quedaron verificados en WSL 26.04 sobre el SHA 69f7912. La matriz completa y la captura TLS aún requieren calificación.
 
@@ -88,19 +87,19 @@ El hash se registra para comparar los bytes, no constituye una firma ni una cert
 
 Si ya se dispone de NVM, se puede sustituir la descarga del tarball por:
 
-~~~bash
+```bash
 source "$HOME/.nvm/nvm.sh"
 nvm install 22.16.0
 nvm use 22.16.0
 corepack enable
 corepack prepare pnpm@10.11.0 --activate
-~~~
+```
 
 Mantener Node 24 u otras versiones para otros proyectos. Los bloques siguientes seleccionan NVM si está disponible y, en caso contrario, el tarball local de Node 22.16.0. No mezclar versiones. Para PostgreSQL 16, si no está en APT, instalar postgresql-common y usar el asistente oficial PGDG /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh; después instalar postgresql-16 y postgresql-client-16. En Ubuntu 26.04 el paquete cliente MySQL es mysql-client-core, en vez de mysql-client-core-8.0. Mantener las versiones de servidores Docker del workflow. No se requiere instalar otra distribución. La evidencia de WSL 26.04 se distingue del runner Ubuntu 24.04 de CI.
 
 ## 2. Dependencias (Ubuntu 24.04 amd64)
 
-~~~bash
+```bash
 sudo apt-get update
 sudo apt-get install -y \
   git curl ca-certificates build-essential openssl xz-utils \
@@ -121,7 +120,7 @@ pnpm --version
 node -p 'process.platform'
 docker info
 test -x /usr/lib/postgresql/16/bin/initdb
-~~~
+```
 
 Esperado: Node v22.16.0, pnpm 10.11.0 y plataforma linux. No usar node.exe ni pnpm de Windows. En cada nueva terminal exportar el PATH anterior. Si Ubuntu no es 24.04 o la arquitectura no es x86_64, adaptar la instalación de dependencias y el binario de Node; no sustituir PostgreSQL 16 por otra versión mayor. El workflow exige 16.x, no un parche fijo: registrar el parche observado.
 
@@ -131,21 +130,21 @@ Los clientes MySQL y MariaDB se instalan secuencialmente en el paso de motores, 
 
 Si todavía no hay clon Linux:
 
-~~~bash
+```bash
 git clone --branch feat/m2-static-intelligence-020 \
   https://github.com/Drako01/persistivo.git "$HOME/persistivo-linux"
-~~~
+```
 
 Para una validación nueva, seleccionar un SHA completo de 40 caracteres que se quiera calificar. Ejemplo histórico: 60076246bc36b9a4f6653b17e69c2e505490fe57 (validado previamente en Windows). Sustituirlo por el SHA nuevo cuando corresponda; un commit de documentación también cambia el SHA.
 
-~~~bash
+```bash
 cd "$HOME/persistivo-linux"
 test -z "$(git status --porcelain)" && \
   git fetch origin && \
   git checkout --detach 60076246bc36b9a4f6653b17e69c2e505490fe57
 git status
 git log -1 --oneline
-~~~
+```
 
 No clonar encima de un directorio existente. No usar /mnt/f/persistivo para ejecutar pruebas ni compartir node_modules. Mantener el checkout detached es intencional: evita modificar la rama de desarrollo.
 
@@ -153,7 +152,7 @@ No clonar encima de un directorio existente. No usar /mnt/f/persistivo para ejec
 
 Ejecutar como usuario normal, no root. El harness de PostgreSQL crea y elimina sus propios clusters bajo /tmp; no necesita el servicio PostgreSQL habitual. Los harnesses de MySQL/MariaDB crean contenedores aislados y prueban también captura TLS con clientes nativos. Docker debe poder montar los archivos temporales Linux y exponer puertos loopback; si no es posible, corregir la integración antes de calificar.
 
-~~~bash
+```bash
 (
 set -euo pipefail
 cd "$HOME/persistivo-linux"
@@ -258,7 +257,7 @@ run_validation() {
 
 run_validation 2>&1 | tee "$LOG"
 )
-~~~
+```
 
 No añadir || true ni ejecutar el bloque como condición de if. El pipeline usa pipefail para que tee no oculte fallos. Log: ~/persistivo-linux-validation.log. Si hay un error, conservar su contexto y no declarar PASS global. No requiere commit ni push desde WSL.
 
@@ -268,15 +267,15 @@ Además de la matriz, se puede calificar el VSIX en hosts Linux 1.147.0 y 1.149.
 
 Dependencias orientativas para Ubuntu 24.04:
 
-~~~bash
+```bash
 sudo apt-get install -y xvfb xauth libgtk-3-0t64 libnss3 \
   libasound2t64 libgbm1 libxss1 libx11-xcb1 libsecret-1-0 \
   libnotify4 libdrm2
-~~~
+```
 
 Ejecutar:
 
-~~~bash
+```bash
 (
 set -euo pipefail
 run_vsix() {
@@ -320,7 +319,7 @@ echo "LINUX_INSTALLED_VSIX_E2E=PASS"
 }
 run_vsix 2>&1 | tee "$HOME/persistivo-linux-vsix.log"
 )
-~~~
+```
 
 El bloque utiliza pipefail para conservar el error del proceso de calificación. El sandbox debe ser el binario descargado del host oficial, nunca un binario arbitrario. No usar --no-sandbox ni sudo para ejecutar Node o VS Code. Si WSL no permite el sandbox requerido, registrar el gate como FAIL/NOT_RUN según la evidencia y usar un runner Linux compatible. La calificación Linux no sustituye macOS, ni el workflow remoto, ni la autorización de release.
 
@@ -329,9 +328,9 @@ El bloque utiliza pipefail para conservar el error del proceso de calificación.
 El owner confirmó en Ubuntu 26.04 / WSL 2 sobre a2829112532e42f3f91f9441c7c2803d89e0da05: instalación de dependencias Electron, descarga de ambos hosts, sandbox root:root 4755, xvfb-run y test:release PASS. Artefacto persistivo-0.1.1.vsix, SHA256 521d116c28a8f9d2197df24017fa072fcab3671d07ad702305b98ce500a04711, sha256sum -c OK, plataforma linux. Ambos hosts verificaron 279 archivos y coincidencia del manifest.
 
 | Host VS Code | Node integrado | SQLite integrado | Host smoke y calificación |
-| --- | --- | --- | --- |
-| 1.147.0 | 24.22.1 | 3.53.4 | PASS |
-| 1.149.0 | 24.22.3 | 3.54.1 | PASS |
+| ------------ | -------------- | ---------------- | ------------------------- |
+| 1.147.0      | 24.22.1        | 3.53.4           | PASS                      |
+| 1.149.0      | 24.22.3        | 3.54.1           | PASS                      |
 
 En ambos: runtime, backupRestore, downForward, denial, failure, cancellation y cleanup PASS; sourcePreserved true. Alcance: lifecycle central, análisis offline y rehearsal/recovery SQLite sintético en bytes instalados. Click físico, UX visual y calificación Docker de servidores son gates separados. Las versiones SQLite del Extension Host no sustituyen la prueba Node 22.16.0/SQLite 3.49.1 independiente. release INCONCLUSIVE y publicationAuthorized false son el estado esperado de una calificación sin autorización de publicación. El owner verificó árbol limpio y SHA inalterado al finalizar. LINUX_INSTALLED_VSIX_E2E=PASS; LINUX_ARTIFACT_INTEGRITY=PASS para el SHA indicado, no para una futura 0.2.0.
 
@@ -354,7 +353,7 @@ La instalación de la toolchain, PostgreSQL y la copia protegida del CLI se real
 
 Para cada revisión nueva, actualizar el checkout limpio y seleccionar el SHA exacto a validar. Conservar logs separados por SHA. El bloque siguiente comprueba únicamente la regresión Docker y los motores MySQL/MariaDB: sirve para diagnosticar/reintentar sin repetir inmediatamente los tests offline. No sustituye la calificación integral de la revisión ni permite trasladar evidencia de otro SHA.
 
-~~~bash
+```bash
 (
 set -eo pipefail
 cd "$HOME/persistivo-linux"
@@ -424,7 +423,7 @@ NODE
 
 run_engines 2>&1 | tee "$LOG"
 )
-~~~
+```
 
 Si falla el preflight, revisar primero el enlace exacto, la copia protegida y el socket. Si pasa el preflight pero el rehearsal devuelve BLOCKED, no asumir que el problema es el mismo: el adapter también valida imagen, daemon y aislamiento de cada contenedor. Conservar el log y no relajar los controles. Si se requiere reintentar un motor, ejecutar sus dos harnesses con la misma versión y digest. Un PASS de rehearsal sin captura TLS no acredita ese motor completo.
 
@@ -443,7 +442,7 @@ Corrección validada en MySQL 8.4.4 y MariaDB 11.4.5: esperar por socket autenti
 
 Para reintentar únicamente la captura MySQL tras actualizar al SHA corregido, desde el checkout Linux limpio:
 
-~~~bash
+```bash
 (
 set -eo pipefail
 cd "$HOME/persistivo-linux"
@@ -463,7 +462,7 @@ mysql --version
 node tools/relational/test-server-source-real.mjs mysql 8.4.4 "$digest" "$(command -v mysql)"
 echo "MYSQL_TLS=PASS"
 )
-~~~
+```
 
 No reinstalar la copia protegida Docker si la instalación y sus bytes no cambiaron. Si esta prueba pasa, ejecutar la sección 7 completa para validar ambos motores sobre el mismo SHA y luego el gate VSIX Linux. Si falla TLS_FIXTURE_NOT_READY, preservar el código de error y revisar inicialización y disponibilidad del puerto, sin publicar contraseñas ni ejecutar limpiezas globales de Docker.
 
@@ -471,7 +470,7 @@ No reinstalar la copia protegida Docker si la instalación y sus bytes no cambia
 
 Una vez validada la captura TLS MySQL, continuar sobre el mismo SHA de diagnóstico, sin reinstalar la toolchain o la copia Docker. El cambio del paquete cliente puede reemplazar el cliente MySQL; es esperado en Ubuntu. No usar este procedimiento en un host con dependencias de producción. El bloque completo de la sección 7 sigue siendo necesario para calificar ambos motores en la revisión definitiva.
 
-~~~bash
+```bash
 (
 set -eo pipefail
 cd "$HOME/persistivo-linux"
@@ -502,6 +501,6 @@ run_mariadb() {
 }
 run_mariadb 2>&1 | tee "$HOME/persistivo-mariadb-$SOURCE_SHA.log"
 )
-~~~
+```
 
 No marcar el gate global de motores a partir de resultados de SHAs diferentes. Conservar los logs como evidencia histórica y repetir la matriz en el SHA final de release.

@@ -257,8 +257,11 @@ function caBundle(bytes: Buffer) {
 export function sourceCaptureResult(raw: string, profile: SourceProfile) {
   if (Buffer.byteLength(raw) > 5 * 1024 * 1024) return fail();
   const input = parseStrictJson(raw.trim());
-  if (!input || typeof input !== "object" ||
-      (input as { schemaVersion?: unknown }).schemaVersion !== 1)
+  if (
+    !input ||
+    typeof input !== "object" ||
+    (input as { schemaVersion?: unknown }).schemaVersion !== 1
+  )
     return fail();
   const parsed = importCatalogCapture(input);
   if (
@@ -269,13 +272,21 @@ export function sourceCaptureResult(raw: string, profile: SourceProfile) {
     return fail();
   // Derived from the exact profile approved for the read-only TLS connection.
   // It identifies the connection scope, not a cryptographic server attestation.
-  const sourceSha256 = hash(JSON.stringify([
-    "postgresql-source-v2",
-    profile.host, profile.ip, profile.port, profile.database,
-    profile.role, profile.scope, profile.caSha256,
-  ]));
+  const sourceSha256 = hash(
+    JSON.stringify([
+      "postgresql-source-v2",
+      profile.host,
+      profile.ip,
+      profile.port,
+      profile.database,
+      profile.role,
+      profile.scope,
+      profile.caSha256,
+    ]),
+  );
   const capture = { ...input, schemaVersion: 2, sourceSha256 };
-  if (Buffer.byteLength(JSON.stringify(capture)) > 5 * 1024 * 1024) return fail();
+  if (Buffer.byteLength(JSON.stringify(capture)) > 5 * 1024 * 1024)
+    return fail();
   const snapshot = normalizePostgresReviewSnapshot(capture);
   return {
     capture,

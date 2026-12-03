@@ -38,7 +38,11 @@ export async function writeProductSmokeFixture(workspace) {
     scopeSha256: sha("scope"),
     sourceSha256: sha("source"),
     objects: [
-      { key: sha("items"), digest: sha("before"), dependencies: [sha("parent")] },
+      {
+        key: sha("items"),
+        digest: sha("before"),
+        dependencies: [sha("parent")],
+      },
       { key: sha("parent"), digest: sha("parent-content"), dependencies: [] },
     ],
     omissions: ["RAW_NAMES"],
@@ -49,11 +53,22 @@ export async function writeProductSmokeFixture(workspace) {
     version: "3.49.1",
     directory: "migrations",
     mode: "offline",
-    evidence: { ledger: "m2-ledger.json", before: "m2-before.json", after: "m2-after.json" },
+    evidence: {
+      ledger: "m2-ledger.json",
+      before: "m2-before.json",
+      after: "m2-after.json",
+    },
   });
   await put("m2-ledger.json", {
-    schemaVersion: 1, family: "sqlite", version: "3.49.1",
-    entries: [{ name: "001_init.sql", sha256: sha(await readFile(join(migrations, "001_init.sql"))) }],
+    schemaVersion: 1,
+    family: "sqlite",
+    version: "3.49.1",
+    entries: [
+      {
+        name: "001_init.sql",
+        sha256: sha(await readFile(join(migrations, "001_init.sql"))),
+      },
+    ],
   });
   await put("m2-before.json", snapshot);
   await put("m2-after.json", {

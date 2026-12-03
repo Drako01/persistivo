@@ -17,12 +17,16 @@ function clock() {
 test("TLS fixture ignores the bootstrap server and temporary socket outage", async () => {
   const replies = ["1\t0", "1\t3307", null, "0\t3307"];
   let calls = 0;
-  await waitForServerSource(async (timeout) => {
-    assert.ok(timeout > 0 && timeout <= 3000);
-    const reply = replies[calls++];
-    if (reply === null) throw Error("socket temporarily absent");
-    return reply;
-  }, 3307, clock());
+  await waitForServerSource(
+    async (timeout) => {
+      assert.ok(timeout > 0 && timeout <= 3000);
+      const reply = replies[calls++];
+      if (reply === null) throw Error("socket temporarily absent");
+      return reply;
+    },
+    3307,
+    clock(),
+  );
   assert.equal(calls, 4);
 });
 
@@ -37,9 +41,13 @@ test("wrong port and socket-only server never qualify", async () => {
 
 test("unavailable server times out without leaking probe errors", async () => {
   await assert.rejects(
-    waitForServerSource(async () => {
-      throw Error("synthetic private credential");
-    }, 3307, clock()),
+    waitForServerSource(
+      async () => {
+        throw Error("synthetic private credential");
+      },
+      3307,
+      clock(),
+    ),
     (error) => error.message === "TLS_FIXTURE_NOT_READY: PROBE_FAILED",
   );
 });

@@ -53,7 +53,9 @@ export function captureScope(value: unknown): string {
 }
 // No claims of observed or authenticated data: a capture may be edited externally.
 export function importCatalogCapture(value: unknown) {
-  const bound = !!value && typeof value === "object" &&
+  const bound =
+    !!value &&
+    typeof value === "object" &&
     (value as { schemaVersion?: unknown }).schemaVersion === 2;
   const root = record(value, [
     "schemaVersion",
@@ -68,8 +70,9 @@ export function importCatalogCapture(value: unknown) {
   ]);
   if (
     root.schemaVersion !== (bound ? 2 : CAPTURE_VERSION) ||
-    (bound && (typeof root.sourceSha256 !== "string" ||
-      !/^[a-f0-9]{64}$/.test(root.sourceSha256))) ||
+    (bound &&
+      (typeof root.sourceSha256 !== "string" ||
+        !/^[a-f0-9]{64}$/.test(root.sourceSha256))) ||
     root.kind !== "postgresql-catalog-capture" ||
     root.transactionReadOnly !== true ||
     root.truncated !== false
@@ -131,7 +134,9 @@ export function normalizePostgresReviewSnapshot(value: unknown): Snapshot {
     omissions: [
       ...capture.snapshot.omissions,
       "EXTERNAL_CAPTURE_UNVERIFIED",
-      ...omissionKeys.map((key) => "CAPTURE_" + key + "_" + capture.omitted[key]),
+      ...omissionKeys.map(
+        (key) => "CAPTURE_" + key + "_" + capture.omitted[key],
+      ),
     ].sort(),
   };
 }

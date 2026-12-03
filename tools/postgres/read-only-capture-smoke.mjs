@@ -58,7 +58,10 @@ export async function runReadOnlySmoke({ bin, env, socket }) {
   assert.equal(imported.snapshot.tables[0].indexes[0].ready, true);
   assert.equal(imported.snapshot.tables[0].indexes[0].live, true);
   assert.equal(imported.snapshot.tables[0].constraints[0].deferrable, false);
-  assert.equal(imported.snapshot.tables[0].constraints[0].initiallyDeferred, false);
+  assert.equal(
+    imported.snapshot.tables[0].constraints[0].initiallyDeferred,
+    false,
+  );
   for (const sql of [
     "SELECT * FROM persistivo_typed.orders",
     "UPDATE persistivo_typed.orders SET amount=999",

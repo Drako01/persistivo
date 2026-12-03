@@ -204,8 +204,10 @@ function constraint(value: unknown): Constraint {
     columns,
     validated: bool(row.validated),
   };
-  if (Object.hasOwn(row, "deferrable")) result.deferrable = bool(row.deferrable);
-  if (kind === "check" && result.deferrable) throw Error("INVALID_DEFERRED_CONSTRAINT");
+  if (Object.hasOwn(row, "deferrable"))
+    result.deferrable = bool(row.deferrable);
+  if (kind === "check" && result.deferrable)
+    throw Error("INVALID_DEFERRED_CONSTRAINT");
   if (Object.hasOwn(row, "initiallyDeferred")) {
     result.initiallyDeferred = bool(row.initiallyDeferred);
     if (result.initiallyDeferred && result.deferrable !== true)
@@ -261,7 +263,8 @@ function index(value: unknown): Index {
   };
   for (const field of ["ready", "live", "nullsNotDistinct"] as const)
     if (Object.hasOwn(row, field)) result[field] = bool(row[field]);
-  if (result.nullsNotDistinct && !result.unique) throw Error("INVALID_INDEX_NULLS");
+  if (result.nullsNotDistinct && !result.unique)
+    throw Error("INVALID_INDEX_NULLS");
   if (Object.hasOwn(row, "method"))
     result.method = enumeration(row.method, [
       "btree",

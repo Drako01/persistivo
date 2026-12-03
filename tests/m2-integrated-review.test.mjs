@@ -19,7 +19,9 @@ for (const [engine, version] of [
   ["sqlite", "3.49.1"],
 ])
   test("integrated static evidence: " + engine, async () => {
-    const root = await realpath(await mkdtemp(join(tmpdir(), "m2-integrated-")));
+    const root = await realpath(
+      await mkdtemp(join(tmpdir(), "m2-integrated-")),
+    );
     const put = (file, value) =>
       writeFile(join(root, file), JSON.stringify(value));
     try {
@@ -49,7 +51,12 @@ for (const [engine, version] of [
       await put("ledger.json", ledger);
       const snapshot =
         engine === "postgresql"
-          ? { version, scope: ["public"], sourceSha256: h("source"), tables: [] }
+          ? {
+              version,
+              scope: ["public"],
+              sourceSha256: h("source"),
+              tables: [],
+            }
           : {
               schemaVersion: 1,
               family: engine,
@@ -65,7 +72,10 @@ for (const [engine, version] of [
       const first = await dispatch(args);
       const gate = JSON.parse(first.stdout);
       assert.equal(first.code, gate.policyVerdict === "FAIL" ? 1 : 3);
-      assert.equal(gate.verdict, gate.policyVerdict === "FAIL" ? "FAIL" : "INCONCLUSIVE");
+      assert.equal(
+        gate.verdict,
+        gate.policyVerdict === "FAIL" ? "FAIL" : "INCONCLUSIVE",
+      );
       assert.equal(gate.executable, false);
       assert.equal(gate.integrated.comparable, true);
       assert.equal(gate.integrated.fingerprintBound, true);
@@ -74,9 +84,14 @@ for (const [engine, version] of [
       assert.deepEqual(JSON.parse((await dispatch(args)).stdout), gate);
       assert.doesNotMatch(first.stdout, /PRIVATE_CANARY/);
       let targets;
-      const result = await analyzeEngineProject(root, "config.json", undefined, (value) => {
-        targets = value;
-      });
+      const result = await analyzeEngineProject(
+        root,
+        "config.json",
+        undefined,
+        (value) => {
+          targets = value;
+        },
+      );
       for (const source of result.staticGate.integrated.driftSources) {
         const target = targets[source.sourceIndex];
         assert.equal(target.sourceKind, "snapshot");

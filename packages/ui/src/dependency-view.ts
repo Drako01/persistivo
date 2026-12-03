@@ -240,7 +240,9 @@ export function renderDependencyView(
           (a.x - 25) +
           " " +
           a.y +
-          '" class="graph-edge" marker-end="url(#' + arrow + ')"/>'
+          '" class="graph-edge" marker-end="url(#' +
+          arrow +
+          ')"/>'
         );
       const dx = b.x - a.x,
         dy = b.y - a.y,
@@ -258,7 +260,9 @@ export function renderDependencyView(
         (b.y - uy * 30) +
         '" class="graph-edge' +
         (e.status !== "resolved" ? " graph-unresolved" : "") +
-        '" marker-end="url(#' + arrow + ')"/>'
+        '" marker-end="url(#' +
+        arrow +
+        ')"/>'
       );
     })
     .join("");
@@ -322,7 +326,9 @@ export function renderDependencyView(
     width +
     " " +
     height +
-    '" class="dependency-graph"><defs><marker id="' + arrow + '" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="currentColor"/></marker></defs>' +
+    '" class="dependency-graph"><defs><marker id="' +
+    arrow +
+    '" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="currentColor"/></marker></defs>' +
     paths +
     nodes +
     '</svg><table><thead><tr><th scope="col">' +

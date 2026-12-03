@@ -2,9 +2,9 @@
 
 Procedimientos reutilizables para validar el mismo código en Windows y Linux sin compartir dependencias ni consumir GitHub Actions.
 
-| Guía | Entorno | Alcance |
-| --- | --- | --- |
-| [WINDOWS.md](WINDOWS.md) | Windows / UCRT64 | Toolchain, formato, TypeScript, build, tests, coverage, benchmark, SQLite real, VSIX instalado en dos hosts e integridad, commit/push opcional. |
+| Guía                         | Entorno                      | Alcance                                                                                                                                                                                                         |
+| ---------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [WINDOWS.md](WINDOWS.md)     | Windows / UCRT64             | Toolchain, formato, TypeScript, build, tests, coverage, benchmark, SQLite real, VSIX instalado en dos hosts e integridad, commit/push opcional.                                                                 |
 | [LINUX-WSL.md](LINUX-WSL.md) | Ubuntu 24.04 / 26.04 / WSL 2 | Diagnóstico, Docker Desktop con CLI protegido, NVM, instalación, checkout exacto, calidad, PostgreSQL 16.x, MySQL 8.4.4, MariaDB 11.4.5, SQLite, preflight y reintento selectivo, VSIX Linux E2E independiente. |
 
 ## Orden recomendado
@@ -24,19 +24,19 @@ La preparación de Windows y WSL es por entorno, no por versión. No reinstalar 
 
 Copiar este modelo al registro de desarrollo correspondiente. No commitear secretos, logs sin revisar ni artefactos generados.
 
-| Gate | Estado (PASS/FAIL/BLOCKED/NOT_RUN) | Evidencia |
-| --- | --- | --- |
-| Windows quality, coverage, benchmark | NOT_RUN | SHA + log |
-| Windows SQLite 3.49.1 | NOT_RUN | Versión + log |
-| Windows Installed VSIX E2E / integrity | NOT_RUN | qualification.json + SHA256SUMS |
-| Linux quality, coverage, benchmark | NOT_RUN | SHA + log |
-| Linux SQLite | NOT_RUN | Versión + log |
-| PostgreSQL nativo | NOT_RUN | Versión exacta + log |
-| MySQL rehearsal / read-only TLS | NOT_RUN | Versión + digest + log |
-| MariaDB rehearsal / read-only TLS | NOT_RUN | Versión + digest + log |
-| Linux Installed VSIX E2E / integrity | NOT_RUN | qualification.json + SHA256SUMS |
-| macOS quality | NOT_RUN | CI del SHA |
-| GitHub Actions / release qualification | NOT_RUN | Checks y evidencia del SHA |
+| Gate                                   | Estado (PASS/FAIL/BLOCKED/NOT_RUN) | Evidencia                       |
+| -------------------------------------- | ---------------------------------- | ------------------------------- |
+| Windows quality, coverage, benchmark   | NOT_RUN                            | SHA + log                       |
+| Windows SQLite 3.49.1                  | NOT_RUN                            | Versión + log                   |
+| Windows Installed VSIX E2E / integrity | NOT_RUN                            | qualification.json + SHA256SUMS |
+| Linux quality, coverage, benchmark     | NOT_RUN                            | SHA + log                       |
+| Linux SQLite                           | NOT_RUN                            | Versión + log                   |
+| PostgreSQL nativo                      | NOT_RUN                            | Versión exacta + log            |
+| MySQL rehearsal / read-only TLS        | NOT_RUN                            | Versión + digest + log          |
+| MariaDB rehearsal / read-only TLS      | NOT_RUN                            | Versión + digest + log          |
+| Linux Installed VSIX E2E / integrity   | NOT_RUN                            | qualification.json + SHA256SUMS |
+| macOS quality                          | NOT_RUN                            | CI del SHA                      |
+| GitHub Actions / release qualification | NOT_RUN                            | Checks y evidencia del SHA      |
 
 SOURCE_SHA: pendiente de completar.
 

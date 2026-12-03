@@ -101,13 +101,26 @@ test("integrated catalogs preserve distinct graphs, metadata fields and redacted
       integrated: {
         kind: "integrated-static-review",
         catalogs: {
-          before: { objects: [{ key, dependencies: [target] }, { key: target, dependencies: [] }] },
+          before: {
+            objects: [
+              { key, dependencies: [target] },
+              { key: target, dependencies: [] },
+            ],
+          },
           after: { objects: [{ key, dependencies: [target] }] },
         },
-        drift: { componentChanges: [{
-          object: key, key: target, component: "index", kind: "changed",
-          priority: "high", fields: ["ready", "nullOrder", "SECRET_CANARY"],
-        }] },
+        drift: {
+          componentChanges: [
+            {
+              object: key,
+              key: target,
+              component: "index",
+              kind: "changed",
+              priority: "high",
+              fields: ["ready", "nullOrder", "SECRET_CANARY"],
+            },
+          ],
+        },
       },
     },
   });

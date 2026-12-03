@@ -9,9 +9,15 @@ import { historyCopy } from "./history-controls.js";
 import { dependencyView, type DependencyView } from "./dependency-view.js";
 import { messages, type Locale } from "./i18n.js";
 import type { Action } from "./actions.js";
-import { riskAlternatives, riskGuidance } from "../../core/src/risk-guidance.js";
+import {
+  riskAlternatives,
+  riskGuidance,
+} from "../../core/src/risk-guidance.js";
 import { riskDescriptor } from "../../core/src/risk-descriptors.js";
-import { dependencySourceIndex, maxReviewSources } from "../../core/src/review-source-slots.js";
+import {
+  dependencySourceIndex,
+  maxReviewSources,
+} from "../../core/src/review-source-slots.js";
 import { riskGuidanceCopy } from "./risk-guidance-copy.js";
 
 export type Cell = string | number | boolean;
@@ -29,7 +35,10 @@ export type ProductTable = {
 export type ProductResult = {
   locale?: Locale;
   graph?: DependencyView;
-  catalogGraphs?: readonly { role: "before" | "after"; graph: DependencyView }[];
+  catalogGraphs?: readonly {
+    role: "before" | "after";
+    graph: DependencyView;
+  }[];
   action:
     | Action
     | "onboarding"
@@ -440,14 +449,20 @@ export function projectProductResult(
       riskGuidance(x.id)
         .map((check) => guidance[check])
         .join("; "),
-      riskAlternatives(x.id).map((check) => guidance[check]).join("; "),
+      riskAlternatives(x.id)
+        .map((check) => guidance[check])
+        .join("; "),
     ],
   );
   const gate = record(outer.staticGate);
   if (gate.kind === "static-policy-gate") {
     metrics.push([
       guidance.gate,
-      allowed(gate.policyVerdict ?? gate.verdict, ["PASS", "FAIL", "INCONCLUSIVE"]),
+      allowed(gate.policyVerdict ?? gate.verdict, [
+        "PASS",
+        "FAIL",
+        "INCONCLUSIVE",
+      ]),
     ]);
     metrics.push([
       guidance.mode,
@@ -485,7 +500,10 @@ export function projectProductResult(
   }
   const integrated = record(gate.integrated);
   if (integrated.kind === "integrated-static-review") {
-    metrics.push([guidance.integratedReview, allowed(gate.verdict, ["FAIL", "INCONCLUSIVE"])]);
+    metrics.push([
+      guidance.integratedReview,
+      allowed(gate.verdict, ["FAIL", "INCONCLUSIVE"]),
+    ]);
     metrics.push([
       guidance.policyVerdict,
       allowed(gate.policyVerdict, ["PASS", "FAIL", "INCONCLUSIVE"]),
@@ -501,13 +519,32 @@ export function projectProductResult(
       guidance.ledgerIssues,
       [t.rule, t.count],
       [
-        "DUPLICATE_LOCAL", "DUPLICATE_LEDGER", "CHECKSUM_CHANGED", "MISSING_LOCAL",
-        "NOT_LISTED_AS_APPLIED", "REORDERED", "DUPLICATE", "NOT_APPLIED",
-        "NOT_LISTED", "CHECKSUM_UNCOMPARABLE", "FAILED", "UNKNOWN_STATE",
-        "RANK_GAPS", "LOCAL_GAPS", "LEDGER_GAPS", "DIRTY", "UNINITIALIZED", "UNKNOWN_CURRENT",
-        "UNKNOWN_HEADS", "MULTIPLE_HEADS", "NO_HEADS", "UNKNOWN_VERSIONS",
-        "REVERTED", "BASELINE_NOT_OBSERVED",
-      ].filter((code) => Object.hasOwn(ledgerCounts, code))
+        "DUPLICATE_LOCAL",
+        "DUPLICATE_LEDGER",
+        "CHECKSUM_CHANGED",
+        "MISSING_LOCAL",
+        "NOT_LISTED_AS_APPLIED",
+        "REORDERED",
+        "DUPLICATE",
+        "NOT_APPLIED",
+        "NOT_LISTED",
+        "CHECKSUM_UNCOMPARABLE",
+        "FAILED",
+        "UNKNOWN_STATE",
+        "RANK_GAPS",
+        "LOCAL_GAPS",
+        "LEDGER_GAPS",
+        "DIRTY",
+        "UNINITIALIZED",
+        "UNKNOWN_CURRENT",
+        "UNKNOWN_HEADS",
+        "MULTIPLE_HEADS",
+        "NO_HEADS",
+        "UNKNOWN_VERSIONS",
+        "REVERTED",
+        "BASELINE_NOT_OBSERVED",
+      ]
+        .filter((code) => Object.hasOwn(ledgerCounts, code))
         .map((code) => ({ code, count: ledgerCounts[code] })),
       (x) => [safeId(x.code), bounded(x.count)],
     );
@@ -658,7 +695,9 @@ export function projectProductResult(
           : t.unknown
       : allowed(x.kind, ["added", "removed", "changed"]);
   const integratedSources = list(integrated.driftSources);
-  const driftSources = (integratedSources.length ? integratedSources : list(r.driftSources)).slice(0, 2);
+  const driftSources = (
+    integratedSources.length ? integratedSources : list(r.driftSources)
+  ).slice(0, 2);
   table(t.driftSources, [t.kind, t.digest, t.bytes], driftSources, (x) => [
     x.role === "before"
       ? t.previousSnapshot
@@ -684,7 +723,9 @@ export function projectProductResult(
   }
   const integratedDrift = record(integrated.drift);
   const driftRows = list(integratedDrift.changes ?? r.changes),
-    componentRows = list(integratedDrift.componentChanges ?? r.componentChanges);
+    componentRows = list(
+      integratedDrift.componentChanges ?? r.componentChanges,
+    );
   const driftFilter = (x: unknown) => {
     const item = record(x);
     return item.certainty === "unknown" || item.kind === "unknown"
@@ -737,13 +778,39 @@ export function projectProductResult(
         "equivalent",
         "conversion-unknown",
       ]),
-      list(x.fields).slice(0, 32).map((field) => allowed(field, [
-        "ordinal", "type", "nullable", "defaultPresent", "defaultSha256",
-        "collation", "identity", "generated", "kind", "columns", "validated",
-        "references", "deferrable", "initiallyDeferred", "unique", "valid",
-        "method", "order", "ready", "live", "nullsNotDistinct", "nullOrder",
-        "digest", "flags", "typeShape",
-      ])).filter((field) => field !== "—").join(", ") || "—",
+      list(x.fields)
+        .slice(0, 32)
+        .map((field) =>
+          allowed(field, [
+            "ordinal",
+            "type",
+            "nullable",
+            "defaultPresent",
+            "defaultSha256",
+            "collation",
+            "identity",
+            "generated",
+            "kind",
+            "columns",
+            "validated",
+            "references",
+            "deferrable",
+            "initiallyDeferred",
+            "unique",
+            "valid",
+            "method",
+            "order",
+            "ready",
+            "live",
+            "nullsNotDistinct",
+            "nullOrder",
+            "digest",
+            "flags",
+            "typeShape",
+          ]),
+        )
+        .filter((field) => field !== "—")
+        .join(", ") || "—",
       priority(x),
     ],
   );
@@ -1412,7 +1479,9 @@ export function localizeProductResult(
               riskGuidance(row[0])
                 .map((check) => riskGuidanceCopy[locale][check])
                 .join("; "),
-              riskAlternatives(row[0]).map((check) => riskGuidanceCopy[locale][check]).join("; "),
+              riskAlternatives(row[0])
+                .map((check) => riskGuidanceCopy[locale][check])
+                .join("; "),
             ]
           : table.title === tableCopy[result.locale!].drift ||
               table.title === tableCopy[result.locale!].components
