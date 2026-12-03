@@ -373,3 +373,22 @@ test("server catalog digest ignores row ordering but retains ordinal changes", (
     assert.equal(compareRelationalCatalogs(legacy, a).comparable, false);
   }
 });
+
+test("imported server catalog rejects out-of-dialect type shapes", () => {
+  for (const [family, version, invalidScale] of [
+    ["mysql", "8.4.4", 31],
+    ["mariadb", "11.4.5", 39],
+  ]) {
+    const snapshot = normalizeServerCatalog(family, version, "s", "src", {
+      tables: [["t", "InnoDB"]],
+      columns: [["t", "id", "1", "decimal(65,2)", "NO", "NULL", ""]],
+      constraints: [], indexes: [], foreignKeys: [], rules: [],
+    });
+    const column = snapshot.objects[0].components.find((c) => c.kind === "column");
+    assert.deepEqual(column.typeShape, { kind: "decimal", precision: 65, scale: 2 });
+    const changed = structuredClone(snapshot);
+    changed.objects[0].components.find((c) => c.kind === "column").typeShape.scale = invalidScale;
+    assert.throws(() => parseRelationalCatalog(changed));
+    assert.throws(() => compareRelationalCatalogs(snapshot, changed));
+  }
+});
