@@ -10,7 +10,7 @@ import {
 import { withOwnedRun } from "./owned-run.js";
 import { ownedApproval } from "./owned-approval.js";
 import { progressCounter, type RuntimeObserver } from "./operation-progress.js";
-import { recordRelationalOwnership, recordRelationalProvision } from "./relational-ownership.js";
+import { recordRelationalOwnership, recordRelationalProvision, recordRelationalServerIntent } from "./relational-ownership.js";
 import { createHash, randomBytes } from "node:crypto";
 import {
   compileRelationalPlan,
@@ -228,6 +228,10 @@ async function rehearseServerInternal(
           });
           cleanup = "UNKNOWN";
           createUncertain = true;
+          await recordRelationalServerIntent(guard.selected, journal.runId, sourceSha256, planSha256, {
+            kind: "server", daemonSha256: hash(daemon.id), imageDigest, targets,
+            pending: {imageId, nonce: nonces[i]!},
+          });
           try {
             const id = (await call(commands[i]!, 15000)).trim();
             if (!/^[a-f0-9]{64}$/.test(id)) throw Error("SERVER_CREATE_ID");
