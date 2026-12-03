@@ -30,6 +30,7 @@ export async function recordRelationalPlan(root: string, binding: Binding, plan:
     ...binding, projectSha256: hash(guard.selected),
     engine: plan.engine, version: plan.version, image,
     fixtureSha256: plan.fixture ? hash(JSON.stringify(plan.fixture)) : null,
+    ...(plan.rejectionProbes ? { rejectionProbes: plan.rejectionProbes.map(x=>({id:x.id,statementSha256:hash(x.sql),expectedCode:x.expectedCode})) } : {}),
     stages: stages.filter((s) => plan[s].length).map((s) => makeStage(plan, binding, s)),
   };
   await guard.verify();
@@ -59,13 +60,24 @@ export async function reconcileRelationalPlan(root: string, journal: Journal, ev
   }
   const raw = await readLocalJson(root, file(evidence.runId), 262144);
   if (hash(raw.bytes) !== journal.planArtifactSha256) throw Error("RELATIONAL_PLAN_EVIDENCE_UNBOUND");
-  const r = exactRecord(raw.value, ["schemaVersion", "kind", "runId", "planSha256", "sourceSha256", "projectSha256", "engine", "version", "image", "fixtureSha256", "stages"]);
+  const hasProbes = !!raw.value && typeof raw.value === "object" && Object.hasOwn(raw.value,"rejectionProbes");
+  const r = exactRecord(raw.value, ["schemaVersion", "kind", "runId", "planSha256", "sourceSha256", "projectSha256", "engine", "version", "image", "fixtureSha256", "stages", ...(hasProbes ? ["rejectionProbes"] : [])]);
   if (r.schemaVersion !== 1 || r.kind !== "relational-plan-evidence" || r.runId !== evidence.runId ||
       r.planSha256 !== evidence.planSha256 || r.sourceSha256 !== evidence.sourceSha256 ||
       r.engine !== evidence.engine || r.version !== evidence.version || r.image !== evidence.image ||
       !Array.isArray(r.stages) || ![2,4].includes(r.stages.length)) throw Error("RELATIONAL_PLAN_EVIDENCE_UNBOUND");
   sha256(r.projectSha256);
   if (r.fixtureSha256 !== null) sha256(r.fixtureSha256);
+  const probes = hasProbes ? r.rejectionProbes : [];
+  if (!Array.isArray(probes) || probes.length > 3 || (hasProbes && probes.length !== 3) || journal.rejectionProbes.length > probes.length) throw Error("RELATIONAL_REJECTION_BINDING");
+  for (const [i, v] of probes.entries()) {
+    const probe = exactRecord(v,["id","statementSha256","expectedCode"]);
+    if (probe.id !== ["duplicate-primary","foreign-key","not-null"][i] || !["1555","787","1299","23000"].includes(String(probe.expectedCode))) throw Error("RELATIONAL_REJECTION_BINDING");
+    sha256(probe.statementSha256);
+    const observed = journal.rejectionProbes[i];
+    if (observed && (observed.statementSha256 !== probe.statementSha256 || observed.expectedCode !== probe.expectedCode)) throw Error("RELATIONAL_REJECTION_BINDING");
+    if (evidence.stages[0]?.result === "PASS" && (!observed || observed.result !== "OK" || observed.observedCode !== probe.expectedCode)) throw Error("RELATIONAL_REJECTION_BINDING");
+  }
   let statements = 0;
   const planned = r.stages.map((value, i) => {
     const s = exactRecord(value, ["stage", "statements", "checks"]);

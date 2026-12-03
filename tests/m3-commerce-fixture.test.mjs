@@ -61,6 +61,7 @@ test("commerce fixtures are deterministic, bounded and typed for each relational
   ]) {
     const compiled = compileRelationalPlan(plan(engine, version));
     assert.equal(compiled.setup.length, 21);
+    assert.equal(compiled.rejectionProbes.length, 3);
     assert.equal(compiled.beforeChecks.length, engine === "sqlite" ? 10 : 12);
     if (engine !== "sqlite") assert.match(compiled.setup[1].sql, /DECIMAL\(12,2\)/);
     assert.deepEqual(compiled.beforeChecks, compiled.afterChecks);
@@ -117,6 +118,7 @@ test("real SQLite applies the synthetic commerce fixture only to its owned targe
       assert.equal(result.result, profile === "commerce" ? "PASS" : "FAIL");
       const journal = await reviewRelationalJournal(root, result.runId);
       assert.equal(journal.sourceTrace.length, 22);
+      assert.deepEqual(journal.rejectionProbes.map(p=>[p.expectedCode,p.observedCode,p.result]), [["1555","1555","OK"],["787","787","OK"],["1299","1299","OK"]]);
       assert.equal(journal.sourceTrace[0].sourceRef.pointer, "/fixture/generated/0");
       assert.equal(journal.sourceTrace.at(-1).sourceRef.pointer, "/up/0");
       assert.equal(new Set(journal.sourceTrace.map(x=>x.sourceRef.sourceSha256)).size, 1);

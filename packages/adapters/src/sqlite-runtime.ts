@@ -307,6 +307,27 @@ async function rehearseSqliteInternal(
       transaction = true;
       for (const [index, s] of steps.entries()) await statement(stageName, s.sql, true, relationalSourceRef(sourceSha256, stageName, index, stageName === "setup" && plan.fixture ? plan.fixture.materializedRows + 3 : 0));
       await active();
+      if (stageName === "setup") for (const probe of plan.rejectionProbes ?? []) {
+        const before = capture(db!);
+        const base = {stage:stageName,targetSha256,statementSha256:hash(probe.sql),expectedRejection:probe.expectedCode};
+        await active();
+        await append({...base,phase:"intent",result:null});
+        let code: string | undefined;
+        let result: "OK" | "FAIL" | "UNKNOWN" = "UNKNOWN";
+        try {
+          await active();
+          if (!authority || !targetSha256) throw Error("SQLITE_AUTHORITY_BLOCKED");
+          try { await useOwned(authority,targetSha256,async()=>db!.exec(probe.sql)); result="FAIL"; }
+          catch (error) {
+            const e=error as NodeJS.ErrnoException & {errcode?:number};
+            if (e.code !== "ERR_SQLITE_ERROR") throw error;
+            code=String(e.errcode);result="FAIL";
+          }
+          if (code === probe.expectedCode && snapshotDigest(capture(db!)) === snapshotDigest(before)) result="OK";
+        } catch {}
+        await append({...base,phase:"observed",result,...(result==="OK"?{observedRejection:code!}:{failure:result==="FAIL"?"SQL" as const:"UNKNOWN" as const})});
+        if(result!=="OK") throw Error("SQLITE_STATEMENT_UNKNOWN");
+      }
       for (const c of checks) observations.push(metric(db!, c));
       after = capture(db!);
       if (

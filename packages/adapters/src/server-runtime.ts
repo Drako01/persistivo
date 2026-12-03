@@ -586,6 +586,25 @@ async function rehearseServerInternal(
               if (!closed || !committed)
                 throw Error("SERVER_SESSION_UNCERTAIN");
             }
+            if (name === "setup") for (const probe of plan.rejectionProbes ?? []) {
+              const before = await capture();
+              const base = {stage:name,targetSha256,statementSha256:hash(probe.sql),expectedRejection:probe.expectedCode};
+              await active();
+              await append({...base,phase:"intent",result:null});
+              let code: string | undefined;
+              let result: "OK" | "FAIL" | "UNKNOWN" = "UNKNOWN";
+              try {
+                await active();
+                try { await query(probe.sql); result = "FAIL"; }
+                catch (error) {
+                  if (error instanceof DockerSqlError) { code=error.sqlState; result="FAIL"; }
+                  else throw error;
+                }
+                if (code === probe.expectedCode && snapshotDigest(await capture()) === snapshotDigest(before)) result="OK";
+              } catch {}
+              await append({...base,phase:"observed",result,...(result==="OK"?{observedRejection:code!}:{failure:result==="FAIL"?"SQL" as const:"UNKNOWN" as const})});
+              if (result !== "OK") throw Error("SERVER_STATEMENT_UNCERTAIN");
+            }
             for (const check of checks) {
               const raw = (await query(check.sql)).trim();
               const actual =
