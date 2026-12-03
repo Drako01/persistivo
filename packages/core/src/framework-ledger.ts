@@ -56,7 +56,7 @@ export function compareFrameworkLedger(
   const coverage = ledger.coverage ?? "legacy-unverified";
   for (const [i, e] of manifest.entries.entries())
     if (!seen.has(e.id))
-      add(coverage === "partial" ? "NOT_LISTED" : "NOT_APPLIED", i);
+      add(coverage === "declared-complete" ? "NOT_APPLIED" : "NOT_LISTED", i);
   const counts = Object.fromEntries(
     frameworkLedgerCodes.map((code) => [
       code,

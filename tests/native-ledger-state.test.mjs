@@ -72,7 +72,8 @@ test("TypeORM metadata history preserves rank, no invented checksum", () => {
   const row = { id: 1, timestamp: "1700000000000", name: "Init1700000000000" };
   const r = reviewNativeState(manifest, s("typeorm", { rows: [row] }));
   assert.equal(r.counts.CHECKSUM_UNCOMPARABLE, 1);
-  assert.equal(r.counts.NOT_APPLIED, 1);
+  assert.equal(r.counts.NOT_LISTED, 1);
+  assert.equal(r.counts.NOT_APPLIED, 0);
   assert.throws(() =>
     reviewNativeState(manifest, s("typeorm", { rows: [row, row] })),
   );

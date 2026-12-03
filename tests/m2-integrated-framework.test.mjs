@@ -83,6 +83,45 @@ for (const [framework, id, path, projection, code] of cases)
         const ui = projectProductResult(locale, "engineFramework", report);
         assert.ok(ui.tables.some((table) => table.sourceIndexes?.some((i) => targets[i]?.sourceKind === "snapshot")));
       }
+      const risk = report.files[0].findings.find(
+        (finding) => finding.severity === "high" && finding.waivable,
+      );
+      assert.ok(risk);
+      const policy = {
+        schemaVersion: 2,
+        engine,
+        version,
+        mode: "strict",
+        baseline: null,
+        policy: {
+          schemaVersion: 1,
+          kind: "risk-waiver-policy",
+          asOf: "2020-01-01T00:00:00.000Z",
+          waivers: [{
+            ruleId: risk.id,
+            ruleVersion: risk.ruleVersion,
+            sourceHash: risk.sourceHash,
+            start: risk.span.start,
+            end: risk.span.end,
+            owner: "fixture-owner",
+            reason: "fixture-only",
+            expiresAt: "9999-12-31T23:59:59.999Z",
+          }],
+        },
+      };
+      await put("policy.json", policy);
+      assert.equal((await dispatch(["engine-framework-gate", root, "manifest.json"])).code, 4);
+      await put("policy.json", {
+        ...policy, schemaVersion: 3, scopeSha256: h("other-project"),
+      });
+      assert.equal((await dispatch(["engine-framework-gate", root, "manifest.json"])).code, 4);
+      await put("policy.json", {
+        ...policy, schemaVersion: 3,
+        scopeSha256: report.staticGate.baseline.scopeSha256,
+      });
+      const scoped = await analyzeEngineFramework(root, "manifest.json");
+      assert.equal(scoped.staticGate.waived, 1);
+      assert.equal(scoped.executable, false);
       await assert.rejects(analyzeEngineFramework(root, "manifest.json", "ledger.json"), /FRAMEWORK_LEDGER_BINDING/);
     } finally {
       await rm(root, { recursive: true, force: true });

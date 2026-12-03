@@ -30,8 +30,12 @@ export async function reviewStaticPolicy(
   incomplete: boolean,
   waiver?: string,
   scopeConfigSha256 = configSha256,
+  requireScopedWaivers = false,
 ) {
   const evaluatedAt = new Date().toISOString();
+  const scopeSha256 = hash(
+    Buffer.from(JSON.stringify([guard.selected, scopeConfigSha256])),
+  );
   let policy = null;
   let mode: StaticGateMode = "strict",
     baseline: unknown = null;
@@ -46,6 +50,10 @@ export async function reviewStaticPolicy(
   let waivers: ReturnType<typeof parseWaiverPolicy>["waivers"] = [];
   if (waiver !== undefined) {
     const data = await readLocalJson(guard.selected, waiver, policyBytes);
+    const scoped =
+      !!data.value &&
+      typeof data.value === "object" &&
+      (data.value as { schemaVersion?: unknown }).schemaVersion === 3;
     const extended =
       !!data.value &&
       typeof data.value === "object" &&
@@ -56,9 +64,11 @@ export async function reviewStaticPolicy(
       "version",
       "policy",
       ...(extended ? ["mode", "baseline"] : []),
+      ...(scoped ? ["scopeSha256"] : []),
     ]);
     if (
-      v.schemaVersion !== (extended ? 2 : 1) ||
+      v.schemaVersion !== (scoped ? 3 : extended ? 2 : 1) ||
+      (scoped && (!extended || v.scopeSha256 !== scopeSha256)) ||
       v.engine !== profile.family ||
       v.version !== profile.version
     )
@@ -72,6 +82,8 @@ export async function reviewStaticPolicy(
         throw Error("ENGINE_POLICY_BASELINE");
     }
     const parsed = parseWaiverPolicy(v.policy);
+    if (requireScopedWaivers && parsed.waivers.length && !scoped)
+      throw Error("ENGINE_POLICY_SCOPE_REQUIRED");
     waivers = parsed.waivers;
     policy = {
       ...evaluateWaiverPolicy(findings, parsed, evaluatedAt),
@@ -107,7 +119,7 @@ export async function reviewStaticPolicy(
   }));
   const decisionGate = evaluateStaticGate(
     mode,
-    hash(Buffer.from(JSON.stringify([guard.selected, scopeConfigSha256]))),
+    scopeSha256,
     gateFindings,
     incomplete,
     baseline,

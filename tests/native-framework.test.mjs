@@ -130,7 +130,8 @@ test("generated manifest round trips into existing analysis and CLI; no automati
     );
     const l = await nativeLedgerReview(root, "before.json", "ledger.json");
     assert.equal(l.counts.CHECKSUM_UNCOMPARABLE, 1);
-    assert.equal(l.counts.NOT_APPLIED, 1);
+    assert.equal(l.counts.NOT_LISTED, 1);
+    assert.equal(l.counts.NOT_APPLIED, 0);
     assert.doesNotMatch(JSON.stringify(l), /V2__a|CREATE TABLE/);
     await writeFile(join(root, "V2__a.sql"), "SELECT 1;");
     await assert.rejects(

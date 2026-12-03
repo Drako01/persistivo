@@ -55,6 +55,8 @@ export async function analyzeEngineProject(
             m.inspection.statements.length === 0,
         ),
       waiver,
+      hash(raw.bytes),
+      integrated !== null,
     );
   const sources = appendStaticReviewSources(
     findingTargets({ report }),

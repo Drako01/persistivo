@@ -295,6 +295,7 @@ export async function analyzeEngineFramework(
           manifest.profile.version,
           selection,
         ]))),
+        true,
       )
     : null;
   await integrated?.verify();
