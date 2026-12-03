@@ -119,11 +119,13 @@ export async function publishRuntimeArtifact(
   file: string,
   bytes: string,
 ) {
+  const snapshot = /^relational-snapshot-[a-f0-9]{32}-(?:setup|up|down|forward)-snapshot-(?:before|after)\.json$/.test(file);
+  const maxBytes = snapshot ? 1048576 : 65536;
   if (
-    !/^(?:relational-cleanup-[a-f0-9]{32}|relational-evidence-[a-f0-9]{32}|relational-[a-f0-9]{32}-\d{3}|runtime-[a-f0-9]{32}-\d{3}|runtime-evidence-[a-f0-9]{32}|independent-[a-f0-9]{32}-\d{3}|typed-[a-f0-9]{32}-\d{3}|statement-[a-f0-9]{32}-\d{3}|statement-binding-[a-f0-9]{32}|workspace-[a-f0-9]{32}-\d{3}|workspace-binding-[a-f0-9]{32}|workspace-evidence-[a-f0-9]{32}|workspace-independent-binding-[a-f0-9]{32}|workspace-independent-evidence-[a-f0-9]{32}|workspace-cleanup-[a-f0-9]{32}-(?:runtime|origin|destination))\.json$/.test(
+    (!snapshot && !/^(?:relational-cleanup-[a-f0-9]{32}|relational-evidence-[a-f0-9]{32}|relational-[a-f0-9]{32}-\d{3}|runtime-[a-f0-9]{32}-\d{3}|runtime-evidence-[a-f0-9]{32}|independent-[a-f0-9]{32}-\d{3}|typed-[a-f0-9]{32}-\d{3}|statement-[a-f0-9]{32}-\d{3}|statement-binding-[a-f0-9]{32}|workspace-[a-f0-9]{32}-\d{3}|workspace-binding-[a-f0-9]{32}|workspace-evidence-[a-f0-9]{32}|workspace-independent-binding-[a-f0-9]{32}|workspace-independent-evidence-[a-f0-9]{32}|workspace-cleanup-[a-f0-9]{32}-(?:runtime|origin|destination))\.json$/.test(
       file,
-    ) ||
-    Buffer.byteLength(bytes) > 65536
+    )) ||
+    Buffer.byteLength(bytes) > maxBytes
   )
     throw new Error("INVALID_RUNTIME_ARTIFACT");
   const { selected, verify } = await rootGuard(root),
@@ -161,7 +163,7 @@ export async function publishRuntimeArtifact(
   if (!tempStat.isFile() || tempStat.isSymbolicLink())
     throw new Error("JOURNAL_TEMP_CHANGED");
   await link(temp, out); // immutable publish: never overwrite
-  const actual = await readLocalJson(selected, file, 65536);
+  const actual = await readLocalJson(selected, file, maxBytes);
   if (hash(actual.bytes) !== digest) throw new Error("JOURNAL_PUBLISH_CHANGED");
   await syncDirectory(selected);
   await verify();

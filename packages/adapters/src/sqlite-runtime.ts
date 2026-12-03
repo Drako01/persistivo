@@ -1,5 +1,5 @@
 import { normalizeSqliteCatalog } from "./relational-catalog-service.js";
-import { recordRehearsalSnapshot } from "./rehearsal-snapshot.js";
+import { recordRehearsalSnapshot, snapshotDigest } from "./rehearsal-snapshot.js";
 import type { OperationFailure } from "../../core/src/operation-failure.js";
 import { withOwnedRun } from "./owned-run.js";
 import { ownedApproval } from "./owned-approval.js";
@@ -278,13 +278,18 @@ async function rehearseSqliteInternal(
       if (
         observations.some((c) => c.result === "FAIL") ||
         !integrity(db!) ||
-        (expected && digest(after) !== digest(expected))
+        (expected && snapshotDigest(after) !== snapshotDigest(expected))
       ) {
         stageResult = "FAIL";
         throw Error("SQLITE_STAGE_MISMATCH");
       }
       await statement(stageName, "COMMIT;");
       transaction = false;
+      await active();
+      const committed = capture(db!);
+      if (snapshotDigest(committed) !== snapshotDigest(after))
+        throw Error("SQLITE_COMMIT_OBSERVATION_CHANGED");
+      after = committed;
       stageResult = "PASS";
     } catch (e) {
       if ((e as Error).message === "SQLITE_STATEMENT_FAILED")
@@ -300,7 +305,7 @@ async function rehearseSqliteInternal(
             db!.exec("ROLLBACK;");
           }
           rollbackVerified =
-            digest(capture(db!)) === digest(before) && integrity(db!);
+            snapshotDigest(capture(db!)) === snapshotDigest(before) && integrity(db!);
         }
       } catch {}
       // Preserve the observed post-failure state, not the uncommitted snapshot.
@@ -472,7 +477,7 @@ async function rehearseSqliteInternal(
           throw Error("SQLITE_RESTORE_JOURNAL");
         restored.exec("PRAGMA query_only=ON;");
         backupVerified =
-          integrity(restored) && digest(capture(restored)) === digest(up);
+          integrity(restored) && snapshotDigest(capture(restored)) === snapshotDigest(up);
       } finally {
         restored.close();
       }

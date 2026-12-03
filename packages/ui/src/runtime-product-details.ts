@@ -87,6 +87,12 @@ export const runtimeDetailCopy = {
     incomplete: "Observation incomplete",
     journal: "Journal persisted",
     evidence: "Evidence persisted",
+    snapshotDrift: "Observed schema drift",
+    beforeSchema: "Before schema SHA-256",
+    afterSchema: "After schema SHA-256",
+    comparable: "Comparable",
+    changes: "Changed objects",
+    subset: "Supported subset",
   },
   "es-AR": {
     provenance: "Origen de la evidencia",
@@ -138,6 +144,12 @@ export const runtimeDetailCopy = {
     incomplete: "Observación incompleta",
     journal: "Journal persistido",
     evidence: "Evidencia persistida",
+    snapshotDrift: "Drift de esquema observado",
+    beforeSchema: "SHA-256 de esquema anterior",
+    afterSchema: "SHA-256 de esquema posterior",
+    comparable: "Comparable",
+    changes: "Objetos modificados",
+    subset: "Subconjunto soportado",
   },
   "pt-BR": {
     provenance: "Origem da evidência",
@@ -189,6 +201,12 @@ export const runtimeDetailCopy = {
     incomplete: "Observação incompleta",
     journal: "Journal persistido",
     evidence: "Evidência persistida",
+    snapshotDrift: "Drift de esquema observado",
+    beforeSchema: "SHA-256 do esquema anterior",
+    afterSchema: "SHA-256 do esquema posterior",
+    comparable: "Comparável",
+    changes: "Objetos alterados",
+    subset: "Subconjunto suportado",
   },
 } as const;
 export function runtimeProductDetails(locale: Locale, input: unknown) {
@@ -327,6 +345,21 @@ export function runtimeProductDetails(locale: Locale, input: unknown) {
         bool(e.commitUncertain),
         bool(obj(s.after).matched),
         bool(obj(s.data).matched),
+      ];
+    }),
+  );
+  table(
+    t.snapshotDrift,
+    [t.stage, t.beforeSchema, t.afterSchema, t.comparable, t.changes, t.result],
+    arr(outer.rehearsalSnapshots).slice(0, 4).map((raw) => {
+      const snapshot = obj(raw), drift = obj(snapshot.drift);
+      return [
+        stage(snapshot.stage),
+        digest(obj(snapshot.before).schemaSha256),
+        digest(obj(snapshot.after).schemaSha256),
+        bool(drift.comparable),
+        drift.comparable === true ? arr(drift.changes).length : "—",
+        snapshot.completeness === "SUPPORTED_SUBSET" ? t.subset : t.incomplete,
       ];
     }),
   );

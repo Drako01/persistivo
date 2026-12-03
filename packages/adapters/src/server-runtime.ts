@@ -1,4 +1,4 @@
-import { recordRehearsalSnapshot } from "./rehearsal-snapshot.js";
+import { recordRehearsalSnapshot, snapshotDigest } from "./rehearsal-snapshot.js";
 import { OperationError, type OperationFailure } from "../../core/src/operation-failure.js";
 import { withOwnedRun } from "./owned-run.js";
 import { ownedApproval } from "./owned-approval.js";
@@ -510,7 +510,7 @@ async function rehearseServerInternal(
                 if (!committed && closed) {
                   try {
                     const after = await capture();
-                    if (digest(after) === digest(groupBefore)) groupRollbacks++;
+                    if (snapshotDigest(after) === snapshotDigest(groupBefore)) groupRollbacks++;
                   } catch {}
                 }
               }
@@ -539,20 +539,20 @@ async function rehearseServerInternal(
             snapshot = await capture();
             stageResult =
               observations.some((c) => c.result === "FAIL") ||
-              (expected && digest(expected) !== digest(snapshot))
+              (expected && snapshotDigest(expected) !== snapshotDigest(snapshot))
                 ? "FAIL"
                 : observations.some((c) => c.result === "INCONCLUSIVE") ||
                     lockSamples.length === 0
                   ? "INCONCLUSIVE"
                   : "PASS";
             partialEffects =
-              stageResult !== "PASS" && digest(snapshot) !== digest(prior);
+              stageResult !== "PASS" && snapshotDigest(snapshot) !== snapshotDigest(prior);
           } catch (e) {
             if ((e as Error).message === "SERVER_STATEMENT_FAILED")
               stageResult = "FAIL";
             try {
               snapshot = await capture();
-              partialEffects = digest(snapshot) !== digest(prior);
+              partialEffects = snapshotDigest(snapshot) !== snapshotDigest(prior);
               rollbackVerified =
                 groupRollbacks > 0 && !partialEffects && implicitCommits === 0;
             } catch {
@@ -629,7 +629,7 @@ async function rehearseServerInternal(
             dump,
           );
           const restored = await capture((s) => sql(destination, s));
-          backupVerified = digest(restored) === digest(up);
+          backupVerified = snapshotDigest(restored) === snapshotDigest(up);
           await append({
             ...base,
             phase: "observed",

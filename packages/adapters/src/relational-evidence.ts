@@ -236,7 +236,7 @@ export async function persistRelationalEvidence(root: string, report: Report) {
     (journal.schemaVersion === 2 && journal.cleanup !== report.cleanup)
   )
     throw Error("RELATIONAL_EVIDENCE_UNBOUND");
-  await reviewRehearsalSnapshots(root, journal);
+  const snapshots = await reviewRehearsalSnapshots(root, journal);
   const evidence = parse({
     schemaVersion: 1,
     kind: "relational-evidence",
@@ -269,6 +269,7 @@ export async function persistRelationalEvidence(root: string, report: Report) {
     backupVerified: report.backupVerified,
     release: "INCONCLUSIVE",
   });
+  assertSnapshotBinding(evidence, snapshots, journal.schemaVersion);
   await publishRuntimeArtifact(
     root,
     "relational-evidence-" + report.runId + ".json",
@@ -295,9 +296,11 @@ export async function readRelationalEvidence(root: string, id: string) {
   const terminal = terminalResult(evidence.result);
   if (!bound || terminal !== journal.terminalResult)
     throw Error("RELATIONAL_EVIDENCE_UNBOUND");
+  const rehearsalSnapshots = await reviewRehearsalSnapshots(root, journal);
+  assertSnapshotBinding(evidence, rehearsalSnapshots, journal.schemaVersion);
   return {
     evidence,
-    rehearsalSnapshots: await reviewRehearsalSnapshots(root, journal),
+    rehearsalSnapshots,
     sha256: hash(evidence),
     provenance: "local-unverified" as const,
     release: "INCONCLUSIVE" as const,
@@ -450,4 +453,20 @@ export async function compareRelationalEvidence(
     release: "INCONCLUSIVE",
     provenance: "local-unverified",
   };
+}
+
+function assertSnapshotBinding(
+  evidence: Evidence,
+  snapshots: Awaited<ReturnType<typeof reviewRehearsalSnapshots>>,
+  schemaVersion: number,
+) {
+  if (schemaVersion !== 2) return;
+  for (const stage of evidence.stages) {
+    const snapshot = snapshots.find((item) => item.stage === stage.stage);
+    if ((snapshot?.after?.schemaSha256 ?? null) !== stage.schemaSha256 ||
+        (snapshot?.after?.dataSha256 ?? null) !== stage.dataSha256 ||
+        (snapshot?.after && snapshot.after.catalog.version !== evidence.version) ||
+        (stage.result === "PASS" && snapshot?.completeness !== "SUPPORTED_SUBSET"))
+      throw Error("REHEARSAL_SNAPSHOT_UNBOUND");
+  }
 }

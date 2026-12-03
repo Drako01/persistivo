@@ -128,3 +128,18 @@ export async function reviewRehearsalSnapshots(root: string, journal: Journal) {
     throw Error("REHEARSAL_SNAPSHOT_INCOMPLETE");
   return results;
 }
+
+/** Compare the execution observations independently of catalog presentation. */
+export function snapshotDigest(value: {
+  schemaSha256: string;
+  dataSha256: string;
+  tables: number;
+  rows: number;
+}) {
+  return hash(JSON.stringify({
+    schemaSha256: value.schemaSha256,
+    dataSha256: value.dataSha256,
+    tables: value.tables,
+    rows: value.rows,
+  }));
+}
