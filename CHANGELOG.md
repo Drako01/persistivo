@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — target 0.2.0 (M2)
+
+- Add integrated offline risk, ledger, schema drift and dependency review for four engine profiles.
+- Add scope-bound risk policies, strict and regression-only gates, and manual risk alternatives.
+- Review seven native migration history projections without invoking native framework code.
+- Compare declared PostgreSQL capture fingerprints, defaults, deferred constraints and index state.
+- Add localized before/after catalog graphs, drift fields, filters and verified source navigation.
+- Extend synthetic integration and installed VSIX tests; qualification remains pending.
+
 ## [0.1.1] — 2026-12-02
 
 - Automatically publish accepted release versions on merge into main; retain verified tag and manual recovery paths.
