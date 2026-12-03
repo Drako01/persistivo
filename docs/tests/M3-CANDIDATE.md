@@ -12,7 +12,7 @@ test -z "$(git status --porcelain)" &&
   bash tools/validation/validate-m3-windows.sh --normalize-format
 ```
 
-La opción `--normalize-format` permite únicamente la normalización mecánica de Prettier. Si cambia archivos y pasa la calidad, crea y sube un commit de formato a la misma rama antes de calificar el VSIX. Sin esa opción, el script solo verifica el formato y no realiza commits ni push. No se modifican los gates. Si falla con cambios pendientes, conservar el log y el working tree: no hacer reset.
+La opción `--normalize-format` permite únicamente la normalización mecánica de Prettier. Si cambia archivos y pasa `format:check`, crea y sube un commit exclusivamente mecánico a la misma rama antes de TypeScript. Así un fallo posterior no deja 56 cambios de formato sin registrar; el SHA resultante es el que se somete a todos los gates, sin otorgar aceptación. Sin esa opción, el script solo verifica el formato y no realiza commits ni push. No se modifican los gates. Si falla con cambios pendientes (por ejemplo, un push rechazado), conservar el log y el working tree: no hacer reset. Para un checkout que conserva modificaciones de una ejecución anterior, guardarlas con `git stash push -u -m 'M3: respaldo previo a revalidación'` antes de sincronizar. No aplicar automáticamente el stash sobre el nuevo candidato.
 
 Copiar el valor final de `SOURCE_SHA` después de `M3_WINDOWS=PASS` para WSL.
 

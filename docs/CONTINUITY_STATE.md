@@ -1,3 +1,11 @@
+## M3 — primera validación local del candidato (2026-12-03)
+
+SHA evaluado: `e4c17179138490f122e9026ad0da8bb5eea9e9e7`. Windows: Node/pnpm, dependencias y Prettier tras normalizar PASS; TypeScript FAIL TS2353 en relational-command.ts (observer suministrado al adaptador de fuente, no a recovery). WSL: primer intento argumento SHA literal inválido; segundo intento toolchain y dependencias PASS, formato FAIL en 56 archivos no publicados por el fallo Windows. No se ejecutó build, suite, Docker ni VSIX en estos logs.
+
+Corrección: mover observer a recoverRelationalOwnership, que sí admite RuntimeObserver; conservar los callbacks de aprobación de fuente. En modo explícito --normalize-format se publica el commit exclusivamente mecánico tras format:check, antes de TypeScript; los gates completos se ejecutan sobre ese SHA y la aceptación sigue pending. No se alteró el código de seguridad ni se omitieron checks. Repetir Windows y después WSL sobre su SHA final. Los resultados posteriores siguen NOT_RUN; no hay PR.
+
+---
+
 ## M3 — runners de validación local
 
 Se agregan `tools/validation/validate-m3-windows.sh`, `validate-m3-wsl.sh` y el helper `m3-common.sh` con logs fechados, etapa final, código de salida, SHA idéntico y opciones explícitas para formato y dependencias. Ver `docs/tests/M3-CANDIDATE.md`. Cambio de tooling/documentación únicamente; calificación pendiente sobre el nuevo HEAD. No se abrió PR ni se alteró la aceptación.

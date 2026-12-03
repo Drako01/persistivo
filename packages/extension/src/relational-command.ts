@@ -318,7 +318,6 @@ export async function relationalCommand(
               client,
               current,
               signal: controller.signal,
-              observer: progress,
               approve: async (phase) => {
                 if (!current() || controller.signal.aborted) return false;
                 progress?.(phase);
@@ -418,6 +417,7 @@ export async function relationalCommand(
               runId: id,
               current,
               signal: controller.signal,
+              observer: progress,
               approve: async (phase) => {
                 if (!current() || controller.signal.aborted) return false;
                 progress?.({ ...phase, phase: "cleanup" });

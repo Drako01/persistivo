@@ -52,6 +52,11 @@ quality() {
   stage "04. PRETTIER"
   if [[ "$1" == normalize ]]; then pnpm format; fi
   pnpm format:check
+  if [[ "$1" == normalize ]]; then
+    publish_format_normalization
+  fi
+  clean_tree
+  check_head
   stage "05. TYPESCRIPT"
   pnpm typecheck
   stage "06. BUILD"
