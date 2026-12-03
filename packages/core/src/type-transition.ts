@@ -130,7 +130,10 @@ export function compareTypeShapes(
     };
     const a = bounds(before),
       b = bounds(after);
-    return relation(b.min <= a.min && b.max >= a.max, a.min <= b.min && a.max >= b.max);
+    return relation(
+      b.min <= a.min && b.max >= a.max,
+      a.min <= b.min && a.max >= b.max,
+    );
   }
   if (before.kind === "decimal" && after.kind === "decimal") {
     const a = before.precision - before.scale,
@@ -145,6 +148,9 @@ export function compareTypeShapes(
     after.kind === "character" &&
     before.fixed === after.fixed
   )
-    return relation(after.length >= before.length, before.length >= after.length);
+    return relation(
+      after.length >= before.length,
+      before.length >= after.length,
+    );
   return "conversion-unknown";
 }

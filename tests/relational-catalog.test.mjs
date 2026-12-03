@@ -243,6 +243,8 @@ test("field-level drift is independently identified while column names and defau
   assert.equal(drift.comparable, true);
   assert.equal(drift.componentChanges.length, 1);
   assert.equal(drift.componentChanges[0].component, "column");
+  assert.equal(drift.componentChanges[0].typeTransition, "conversion-unknown");
+  assert.equal(drift.componentChanges[0].certainty, "declared-only");
   assert.ok(!JSON.stringify(a).includes("private_field"));
   assert.ok(!JSON.stringify(a).includes("SECRET_CANARY"));
   const forged = structuredClone(a);
@@ -295,4 +297,31 @@ test("acyclic relational order is deterministic and dependency-first", () => {
     catalogDependencies(catalog([object("a", "1", ["b"])])).order,
     null,
   );
+});
+
+test("catalog type shape changes and historical omissions stay distinguishable", () => {
+  const sections = {
+    tables: [["t", "InnoDB"]],
+    columns: [["t", "id", "1", "bigint", "NO", "NULL", "PRI"]],
+    constraints: [],
+    indexes: [],
+    foreignKeys: [],
+    rules: [],
+  };
+  const before = normalizeServerCatalog("mysql", "8.4.4", "s", "src", sections);
+  const after = normalizeServerCatalog("mysql", "8.4.4", "s", "src", {
+    ...sections,
+    columns: [["t", "id", "1", "int", "NO", "NULL", "PRI"]],
+  });
+  const drift = compareRelationalCatalogs(before, after);
+  assert.equal(drift.componentChanges[0].typeTransition, "narrowing");
+  const historical = structuredClone(before);
+  for (const component of historical.objects[0].components)
+    delete component.typeShape;
+  const partial = compareRelationalCatalogs(historical, before);
+  assert.equal(partial.componentChanges[0].certainty, "unknown");
+  assert.equal(partial.componentChanges[0].typeTransition, "conversion-unknown");
+  const absent = compareRelationalCatalogs(before, { ...before, objects: [] });
+  assert.equal(absent.changes[0].certainty, "unknown");
+  assert.equal(absent.release, "INCONCLUSIVE");
 });

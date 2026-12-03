@@ -66,6 +66,11 @@ export async function postgresDriftView(
   const a = await loadCatalog(root, before),
     b = await loadCatalog(root, after),
     diff = compareSchemas(a.snapshot, b.snapshot);
+  if (
+    (await loadCatalog(root, before)).inputSha256 !== a.inputSha256 ||
+    (await loadCatalog(root, after)).inputSha256 !== b.inputSha256
+  )
+    throw Error("CATALOG_CHANGED");
   const kind = (d: Difference) =>
     d.certainty === "unknown" ? "unknown" : "changed";
   return {

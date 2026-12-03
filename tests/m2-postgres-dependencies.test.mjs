@@ -36,7 +36,10 @@ test("restricted constraints and index rebuild remain static", () => {
     assert.ok(staticRisks(result, "a".repeat(64)).length);
     assert.equal(result.executable, false);
   }
-  assert.equal(migrationSafety("reindex-concurrently").transaction, "OUTSIDE_TRANSACTION");
+  assert.equal(
+    migrationSafety("reindex-concurrently").transaction,
+    "OUTSIDE_TRANSACTION",
+  );
   assert.equal(
     summarizeGrammar("ALTER TABLE t ADD CONSTRAINT c CHECK (f(a));").status,
     "unsupported",
@@ -44,7 +47,9 @@ test("restricted constraints and index rebuild remain static", () => {
 });
 
 test("unrecognized grammar never exports partial dependency references", () => {
-  const report = summarizeGrammar("ALTER TABLE secret ADD CONSTRAINT c CHECK (f(a));");
+  const report = summarizeGrammar(
+    "ALTER TABLE secret ADD CONSTRAINT c CHECK (f(a));",
+  );
   assert.equal(report.status, "unsupported");
   assert.equal(report.statements[0].references, undefined);
   assert.doesNotMatch(JSON.stringify(report), /secret/);

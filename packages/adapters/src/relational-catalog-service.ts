@@ -193,15 +193,19 @@ export async function reviewCatalogFiles(
   before: string,
   after?: string,
 ) {
-  const a = parseRelationalCatalog(
-    (await readLocalJson(root, before, 1024 * 1024)).value,
-  );
-  return after === undefined
-    ? { snapshot: a, dependencies: catalogDependencies(a) }
-    : compareRelationalCatalogs(
-        a,
-        (await readLocalJson(root, after, 1024 * 1024)).value,
-      );
+  const limit = 1024 * 1024,
+    first = await readLocalJson(root, before, limit),
+    a = parseRelationalCatalog(first.value);
+  if (after === undefined)
+    return { snapshot: a, dependencies: catalogDependencies(a) };
+  const second = await readLocalJson(root, after, limit),
+    b = parseRelationalCatalog(second.value);
+  if (
+    !(await readLocalJson(root, before, limit)).bytes.equals(first.bytes) ||
+    !(await readLocalJson(root, after, limit)).bytes.equals(second.bytes)
+  )
+    throw Error("CATALOG_CHANGED");
+  return compareRelationalCatalogs(a, b);
 }
 export async function captureLocalSqliteCatalog(root: string, file: string) {
   const { inspectSqliteSource } = await import("./sqlite-catalog.js");

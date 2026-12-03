@@ -15,6 +15,7 @@ import {
 import { readLocalJson } from "./local-file.js";
 import { rootGuard } from "./runtime-journal-store.js";
 const hash = (v: Buffer) => createHash("sha256").update(v).digest("hex");
+const policyBytes = 2 * 1024 * 1024;
 export async function analyzeEngineProject(
   root: string,
   file: string,
@@ -38,10 +39,17 @@ export async function analyzeEngineProject(
   let policy = null;
   let mode: StaticGateMode = "strict",
     baseline: unknown = null;
-  const findings = report.migrations.flatMap((m) => m.findings);
+  const sources = report.migrations.flatMap((m) =>
+    m.findings.map((finding) => ({
+      finding,
+      ordinal: m.ordinal,
+      relativePath: m.relativePath,
+    })),
+  );
+  const findings = sources.map((s) => s.finding);
   let waivers: ReturnType<typeof parseWaiverPolicy>["waivers"] = [];
   if (waiver !== undefined) {
-    const data = await readLocalJson(guard.selected, waiver, 1024 * 1024);
+    const data = await readLocalJson(guard.selected, waiver, policyBytes);
     const extended =
       !!data.value &&
       typeof data.value === "object" &&
@@ -74,16 +82,18 @@ export async function analyzeEngineProject(
       policySha256: hash(data.bytes),
     };
     if (
-      hash((await readLocalJson(guard.selected, waiver, 1024 * 1024)).bytes) !==
+      hash((await readLocalJson(guard.selected, waiver, policyBytes)).bytes) !==
       hash(data.bytes)
     )
       throw Error("ENGINE_POLICY_CHANGED");
   }
   const decision = evaluatePolicy(findings, waivers, new Date().toISOString());
-  const gateFindings = decision.decisions.map(({ finding: f, waived }) => ({
+  const gateFindings = decision.decisions.map(({ finding: f, waived }, i) => ({
     key: hash(
       Buffer.from(
         JSON.stringify([
+          sources[i]!.ordinal,
+          sources[i]!.relativePath,
           f.ruleVersion,
           f.id,
           f.severity,

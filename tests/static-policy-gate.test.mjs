@@ -80,13 +80,18 @@ test("missing, stale, ambiguous or malformed evidence cannot pass", () => {
       "INCONCLUSIVE",
     );
   assert.equal(baseline.ruleVersion, RULE_VERSION);
-  assert.equal(evaluateStaticGate("strict", scope, [], true).verdict, "INCONCLUSIVE");
+  assert.equal(
+    evaluateStaticGate("strict", scope, [], true).verdict,
+    "INCONCLUSIVE",
+  );
   const duplicate = finding("b", { waived: true });
   assert.equal(
     evaluateStaticGate("strict", scope, [duplicate, duplicate], false).verdict,
     "INCONCLUSIVE",
   );
-  assert.throws(() => parseStaticBaseline({ ...baseline, findings: [h("b"), h("b")] }));
+  assert.throws(() =>
+    parseStaticBaseline({ ...baseline, findings: [h("b"), h("b")] }),
+  );
   assert.throws(() => parseStaticBaseline({ ...baseline, sql: "CANARY" }));
 });
 
@@ -112,7 +117,16 @@ test("manual checks remain fixed and localized in the product view", () => {
       staticGate: evaluateStaticGate("strict", scope, [finding("b")], false),
     };
     const result = projectProductResult(locale, "engineProject", value);
-    assert.ok(result.tables.some((t) => t.rows.some((r) => r[0] === "DDL-002" && typeof r[1] === "string" && r[1].includes("; "))));
+    assert.ok(
+      result.tables.some((t) =>
+        t.rows.some(
+          (r) =>
+            r[0] === "DDL-002" &&
+            typeof r[1] === "string" &&
+            r[1].includes("; "),
+        ),
+      ),
+    );
     assert.ok(result.metrics.some(([, v]) => v === "FAIL"));
     assert.doesNotMatch(JSON.stringify(result), /CANARY/);
   }

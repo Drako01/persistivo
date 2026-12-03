@@ -480,6 +480,8 @@ export function projectProductResult(
       list(x.components).length,
     ],
   );
+  if (typeof r.comparable === "boolean")
+    metric(messages(locale).comparable, r.comparable);
   const driftKind = (x: Record<string, unknown>) =>
     x.kind === "unknown" || x.certainty === "unknown"
       ? x.difference === "only-before" || x.kind === "removed"
