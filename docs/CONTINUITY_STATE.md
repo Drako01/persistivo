@@ -548,3 +548,31 @@ PRODUCTION_GO=NO
 PUBLICATION_AUTHORIZED=NO
 PR_CREATED=NO
 ```
+
+## 0.2.0 — release acceptance repair (2026-12-03)
+
+PR #35 merged at `e7bafd410840011c997dbd5844ecf9da3ee6fb8b`; exact PR head
+`24383d8919779bbd93c3ed93c4a9f3e3b0166af9`. [Quality 47193820347](https://github.com/Drako01/persistivo/actions/runs/47193820347)
+completed successfully: offline-core Ubuntu, Windows and macOS and Installed VSIX E2E all
+SUCCESS; one unexpired persistivo-verified-vsix artifact confirmed. [Publish 47195039167](https://github.com/Drako01/persistivo/actions/runs/47195039167)
+failed at authorize because acceptance.status remained pending. The GitHub Release v0.2.0
+was absent when checked. No publication is claimed.
+
+Owner explicitly requested correction and a new PR. Set release acceptance for version
+0.2.0 to qualified based on the owner authorization and the successful prior PR qualification;
+this is release metadata, not a new manual visual certification or global PRODUCTION_GO.
+The corrective PR must independently pass all four exact-head Quality jobs and produce its
+own verified VSIX. Local Windows/WSL evidence recorded earlier belongs to its original SHA.
+No application runtime code, manifest version, security gate or screenshot bytes changed.
+
+The same shared metadata validator now runs before merge in the existing required
+offline-core jobs on pull requests. Pending acceptance, inconsistent manifest or missing
+finalized changelog prevent Quality success. The publication workflow still requires the
+exact merged tree, required green jobs and unexpired verified artifact. No bypass.
+
+After the corrective PR is merged with green checks, use the existing manual recovery
+workflow on main: confirmation PUBLISH_PERSISTIVO, version 0.2.0, registries both.
+Ordinary same-version merges intentionally skip automatic publication. Do not rerun the
+failed workflow on the old SHA, bump to 0.2.1 or overwrite an existing release artifact.
+Corrective PR CI, exact artifact, publication and registry receipts remain pending at this
+checkpoint. The full product and manual UX acceptance remain independently tracked.

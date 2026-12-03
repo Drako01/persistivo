@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { releasePlan, requiredJobs } from "../tools/release/release-plan.mjs";
+import {
+  releasePlan,
+  requiredJobs,
+  validateReleaseMetadata,
+} from "../tools/release/release-plan.mjs";
 
 function fixture() {
   const main = "a".repeat(40),
@@ -241,4 +245,58 @@ test("same-version automatic repair is limited to the authorized failed release"
     status: "modified",
   });
   assert.throws(() => releasePlan(f), /release repair scope/);
+});
+
+test("pre-merge metadata gate rejects pending or mismatched release acceptance", () => {
+  const f = fixture();
+  assert.equal(validateReleaseMetadata(f), "0.1.0");
+  for (const acceptance of [
+    { ...f.acceptance, status: "pending" },
+    { ...f.acceptance, version: "0.2.0" },
+    { ...f.acceptance, schemaVersion: 2 },
+    { ...f.acceptance, minimumEditor: "1.146.0" },
+    { ...f.acceptance, screenshots: [] },
+  ])
+    assert.throws(
+      () => validateReleaseMetadata({ ...f, acceptance }),
+      /RELEASE_DENIED: production acceptance/,
+    );
+  assert.throws(
+    () => validateReleaseMetadata({ ...f, changelog: "Unreleased" }),
+    /RELEASE_DENIED: finalized changelog/,
+  );
+  assert.throws(
+    () =>
+      validateReleaseMetadata({
+        ...f,
+        manifest: { ...f.manifest, version: "0.1.0-dev" },
+      }),
+    /RELEASE_DENIED: release manifest/,
+  );
+});
+
+test("qualified metadata alone never authorizes publication without exact CI", () => {
+  const f = fixture();
+  assert.equal(validateReleaseMetadata(f), f.manifest.version);
+  f.data.get("actions/runs/9/jobs?per_page=100").jobs.pop();
+  assert.throws(() => releasePlan(f), /missing or failed/);
+});
+
+test("same-version qualified recovery is manual and keeps exact artifact gates", () => {
+  const f = fixture();
+  const before = "d".repeat(40);
+  f.env.GITHUB_REF = "refs/heads/main";
+  f.env.PREVIOUS_SHA = before;
+  f.data.set(`contents/package.json?ref=${before}`, {
+    encoding: "base64",
+    content: Buffer.from('{"version":"0.1.0"}').toString("base64"),
+  });
+  assert.deepEqual(releasePlan(f), { publish: "false" });
+  f.env.GITHUB_EVENT_NAME = "workflow_dispatch";
+  f.env.CONFIRMATION = "PUBLISH_PERSISTIVO";
+  f.env.REQUESTED_VERSION = f.manifest.version;
+  assert.equal(releasePlan(f).publish, "true");
+  f.data.get("actions/runs/9/artifacts?per_page=100").artifacts[0].expired =
+    true;
+  assert.throws(() => releasePlan(f), /unexpired qualified artifact/);
 });

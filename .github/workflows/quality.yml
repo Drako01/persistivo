@@ -28,6 +28,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: "22.16.0"
+      - name: Reject unaccepted release metadata before merge
+        if: github.event_name == 'pull_request'
+        run: node tools/release/check-release-metadata.mjs
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check

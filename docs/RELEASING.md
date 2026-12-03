@@ -52,3 +52,21 @@ publisher policies and GitHub environments for the main branch as well as releas
 For recovery, use the matching tag or run `publish` on main with `PUBLISH_PERSISTIVO`,
 the exact manifest version and the selected destination. No recovery route rebuilds the VSIX.
 A failed job remains failed until diagnosed; never replace the qualified artifact.
+
+## Preventing premature merges
+
+The required offline-core PR jobs run `node tools/release/check-release-metadata.mjs`
+before the normal qualification steps. It shares the manifest, changelog and acceptance
+validator with release-plan. A new version with pending acceptance cannot pass those
+checks. Qualified metadata records the owner-approved release scope; it does not replace
+the exact-head CI checks, artifact verification or independent human UX qualification.
+For a new version, record owner acceptance before requesting merge and let CI qualify
+the resulting exact PR head.
+
+If a new version was already merged with pending acceptance (as in 0.2.0 / PR #35),
+correct acceptance through a same-version PR and wait for all required checks on its
+new head. Merge without bypassing protections, then dispatch publish from main with
+confirmation PUBLISH_PERSISTIVO, the unchanged version, and registries both.
+The existing failed run is bound to the old commit and must not be rerun for recovery.
+The recovery workflow verifies and reuses the corrective PR's exact qualified artifact,
+never the old tree's VSIX. Do not bump the version merely to retry an unpublished release.

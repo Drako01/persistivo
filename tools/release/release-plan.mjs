@@ -13,15 +13,7 @@ const deny = (message) => {
   throw Error("RELEASE_DENIED: " + message);
 };
 
-export function releasePlan({ env, manifest, changelog, acceptance, get }) {
-  const {
-    GITHUB_SHA: sha,
-    GITHUB_REPOSITORY: repo,
-    GITHUB_REF: ref,
-    GITHUB_EVENT_NAME: event,
-  } = env;
-  if (repo !== "Drako01/persistivo" || !/^[a-f0-9]{40}$/.test(sha ?? ""))
-    deny("repository or revision");
+function validateReleaseManifest(manifest) {
   if (
     !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(
       manifest.version ?? "",
@@ -32,6 +24,47 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
     manifest.preview !== false
   )
     deny("release manifest");
+}
+
+export function validateReleaseMetadata({ manifest, changelog, acceptance }) {
+  validateReleaseManifest(manifest);
+  const version = manifest.version;
+  if (
+    !changelog
+      .split(/\r?\n/)
+      .some((line) =>
+        new RegExp(
+          "^## \\[" +
+            version.replaceAll(".", "\\.") +
+            "\\] — \\d{4}-\\d{2}-\\d{2}$",
+        ).test(line),
+      )
+  )
+    deny("finalized changelog");
+  if (
+    acceptance?.schemaVersion !== 1 ||
+    acceptance.version !== version ||
+    (acceptance.status !== "qualified" &&
+      acceptance.status !== "owner-authorized-documentation-patch" &&
+      acceptance.status !== "owner-authorized-release-repair") ||
+    acceptance.minimumEditor !== "1.147.0" ||
+    !Array.isArray(acceptance.screenshots) ||
+    acceptance.screenshots.length < 2
+  )
+    deny("production acceptance");
+  return version;
+}
+
+export function releasePlan({ env, manifest, changelog, acceptance, get }) {
+  const {
+    GITHUB_SHA: sha,
+    GITHUB_REPOSITORY: repo,
+    GITHUB_REF: ref,
+    GITHUB_EVENT_NAME: event,
+  } = env;
+  if (repo !== "Drako01/persistivo" || !/^[a-f0-9]{40}$/.test(sha ?? ""))
+    deny("repository or revision");
+  validateReleaseManifest(manifest);
   const version = manifest.version;
   const automatic = event === "push" && ref === "refs/heads/main";
   if (automatic) {
@@ -68,29 +101,7 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
     )
       deny("manual confirmation or version");
   } else deny("event");
-  if (
-    !changelog
-      .split(/\r?\n/)
-      .some((line) =>
-        new RegExp(
-          "^## \\[" +
-            version.replaceAll(".", "\\.") +
-            "\\] — \\d{4}-\\d{2}-\\d{2}$",
-        ).test(line),
-      )
-  )
-    deny("finalized changelog");
-  if (
-    acceptance?.schemaVersion !== 1 ||
-    acceptance.version !== version ||
-    (acceptance.status !== "qualified" &&
-      acceptance.status !== "owner-authorized-documentation-patch" &&
-      acceptance.status !== "owner-authorized-release-repair") ||
-    acceptance.minimumEditor !== "1.147.0" ||
-    !Array.isArray(acceptance.screenshots) ||
-    acceptance.screenshots.length < 2
-  )
-    deny("production acceptance");
+  validateReleaseMetadata({ manifest, changelog, acceptance });
   if (get("branches/main").commit.sha !== sha)
     deny("release must equal current main");
   const prs = get(`commits/${sha}/pulls?per_page=100`).filter(
