@@ -1,3 +1,4 @@
+import { publishPrivateReceipt } from "./private-receipt-publication.js";
 import { createCleanupAttempt } from "./cleanup-attempt.js";
 import type { RuntimeObserver } from "./operation-progress.js";
 import { withOwnedRun } from "./owned-run.js";
@@ -226,20 +227,7 @@ export async function recordRelationalOwnership(
   }
   await guard.verify();
   await store.verify();
-  const h = await open(join(store.dir, filename(runId, checkpoint)), "wx", 0o600);
-  try {
-    await h.writeFile(JSON.stringify(receipt) + "\n");
-    await h.sync();
-  } finally {
-    await h.close();
-  }
-  await store.verify();
-  const d = await open(store.dir, "r");
-  try {
-    await d.sync();
-  } finally {
-    await d.close();
-  }
+  await publishPrivateReceipt(store, filename(runId, checkpoint), JSON.stringify(receipt) + "\n");
   return true;
 }
 async function readReceipt(runId: string, checkpoint?: Checkpoint) {

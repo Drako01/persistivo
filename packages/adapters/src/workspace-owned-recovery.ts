@@ -1,3 +1,4 @@
+import { publishPrivateReceipt } from "./private-receipt-publication.js";
 import { createCleanupAttempt } from "./cleanup-attempt.js";
 import type { RuntimeObserver } from "./operation-progress.js";
 import { withOwnedRun } from "./owned-run.js";
@@ -221,20 +222,7 @@ export async function ownershipRecorder(
       pid: process.pid,
       target,
     });
-    const h = await open(join(dir, fileName(runId, side, intent)), "wx", 0o600);
-    try {
-      await h.writeFile(JSON.stringify(receipt) + "\n");
-      await h.sync();
-    } finally {
-      await h.close();
-    }
-    await verify();
-    const d = await open(dir, "r");
-    try {
-      await d.sync();
-    } finally {
-      await d.close();
-    }
+    await publishPrivateReceipt({dir, verify}, fileName(runId, side, intent), JSON.stringify(receipt) + "\n");
   };
   const record: RecordOwnership = (side, target, daemonSha256, planSha256) => write(side, target, daemonSha256, planSha256, false);
   record.intent = (side, target, daemonSha256, planSha256) => write(side, {...target, id: null}, daemonSha256, planSha256, true);
