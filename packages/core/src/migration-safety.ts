@@ -11,6 +11,8 @@ const policy: Readonly<Record<StatementKind, SafetyClass>> = {
   "create-index": "validation-required",
   "create-index-concurrently": "nontransactional",
   "drop-index-concurrently": "nontransactional",
+  reindex: "validation-required",
+  "reindex-concurrently": "nontransactional",
   "drop-table": "destructive",
   truncate: "destructive",
   "drop-column": "destructive",

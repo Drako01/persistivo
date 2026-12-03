@@ -28,7 +28,9 @@ export type DialectFeature =
   | "system-versioning"
   | "strict-table"
   | "without-rowid"
-  | "transaction-control";
+  | "transaction-control"
+  | "referential-action"
+  | "deferred-constraint";
 export type DialectReference = {
   role: "defines" | "reads" | "mutates" | "drops";
   span: Span;
@@ -295,6 +297,8 @@ function classify(
     if (at(1, "INDEX")) return ddl("drop-index");
   }
   if (at(0, "TRUNCATE") && family !== "sqlite") return ddl("truncate", true);
+  if (at(0, "REINDEX") && family === "sqlite")
+    return ddl("rebuild-index");
   if (at(0, "ALTER") && at(1, "TABLE")) {
     const outer = topLevelTokens(tokens);
     // Never classify only the first action of a compound ALTER. Engine
@@ -343,6 +347,7 @@ function classify(
       return ddl("drop-column", true);
     }
     if (at(pos, "RENAME")) return ddl("rename");
+    if (family !== "sqlite" && at(pos, "FORCE")) return ddl("rebuild-table");
     if (family !== "sqlite" && (at(pos, "MODIFY") || at(pos, "CHANGE")))
       return ddl("change-column-definition", true);
     if (family !== "sqlite" && at(pos, "ALTER")) return ddl("alter-column");
@@ -391,6 +396,10 @@ function features(
   if (pair("FOREIGN", "KEY") || has("REFERENCES")) result.add("foreign-key");
   if (has("UNIQUE")) result.add("unique");
   if (has("CHECK")) result.add("check");
+  if (pair("ON", "DELETE") || pair("ON", "UPDATE"))
+    result.add("referential-action");
+  if (family === "sqlite" && has("DEFERRABLE"))
+    result.add("deferred-constraint");
   if (has("DEFAULT")) result.add("default");
   if (pair("NOT", "NULL")) result.add("not-null");
   if (kind === "change-column-definition") result.add("type-change");

@@ -65,7 +65,9 @@ function risks(s: DialectStatement): Rule[] {
     has("primary-key") ||
     has("foreign-key") ||
     has("unique") ||
-    has("check")
+    has("check") ||
+    has("referential-action") ||
+    has("deferred-constraint")
   )
     out.push(
       rule("DDL-004", "high", "CONSTRAINT_VALIDATION_OR_REMOVAL_UNKNOWN"),
@@ -73,6 +75,8 @@ function risks(s: DialectStatement): Rule[] {
   if (
     s.kind === "create-index" ||
     s.kind === "drop-index" ||
+    s.kind === "rebuild-index" ||
+    s.kind === "rebuild-table" ||
     s.durability === "implicit-commit" ||
     has("online-ddl") ||
     has("storage-engine") ||

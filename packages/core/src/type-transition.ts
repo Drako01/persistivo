@@ -19,6 +19,9 @@ const integerBits: Readonly<Record<string, number>> = {
   int: 32,
   integer: 32,
   bigint: 64,
+  int2: 16,
+  int4: 32,
+  int8: 64,
 };
 export function describeTypeShape(
   family: EngineFamily,
@@ -29,18 +32,21 @@ export function describeTypeShape(
   if (family === "sqlite" || declaration.length > 128) return null;
   const type = declaration.trim().replace(/\s+/g, " ");
   const int =
-    /^(tinyint|smallint|mediumint|int|integer|bigint)(?:\(\d{1,3}\))?( unsigned)?$/.exec(
+    /^(tinyint|smallint|mediumint|int|integer|bigint|int2|int4|int8)(?:\(\d{1,3}\))?( unsigned)?$/.exec(
       type,
     );
   if (int) {
     const name = int[1]!;
     if (
       family === "postgresql" &&
-      (!["smallint", "int", "integer", "bigint"].includes(name) ||
+      (!["smallint", "int", "integer", "bigint", "int2", "int4", "int8"].includes(
+        name,
+      ) ||
         type.includes("(") ||
         int[2])
     )
       return null;
+    if (family !== "postgresql" && /^int[248]$/.test(name)) return null;
     return {
       kind: "integer",
       bits: integerBits[name]!,

@@ -115,6 +115,10 @@ export function catalogDependencies(snapshot: Snapshot) {
     unresolvedDependents: nodes.filter((n) => unknown.has(key(n))),
     cycleOrBlocked: nodes.filter((n) => !visited.has(key(n))),
     unresolved: edges.filter((e) => e.status !== "resolved").length,
+    order:
+      cyclic.size || unknown.size
+        ? null
+        : queue.map((id) => identities.get(id)!),
     executable: false as const,
     completeness: "partial" as const,
   };

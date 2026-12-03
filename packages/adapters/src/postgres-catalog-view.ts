@@ -84,7 +84,7 @@ export async function postgresDriftView(
       .filter((d) => d.object !== "table")
       .map((d) => ({
         object: hash(d.identity.slice(0, 2)),
-        key: hash(d.identity),
+        key: hash([hash(d.identity.slice(0, 2)), d.object, d.identity[2]]),
         component: d.object,
         kind: kind(d),
         ...(d.typeTransition ? { typeTransition: d.typeTransition } : {}),

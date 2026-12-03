@@ -51,6 +51,10 @@ export const rules: Readonly<Partial<Record<StatementKind, readonly Rule[]>>> =
     "drop-index-concurrently": [
       rule("DDL-005", "medium", "CONCURRENT_INDEX_RUNTIME_UNKNOWN"),
     ],
+    reindex: [rule("DDL-005", "high", "INDEX_REBUILD_RUNTIME_UNKNOWN")],
+    "reindex-concurrently": [
+      rule("DDL-005", "medium", "CONCURRENT_INDEX_RUNTIME_UNKNOWN"),
+    ],
     "update-unfiltered": [
       rule("DML-001", "high", "UNFILTERED_UPDATE"),
       rule("DML-002", "medium", "BACKFILL_COMPLETENESS_UNKNOWN"),

@@ -101,6 +101,7 @@ const postgres: EngineAdapter = {
         span: s.span,
         line: s.line,
         column: s.column,
+        ...(s.references ? { references: s.references } : {}),
         durability: s.kind.includes("concurrently")
           ? "standalone"
           : s.kind === "unsupported"

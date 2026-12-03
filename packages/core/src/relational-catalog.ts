@@ -276,7 +276,10 @@ export function compareRelationalCatalogs(a: unknown, b: unknown) {
             key: id,
             component: c.kind,
             kind: "changed",
-            certainty: "declared-only",
+            certainty:
+              Boolean(c.typeShape) !== Boolean(next.typeShape)
+                ? "unknown"
+                : "declared-only",
             ...(c.kind === "column" &&
             next.kind === "column" &&
             JSON.stringify(c.typeShape) !== JSON.stringify(next.typeShape)
