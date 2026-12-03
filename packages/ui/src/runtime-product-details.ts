@@ -303,10 +303,10 @@ export function runtimeProductDetails(locale: Locale, input: unknown) {
     traceTable.sourceLinked=true;
     traceTable.sourceIndexes=links.map((linked,i)=>linked===true?i:null);
   }
-  const code = (v:unknown): Cell => choose(v,["23000","23505","23503","23502","1555","787","1299"]);
+  const code = (v:unknown): Cell => choose(v,["23000","23505","23503","23502","1555","787","1299","1062","1452","1048"]);
   table(t.checks,[t.compiled,t.expected,t.actual,t.result],arr(outer.rejectionProbes ?? r.rejectionProbes).map(raw=>{
     const probe=obj(raw);
-    return [digest(probe.statementSha256),code(probe.expectedCode),code(probe.observedCode),outcome(probe.result)];
+    return [digest(probe.statementSha256),code(probe.expectedEngineCode ?? probe.expectedCode),code(probe.observedEngineCode ?? probe.observedCode),outcome(probe.result)];
   }));
   table(t.cleanup,[t.digest,t.completed,t.pending,t.unknown],arr(outer.cleanupAttempts ?? r.cleanupAttempts).map(raw=>{
     const attempt=obj(raw);

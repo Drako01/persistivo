@@ -8,7 +8,7 @@ export type CompiledStatement = {
   durability: "transactional" | "implicit-commit";
   operation: string;
 };
-export type CompiledRejection = { id: string; sql: string; expectedCode: string };
+export type CompiledRejection = { id: string; sql: string; expectedCode: string; engineCode?: string };
 export type CompiledCheck = { id: string; sql: string; expected: number };
 type Field = {
   name: string;
@@ -498,16 +498,19 @@ function commerceRejectionProbes(d: Dialect): CompiledRejection[] {
       id: "duplicate-primary",
       sql: compileOperation({kind:"insert",table:"m3_tenants",columns:["id"],values:[1]},d).sql,
       expectedCode: native ? "23000" : "1555",
+      ...(native ? {engineCode:"1062"} : {}),
     },
     {
       id: "foreign-key",
       sql: compileOperation({kind:"insert",table:"m3_payments",columns:paymentColumns,values:[999,999,0,...(native?["0.00"]:[])]},d).sql,
       expectedCode: native ? "23000" : "787",
+      ...(native ? {engineCode:"1452"} : {}),
     },
     {
       id: "not-null",
       sql: compileOperation({kind:"insert",table:"m3_payments",columns:paymentColumns,values:[999,1,null,...(native?["0.00"]:[])]},d).sql,
       expectedCode: native ? "23000" : "1299",
+      ...(native ? {engineCode:"1048"} : {}),
     },
   ];
 }

@@ -299,7 +299,7 @@ export function verifyServerSessionPolicy(raw: string) {
     throw Error("SERVER_SESSION_POLICY_MISMATCH");
 }
 // Client/transport failures are not a proven statement rejection, even with HY000.
-export function serverSqlRejection(stderr: string) {
+export function serverSqlRejectionDetails(stderr: string) {
   const match = /^ERROR (\d+) \(([0-9A-Z]{5})\)(?: at line \d+)?:/m.exec(
     stderr,
   );
@@ -309,5 +309,8 @@ export function serverSqlRejection(stderr: string) {
     /^(08|HYT)/.test(match[2]!)
   )
     return undefined;
-  return match[2];
+  return {sqlState:match[2]!, engineCode:match[1]!};
+}
+export function serverSqlRejection(stderr: string) {
+  return serverSqlRejectionDetails(stderr)?.sqlState;
 }

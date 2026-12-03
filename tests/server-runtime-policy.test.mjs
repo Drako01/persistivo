@@ -127,3 +127,11 @@ test("strict session policy and ambiguous disconnects fail closed", async () => 
     undefined,
   );
 });
+
+test("server error evidence distinguishes native constraint classes with a shared SQLSTATE",async()=>{
+  const {serverSqlRejectionDetails}=await import("../dist/packages/core/src/server-runtime-policy.js");
+  for(const code of ["1062","1452","1048"]){
+    assert.deepEqual(serverSqlRejectionDetails("ERROR "+code+" (23000): rejected"),{sqlState:"23000",engineCode:code});
+  }
+  assert.equal(serverSqlRejectionDetails("ERROR 2013 (HY000): lost connection"),undefined);
+});

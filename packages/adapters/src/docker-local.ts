@@ -3,7 +3,7 @@ import {
   OperationError,
 } from "../../core/src/operation-failure.js";
 import { selectLocalDockerBinary } from "./docker-binary.js";
-import { serverSqlRejection } from "../../core/src/server-runtime-policy.js";
+import { serverSqlRejectionDetails } from "../../core/src/server-runtime-policy.js";
 import { fixedServerSession } from "./fixed-server-session.js";
 import {
   serverClientArgs,
@@ -24,7 +24,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 export class DockerSqlError extends Error {
-  constructor(readonly sqlState: string) {
+  constructor(readonly sqlState: string, readonly engineCode?: string) {
     super("DOCKER_SQL_ERROR");
   }
 }
@@ -110,7 +110,7 @@ export async function withLocalDocker<T>(
             !err.killed &&
             !err.signal &&
             Number(err.code) === 1
-              ? serverSqlRejection(stderr)
+              ? serverSqlRejectionDetails(stderr)
               : undefined;
           const sqlState =
             args[0] === "container" &&
@@ -122,10 +122,10 @@ export async function withLocalDocker<T>(
             [1, 3].includes(Number(err.code))
               ? /^ERROR:\s+([0-9A-Z]{5}):/m.exec(stderr)?.[1]
               : undefined;
-          const state = sqlState ?? serverState;
+          const state = sqlState ?? serverState?.sqlState;
           reject(
             state
-              ? new DockerSqlError(state)
+              ? new DockerSqlError(state, serverState?.engineCode)
               : new OperationError(
                   commandFailure(err, stderr, signal?.aborted),
                 ),

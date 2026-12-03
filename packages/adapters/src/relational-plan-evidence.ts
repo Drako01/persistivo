@@ -30,7 +30,7 @@ export async function recordRelationalPlan(root: string, binding: Binding, plan:
     ...binding, projectSha256: hash(guard.selected),
     engine: plan.engine, version: plan.version, image,
     fixtureSha256: plan.fixture ? hash(JSON.stringify(plan.fixture)) : null,
-    ...(plan.rejectionProbes ? { rejectionProbes: plan.rejectionProbes.map(x=>({id:x.id,statementSha256:hash(x.sql),expectedCode:x.expectedCode})) } : {}),
+    ...(plan.rejectionProbes ? { rejectionProbes: plan.rejectionProbes.map(x=>({id:x.id,statementSha256:hash(x.sql),expectedCode:x.expectedCode,...(x.engineCode?{engineCode:x.engineCode}:{})})) } : {}),
     stages: stages.filter((s) => plan[s].length).map((s) => makeStage(plan, binding, s)),
   };
   await guard.verify();
@@ -72,12 +72,14 @@ export async function reconcileRelationalPlan(root: string, journal: Journal, ev
   const probes = hasProbes ? r.rejectionProbes : [];
   if (!Array.isArray(probes) || probes.length > 3 || (hasProbes && probes.length !== 3) || journal.rejectionProbes.length > probes.length) throw Error("RELATIONAL_REJECTION_BINDING");
   for (const [i, v] of probes.entries()) {
-    const probe = exactRecord(v,["id","statementSha256","expectedCode"]);
+    const native = evidence.engine !== "sqlite";
+    const probe = exactRecord(v,["id","statementSha256","expectedCode",...(native?["engineCode"]:[])]);
+    if (native && probe.engineCode !== ["1062","1452","1048"][i]) throw Error("RELATIONAL_REJECTION_BINDING");
     if (probe.id !== ["duplicate-primary","foreign-key","not-null"][i] || !["1555","787","1299","23000"].includes(String(probe.expectedCode))) throw Error("RELATIONAL_REJECTION_BINDING");
     sha256(probe.statementSha256);
     const observed = journal.rejectionProbes[i];
-    if (observed && (observed.statementSha256 !== probe.statementSha256 || observed.expectedCode !== probe.expectedCode)) throw Error("RELATIONAL_REJECTION_BINDING");
-    if (evidence.stages[0]?.result === "PASS" && (!observed || observed.result !== "OK" || observed.observedCode !== probe.expectedCode)) throw Error("RELATIONAL_REJECTION_BINDING");
+    if (observed && (observed.statementSha256 !== probe.statementSha256 || observed.expectedCode !== probe.expectedCode || observed.expectedEngineCode !== probe.engineCode)) throw Error("RELATIONAL_REJECTION_BINDING");
+    if (evidence.stages[0]?.result === "PASS" && (!observed || observed.result !== "OK" || observed.observedCode !== probe.expectedCode || observed.observedEngineCode !== probe.engineCode)) throw Error("RELATIONAL_REJECTION_BINDING");
   }
   let statements = 0;
   const planned = r.stages.map((value, i) => {

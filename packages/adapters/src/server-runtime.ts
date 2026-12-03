@@ -603,21 +603,21 @@ async function rehearseServerInternal(
             if (name === "setup") for (const probe of plan.rejectionProbes ?? []) {
               await verifyRole(origin);
               const before = await capture();
-              const base = {stage:name,targetSha256,statementSha256:hash(probe.sql),expectedRejection:probe.expectedCode};
+              const base = {stage:name,targetSha256,statementSha256:hash(probe.sql),expectedRejection:probe.expectedCode,...(probe.engineCode?{expectedEngineCode:probe.engineCode}:{})};
               await active();
               await append({...base,phase:"intent",result:null});
-              let code: string | undefined;
+              let code: string | undefined, engineCode: string | undefined;
               let result: "OK" | "FAIL" | "UNKNOWN" = "UNKNOWN";
               try {
                 await active();
                 try { await query(probe.sql); result = "FAIL"; }
                 catch (error) {
-                  if (error instanceof DockerSqlError) { code=error.sqlState; result="FAIL"; }
+                  if (error instanceof DockerSqlError) { code=error.sqlState; engineCode=error.engineCode; result="FAIL"; }
                   else throw error;
                 }
-                if (code === probe.expectedCode && snapshotDigest(await capture()) === snapshotDigest(before)) result="OK";
+                if (code === probe.expectedCode && engineCode === probe.engineCode && snapshotDigest(await capture()) === snapshotDigest(before)) result="OK";
               } catch {}
-              await append({...base,phase:"observed",result,...(result==="OK"?{observedRejection:code!}:{failure:result==="FAIL"?"SQL" as const:"UNKNOWN" as const})});
+              await append({...base,phase:"observed",result,...(result==="OK"?{observedRejection:code!,...(engineCode?{observedEngineCode:engineCode}:{})}:{failure:result==="FAIL"?"SQL" as const:"UNKNOWN" as const})});
               if (result !== "OK") throw Error("SERVER_STATEMENT_UNCERTAIN");
             }
             for (const check of checks) {

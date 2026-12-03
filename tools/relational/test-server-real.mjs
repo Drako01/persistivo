@@ -309,6 +309,7 @@ try {
     const probes = (await reviewRelationalJournal(dir, observed.runId)).rejectionProbes;
     assert.equal(probes.length, 3);
     assert.ok(probes.every(probe => probe.observedCode === "23000" && probe.expectedCode === "23000"));
+    assert.deepEqual(probes.map(p=>p.observedEngineCode),["1062","1452","1048"]);
     if (profile === "duplicate-reference") assert.equal(observed.backupVerified, false);
   }
   await writeFile(join(dir, "plan.json"), JSON.stringify(plan));
