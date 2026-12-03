@@ -33,7 +33,13 @@ const outcome = (value: unknown) =>
     "UNKNOWN",
   ]);
 const cleanup = (value: unknown) =>
-  choose(value, ["CLEANED", "NOT_REQUIRED", "UNKNOWN", "PARTIAL", "ALREADY_ABSENT"]);
+  choose(value, [
+    "CLEANED",
+    "NOT_REQUIRED",
+    "UNKNOWN",
+    "PARTIAL",
+    "ALREADY_ABSENT",
+  ]);
 const stage = (value: unknown) =>
   choose(value, ["setup", "up", "down", "forward"]);
 const phaseNames = [...runtimePhases, ...independentPhases, "cleanup"] as const;
@@ -289,34 +295,124 @@ export function runtimeProductDetails(locale: Locale, input: unknown) {
   metric(t.evidence, outer.evidencePersisted ?? r.evidencePersisted, bool);
   metric(t.bound, outer.evidenceBound ?? obj(outer.planBinding).bound, bool);
   metric(t.residue, r.residualUnknown, bool);
-  if (r.kind === "relational-ownership-cleanup" || r.kind === "workspace-ownership-cleanup") metric(t.cleanup, r.outcome, (v) => v === "PARTIAL" ? t.partialCleanup : cleanup(v));
-  const effects = (v: unknown): Cell => v === "UNCHANGED" ? t.unchanged : v === "CHANGED" ? t.changed : t.unknownEffect;
+  if (
+    r.kind === "relational-ownership-cleanup" ||
+    r.kind === "workspace-ownership-cleanup"
+  )
+    metric(t.cleanup, r.outcome, (v) =>
+      v === "PARTIAL" ? t.partialCleanup : cleanup(v),
+    );
+  const effects = (v: unknown): Cell =>
+    v === "UNCHANGED"
+      ? t.unchanged
+      : v === "CHANGED"
+        ? t.changed
+        : t.unknownEffect;
   const failures = obj(r.failures);
-  table(t.failures,[t.result,t.entries],operationFailures.filter(k=>Object.hasOwn(failures,k)).map(k=>[k,count(failures[k])]));
-  table(t.trace,[t.stage,t.pointer,t.source,t.compiled,t.result],arr(outer.sourceTrace ?? r.sourceTrace).slice(0,128).map(raw=>{
-    const step=obj(raw), ref=obj(step.sourceRef), pointer=ref.pointer;
-    return [stage(step.stage),typeof pointer === "string" && /^\/(?:setup|up|down|forward|fixture\/generated)\/[0-9]{1,3}$/.test(pointer)?pointer:"—",digest(ref.sourceSha256),digest(step.statementSha256),outcome(step.result)];
-  }));
-  const links=arr(outer.traceSourceLinks);
-  const traceTable=tables.at(-1);
-  if(traceTable?.title===t.trace && links.length===traceTable.rows.length && links.some(x=>x===true)){
-    traceTable.sourceLinked=true;
-    traceTable.sourceIndexes=links.map((linked,i)=>linked===true?i:null);
+  table(
+    t.failures,
+    [t.result, t.entries],
+    operationFailures
+      .filter((k) => Object.hasOwn(failures, k))
+      .map((k) => [k, count(failures[k])]),
+  );
+  table(
+    t.trace,
+    [t.stage, t.pointer, t.source, t.compiled, t.result],
+    arr(outer.sourceTrace ?? r.sourceTrace)
+      .slice(0, 128)
+      .map((raw) => {
+        const step = obj(raw),
+          ref = obj(step.sourceRef),
+          pointer = ref.pointer;
+        return [
+          stage(step.stage),
+          typeof pointer === "string" &&
+          /^\/(?:setup|up|down|forward|fixture\/generated)\/[0-9]{1,3}$/.test(
+            pointer,
+          )
+            ? pointer
+            : "—",
+          digest(ref.sourceSha256),
+          digest(step.statementSha256),
+          outcome(step.result),
+        ];
+      }),
+  );
+  const links = arr(outer.traceSourceLinks);
+  const traceTable = tables.at(-1);
+  if (
+    traceTable?.title === t.trace &&
+    links.length === traceTable.rows.length &&
+    links.some((x) => x === true)
+  ) {
+    traceTable.sourceLinked = true;
+    traceTable.sourceIndexes = links.map((linked, i) =>
+      linked === true ? i : null,
+    );
   }
-  const code = (v:unknown): Cell => choose(v,["23000","23505","23503","23502","1555","787","1299","1062","1452","1048"]);
-  table(t.checks,[t.compiled,t.expected,t.actual,t.result],arr(outer.rejectionProbes ?? r.rejectionProbes).map(raw=>{
-    const probe=obj(raw);
-    return [digest(probe.statementSha256),code(probe.expectedEngineCode ?? probe.expectedCode),code(probe.observedEngineCode ?? probe.observedCode),outcome(probe.result)];
-  }));
-  table(t.cleanup,[t.digest,t.completed,t.pending,t.unknown],arr(outer.cleanupAttempts ?? r.cleanupAttempts).map(raw=>{
-    const attempt=obj(raw);
-    return [digest(attempt.chainSha256),bool(attempt.completed),bool(attempt.pending),bool(attempt.uncertain)];
-  }));
-  metric(t.cleanup, outer.cleanupReviewStatus ?? r.cleanupReviewStatus, v => choose(v,["NONE","BOUND","UNBOUND","CORRUPT"]));
-  table(t.cleanup,[t.digest,t.entries,t.unknown],arr(r.runs).filter(x=>obj(x).cleanupReviewStatus!==undefined).map(raw=>{
-    const row=obj(raw), id=row.runId??row.id;
-    return [typeof id==="string" && /^[a-f0-9]{32}$/.test(id)?id:"—",Array.isArray(row.cleanupAttempts)?row.cleanupAttempts.length:"—",choose(row.cleanupReviewStatus,["NONE","BOUND","UNBOUND","CORRUPT"])];
-  }));
+  const code = (v: unknown): Cell =>
+    choose(v, [
+      "23000",
+      "23505",
+      "23503",
+      "23502",
+      "1555",
+      "787",
+      "1299",
+      "1062",
+      "1452",
+      "1048",
+    ]);
+  table(
+    t.checks,
+    [t.compiled, t.expected, t.actual, t.result],
+    arr(outer.rejectionProbes ?? r.rejectionProbes).map((raw) => {
+      const probe = obj(raw);
+      return [
+        digest(probe.statementSha256),
+        code(probe.expectedEngineCode ?? probe.expectedCode),
+        code(probe.observedEngineCode ?? probe.observedCode),
+        outcome(probe.result),
+      ];
+    }),
+  );
+  table(
+    t.cleanup,
+    [t.digest, t.completed, t.pending, t.unknown],
+    arr(outer.cleanupAttempts ?? r.cleanupAttempts).map((raw) => {
+      const attempt = obj(raw);
+      return [
+        digest(attempt.chainSha256),
+        bool(attempt.completed),
+        bool(attempt.pending),
+        bool(attempt.uncertain),
+      ];
+    }),
+  );
+  metric(t.cleanup, outer.cleanupReviewStatus ?? r.cleanupReviewStatus, (v) =>
+    choose(v, ["NONE", "BOUND", "UNBOUND", "CORRUPT"]),
+  );
+  table(
+    t.cleanup,
+    [t.digest, t.entries, t.unknown],
+    arr(r.runs)
+      .filter((x) => obj(x).cleanupReviewStatus !== undefined)
+      .map((raw) => {
+        const row = obj(raw),
+          id = row.runId ?? row.id;
+        return [
+          typeof id === "string" && /^[a-f0-9]{32}$/.test(id) ? id : "—",
+          Array.isArray(row.cleanupAttempts) ? row.cleanupAttempts.length : "—",
+          choose(row.cleanupReviewStatus, [
+            "NONE",
+            "BOUND",
+            "UNBOUND",
+            "CORRUPT",
+          ]),
+        ];
+      }),
+  );
   metric(t.archive, r.archiveSha256 ?? obj(r.archive).sha256, digest);
   const origin = obj(r.originSnapshot),
     destination = obj(r.destinationSnapshot);
@@ -378,7 +474,14 @@ export function runtimeProductDetails(locale: Locale, input: unknown) {
         ? [workspace, ...arr(workspace.recovery)]
         : []),
       ...(r.workspaceExecution
-        ? [{ stage: "up", execution: r.workspaceExecution, ownedBefore: r.ownedBefore, ownedAfter: r.ownedAfter }]
+        ? [
+            {
+              stage: "up",
+              execution: r.workspaceExecution,
+              ownedBefore: r.ownedBefore,
+              ownedAfter: r.ownedAfter,
+            },
+          ]
         : []),
     ];
   table(
@@ -432,13 +535,46 @@ export function runtimeProductDetails(locale: Locale, input: unknown) {
         ];
       }),
   );
-  const pgReview = obj(r.rehearsalSnapshots ?? obj(outer.review ?? outer.child).rehearsalSnapshots);
-  const pgRows: Cell[][] = executionStages.filter(raw=>obj(raw).ownedBefore || obj(raw).ownedAfter).map(raw=>{
-    const s=obj(raw), before=obj(s.ownedBefore), after=obj(s.ownedAfter);
-    return [stage(s.stage),digest(before.artifactSha256),digest(after.artifactSha256),effects(s.observedEffect ?? (before.schemaSha256 && after.schemaSha256 ? before.schemaSha256===after.schemaSha256 && before.dataSha256===after.dataSha256 ? "UNCHANGED" : "CHANGED" : "UNKNOWN")),before.complete===true && after.complete===true?t.subset:t.incomplete];
-  });
-  if (Object.keys(pgReview).length && !pgRows.length) pgRows.push(["—",digest(pgReview.beforeSha256),digest(pgReview.afterSha256),effects(pgReview.effect),pgReview.completeness==="SUPPORTED_SUBSET"?t.subset:t.incomplete]);
-  table(t.snapshotArtifacts,[t.stage,t.beforeSchema,t.afterSchema,t.effect,t.result],pgRows);
+  const pgReview = obj(
+    r.rehearsalSnapshots ?? obj(outer.review ?? outer.child).rehearsalSnapshots,
+  );
+  const pgRows: Cell[][] = executionStages
+    .filter((raw) => obj(raw).ownedBefore || obj(raw).ownedAfter)
+    .map((raw) => {
+      const s = obj(raw),
+        before = obj(s.ownedBefore),
+        after = obj(s.ownedAfter);
+      return [
+        stage(s.stage),
+        digest(before.artifactSha256),
+        digest(after.artifactSha256),
+        effects(
+          s.observedEffect ??
+            (before.schemaSha256 && after.schemaSha256
+              ? before.schemaSha256 === after.schemaSha256 &&
+                before.dataSha256 === after.dataSha256
+                ? "UNCHANGED"
+                : "CHANGED"
+              : "UNKNOWN"),
+        ),
+        before.complete === true && after.complete === true
+          ? t.subset
+          : t.incomplete,
+      ];
+    });
+  if (Object.keys(pgReview).length && !pgRows.length)
+    pgRows.push([
+      "—",
+      digest(pgReview.beforeSha256),
+      digest(pgReview.afterSha256),
+      effects(pgReview.effect),
+      pgReview.completeness === "SUPPORTED_SUBSET" ? t.subset : t.incomplete,
+    ]);
+  table(
+    t.snapshotArtifacts,
+    [t.stage, t.beforeSchema, t.afterSchema, t.effect, t.result],
+    pgRows,
+  );
   const observedStages = arr(r.stages).slice(0, 8);
   table(
     t.checks,

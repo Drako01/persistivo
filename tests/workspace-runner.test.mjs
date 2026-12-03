@@ -288,15 +288,19 @@ test("nontransactional DDL has separate durable boundaries and stops with partia
 
 test("ENOSPC after a statement effect leaves a pending intent and forbids continuation", async () =>
   fixture(async (root, p) => {
-    const m = mock(), j = await createWorkspaceJournal(root, p.planSha256, p.steps);
-    const report = await runWorkspaceStatements(p, m, async e => {
-      if (m.calls > 0) throw Object.assign(Error("disk full"), { code: "ENOSPC" });
+    const m = mock(),
+      j = await createWorkspaceJournal(root, p.planSha256, p.steps);
+    const report = await runWorkspaceStatements(p, m, async (e) => {
+      if (m.calls > 0)
+        throw Object.assign(Error("disk full"), { code: "ENOSPC" });
       await j.append(e);
     });
     assert.equal(m.calls, 1);
     assert.equal(report.persisted, false);
     assert.notEqual(report.result, "PASS");
-    const { reviewWorkspaceRun } = await import("../dist/packages/adapters/src/workspace-recovery-review.js");
+    const { reviewWorkspaceRun } = await import(
+      "../dist/packages/adapters/src/workspace-recovery-review.js"
+    );
     const review = await reviewWorkspaceRun(root, "persistivo.json", j.runId);
     assert.equal(review.resumeAuthorized, false);
     assert.equal(review.recovery, "INSPECT_OWNED_TARGET");

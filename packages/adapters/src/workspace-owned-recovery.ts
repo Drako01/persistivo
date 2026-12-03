@@ -1,5 +1,8 @@
 import { abortableDockerCommand } from "./abortable-docker.js";
-import { publishPrivateReceipt, verifyPrivateReceiptLinks } from "./private-receipt-publication.js";
+import {
+  publishPrivateReceipt,
+  verifyPrivateReceiptLinks,
+} from "./private-receipt-publication.js";
 import { createCleanupAttempt } from "./cleanup-attempt.js";
 import type { RuntimeObserver } from "./operation-progress.js";
 import { withOwnedRun, verifyOwnedRun } from "./owned-run.js";
@@ -55,7 +58,12 @@ export type RecordOwnership = ((
   daemonSha256: string,
   planSha256: string,
 ) => Promise<void>) & {
-  intent?: (side: OwnedSide, target: Omit<OwnedTarget, "id">, daemonSha256: string, planSha256: string) => Promise<void>;
+  intent?: (
+    side: OwnedSide,
+    target: Omit<OwnedTarget, "id">,
+    daemonSha256: string,
+    planSha256: string,
+  ) => Promise<void>;
 };
 function parseReceipt(value: unknown): Receipt {
   const r = exactRecord(value, [
@@ -73,11 +81,13 @@ function parseReceipt(value: unknown): Receipt {
     t = exactRecord(r.target, ["id", "imageId", "nonce"]);
   if (
     r.schemaVersion !== 1 ||
-    (r.kind !== "private-workspace-ownership" && r.kind !== "private-workspace-provision-intent") ||
+    (r.kind !== "private-workspace-ownership" &&
+      r.kind !== "private-workspace-provision-intent") ||
     (r.side !== "runtime" && r.side !== "origin" && r.side !== "destination")
   )
     throw Error("OWNERSHIP_RECEIPT_INVALID");
-  if (r.kind === "private-workspace-provision-intent" && t.id !== null) throw Error("OWNERSHIP_INTENT_INVALID");
+  if (r.kind === "private-workspace-provision-intent" && t.id !== null)
+    throw Error("OWNERSHIP_INTENT_INVALID");
   return {
     schemaVersion: 1,
     kind: r.kind,
@@ -89,7 +99,10 @@ function parseReceipt(value: unknown): Receipt {
     daemonSha256: sha256(r.daemonSha256),
     pid: boundedInteger(r.pid, 1, 2147483647),
     target: {
-      id: r.kind === "private-workspace-provision-intent" && t.id === null ? null : exactContainerId(t.id),
+      id:
+        r.kind === "private-workspace-provision-intent" && t.id === null
+          ? null
+          : exactContainerId(t.id),
       imageId: imageId(t.imageId),
       nonce: sha256(t.nonce),
     },
@@ -147,11 +160,15 @@ async function readReceipt(runId: string, side: OwnedSide, intent = false) {
     before.uid !== BigInt(process.getuid!()) ||
     (before.mode & 0o077n) !== 0n ||
     before.ino === 0n ||
-    ![1n,2n].includes(before.nlink) ||
+    ![1n, 2n].includes(before.nlink) ||
     before.size > 8192n
   )
     throw Error("OWNERSHIP_RECEIPT_UNSAFE");
-  await verifyPrivateReceiptLinks({dir,verify}, fileName(runId,side,intent), before);
+  await verifyPrivateReceiptLinks(
+    { dir, verify },
+    fileName(runId, side, intent),
+    before,
+  );
   const h = await open(path, "r");
   try {
     const s = await h.stat({ bigint: true });
@@ -184,9 +201,14 @@ async function readReceipt(runId: string, side: OwnedSide, intent = false) {
       )
     )
       throw Error("OWNERSHIP_RECEIPT_CHANGED");
-    await verifyPrivateReceiptLinks({dir,verify}, fileName(runId,side,intent), before);
+    await verifyPrivateReceiptLinks(
+      { dir, verify },
+      fileName(runId, side, intent),
+      before,
+    );
     const receipt = parseReceipt(parseStrictJson(bytes.toString("utf8")));
-    if (intent !== (receipt.kind === "private-workspace-provision-intent")) throw Error("OWNERSHIP_RECEIPT_KIND");
+    if (intent !== (receipt.kind === "private-workspace-provision-intent"))
+      throw Error("OWNERSHIP_RECEIPT_KIND");
     return {
       receipt,
       sha256: hash(bytes),
@@ -199,8 +221,12 @@ async function latestReceipt(runId: string, side: OwnedSide) {
   const store = await privateStore();
   await store.verify();
   let final = true;
-  try { await lstat(join(store.dir, fileName(runId, side))); }
-  catch (e) { if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e; final = false; }
+  try {
+    await lstat(join(store.dir, fileName(runId, side)));
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+    final = false;
+  }
   return readReceipt(runId, side, !final);
 }
 export async function ownershipRecorder(
@@ -211,13 +237,21 @@ export async function ownershipRecorder(
   const { selected, verify: verifyRoot } = await rootGuard(root);
   runtimeRunId(runId);
   sha256(configSha256);
-  const write = async (side: OwnedSide, target: Receipt["target"], daemonSha256: string, planSha256: string, intent: boolean) => {
+  const write = async (
+    side: OwnedSide,
+    target: Receipt["target"],
+    daemonSha256: string,
+    planSha256: string,
+    intent: boolean,
+  ) => {
     const { dir, verify } = await privateStore();
     await verifyRoot();
     await verify();
     const receipt = parseReceipt({
       schemaVersion: 1,
-      kind: intent ? "private-workspace-provision-intent" : "private-workspace-ownership",
+      kind: intent
+        ? "private-workspace-provision-intent"
+        : "private-workspace-ownership",
       runId,
       side,
       projectSha256: hash(selected),
@@ -227,10 +261,16 @@ export async function ownershipRecorder(
       pid: process.pid,
       target,
     });
-    await publishPrivateReceipt({dir, verify}, fileName(runId, side, intent), JSON.stringify(receipt) + "\n");
+    await publishPrivateReceipt(
+      { dir, verify },
+      fileName(runId, side, intent),
+      JSON.stringify(receipt) + "\n",
+    );
   };
-  const record: RecordOwnership = (side, target, daemonSha256, planSha256) => write(side, target, daemonSha256, planSha256, false);
-  record.intent = (side, target, daemonSha256, planSha256) => write(side, {...target, id: null}, daemonSha256, planSha256, true);
+  const record: RecordOwnership = (side, target, daemonSha256, planSha256) =>
+    write(side, target, daemonSha256, planSha256, false);
+  record.intent = (side, target, daemonSha256, planSha256) =>
+    write(side, { ...target, id: null }, daemonSha256, planSha256, true);
   return record;
 }
 export function verifyCleanupTarget(
@@ -287,7 +327,9 @@ async function recoverOwnedWorkspaceInternal(o: CleanupOptions) {
   const prior = await journal();
   if (
     !prior.residual ||
-    (receipt.target.id !== null && prior.target !== null && prior.target !== hash(receipt.target.id)) ||
+    (receipt.target.id !== null &&
+      prior.target !== null &&
+      prior.target !== hash(receipt.target.id)) ||
     prior.plan !== receipt.planSha256 ||
     prior.config !== configSha256
   )
@@ -323,13 +365,30 @@ async function recoverOwnedWorkspaceInternal(o: CleanupOptions) {
     // exact secret owner label, then verify the full resulting identity/policy.
     const discover = async () => {
       await daemon();
-      const output = (await call(["container", "ls", "-aq", "--no-trunc", "--filter", "label=com.armotusitio.persistivo.owner=" + receipt.target.nonce], 5000)).trim();
+      const output = (
+        await call(
+          [
+            "container",
+            "ls",
+            "-aq",
+            "--no-trunc",
+            "--filter",
+            "label=com.armotusitio.persistivo.owner=" + receipt.target.nonce,
+          ],
+          5000,
+        )
+      ).trim();
       if (!output) return null;
       return exactContainerId(output); // multiple candidates fail closed
     };
     if (!(await current())) throw Error("CLEANUP_STALE");
-    const discovered = receipt.target.id === null ? await discover() : receipt.target.id;
-    if (discovered === null || (prior.target !== null && prior.target !== hash(discovered))) throw Error("CLEANUP_INTENT_UNRESOLVED");
+    const discovered =
+      receipt.target.id === null ? await discover() : receipt.target.id;
+    if (
+      discovered === null ||
+      (prior.target !== null && prior.target !== hash(discovered))
+    )
+      throw Error("CLEANUP_INTENT_UNRESOLVED");
     const target: OwnedTarget = { ...receipt.target, id: discovered };
     const listed = async () => {
       await daemon();
@@ -346,8 +405,7 @@ async function recoverOwnedWorkspaceInternal(o: CleanupOptions) {
           5000,
         )
       ).trim();
-      if (out !== "" && out !== target.id)
-        throw Error("CLEANUP_ID_MISMATCH");
+      if (out !== "" && out !== target.id) throw Error("CLEANUP_ID_MISMATCH");
       return out !== "";
     };
     const verifyTarget = async () => {
@@ -391,12 +449,35 @@ async function recoverOwnedWorkspaceInternal(o: CleanupOptions) {
       !(await current())
     )
       throw Error("CLEANUP_NOT_APPROVED");
-    const attempt=await createCleanupAttempt(selected,{runId,receiptSha256,parentChainSha256:prior.chain,approvalSha256:digest},o.observer);
-    if (receipt.target.id === null && (await discover()) !== target.id) throw Error("CLEANUP_INTENT_CHANGED");
+    const attempt = await createCleanupAttempt(
+      selected,
+      {
+        runId,
+        receiptSha256,
+        parentChainSha256: prior.chain,
+        approvalSha256: digest,
+      },
+      o.observer,
+    );
+    if (receipt.target.id === null && (await discover()) !== target.id)
+      throw Error("CLEANUP_INTENT_CHANGED");
     if (present) {
-      await attempt.remove("container",hash(target.id),async()=>{await verifyTarget();if (!(await current())) throw Error("CLEANUP_STALE");await call(["container","rm","-f",target.id],10000);},async()=>!(await listed()));
+      await attempt.remove(
+        "container",
+        hash(target.id),
+        async () => {
+          await verifyTarget();
+          if (!(await current())) throw Error("CLEANUP_STALE");
+          await call(["container", "rm", "-f", target.id], 10000);
+        },
+        async () => !(await listed()),
+      );
     }
-    if (await listed() || (receipt.target.id === null && (await discover()) !== null)) throw Error("CLEANUP_RESIDUAL");
+    if (
+      (await listed()) ||
+      (receipt.target.id === null && (await discover()) !== null)
+    )
+      throw Error("CLEANUP_RESIDUAL");
     const result = {
       schemaVersion: 1,
       kind: "workspace-ownership-cleanup",

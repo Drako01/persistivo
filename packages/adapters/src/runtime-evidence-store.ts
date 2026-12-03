@@ -86,7 +86,7 @@ export async function runtimeHistory(root: string) {
       if (invalidIds.has(runId)) throw new Error("UNSAFE_ENTRY");
       const j = await readRuntimeJournal(selected, runId);
       if (evidenceIds.has(runId)) await readRuntimeEvidence(selected, runId);
-      const review = await attachCleanupReview(selected,j);
+      const review = await attachCleanupReview(selected, j);
       runs.push({
         runId,
         status: j.interrupted ? "INTERRUPTED" : "TERMINAL",

@@ -23,9 +23,29 @@ type Stage =
   | "backup"
   | "cleanup";
 export type RelationalSourceRef = { sourceSha256: string; pointer: string };
-export function relationalSourceRef(sourceSha256: string, stage: "setup" | "up" | "down" | "forward", index: number, generated = 0): RelationalSourceRef {
-  if (!hex(sourceSha256) || !Number.isInteger(index) || index < 0 || index > 127 || !Number.isInteger(generated) || generated < 0 || generated > 64) throw Error("RELATIONAL_SOURCE_REF");
-  return {sourceSha256, pointer: stage === "setup" && index < generated ? "/fixture/generated/" + index : "/" + stage + "/" + (stage === "setup" ? index - generated : index)};
+export function relationalSourceRef(
+  sourceSha256: string,
+  stage: "setup" | "up" | "down" | "forward",
+  index: number,
+  generated = 0,
+): RelationalSourceRef {
+  if (
+    !hex(sourceSha256) ||
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index > 127 ||
+    !Number.isInteger(generated) ||
+    generated < 0 ||
+    generated > 64
+  )
+    throw Error("RELATIONAL_SOURCE_REF");
+  return {
+    sourceSha256,
+    pointer:
+      stage === "setup" && index < generated
+        ? "/fixture/generated/" + index
+        : "/" + stage + "/" + (stage === "setup" ? index - generated : index),
+  };
 }
 export type RelationalEvent = {
   stage: Stage;
@@ -93,7 +113,19 @@ function validate(raw: unknown): Entry {
     Object.keys(r).some(
       (k) =>
         !keys.includes(k) &&
-        !(r.schemaVersion === 2 && ["failure", "sqlState", "sourceRef", "planArtifactSha256", "expectedRejection", "observedRejection", "expectedEngineCode", "observedEngineCode"].includes(k)),
+        !(
+          r.schemaVersion === 2 &&
+          [
+            "failure",
+            "sqlState",
+            "sourceRef",
+            "planArtifactSha256",
+            "expectedRejection",
+            "observedRejection",
+            "expectedEngineCode",
+            "observedEngineCode",
+          ].includes(k)
+        ),
     ) ||
     keys.some((k) => !Object.hasOwn(r, k)) ||
     (r.schemaVersion !== 1 && r.schemaVersion !== 2) ||
@@ -144,17 +176,79 @@ function validate(raw: unknown): Entry {
       !/^[0-9A-Z]{5}$/.test(r.sqlState))
   )
     throw Error("RELATIONAL_JOURNAL_FAILURE");
-  const validRejection = (v: unknown) => r.engine === "sqlite" ? ["1555","787","1299"].includes(String(v)) : v === "23000";
-  if (Object.hasOwn(r,"expectedRejection") && (!validRejection(r.expectedRejection) || r.stage !== "setup" || !["intent","observed"].includes(String(r.phase)) || r.sourceRef !== undefined)) throw Error("RELATIONAL_REJECTION_BINDING");
-  if (Object.hasOwn(r,"observedRejection") && (r.phase !== "observed" || !validRejection(r.observedRejection) || r.observedRejection !== r.expectedRejection || r.result !== "OK")) throw Error("RELATIONAL_REJECTION_BINDING");
-  if (r.expectedRejection !== undefined && r.phase === "observed" && r.result === "OK" && r.observedRejection !== r.expectedRejection) throw Error("RELATIONAL_REJECTION_BINDING");
-  if (r.expectedEngineCode !== undefined && (r.engine === "sqlite" || r.expectedRejection !== "23000" || !["1062","1452","1048"].includes(String(r.expectedEngineCode)))) throw Error("RELATIONAL_REJECTION_BINDING");
-  if (r.observedEngineCode !== undefined && (r.phase !== "observed" || r.result !== "OK" || r.observedRejection !== "23000" || r.observedEngineCode !== r.expectedEngineCode)) throw Error("RELATIONAL_REJECTION_BINDING");
-  if (r.expectedEngineCode !== undefined && r.phase === "observed" && r.result === "OK" && r.observedEngineCode !== r.expectedEngineCode) throw Error("RELATIONAL_REJECTION_BINDING");
-  if (Object.hasOwn(r, "planArtifactSha256") && (r.phase !== "start" || !hex(r.planArtifactSha256))) throw Error("RELATIONAL_PLAN_BINDING");
+  const validRejection = (v: unknown) =>
+    r.engine === "sqlite"
+      ? ["1555", "787", "1299"].includes(String(v))
+      : v === "23000";
+  if (
+    Object.hasOwn(r, "expectedRejection") &&
+    (!validRejection(r.expectedRejection) ||
+      r.stage !== "setup" ||
+      !["intent", "observed"].includes(String(r.phase)) ||
+      r.sourceRef !== undefined)
+  )
+    throw Error("RELATIONAL_REJECTION_BINDING");
+  if (
+    Object.hasOwn(r, "observedRejection") &&
+    (r.phase !== "observed" ||
+      !validRejection(r.observedRejection) ||
+      r.observedRejection !== r.expectedRejection ||
+      r.result !== "OK")
+  )
+    throw Error("RELATIONAL_REJECTION_BINDING");
+  if (
+    r.expectedRejection !== undefined &&
+    r.phase === "observed" &&
+    r.result === "OK" &&
+    r.observedRejection !== r.expectedRejection
+  )
+    throw Error("RELATIONAL_REJECTION_BINDING");
+  if (
+    r.expectedEngineCode !== undefined &&
+    (r.engine === "sqlite" ||
+      r.expectedRejection !== "23000" ||
+      !["1062", "1452", "1048"].includes(String(r.expectedEngineCode)))
+  )
+    throw Error("RELATIONAL_REJECTION_BINDING");
+  if (
+    r.observedEngineCode !== undefined &&
+    (r.phase !== "observed" ||
+      r.result !== "OK" ||
+      r.observedRejection !== "23000" ||
+      r.observedEngineCode !== r.expectedEngineCode)
+  )
+    throw Error("RELATIONAL_REJECTION_BINDING");
+  if (
+    r.expectedEngineCode !== undefined &&
+    r.phase === "observed" &&
+    r.result === "OK" &&
+    r.observedEngineCode !== r.expectedEngineCode
+  )
+    throw Error("RELATIONAL_REJECTION_BINDING");
+  if (
+    Object.hasOwn(r, "planArtifactSha256") &&
+    (r.phase !== "start" || !hex(r.planArtifactSha256))
+  )
+    throw Error("RELATIONAL_PLAN_BINDING");
   if (Object.hasOwn(r, "sourceRef")) {
     const v = r.sourceRef as Record<string, unknown> | null;
-    if (!v || typeof v !== "object" || Object.keys(v).length !== 2 || !hex(v.sourceSha256) || typeof v.pointer !== "string" || !["intent","observed"].includes(String(r.phase)) || !["setup","up","down","forward"].includes(String(r.stage)) || !new RegExp("^/" + r.stage + "/(?:0|[1-9][0-9]{0,2})$").test(v.pointer) && !(r.stage === "setup" && /^\/fixture\/generated\/(?:0|[1-9][0-9]?)$/.test(v.pointer))) throw Error("RELATIONAL_SOURCE_REF");
+    if (
+      !v ||
+      typeof v !== "object" ||
+      Object.keys(v).length !== 2 ||
+      !hex(v.sourceSha256) ||
+      typeof v.pointer !== "string" ||
+      !["intent", "observed"].includes(String(r.phase)) ||
+      !["setup", "up", "down", "forward"].includes(String(r.stage)) ||
+      (!new RegExp("^/" + r.stage + "/(?:0|[1-9][0-9]{0,2})$").test(
+        v.pointer,
+      ) &&
+        !(
+          r.stage === "setup" &&
+          /^\/fixture\/generated\/(?:0|[1-9][0-9]?)$/.test(v.pointer)
+        ))
+    )
+      throw Error("RELATIONAL_SOURCE_REF");
   }
   return raw as Entry;
 }
@@ -176,8 +270,20 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
   const visited: Stage[] = [];
   let rollbackAttempted = false;
   const stageObservations: Partial<Record<Stage, number>> = {};
-  const sourceTrace: { stage: Stage; statementSha256: string; sourceRef: RelationalSourceRef; result: Entry["result"] }[] = [];
-  const rejectionProbes: { statementSha256: string; expectedCode: string; observedCode: string | null; expectedEngineCode?: string; observedEngineCode?: string; result: Entry["result"] }[] = [];
+  const sourceTrace: {
+    stage: Stage;
+    statementSha256: string;
+    sourceRef: RelationalSourceRef;
+    result: Entry["result"];
+  }[] = [];
+  const rejectionProbes: {
+    statementSha256: string;
+    expectedCode: string;
+    observedCode: string | null;
+    expectedEngineCode?: string;
+    observedEngineCode?: string;
+    result: Entry["result"];
+  }[] = [];
   const pointers = new Set<string>();
   let sourceSha256: string | undefined;
   const failures: Partial<Record<OperationFailure, number>> = {};
@@ -286,8 +392,12 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
         if (snapshotRefs[e.stage + ":snapshot-after"])
           throw Error("RELATIONAL_JOURNAL_STAGE_CLOSED");
         if (failed || unknown) {
-          if (e.engine !== "sqlite" || e.stage !== last || rollbackAttempted ||
-            e.statementSha256 !== digest("ROLLBACK;"))
+          if (
+            e.engine !== "sqlite" ||
+            e.stage !== last ||
+            rollbackAttempted ||
+            e.statementSha256 !== digest("ROLLBACK;")
+          )
             throw Error("RELATIONAL_JOURNAL_AFTER_FAILURE");
           rollbackAttempted = true;
         }
@@ -321,7 +431,11 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
         }
       }
       if (e.sourceRef) {
-        if ((sourceSha256 && sourceSha256 !== e.sourceRef.sourceSha256) || pointers.has(e.sourceRef.pointer)) throw Error("RELATIONAL_SOURCE_REF");
+        if (
+          (sourceSha256 && sourceSha256 !== e.sourceRef.sourceSha256) ||
+          pointers.has(e.sourceRef.pointer)
+        )
+          throw Error("RELATIONAL_SOURCE_REF");
         sourceSha256 = e.sourceRef.sourceSha256;
         pointers.add(e.sourceRef.pointer);
       }
@@ -340,8 +454,26 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
       )
         throw Error("RELATIONAL_JOURNAL_OBSERVATION");
       observed++;
-      if (e.expectedRejection) rejectionProbes.push({statementSha256:e.statementSha256!,expectedCode:e.expectedRejection,observedCode:e.observedRejection??null,...(e.expectedEngineCode?{expectedEngineCode:e.expectedEngineCode}:{}),...(e.observedEngineCode?{observedEngineCode:e.observedEngineCode}:{}),result:e.result});
-      if (e.sourceRef) sourceTrace.push({stage:e.stage, statementSha256:e.statementSha256!, sourceRef:e.sourceRef, result:e.result});
+      if (e.expectedRejection)
+        rejectionProbes.push({
+          statementSha256: e.statementSha256!,
+          expectedCode: e.expectedRejection,
+          observedCode: e.observedRejection ?? null,
+          ...(e.expectedEngineCode
+            ? { expectedEngineCode: e.expectedEngineCode }
+            : {}),
+          ...(e.observedEngineCode
+            ? { observedEngineCode: e.observedEngineCode }
+            : {}),
+          result: e.result,
+        });
+      if (e.sourceRef)
+        sourceTrace.push({
+          stage: e.stage,
+          statementSha256: e.statementSha256!,
+          sourceRef: e.sourceRef,
+          result: e.result,
+        });
       stageObservations[e.stage] = (stageObservations[e.stage] ?? 0) + 1;
       if (e.failure) failures[e.failure] = (failures[e.failure] ?? 0) + 1;
       if (e.result === "FAIL") failed++;

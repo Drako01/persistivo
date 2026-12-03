@@ -593,7 +593,10 @@ export async function runWorkflow(
         kind: "metadata",
         metadata: {
           kind: "independentReview",
-          data: await attachCleanupReview(root,await readIndependentJournal(root, request.runId)),
+          data: await attachCleanupReview(
+            root,
+            await readIndependentJournal(root, request.runId),
+          ),
         },
       };
     case "runtimeHistory":
@@ -614,7 +617,10 @@ export async function runWorkflow(
         kind: "metadata",
         metadata: {
           kind: "runtimeJournal",
-          data: await attachCleanupReview(root,await readRuntimeJournal(root, request.runId)),
+          data: await attachCleanupReview(
+            root,
+            await readRuntimeJournal(root, request.runId),
+          ),
         },
       };
     case "runtimePreflight":

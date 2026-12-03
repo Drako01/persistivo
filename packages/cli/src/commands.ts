@@ -111,9 +111,20 @@ export async function dispatch(args: readonly string[]): Promise<CliResult> {
   if (command === "cleanup-review") {
     if (!root || !file || args.length < 3 || args.length > 4) return invalid();
     try {
-      const {reviewCleanupAttempt, reviewCleanupAttempts}=await import("../../adapters/src/cleanup-attempt.js");
-      return success(json(extra ? await reviewCleanupAttempt(root,file,extra) : await reviewCleanupAttempts(root,file)),3);
-    } catch { return {code:4,stdout:"",stderr:"CLEANUP_REVIEW_BLOCKED\n"}; }
+      const { reviewCleanupAttempt, reviewCleanupAttempts } = await import(
+        "../../adapters/src/cleanup-attempt.js"
+      );
+      return success(
+        json(
+          extra
+            ? await reviewCleanupAttempt(root, file, extra)
+            : await reviewCleanupAttempts(root, file),
+        ),
+        3,
+      );
+    } catch {
+      return { code: 4, stdout: "", stderr: "CLEANUP_REVIEW_BLOCKED\n" };
+    }
   }
   if (command === "engine-framework-gate") {
     if (!root || !file || args.length !== 3) return invalid();
@@ -257,7 +268,15 @@ export async function dispatch(args: readonly string[]): Promise<CliResult> {
       const { reviewRelationalJournal } = await import(
         "../../adapters/src/relational-journal.js"
       );
-      return success(json(await attachCleanupReview(root,await reviewRelationalJournal(root, file))), 4);
+      return success(
+        json(
+          await attachCleanupReview(
+            root,
+            await reviewRelationalJournal(root, file),
+          ),
+        ),
+        4,
+      );
     } catch {
       return { code: 4, stdout: "", stderr: "RELATIONAL_OPERATION_BLOCKED\n" };
     }
@@ -577,11 +596,24 @@ export async function dispatch(args: readonly string[]): Promise<CliResult> {
     if (command === "independent-plan")
       return success(json(await independentPlan(root, file)), 4);
     if (command === "independent-review")
-      return success(json(await attachCleanupReview(root,await readIndependentJournal(root, file))), 4);
+      return success(
+        json(
+          await attachCleanupReview(
+            root,
+            await readIndependentJournal(root, file),
+          ),
+        ),
+        4,
+      );
     if (command === "runtime-history")
       return success(json(await runtimeHistory(root)), 4);
     if (command === "runtime-journal")
-      return success(json(await attachCleanupReview(root,await readRuntimeJournal(root, file))), 4);
+      return success(
+        json(
+          await attachCleanupReview(root, await readRuntimeJournal(root, file)),
+        ),
+        4,
+      );
     if (command === "runtime-preflight")
       return success(json(await runtimePreflight(root, file)), 4);
     if (command === "recovery")

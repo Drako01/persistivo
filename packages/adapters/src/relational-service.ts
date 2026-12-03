@@ -45,20 +45,26 @@ export async function rehearseRelational(
     observer,
   });
   let evidencePersisted = false;
-  let planBinding: Awaited<ReturnType<typeof readRelationalEvidence>>["planBinding"] | null = null;
-  let sourceTrace: Awaited<ReturnType<typeof readRelationalEvidence>>["sourceTrace"] = [];
-  let rejectionProbes: Awaited<ReturnType<typeof readRelationalEvidence>>["rejectionProbes"] = [];
+  let planBinding:
+    | Awaited<ReturnType<typeof readRelationalEvidence>>["planBinding"]
+    | null = null;
+  let sourceTrace: Awaited<
+    ReturnType<typeof readRelationalEvidence>
+  >["sourceTrace"] = [];
+  let rejectionProbes: Awaited<
+    ReturnType<typeof readRelationalEvidence>
+  >["rejectionProbes"] = [];
   let rehearsalSnapshots: Awaited<
     ReturnType<typeof readRelationalEvidence>
   >["rehearsalSnapshots"] = [];
   if (report.journalPersisted) {
     try {
       await persistRelationalEvidence(root, report);
-      const evidence=await readRelationalEvidence(root,report.runId);
-      rehearsalSnapshots=evidence.rehearsalSnapshots;
-      planBinding=evidence.planBinding;
-      sourceTrace=evidence.sourceTrace;
-      rejectionProbes=evidence.rejectionProbes;
+      const evidence = await readRelationalEvidence(root, report.runId);
+      rehearsalSnapshots = evidence.rehearsalSnapshots;
+      planBinding = evidence.planBinding;
+      sourceTrace = evidence.sourceTrace;
+      rejectionProbes = evidence.rejectionProbes;
       evidencePersisted = true;
     } catch {}
   }

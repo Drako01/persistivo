@@ -1,5 +1,9 @@
 import { recordRelationalPlan } from "./relational-plan-evidence.js";
-import { ownedDisposable, useOwned, type OwnedDisposable } from "./runtime-authority.js";
+import {
+  ownedDisposable,
+  useOwned,
+  type OwnedDisposable,
+} from "./runtime-authority.js";
 import { normalizeSqliteCatalog } from "./relational-catalog-service.js";
 import {
   recordRehearsalSnapshot,
@@ -230,9 +234,19 @@ async function rehearseSqliteInternal(
       throw Error("SQLITE_RUN_INTERRUPTED");
   };
   const review = ownedApproval(journal.runId, deadline, approve, active);
-  const statement = async (stage: Stage, sql: string, requireActive = true, sourceRef?: RelationalSourceRef) => {
+  const statement = async (
+    stage: Stage,
+    sql: string,
+    requireActive = true,
+    sourceRef?: RelationalSourceRef,
+  ) => {
     const statementSha256 = hash(sql),
-      base = { stage, targetSha256, statementSha256, ...(sourceRef ? {sourceRef} : {}) };
+      base = {
+        stage,
+        targetSha256,
+        statementSha256,
+        ...(sourceRef ? { sourceRef } : {}),
+      };
     if (requireActive) await active();
     await append({ ...base, phase: "intent", result: null });
     let outcome: "OK" | "FAIL" | "UNKNOWN" = "UNKNOWN";
@@ -245,7 +259,11 @@ async function rehearseSqliteInternal(
         for (const file of owned) await verifyFile(file);
       }
       if (!authority || !targetSha256) throw Error("SQLITE_AUTHORITY_BLOCKED");
-      if (requireActive && db!.prepare("PRAGMA foreign_keys").get()?.foreign_keys !== 1) throw Error("SQLITE_TARGET_PROFILE");
+      if (
+        requireActive &&
+        db!.prepare("PRAGMA foreign_keys").get()?.foreign_keys !== 1
+      )
+        throw Error("SQLITE_TARGET_PROFILE");
       await useOwned(authority, targetSha256, async () => db!.exec(sql));
       outcome = "OK";
     } catch (e) {
@@ -307,29 +325,68 @@ async function rehearseSqliteInternal(
     try {
       await statement(stageName, "BEGIN IMMEDIATE;");
       transaction = true;
-      for (const [index, s] of steps.entries()) await statement(stageName, s.sql, true, relationalSourceRef(sourceSha256, stageName, index, stageName === "setup" && plan.fixture ? plan.fixture.materializedRows + 3 : 0));
+      for (const [index, s] of steps.entries())
+        await statement(
+          stageName,
+          s.sql,
+          true,
+          relationalSourceRef(
+            sourceSha256,
+            stageName,
+            index,
+            stageName === "setup" && plan.fixture
+              ? plan.fixture.materializedRows + 3
+              : 0,
+          ),
+        );
       await active();
-      if (stageName === "setup") for (const probe of plan.rejectionProbes ?? []) {
-        const before = capture(db!);
-        const base = {stage:stageName,targetSha256,statementSha256:hash(probe.sql),expectedRejection:probe.expectedCode};
-        await active();
-        await append({...base,phase:"intent",result:null});
-        let code: string | undefined;
-        let result: "OK" | "FAIL" | "UNKNOWN" = "UNKNOWN";
-        try {
+      if (stageName === "setup")
+        for (const probe of plan.rejectionProbes ?? []) {
+          const before = capture(db!);
+          const base = {
+            stage: stageName,
+            targetSha256,
+            statementSha256: hash(probe.sql),
+            expectedRejection: probe.expectedCode,
+          };
           await active();
-          if (!authority || !targetSha256) throw Error("SQLITE_AUTHORITY_BLOCKED");
-          try { await useOwned(authority,targetSha256,async()=>db!.exec(probe.sql)); result="FAIL"; }
-          catch (error) {
-            const e=error as NodeJS.ErrnoException & {errcode?:number};
-            if (e.code !== "ERR_SQLITE_ERROR") throw error;
-            code=String(e.errcode);result="FAIL";
-          }
-          if (code === probe.expectedCode && snapshotDigest(capture(db!)) === snapshotDigest(before)) result="OK";
-        } catch {}
-        await append({...base,phase:"observed",result,...(result==="OK"?{observedRejection:code!}:{failure:result==="FAIL"?"SQL" as const:"UNKNOWN" as const})});
-        if(result!=="OK") throw Error("SQLITE_STATEMENT_UNKNOWN");
-      }
+          await append({ ...base, phase: "intent", result: null });
+          let code: string | undefined;
+          let result: "OK" | "FAIL" | "UNKNOWN" = "UNKNOWN";
+          try {
+            await active();
+            if (!authority || !targetSha256)
+              throw Error("SQLITE_AUTHORITY_BLOCKED");
+            try {
+              await useOwned(authority, targetSha256, async () =>
+                db!.exec(probe.sql),
+              );
+              result = "FAIL";
+            } catch (error) {
+              const e = error as NodeJS.ErrnoException & { errcode?: number };
+              if (e.code !== "ERR_SQLITE_ERROR") throw error;
+              code = String(e.errcode);
+              result = "FAIL";
+            }
+            if (
+              code === probe.expectedCode &&
+              snapshotDigest(capture(db!)) === snapshotDigest(before)
+            )
+              result = "OK";
+          } catch {}
+          await append({
+            ...base,
+            phase: "observed",
+            result,
+            ...(result === "OK"
+              ? { observedRejection: code! }
+              : {
+                  failure:
+                    result === "FAIL" ? ("SQL" as const) : ("UNKNOWN" as const),
+                }),
+          });
+          if (result !== "OK") throw Error("SQLITE_STATEMENT_UNKNOWN");
+        }
       for (const c of checks) observations.push(metric(db!, c));
       after = capture(db!);
       if (
@@ -404,7 +461,12 @@ async function rehearseSqliteInternal(
     return after!;
   };
   try {
-    const planArtifactSha256 = await recordRelationalPlan(guard.selected, {runId: journal.runId, planSha256, sourceSha256}, plan, null);
+    const planArtifactSha256 = await recordRelationalPlan(
+      guard.selected,
+      { runId: journal.runId, planSha256, sourceSha256 },
+      plan,
+      null,
+    );
     await append({
       stage: "provision",
       phase: "start",
@@ -443,11 +505,26 @@ async function rehearseSqliteInternal(
     await active();
     dir = await mkdtemp(join(guard.selected, ".persistivo-sqlite-"));
     dirGuard = await rootGuard(dir);
-    const directory = process.platform === "win32" ? undefined : await relationalSqliteDirectoryIdentity(dir);
-    const recordProvision = () => recordRelationalProvision(
-      guard.selected, journal.runId, sourceSha256, planSha256,
-      { kind: "sqlite", directory: directory!, targets: owned.map((o) => ({ name: o.path, dev: String(o.dev), ino: String(o.ino) })) },
-    );
+    const directory =
+      process.platform === "win32"
+        ? undefined
+        : await relationalSqliteDirectoryIdentity(dir);
+    const recordProvision = () =>
+      recordRelationalProvision(
+        guard.selected,
+        journal.runId,
+        sourceSha256,
+        planSha256,
+        {
+          kind: "sqlite",
+          directory: directory!,
+          targets: owned.map((o) => ({
+            name: o.path,
+            dev: String(o.dev),
+            ino: String(o.ino),
+          })),
+        },
+      );
     if (process.platform !== "win32") await recordProvision();
     await active();
     const origin = await ownFile(join(dir, "origin.db"));

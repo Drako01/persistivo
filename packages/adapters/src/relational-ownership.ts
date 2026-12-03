@@ -1,4 +1,7 @@
-import { publishPrivateReceipt, verifyPrivateReceiptLinks } from "./private-receipt-publication.js";
+import {
+  publishPrivateReceipt,
+  verifyPrivateReceiptLinks,
+} from "./private-receipt-publication.js";
 import { createCleanupAttempt } from "./cleanup-attempt.js";
 import type { RuntimeObserver } from "./operation-progress.js";
 import { withOwnedRun, verifyOwnedRun } from "./owned-run.js";
@@ -108,7 +111,11 @@ function parseReceipt(input: unknown): Receipt {
       "targets",
       ...(Object.hasOwn(r.ownership, "pending") ? ["pending"] : []),
     ]);
-    if (!Array.isArray(o.targets) || o.targets.length > 2 || (!Object.hasOwn(o, "pending") && !o.targets.length))
+    if (
+      !Array.isArray(o.targets) ||
+      o.targets.length > 2 ||
+      (!Object.hasOwn(o, "pending") && !o.targets.length)
+    )
       throw Error("OWNERSHIP_TARGETS");
     const targets = o.targets.map((value) => {
       const t = exactRecord(value, ["id", "imageId", "nonce"]);
@@ -124,9 +131,20 @@ function parseReceipt(input: unknown): Receipt {
         targets[0]!.nonce === targets[1]!.nonce)
     )
       throw Error("OWNERSHIP_TARGETS");
-    const pending = Object.hasOwn(o, "pending") ? exactRecord(o.pending, ["imageId", "nonce"]) : null;
-    const next = pending ? { imageId: image(pending.imageId), nonce: shortHex(pending.nonce) } : undefined;
-    if (next && (targets.length >= 2 || targets.some(t => t.nonce === next.nonce || t.imageId !== next.imageId))) throw Error("OWNERSHIP_INTENT_INVALID");
+    const pending = Object.hasOwn(o, "pending")
+      ? exactRecord(o.pending, ["imageId", "nonce"])
+      : null;
+    const next = pending
+      ? { imageId: image(pending.imageId), nonce: shortHex(pending.nonce) }
+      : undefined;
+    if (
+      next &&
+      (targets.length >= 2 ||
+        targets.some(
+          (t) => t.nonce === next.nonce || t.imageId !== next.imageId,
+        ))
+    )
+      throw Error("OWNERSHIP_INTENT_INVALID");
     ownership = {
       kind: "server",
       daemonSha256: sha256(o.daemonSha256),
@@ -142,8 +160,13 @@ function parseReceipt(input: unknown): Receipt {
       targets = o.targets.map(fileIdentity);
     if (
       !/^\.persistivo-sqlite-[A-Za-z0-9_-]+$/.test(basename(directory.name)) ||
-      targets.some((t, i) => t.name !== join(directory.name, i === 0 ? "origin.db" : "restored.db")) ||
-      (targets.length === 2 && targets[0]!.ino === targets[1]!.ino &&
+      targets.some(
+        (t, i) =>
+          t.name !==
+          join(directory.name, i === 0 ? "origin.db" : "restored.db"),
+      ) ||
+      (targets.length === 2 &&
+        targets[0]!.ino === targets[1]!.ino &&
         targets[0]!.dev === targets[1]!.dev)
     )
       throw Error("OWNERSHIP_TARGETS");
@@ -166,10 +189,19 @@ function parseReceipt(input: unknown): Receipt {
 }
 type Checkpoint = number | "intent-1" | "intent-2";
 const filename = (id: string, checkpoint?: Checkpoint) =>
-  "relational-" + runtimeRunId(id) + (checkpoint === undefined ? "" : typeof checkpoint === "number" ? "-provision-" + checkpoint : "-" + checkpoint) + ".json";
+  "relational-" +
+  runtimeRunId(id) +
+  (checkpoint === undefined
+    ? ""
+    : typeof checkpoint === "number"
+      ? "-provision-" + checkpoint
+      : "-" + checkpoint) +
+  ".json";
 function validCheckpoint(ownership: Targets, checkpoint?: Checkpoint) {
   const pending = ownership.kind === "server" && !!ownership.pending;
-  return pending ? checkpoint === "intent-" + (ownership.targets.length + 1) : ownership.targets.length === (checkpoint ?? 2);
+  return pending
+    ? checkpoint === "intent-" + (ownership.targets.length + 1)
+    : ownership.targets.length === (checkpoint ?? 2);
 }
 async function identity(name: string, directory: boolean) {
   const s = await lstat(name, { bigint: true });
@@ -227,7 +259,11 @@ export async function recordRelationalOwnership(
   }
   await guard.verify();
   await store.verify();
-  await publishPrivateReceipt(store, filename(runId, checkpoint), JSON.stringify(receipt) + "\n");
+  await publishPrivateReceipt(
+    store,
+    filename(runId, checkpoint),
+    JSON.stringify(receipt) + "\n",
+  );
   return true;
 }
 async function readReceipt(runId: string, checkpoint?: Checkpoint) {
@@ -241,11 +277,11 @@ async function readReceipt(runId: string, checkpoint?: Checkpoint) {
     before.uid !== BigInt(process.getuid!()) ||
     (before.mode & 0o077n) !== 0n ||
     before.ino === 0n ||
-    ![1n,2n].includes(before.nlink) ||
+    ![1n, 2n].includes(before.nlink) ||
     before.size > 16384n
   )
     throw Error("OWNERSHIP_RECEIPT_UNSAFE");
-  await verifyPrivateReceiptLinks(store, filename(runId,checkpoint), before);
+  await verifyPrivateReceiptLinks(store, filename(runId, checkpoint), before);
   const h = await open(path, "r");
   try {
     const s = await h.stat({ bigint: true });
@@ -278,7 +314,7 @@ async function readReceipt(runId: string, checkpoint?: Checkpoint) {
       )
     )
       throw Error("OWNERSHIP_RECEIPT_CHANGED");
-    await verifyPrivateReceiptLinks(store, filename(runId,checkpoint), before);
+    await verifyPrivateReceiptLinks(store, filename(runId, checkpoint), before);
     const receipt = parseReceipt(parseStrictJson(bytes.toString("utf8")));
     if (!validCheckpoint(receipt.ownership, checkpoint))
       throw Error("OWNERSHIP_CHECKPOINT");
@@ -300,7 +336,14 @@ async function latestReceipt(runId: string) {
   // Each observed resource is durably recorded before attempting the next one.
   // A corrupt or unsafe receipt is never treated as absent.
   const store = await privateStore(true);
-  const checkpoints: (Checkpoint | undefined)[] = [undefined, 2, "intent-2", 1, "intent-1", 0];
+  const checkpoints: (Checkpoint | undefined)[] = [
+    undefined,
+    2,
+    "intent-2",
+    1,
+    "intent-1",
+    0,
+  ];
   for (const checkpoint of checkpoints) {
     await store.verify();
     if (!(await exists(join(store.dir, filename(runId, checkpoint))))) continue;
@@ -316,11 +359,34 @@ export async function recordRelationalProvision(
   planSha256: string,
   ownership: Targets,
 ) {
-  return recordRelationalOwnership(root, runId, sourceSha256, planSha256,
-    digest(ownership.targets), ownership, ownership.targets.length);
+  return recordRelationalOwnership(
+    root,
+    runId,
+    sourceSha256,
+    planSha256,
+    digest(ownership.targets),
+    ownership,
+    ownership.targets.length,
+  );
 }
-export async function recordRelationalServerIntent(root: string, runId: string, sourceSha256: string, planSha256: string, ownership: Extract<Targets, {kind: "server"}> & {pending: Omit<ServerIdentity, "id">}) {
-  return recordRelationalOwnership(root, runId, sourceSha256, planSha256, digest(ownership.targets), ownership, ownership.targets.length === 0 ? "intent-1" : "intent-2");
+export async function recordRelationalServerIntent(
+  root: string,
+  runId: string,
+  sourceSha256: string,
+  planSha256: string,
+  ownership: Extract<Targets, { kind: "server" }> & {
+    pending: Omit<ServerIdentity, "id">;
+  },
+) {
+  return recordRelationalOwnership(
+    root,
+    runId,
+    sourceSha256,
+    planSha256,
+    digest(ownership.targets),
+    ownership,
+    ownership.targets.length === 0 ? "intent-1" : "intent-2",
+  );
 }
 type Options = {
   root: string;
@@ -359,8 +425,11 @@ async function recoverRelationalOwnershipInternal(o: Options) {
     journal.engine !== plan.engine ||
     journal.planSha256 !== planSha256 ||
     (journal.targetSha256 !== null
-      ? journal.targetSha256 !== r.targetSha256 || r.ownership.targets.length !== 2
-      : journal.schemaVersion !== 2 || journal.provisionIntents < 1 || journal.observed !== 0) ||
+      ? journal.targetSha256 !== r.targetSha256 ||
+        r.ownership.targets.length !== 2
+      : journal.schemaVersion !== 2 ||
+        journal.provisionIntents < 1 ||
+        journal.observed !== 0) ||
     journal.terminalResult === "OK" ||
     (journal.schemaVersion === 2 && !journal.residual) ||
     !processGone(r.pid) ||
@@ -388,7 +457,14 @@ async function recoverRelationalOwnershipInternal(o: Options) {
     await active();
     const approvalSha256 = digest(details);
     const approvedDetails = structuredClone(details);
-    if (!(await o.approve({ digest: approvalSha256, details: approvedDetails, expiresAt })) || digest(approvedDetails) !== approvalSha256)
+    if (
+      !(await o.approve({
+        digest: approvalSha256,
+        details: approvedDetails,
+        expiresAt,
+      })) ||
+      digest(approvedDetails) !== approvalSha256
+    )
       throw Error("OWNERSHIP_RECOVERY_DENIED");
     await active();
     return approvalSha256;
@@ -401,9 +477,21 @@ async function recoverRelationalOwnershipInternal(o: Options) {
     chainSha256: journal.chainSha256,
     expiresAt,
   };
-  const beginAttempt = (approvalSha256:string) => createCleanupAttempt(guard.selected,{runId:id, receiptSha256:saved.sha256,parentChainSha256:sha256(journal.chainSha256),approvalSha256},o.observer);
+  const beginAttempt = (approvalSha256: string) =>
+    createCleanupAttempt(
+      guard.selected,
+      {
+        runId: id,
+        receiptSha256: saved.sha256,
+        parentChainSha256: sha256(journal.chainSha256),
+        approvalSha256,
+      },
+      o.observer,
+    );
   let approvalSha256: string, removed: number;
-  let cleanupEvidence: Awaited<ReturnType<Awaited<ReturnType<typeof createCleanupAttempt>>["finish"]>>;
+  let cleanupEvidence: Awaited<
+    ReturnType<Awaited<ReturnType<typeof createCleanupAttempt>>["finish"]>
+  >;
   if (r.ownership.kind === "server" && policy) {
     const ownership = r.ownership;
     const result = await withLocalDocker(async (run) => {
@@ -425,10 +513,24 @@ async function recoverRelationalOwnershipInternal(o: Options) {
       const discover = async () => {
         if (!ownership.pending) return null;
         await daemon();
-        const out = (await call(["container", "ls", "-aq", "--no-trunc", "--filter", "label=com.armotusitio.persistivo.owner=" + ownership.pending.nonce], 5000)).trim();
+        const out = (
+          await call(
+            [
+              "container",
+              "ls",
+              "-aq",
+              "--no-trunc",
+              "--filter",
+              "label=com.armotusitio.persistivo.owner=" +
+                ownership.pending.nonce,
+            ],
+            5000,
+          )
+        ).trim();
         if (!out) return null;
         const id = sha256(out);
-        if (ownership.targets.some(t => t.id === id)) throw Error("OWNERSHIP_TARGET_CHANGED");
+        if (ownership.targets.some((t) => t.id === id))
+          throw Error("OWNERSHIP_TARGET_CHANGED");
         return { ...ownership.pending, id };
       };
       const pending = await discover();
@@ -459,31 +561,49 @@ async function recoverRelationalOwnershipInternal(o: Options) {
       const approvalSha256 = await approve({
         ...common,
         action: "remove-exact-owned-containers-no-volumes",
-        pendingIntentSha256: ownership.pending ? digest(ownership.pending) : null,
+        pendingIntentSha256: ownership.pending
+          ? digest(ownership.pending)
+          : null,
         targets: targets.map((t, i) => ({
           id: t.id,
           present: before[i],
         })),
       });
-      const attempt=await beginAttempt(approvalSha256);
+      const attempt = await beginAttempt(approvalSha256);
       let removed = 0;
-      if (digest(await discover()) !== digest(pending)) throw Error("OWNERSHIP_TARGET_CHANGED");
+      if (digest(await discover()) !== digest(pending))
+        throw Error("OWNERSHIP_TARGET_CHANGED");
       for (const [i, t] of targets.entries()) {
         await active();
         const found = await present(t);
         if (found !== before[i]) throw Error("OWNERSHIP_TARGET_CHANGED");
         if (found) {
-          await attempt.remove("container",hash(t.id),async()=>{await active();if(!(await present(t)))throw Error("OWNERSHIP_TARGET_CHANGED");await call(["container","rm","-f",t.id]);},async()=>!(await present(t)));
+          await attempt.remove(
+            "container",
+            hash(t.id),
+            async () => {
+              await active();
+              if (!(await present(t))) throw Error("OWNERSHIP_TARGET_CHANGED");
+              await call(["container", "rm", "-f", t.id]);
+            },
+            async () => !(await present(t)),
+          );
           removed++;
         }
         if (await present(t)) throw Error("OWNERSHIP_RESIDUAL");
       }
       if (await discover()) throw Error("OWNERSHIP_RESIDUAL");
-      return { approvalSha256, removed, cleanupEvidence:await attempt.finish(journal.targetSha256===null?"PARTIAL":"CLEANED") };
+      return {
+        approvalSha256,
+        removed,
+        cleanupEvidence: await attempt.finish(
+          journal.targetSha256 === null ? "PARTIAL" : "CLEANED",
+        ),
+      };
     });
     approvalSha256 = result.approvalSha256;
     removed = result.removed;
-    cleanupEvidence=result.cleanupEvidence;
+    cleanupEvidence = result.cleanupEvidence;
   } else if (r.ownership.kind === "sqlite") {
     const ownership = r.ownership;
     if (dirname(ownership.directory.name) !== guard.selected)
@@ -520,7 +640,7 @@ async function recoverRelationalOwnershipInternal(o: Options) {
       action: "remove-exact-owned-sqlite-files",
       files: before.map((f) => f.name),
     });
-    const attempt=await beginAttempt(approvalSha256);
+    const attempt = await beginAttempt(approvalSha256);
     if (digest(await inspect()) !== digest(before))
       throw Error("OWNERSHIP_TARGET_CHANGED");
     removed = 0;
@@ -528,14 +648,35 @@ async function recoverRelationalOwnershipInternal(o: Options) {
       await active();
       if (digest(await identity(file.name, false)) !== digest(file))
         throw Error("OWNERSHIP_FILE_CHANGED");
-      await attempt.remove("file",digest(file),async()=>{await active();if(digest(await identity(file.name,false))!==digest(file))throw Error("OWNERSHIP_FILE_CHANGED");await unlink(file.name);},async()=>!(await exists(file.name)));
+      await attempt.remove(
+        "file",
+        digest(file),
+        async () => {
+          await active();
+          if (digest(await identity(file.name, false)) !== digest(file))
+            throw Error("OWNERSHIP_FILE_CHANGED");
+          await unlink(file.name);
+        },
+        async () => !(await exists(file.name)),
+      );
       removed++;
     }
     if (await exists(ownership.directory.name)) {
       if ((await inspect()).length) throw Error("OWNERSHIP_RESIDUAL");
-      await attempt.remove("directory",digest(ownership.directory),async()=>{await active();if((await inspect()).length)throw Error("OWNERSHIP_RESIDUAL");await rmdir(ownership.directory.name);},async()=>!(await exists(ownership.directory.name)));
+      await attempt.remove(
+        "directory",
+        digest(ownership.directory),
+        async () => {
+          await active();
+          if ((await inspect()).length) throw Error("OWNERSHIP_RESIDUAL");
+          await rmdir(ownership.directory.name);
+        },
+        async () => !(await exists(ownership.directory.name)),
+      );
     }
-    cleanupEvidence=await attempt.finish(journal.targetSha256===null?"PARTIAL":"CLEANED");
+    cleanupEvidence = await attempt.finish(
+      journal.targetSha256 === null ? "PARTIAL" : "CLEANED",
+    );
   } else throw Error("OWNERSHIP_RECOVERY_BLOCKED");
   const report = {
     schemaVersion: 1,

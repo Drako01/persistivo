@@ -2,12 +2,26 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdtemp, mkdir, realpath, rm, writeFile, readFile, lstat, readdir } from "node:fs/promises";
+import {
+  mkdtemp,
+  mkdir,
+  realpath,
+  rm,
+  writeFile,
+  readFile,
+  lstat,
+  readdir,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const exec = promisify(execFile);
-const uri = (name) => new URL("../dist/packages/adapters/src/" + name + ".js", import.meta.url).href;
-const core = new URL("../dist/packages/core/src/relational-plan.js", import.meta.url).href;
+const uri = (name) =>
+  new URL("../dist/packages/adapters/src/" + name + ".js", import.meta.url)
+    .href;
+const core = new URL(
+  "../dist/packages/core/src/relational-plan.js",
+  import.meta.url,
+).href;
 const provisioner = `
 import {createHash} from "node:crypto";
 import {mkdir, writeFile, lstat} from "node:fs/promises";
@@ -44,35 +58,62 @@ const report=await recoverRelationalOwnership({root,file:"plan.json",runId,curre
 }});
 console.log(JSON.stringify(report));
 `;
-test("abrupt provisioning exit requires new consent and preserves unknown residue", {skip: process.platform==="win32"}, async()=>{
-  const base=await mkdtemp(join(await realpath(tmpdir()),"m3-recovery-"));
-  const root=join(base,"root"),home=join(base,"home");
-  await mkdir(root,{mode:0o700}); await mkdir(home,{mode:0o700});
-  const child=(code,args)=>exec(process.execPath,["--input-type=module","-e",code,...args],{env:{...process.env,HOME:home}});
-  try {
-    const id=(await child(provisioner,[root])).stdout.trim();
-    assert.match(id,/^[a-f0-9]{32}$/);
-    const target=join(root,".persistivo-sqlite-crash","origin.db");
-    for(const action of ["deny","cancel","tamper"]){
-      await assert.rejects(child(recoverer,[root,id,action]),/OWNERSHIP_RECOVERY_(DENIED|STALE)/);
-      assert.equal(await readFile(target,"utf8"),"synthetic");
+test(
+  "abrupt provisioning exit requires new consent and preserves unknown residue",
+  { skip: process.platform === "win32" },
+  async () => {
+    const base = await mkdtemp(join(await realpath(tmpdir()), "m3-recovery-"));
+    const root = join(base, "root"),
+      home = join(base, "home");
+    await mkdir(root, { mode: 0o700 });
+    await mkdir(home, { mode: 0o700 });
+    const child = (code, args) =>
+      exec(process.execPath, ["--input-type=module", "-e", code, ...args], {
+        env: { ...process.env, HOME: home },
+      });
+    try {
+      const id = (await child(provisioner, [root])).stdout.trim();
+      assert.match(id, /^[a-f0-9]{32}$/);
+      const target = join(root, ".persistivo-sqlite-crash", "origin.db");
+      for (const action of ["deny", "cancel", "tamper"]) {
+        await assert.rejects(
+          child(recoverer, [root, id, action]),
+          /OWNERSHIP_RECOVERY_(DENIED|STALE)/,
+        );
+        assert.equal(await readFile(target, "utf8"), "synthetic");
+      }
+      const extra = join(root, ".persistivo-sqlite-crash", "unknown.db");
+      await writeFile(extra, "not-owned");
+      await assert.rejects(
+        child(recoverer, [root, id, "allow"]),
+        /OWNERSHIP_UNVERIFIED_RESIDUAL/,
+      );
+      assert.equal(await readFile(extra, "utf8"), "not-owned");
+      await rm(extra);
+      const report = JSON.parse(
+        (await child(recoverer, [root, id, "allow"])).stdout,
+      );
+      assert.equal(report.outcome, "PARTIAL");
+      assert.equal(report.removed, 1);
+      assert.equal(report.residualUnknown, true);
+      assert.equal(report.resumeAuthorized, false);
+      await assert.rejects(lstat(target), { code: "ENOENT" });
+      assert.ok(
+        (await readdir(root)).includes("relational-cleanup-" + id + ".json"),
+      );
+    } finally {
+      await rm(base, { recursive: true, force: true });
     }
-    const extra=join(root,".persistivo-sqlite-crash","unknown.db");
-    await writeFile(extra,"not-owned");
-    await assert.rejects(child(recoverer,[root,id,"allow"]),/OWNERSHIP_UNVERIFIED_RESIDUAL/);
-    assert.equal(await readFile(extra,"utf8"),"not-owned");
-    await rm(extra);
-    const report=JSON.parse((await child(recoverer,[root,id,"allow"])).stdout);
-    assert.equal(report.outcome,"PARTIAL");
-    assert.equal(report.removed,1);
-    assert.equal(report.residualUnknown,true);
-    assert.equal(report.resumeAuthorized,false);
-    await assert.rejects(lstat(target),{code:"ENOENT"});
-    assert.ok((await readdir(root)).includes("relational-cleanup-"+id+".json"));
-  }finally{await rm(base,{recursive:true,force:true});}
-});
+  },
+);
 
-test("Windows interrupted cleanup does not grant private ownership authority", {skip:process.platform!=="win32"}, async()=>{
-  const {privateStore}=await import("../dist/packages/adapters/src/workspace-owned-recovery.js");
-  await assert.rejects(privateStore(),/OWNERSHIP_STORE_LINUX_REQUIRED/);
-});
+test(
+  "Windows interrupted cleanup does not grant private ownership authority",
+  { skip: process.platform !== "win32" },
+  async () => {
+    const { privateStore } = await import(
+      "../dist/packages/adapters/src/workspace-owned-recovery.js"
+    );
+    await assert.rejects(privateStore(), /OWNERSHIP_STORE_LINUX_REQUIRED/);
+  },
+);

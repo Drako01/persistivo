@@ -1,8 +1,15 @@
 import { provisionOwnedTarget } from "./provision-owned-target.js";
 import { abortableDockerCommand } from "./abortable-docker.js";
-import { postgresCommerceProgram, runPostgresCommerce } from "./postgres-commerce-fixture.js";
+import {
+  postgresCommerceProgram,
+  runPostgresCommerce,
+} from "./postgres-commerce-fixture.js";
 import { type persistWorkspaceRehearsalSnapshot } from "./workspace-rehearsal-snapshot.js";
-import { ownedDisposable, useOwned, type OwnedDisposable } from "./runtime-authority.js";
+import {
+  ownedDisposable,
+  useOwned,
+  type OwnedDisposable,
+} from "./runtime-authority.js";
 import type { RecordOwnership } from "./workspace-owned-recovery.js";
 import {
   workspaceBackupProgram,
@@ -75,7 +82,11 @@ type Snapshot = ReturnType<typeof parseFixtureSnapshot>;
 export type IndependentWorkspace = {
   plan: WorkspacePlan;
   recordOwnership?: RecordOwnership;
-  snapshot?: (binding: {runId: string; planSha256: string; targetSha256: string}, point: "before" | "after", query: (sql: string) => Promise<string>) => ReturnType<typeof persistWorkspaceRehearsalSnapshot>;
+  snapshot?: (
+    binding: { runId: string; planSha256: string; targetSha256: string },
+    point: "before" | "after",
+    query: (sql: string) => Promise<string>,
+  ) => ReturnType<typeof persistWorkspaceRehearsalSnapshot>;
   session: DockerWorkspaceOpen;
   open: (binding: {
     planSha256: string;
@@ -110,8 +121,13 @@ export async function qualifyIndependentRecovery(
     )
       throw Error("WORKSPACE_BACKUP_BASELINE_INVALID");
   }
-  const commerceProgram = input.commerceFixture ? postgresCommerceProgram(input.commerceFixture) : null;
-  let commerceEvidence: { origin: Awaited<ReturnType<typeof runPostgresCommerce>>; destination: Awaited<ReturnType<typeof runPostgresCommerce>> } | null = null;
+  const commerceProgram = input.commerceFixture
+    ? postgresCommerceProgram(input.commerceFixture)
+    : null;
+  let commerceEvidence: {
+    origin: Awaited<ReturnType<typeof runPostgresCommerce>>;
+    destination: Awaited<ReturnType<typeof runPostgresCommerce>>;
+  } | null = null;
   const config = splitRecoveryBudget(input),
     deadline = now() + input.budgets.runSeconds * 1000;
   const authorities: Partial<Record<RecoverySide, OwnedDisposable>> = {};
@@ -128,8 +144,12 @@ export async function qualifyIndependentRecovery(
     result: RecoveryResult = "BLOCKED",
     journalPersisted = true;
   let workspaceRunId: string | null = null;
-  let ownedBefore: Awaited<ReturnType<typeof persistWorkspaceRehearsalSnapshot>> | null = null;
-  let ownedAfter: Awaited<ReturnType<typeof persistWorkspaceRehearsalSnapshot>> | null = null;
+  let ownedBefore: Awaited<
+    ReturnType<typeof persistWorkspaceRehearsalSnapshot>
+  > | null = null;
+  let ownedAfter: Awaited<
+    ReturnType<typeof persistWorkspaceRehearsalSnapshot>
+  > | null = null;
   let workspaceExecution: Awaited<
     ReturnType<typeof runWorkspaceStatements>
   > | null = null;
@@ -140,7 +160,7 @@ export async function qualifyIndependentRecovery(
   const call: DockerCommand = (args, timeout, input) => {
     const ms = Math.min(timeout, remaining());
     if (ms < 1 || guard.cancelled()) throw new Error("EXPIRED_OR_CANCELLED");
-    return abortableDockerCommand(run,args,ms,guard.cancelled,input);
+    return abortableDockerCommand(run, args, ms, guard.cancelled, input);
   };
   const current = async () => {
     await guard.ownershipCurrent?.();
@@ -174,37 +194,44 @@ export async function qualifyIndependentRecovery(
   ) => {
     await verify(side, true);
     const id = targets[side]!.id;
-    return useTarget(side, () => call(
-      [
-        "container",
-        "exec",
-        ...(input === undefined ? [] : ["-i"]),
-        id,
-        ...args,
-      ],
-      config.budgets.statementSeconds * 1000,
-      input,
-    ));
+    return useTarget(side, () =>
+      call(
+        [
+          "container",
+          "exec",
+          ...(input === undefined ? [] : ["-i"]),
+          id,
+          ...args,
+        ],
+        config.budgets.statementSeconds * 1000,
+        input,
+      ),
+    );
   };
   const useTarget = <T>(side: RecoverySide, operation: () => Promise<T>) => {
-    const token=authorities[side], target=targets[side];
+    const token = authorities[side],
+      target = targets[side];
     if (!token || !target) throw Error("WORKSPACE_AUTHORITY_BLOCKED");
-    return useOwned(token,hash(target.id),operation);
+    return useOwned(token, hash(target.id), operation);
   };
   const sql = async (side: RecoverySide, statement: string) => {
     await verify(side, true);
-    return useTarget(side, () => call(
-      psqlArguments(targets[side]!.id, statement),
-      config.budgets.statementSeconds * 1000,
-    ));
+    return useTarget(side, () =>
+      call(
+        psqlArguments(targets[side]!.id, statement),
+        config.budgets.statementSeconds * 1000,
+      ),
+    );
   };
   const restricted = async (side: RecoverySide, statement: string) => {
     await verify(side, true);
     return (
-      await useTarget(side, () => call(
-        restrictedWorkspaceArgs(targets[side]!.id, statement),
-        config.budgets.statementSeconds * 1000,
-      ))
+      await useTarget(side, () =>
+        call(
+          restrictedWorkspaceArgs(targets[side]!.id, statement),
+          config.budgets.statementSeconds * 1000,
+        ),
+      )
     ).trim();
   };
   const mark = async (
@@ -290,7 +317,9 @@ export async function qualifyIndependentRecovery(
     if (!ready) throw new Error("POSTGRES_NOT_READY");
     // The token is restricted to the freshly approved and verified container.
     // No fixture or migration runs until the live isolation checks pass.
-    authorities[side] = await ownedDisposable(hash(targets[side]!.id), () => verify(side, true));
+    authorities[side] = await ownedDisposable(hash(targets[side]!.id), () =>
+      verify(side, true),
+    );
     const live = inspectLiveIsolation(
       await exec(side, ["cat", "/proc/self/mountinfo"]),
       await exec(side, ["ls", "-1", "/sys/class/net"]),
@@ -365,24 +394,33 @@ export async function qualifyIndependentRecovery(
         throw new Error("IMAGE_CHANGED");
       await mark(side === "origin" ? "create-origin" : "create-destination");
       await provisionOwnedTarget({
-        imageId: image.id, nonce: nonces[side],
+        imageId: image.id,
+        nonce: nonces[side],
         intent: async () => {
           cleanup[side] = "UNKNOWN";
-          await receipt?.intent?.(side,{imageId:image.id,nonce:nonces[side]},hash(daemonId),planSha256);
+          await receipt?.intent?.(
+            side,
+            { imageId: image.id, nonce: nonces[side] },
+            hash(daemonId),
+            planSha256,
+          );
         },
         current: async () => {
           await current();
           await assertDaemon(call);
-          const fresh = await imageObservation(call,config);
-          if (!fresh.ready || fresh.id !== image.id) throw Error("IMAGE_CHANGED");
+          const fresh = await imageObservation(call, config);
+          if (!fresh.ready || fresh.id !== image.id)
+            throw Error("IMAGE_CHANGED");
         },
-        create: () => call(args[side],30000),
-        observed: value => {
+        create: () => call(args[side], 30000),
+        observed: (value) => {
           if (targets.origin?.id === value.id) throw Error("DUPLICATE_TARGET");
-          targets[side]=value;
+          targets[side] = value;
         },
-        verify: () => verify(side,false),
-        receipt: async value => { await receipt?.(side,value,hash(daemonId),planSha256); },
+        verify: () => verify(side, false),
+        receipt: async (value) => {
+          await receipt?.(side, value, hash(daemonId), planSha256);
+        },
       });
     }
     await mark("execute-review");
@@ -413,9 +451,12 @@ export async function qualifyIndependentRecovery(
     if (input.commerceFixture) {
       const spec = input.commerceFixture;
       const origin = await runPostgresCommerce(spec, (q) => sql("origin", q));
-      const destination = await runPostgresCommerce(spec, (q) => sql("destination", q));
-      if (origin.dataSha256 !== destination.dataSha256) throw Error("COMMERCE_REPRODUCIBILITY");
-      commerceEvidence = {origin, destination};
+      const destination = await runPostgresCommerce(spec, (q) =>
+        sql("destination", q),
+      );
+      if (origin.dataSha256 !== destination.dataSha256)
+        throw Error("COMMERCE_REPRODUCIBILITY");
+      commerceEvidence = { origin, destination };
     }
     if (workspace) {
       for (const statement of workspaceSetup)
@@ -440,16 +481,30 @@ export async function qualifyIndependentRecovery(
           configSha256,
         });
       workspaceRunId = child.runId;
-      const binding = { runId: child.runId, planSha256: workspace.plan.planSha256, targetSha256: hash(target) };
-      const authority = await ownedDisposable(binding.targetSha256, async () => {
-        await verify("origin", true);
-        if (!(await role())) throw Error("WORKSPACE_ROLE_BLOCKED");
-      });
-      const query = (q: string) => useOwned(authority, binding.targetSha256, () => restricted("origin", q));
+      const binding = {
+        runId: child.runId,
+        planSha256: workspace.plan.planSha256,
+        targetSha256: hash(target),
+      };
+      const authority = await ownedDisposable(
+        binding.targetSha256,
+        async () => {
+          await verify("origin", true);
+          if (!(await role())) throw Error("WORKSPACE_ROLE_BLOCKED");
+        },
+      );
+      const query = (q: string) =>
+        useOwned(authority, binding.targetSha256, () =>
+          restricted("origin", q),
+        );
       if (workspace.snapshot) {
         ownedBefore = await workspace.snapshot(binding, "before", query);
         if (!ownedBefore.complete) {
-          ownedAfter = await workspace.snapshot(binding, "after", async () => { throw Error("WORKSPACE_BASELINE_INCOMPLETE"); }).catch(() => null);
+          ownedAfter = await workspace
+            .snapshot(binding, "after", async () => {
+              throw Error("WORKSPACE_BASELINE_INCOMPLETE");
+            })
+            .catch(() => null);
           throw Error("WORKSPACE_SNAPSHOT_INCOMPLETE");
         }
       }
@@ -460,7 +515,15 @@ export async function qualifyIndependentRecovery(
             await verify("origin", true);
             if (!(await role())) throw Error("WORKSPACE_ROLE_BLOCKED");
             const session = await workspace.session(target, allowed);
-            return { execute: (sql, ms) => useOwned(authority, binding.targetSha256, () => session.execute(sql, ms)), abort: () => session.abort?.(), close: () => session.close(), failureReason: () => session.failureReason?.() };
+            return {
+              execute: (sql, ms) =>
+                useOwned(authority, binding.targetSha256, () =>
+                  session.execute(sql, ms),
+                ),
+              abort: () => session.abort?.(),
+              close: () => session.close(),
+              failureReason: () => session.failureReason?.(),
+            };
           },
           current: async () => {
             await verify("origin", true);
@@ -472,12 +535,16 @@ export async function qualifyIndependentRecovery(
         },
         child.append,
       );
-      if (workspace.snapshot) ownedAfter = await workspace.snapshot(binding, "after", query).catch(() => null);
+      if (workspace.snapshot)
+        ownedAfter = await workspace
+          .snapshot(binding, "after", query)
+          .catch(() => null);
       if (workspaceExecution.result !== "PASS") {
         if (workspaceExecution.result === "FAIL") result = "FAIL";
         throw Error("WORKSPACE_BACKUP_EXECUTION_FAILED");
       }
-      if (workspace.snapshot && !ownedAfter?.complete) throw Error("WORKSPACE_SNAPSHOT_INCOMPLETE");
+      if (workspace.snapshot && !ownedAfter?.complete)
+        throw Error("WORKSPACE_SNAPSHOT_INCOMPLETE");
     } else
       for (const step of fixtureProgram) {
         if ((await sql("origin", step.sql)).trim() !== step.expected) {
@@ -610,7 +677,9 @@ export async function qualifyIndependentRecovery(
         try {
           await assertDaemon(clean);
           const d = await inspect(side, clean);
-          if (!inspectContainer(d, target, config, startupCommand(config)).ready)
+          if (
+            !inspectContainer(d, target, config, startupCommand(config)).ready
+          )
             throw Error("OWNERSHIP_CHANGED");
           await clean(["container", "rm", "-f", target.id], 10000);
           await assertDaemon(clean);

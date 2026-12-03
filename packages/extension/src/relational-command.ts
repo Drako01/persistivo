@@ -379,9 +379,11 @@ export async function relationalCommand(
     if (action === "relationalJournal") {
       const id = selectedRun ?? (await ask(t.run));
       if (id && current()) {
-        const {attachCleanupReview}=await import("../../adapters/src/cleanup-review-projection.js");
-        const report=await reviewRelationalJournal(root,id);
-        await show(await attachCleanupReview(root,report));
+        const { attachCleanupReview } = await import(
+          "../../adapters/src/cleanup-review-projection.js"
+        );
+        const report = await reviewRelationalJournal(root, id);
+        await show(await attachCleanupReview(root, report));
       }
       return;
     }
@@ -487,8 +489,16 @@ export async function relationalCommand(
         }
       },
     );
-    const targets=await relationalTraceTargets(root,file,report.sourceTrace);
-    await show({...report,traceSourceLinks:targets.map(Boolean)},false,targets);
+    const targets = await relationalTraceTargets(
+      root,
+      file,
+      report.sourceTrace,
+    );
+    await show(
+      { ...report, traceSourceLinks: targets.map(Boolean) },
+      false,
+      targets,
+    );
   } catch (error) {
     if (current()) {
       const reason = relationalFailure(error);

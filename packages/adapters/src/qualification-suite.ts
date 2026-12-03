@@ -133,7 +133,9 @@ async function qualifyDockerSuiteInternal(
     },
     undefined,
     undefined,
-    process.platform === "linux" ? await ownershipRecorder(root,parent.runId,configSha256) : undefined,
+    process.platform === "linux"
+      ? await ownershipRecorder(root, parent.runId, configSha256)
+      : undefined,
   );
   if (runtime.journalPersisted)
     await persistRuntimeEvidence(root, parent.runId, runtime);
@@ -165,7 +167,9 @@ async function qualifyDockerSuiteInternal(
     j.append,
     undefined,
     undefined,
-    process.platform === "linux" ? await ownershipRecorder(root,j.runId,configSha256) : undefined,
+    process.platform === "linux"
+      ? await ownershipRecorder(root, j.runId, configSha256)
+      : undefined,
   );
   if (!independent.journalPersisted || independent.result !== "PASS")
     return {
@@ -202,7 +206,14 @@ async function qualifyDockerSuiteInternal(
   };
 }
 
-export async function qualifyDockerSuite(...args: Parameters<typeof qualifyDockerSuiteInternal>) {
+export async function qualifyDockerSuite(
+  ...args: Parameters<typeof qualifyDockerSuiteInternal>
+) {
   const [root, config, digest, run, approve, guard] = args;
-  return withOwnedRun(root, () => qualifyDockerSuiteInternal(root,config,digest,run,approve,{...guard,ownershipCurrent:()=>verifyOwnedRun(root)}));
+  return withOwnedRun(root, () =>
+    qualifyDockerSuiteInternal(root, config, digest, run, approve, {
+      ...guard,
+      ownershipCurrent: () => verifyOwnedRun(root),
+    }),
+  );
 }

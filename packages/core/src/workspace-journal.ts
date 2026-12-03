@@ -1,4 +1,7 @@
-import { operationFailures, type OperationFailure } from "./operation-failure.js";
+import {
+  operationFailures,
+  type OperationFailure,
+} from "./operation-failure.js";
 import { exactRecord, sha256, boundedInteger } from "./rehearsal-contract.js";
 import { runtimeRunId } from "./runtime-journal.js";
 import { workspaceLimits } from "./workspace-sql.js";
@@ -45,10 +48,12 @@ export function parseWorkspaceEvent(raw: unknown): WorkspaceEvent {
   )
     return fail();
   if (r.result !== "FAIL" && r.sqlState !== null) return fail();
-  if (Object.hasOwn(r, "failure") &&
+  if (
+    Object.hasOwn(r, "failure") &&
     (!operationFailures.includes(r.failure as OperationFailure) ||
       r.phase !== "observed" ||
-      (r.failure === "SQL" ? r.result !== "FAIL" : r.result !== "UNKNOWN")))
+      (r.failure === "SQL" ? r.result !== "FAIL" : r.result !== "UNKNOWN"))
+  )
     return fail();
   return {
     phase: r.phase,
@@ -56,7 +61,9 @@ export function parseWorkspaceEvent(raw: unknown): WorkspaceEvent {
     compiledSha256: sha256(r.compiledSha256),
     result: r.result,
     sqlState: r.sqlState as string | null,
-    ...(Object.hasOwn(r, "failure") ? { failure: r.failure as OperationFailure } : {}),
+    ...(Object.hasOwn(r, "failure")
+      ? { failure: r.failure as OperationFailure }
+      : {}),
   };
 }
 export function parseWorkspaceJournalRecord(raw: unknown) {

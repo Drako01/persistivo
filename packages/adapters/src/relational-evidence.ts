@@ -302,7 +302,7 @@ export async function readRelationalEvidence(root: string, id: string) {
   const rehearsalSnapshots = await reviewRehearsalSnapshots(root, journal);
   assertSnapshotBinding(evidence, rehearsalSnapshots, journal.schemaVersion);
   const planBinding = await reconcileRelationalPlan(root, journal, evidence);
-  const recovery = await attachCleanupReview(root,journal);
+  const recovery = await attachCleanupReview(root, journal);
   return {
     evidence,
     rehearsalSnapshots,
@@ -339,7 +339,7 @@ export async function relationalHistory(root: string) {
         await readRelationalEvidence(root, id);
         evidence = true;
       } catch {}
-      const recovery = await attachCleanupReview(root,journal);
+      const recovery = await attachCleanupReview(root, journal);
       runs.push({
         id,
         engine: journal.engine,
@@ -479,7 +479,13 @@ function assertSnapshotBinding(
   let previous: (typeof snapshots)[number] | undefined;
   for (const stage of evidence.stages) {
     const snapshot = snapshots.find((item) => item.stage === stage.stage);
-    if (previous?.after && snapshot?.before && (previous.after.schemaSha256 !== snapshot.before.schemaSha256 || previous.after.dataSha256 !== snapshot.before.dataSha256)) throw Error("REHEARSAL_SNAPSHOT_DISCONTINUITY");
+    if (
+      previous?.after &&
+      snapshot?.before &&
+      (previous.after.schemaSha256 !== snapshot.before.schemaSha256 ||
+        previous.after.dataSha256 !== snapshot.before.dataSha256)
+    )
+      throw Error("REHEARSAL_SNAPSHOT_DISCONTINUITY");
     previous = snapshot;
     if (
       (snapshot?.after?.schemaSha256 ?? null) !== stage.schemaSha256 ||

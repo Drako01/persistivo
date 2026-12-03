@@ -62,11 +62,30 @@ export function syntheticFixture(value: unknown) {
   };
 }
 export function parseCommerceFixtureSpec(input: unknown) {
-  const r = exactRecord(input, ["schemaVersion", "seed", "rows", "clock", "profile"]);
-  if (r.schemaVersion !== 1 || (r.profile !== "commerce" && r.profile !== "duplicate-reference") || typeof r.clock !== "string" || !/^20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.000Z$/.test(r.clock)) throw Error("RELATIONAL_FIXTURE_INVALID");
+  const r = exactRecord(input, [
+    "schemaVersion",
+    "seed",
+    "rows",
+    "clock",
+    "profile",
+  ]);
+  if (
+    r.schemaVersion !== 1 ||
+    (r.profile !== "commerce" && r.profile !== "duplicate-reference") ||
+    typeof r.clock !== "string" ||
+    !/^20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.000Z$/.test(r.clock)
+  )
+    throw Error("RELATIONAL_FIXTURE_INVALID");
   const time = new Date(r.clock);
-  if (!Number.isFinite(time.getTime()) || time.toISOString() !== r.clock) throw Error("RELATIONAL_FIXTURE_CLOCK");
-  return { schemaVersion: 1 as const, seed: boundedInteger(r.seed, 0, 4294967295), rows: boundedInteger(r.rows, 8, 20), clock: r.clock, profile: r.profile };
+  if (!Number.isFinite(time.getTime()) || time.toISOString() !== r.clock)
+    throw Error("RELATIONAL_FIXTURE_CLOCK");
+  return {
+    schemaVersion: 1 as const,
+    seed: boundedInteger(r.seed, 0, 4294967295),
+    rows: boundedInteger(r.rows, 8, 20),
+    clock: r.clock,
+    profile: r.profile,
+  };
 }
 export function parseRehearsalConfig(input: unknown) {
   const r = exactRecord(input, [
@@ -78,7 +97,11 @@ export function parseRehearsalConfig(input: unknown) {
     "budgets",
     "isolation",
     "cleanup",
-    ...(input && typeof input === "object" && Object.hasOwn(input, "commerceFixture") ? ["commerceFixture"] : []),
+    ...(input &&
+    typeof input === "object" &&
+    Object.hasOwn(input, "commerceFixture")
+      ? ["commerceFixture"]
+      : []),
   ]);
   if (
     r.schemaVersion !== 1 ||
@@ -145,7 +168,9 @@ export function parseRehearsalConfig(input: unknown) {
     engine: { family: "postgresql" as const, version },
     imageDigest: r.imageDigest,
     fixture: syntheticFixture(r.fixture),
-    ...(Object.hasOwn(r, "commerceFixture") ? { commerceFixture: parseCommerceFixtureSpec(r.commerceFixture) } : {}),
+    ...(Object.hasOwn(r, "commerceFixture")
+      ? { commerceFixture: parseCommerceFixtureSpec(r.commerceFixture) }
+      : {}),
     budgets,
     isolation: {
       localOnly: true as const,

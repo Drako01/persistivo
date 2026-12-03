@@ -30,7 +30,8 @@ async function guarded<T>(
   binding: string,
   action: () => Promise<T>,
 ) {
-  if (!scope || scope.binding !== binding) throw Error("RUNTIME_AUTHORITY_MISMATCH");
+  if (!scope || scope.binding !== binding)
+    throw Error("RUNTIME_AUTHORITY_MISMATCH");
   await scope.verify();
   return action();
 }

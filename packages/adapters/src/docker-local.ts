@@ -24,7 +24,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 export class DockerSqlError extends Error {
-  constructor(readonly sqlState: string, readonly engineCode?: string) {
+  constructor(
+    readonly sqlState: string,
+    readonly engineCode?: string,
+  ) {
     super("DOCKER_SQL_ERROR");
   }
 }

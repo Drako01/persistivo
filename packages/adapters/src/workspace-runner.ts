@@ -1,4 +1,7 @@
-import { OperationError, type OperationFailure } from "../../core/src/operation-failure.js";
+import {
+  OperationError,
+  type OperationFailure,
+} from "../../core/src/operation-failure.js";
 import type { buildWorkspacePlan } from "./workspace-plan.js";
 import type { BoundedPsqlSession } from "./fixed-psql-session.js";
 import type { WorkspaceEvent } from "../../core/src/workspace-journal.js";
@@ -140,7 +143,11 @@ export async function runWorkspaceStatements(
       }
       lastUncertain = outcome === "UNKNOWN";
       lastFailed = outcome === "FAIL";
-      await emit({ ...base, phase: "observed", result: outcome, sqlState,
+      await emit({
+        ...base,
+        phase: "observed",
+        result: outcome,
+        sqlState,
         ...(failure ? { failure } : {}),
       });
       if (outcome !== "OK") {

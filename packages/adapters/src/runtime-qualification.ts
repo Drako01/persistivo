@@ -1,8 +1,15 @@
 import { provisionOwnedTarget } from "./provision-owned-target.js";
 import { abortableDockerCommand } from "./abortable-docker.js";
-import { ownedDisposable, useOwned, type OwnedDisposable } from "./runtime-authority.js";
+import {
+  ownedDisposable,
+  useOwned,
+  type OwnedDisposable,
+} from "./runtime-authority.js";
 import type { RecordOwnership } from "./workspace-owned-recovery.js";
-import { postgresCommerceProgram, runPostgresCommerce } from "./postgres-commerce-fixture.js";
+import {
+  postgresCommerceProgram,
+  runPostgresCommerce,
+} from "./postgres-commerce-fixture.js";
 import {
   executeWorkspaceRuntime,
   workspaceRuntimeReview,
@@ -100,8 +107,11 @@ export async function qualifyRuntime(
   sha256(configSha256);
   if (Number(!!typed) + Number(!!statement) + Number(!!workspace) > 1)
     throw Error("FIXTURE_MODE_CONFLICT");
-  const commerceProgram = config.commerceFixture ? postgresCommerceProgram(config.commerceFixture) : null;
-  let commerceEvidence: Awaited<ReturnType<typeof runPostgresCommerce>> | null = null;
+  const commerceProgram = config.commerceFixture
+    ? postgresCommerceProgram(config.commerceFixture)
+    : null;
+  let commerceEvidence: Awaited<ReturnType<typeof runPostgresCommerce>> | null =
+    null;
   const workspaceReview = workspace
     ? workspaceRuntimeReview(workspace, config)
     : null;
@@ -187,8 +197,17 @@ export async function qualifyRuntime(
       throw new Error("TARGET_ISOLATION_BLOCKED");
   };
   const ownedCall: DockerCommand = async (args, timeout, input) => {
-    if (!authority || !target || args[0] !== "container" || args[1] !== "exec" || args[args[2] === "-i" ? 3 : 2] !== target.id) throw Error("WORKSPACE_AUTHORITY_BLOCKED");
-    return useOwned(authority, hash(target.id), () => call(args,timeout,input));
+    if (
+      !authority ||
+      !target ||
+      args[0] !== "container" ||
+      args[1] !== "exec" ||
+      args[args[2] === "-i" ? 3 : 2] !== target.id
+    )
+      throw Error("WORKSPACE_AUTHORITY_BLOCKED");
+    return useOwned(authority, hash(target.id), () =>
+      call(args, timeout, input),
+    );
   };
   const review = async (phase: Review["phase"], details: unknown) => {
     const reviewed = structuredClone(details);
@@ -244,22 +263,35 @@ export async function qualifyRuntime(
     if (!again.ready || again.id !== image.id) throw new Error("IMAGE_CHANGED");
     await mark("create");
     const created = await provisionOwnedTarget({
-      imageId: image.id, nonce,
+      imageId: image.id,
+      nonce,
       intent: async () => {
         attempted = true;
         cleanup = "UNKNOWN";
-        await receipt?.intent?.("runtime", {imageId: image.id, nonce}, hash(daemonId), planSha256);
+        await receipt?.intent?.(
+          "runtime",
+          { imageId: image.id, nonce },
+          hash(daemonId),
+          planSha256,
+        );
       },
       current: async () => {
         await assertConfig();
         await assertDaemon(call);
-        const fresh = await imageObservation(call,config);
+        const fresh = await imageObservation(call, config);
         if (!fresh.ready || fresh.id !== image.id) throw Error("IMAGE_CHANGED");
       },
-      create: () => call(args,30000),
-      observed: value => { target = value; },
-      verify: async () => { await mark("inspect-created"); await verify(false); },
-      receipt: async value => { await receipt?.("runtime",value,hash(daemonId),planSha256); },
+      create: () => call(args, 30000),
+      observed: (value) => {
+        target = value;
+      },
+      verify: async () => {
+        await mark("inspect-created");
+        await verify(false);
+      },
+      receipt: async (value) => {
+        await receipt?.("runtime", value, hash(daemonId), planSha256);
+      },
     });
     target = created;
     const id = created.id;
@@ -379,10 +411,17 @@ export async function qualifyRuntime(
       }
       checks.push({ id: step.id, result: "PASS" });
     }
-    if (config.commerceFixture) commerceEvidence = await runPostgresCommerce(config.commerceFixture, async (sql) => {
-      await verify(true);
-      return ownedCall(psqlArguments(id, sql), config.budgets.statementSeconds * 1000);
-    });
+    if (config.commerceFixture)
+      commerceEvidence = await runPostgresCommerce(
+        config.commerceFixture,
+        async (sql) => {
+          await verify(true);
+          return ownedCall(
+            psqlArguments(id, sql),
+            config.budgets.statementSeconds * 1000,
+          );
+        },
+      );
     for (const step of backupProgram) {
       await mark(step.id);
       await verify(true);
@@ -452,7 +491,9 @@ export async function qualifyRuntime(
             await verify(true);
             if (!authority) throw Error("WORKSPACE_AUTHORITY_BLOCKED");
             const token = authority;
-            const session = await useOwned(token, hash(id), () => statement.session(id));
+            const session = await useOwned(token, hash(id), () =>
+              statement.session(id),
+            );
             return {
               execute: async (sql) => {
                 await verify(true);
@@ -462,7 +503,9 @@ export async function qualifyRuntime(
                 );
                 if (timeout < 1 || guard.cancelled())
                   return { kind: "unknown" };
-                return useOwned(token, hash(id), () => session.execute(sql, timeout));
+                return useOwned(token, hash(id), () =>
+                  session.execute(sql, timeout),
+                );
               },
               close: () => session.close(),
             };
@@ -525,7 +568,10 @@ export async function qualifyRuntime(
       try {
         await assertDaemon(clean);
         const inspected = await inspect(clean);
-        if (!inspectContainer(inspected, target, config, startupCommand(config)).ready)
+        if (
+          !inspectContainer(inspected, target, config, startupCommand(config))
+            .ready
+        )
           throw new Error("CLEANUP_OWNERSHIP_UNVERIFIED");
         await clean(["container", "rm", "-f", target.id], 10000);
         await assertDaemon(clean);

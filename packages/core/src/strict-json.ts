@@ -1,6 +1,9 @@
 // JSON.parse alone silently accepts duplicate keys. Validate the token structure
 // before parsing, preserving standard JSON semantics and rejecting ambiguous imports.
-export function parseStrictJson(source: string, onValue?: (pointer: string, offset: number) => void): unknown {
+export function parseStrictJson(
+  source: string,
+  onValue?: (pointer: string, offset: number) => void,
+): unknown {
   let at = 0,
     nodes = 0;
   function fail(): never {
@@ -48,7 +51,12 @@ export function parseStrictJson(source: string, onValue?: (pointer: string, offs
           throw new Error("UNSAFE_JSON_KEY");
         keys.add(key);
         if (!take(":")) return fail();
-        value(depth + 1, onValue ? pointer + "/" + key.replaceAll("~","~0").replaceAll("/","~1") : "");
+        value(
+          depth + 1,
+          onValue
+            ? pointer + "/" + key.replaceAll("~", "~0").replaceAll("/", "~1")
+            : "",
+        );
       } while (take(","));
       if (!take("}")) return fail();
     } else if (take("[")) {

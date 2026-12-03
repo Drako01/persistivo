@@ -1,6 +1,10 @@
 import { provisionOwnedTarget } from "./provision-owned-target.js";
 import { recordRelationalPlan } from "./relational-plan-evidence.js";
-import { ownedDisposable, useOwned, type OwnedDisposable } from "./runtime-authority.js";
+import {
+  ownedDisposable,
+  useOwned,
+  type OwnedDisposable,
+} from "./runtime-authority.js";
 import {
   recordRehearsalSnapshot,
   snapshotDigest,
@@ -12,7 +16,11 @@ import {
 import { withOwnedRun, verifyOwnedRun } from "./owned-run.js";
 import { ownedApproval } from "./owned-approval.js";
 import { progressCounter, type RuntimeObserver } from "./operation-progress.js";
-import { recordRelationalOwnership, recordRelationalProvision, recordRelationalServerIntent } from "./relational-ownership.js";
+import {
+  recordRelationalOwnership,
+  recordRelationalProvision,
+  recordRelationalServerIntent,
+} from "./relational-ownership.js";
 import { createHash, randomBytes } from "node:crypto";
 import {
   compileRelationalPlan,
@@ -29,9 +37,7 @@ import {
   verifyServerLive,
   verifyServerSessionPolicy,
 } from "../../core/src/server-runtime-policy.js";
-import {
-  type OwnedTarget,
-} from "../../core/src/docker-inspection.js";
+import { type OwnedTarget } from "../../core/src/docker-inspection.js";
 import {
   withLocalDocker,
   DockerSqlError,
@@ -137,7 +143,12 @@ async function rehearseServerInternal(
       throw Error("SERVER_INTERRUPTED");
   };
   const review = ownedApproval(journal.runId, deadline, approve, active);
-  const planArtifactSha256 = await recordRelationalPlan(guard.selected, {runId: journal.runId, planSha256, sourceSha256}, plan, p.image);
+  const planArtifactSha256 = await recordRelationalPlan(
+    guard.selected,
+    { runId: journal.runId, planSha256, sourceSha256 },
+    plan,
+    p.image,
+  );
   await append({
     stage: "provision",
     phase: "start",
@@ -179,10 +190,12 @@ async function rehearseServerInternal(
       ) => {
         const token = authority.get(t.id);
         if (!token) throw Error("SERVER_AUTHORITY_BLOCKED");
-        return useOwned(token, digest(t), () => call(
-          serverClientArgs(p, t.id, role, database, session + statement),
-          15000,
-        ));
+        return useOwned(token, digest(t), () =>
+          call(
+            serverClientArgs(p, t.id, role, database, session + statement),
+            15000,
+          ),
+        );
       };
       const verifyRole = async (t: OwnedTarget) => {
         if (
@@ -269,26 +282,55 @@ async function rehearseServerInternal(
           createUncertain = true;
           try {
             await provisionOwnedTarget({
-              imageId, nonce:nonces[i]!,
-              intent: async () => { await recordRelationalServerIntent(guard.selected,journal.runId,sourceSha256,planSha256,{
-                kind:"server",daemonSha256:hash(daemon.id),imageDigest,targets,pending:{imageId,nonce:nonces[i]!},
-              }); },
+              imageId,
+              nonce: nonces[i]!,
+              intent: async () => {
+                await recordRelationalServerIntent(
+                  guard.selected,
+                  journal.runId,
+                  sourceSha256,
+                  planSha256,
+                  {
+                    kind: "server",
+                    daemonSha256: hash(daemon.id),
+                    imageDigest,
+                    targets,
+                    pending: { imageId, nonce: nonces[i]! },
+                  },
+                );
+              },
               current: async () => {
                 await active();
                 const d = await daemonObservation(call);
-                const img = inspectServerImage(JSON.parse(await call(["image","inspect",p.image],10000)),p);
-                if (!d.ready || d.id !== daemon.id || img !== imageId) throw Error("SERVER_PROVISION_CHANGED");
+                const img = inspectServerImage(
+                  JSON.parse(await call(["image", "inspect", p.image], 10000)),
+                  p,
+                );
+                if (!d.ready || d.id !== daemon.id || img !== imageId)
+                  throw Error("SERVER_PROVISION_CHANGED");
               },
-              create: () => call(commands[i]!,15000),
-              observed: t => {
-                if (targets.some(known=>known.id===t.id)) throw Error("DUPLICATE_TARGET");
+              create: () => call(commands[i]!, 15000),
+              observed: (t) => {
+                if (targets.some((known) => known.id === t.id))
+                  throw Error("DUPLICATE_TARGET");
                 targets.push(t);
-                createUncertain=false;
+                createUncertain = false;
               },
-              verify: t => verify(t,false),
-              receipt: async () => { await recordRelationalProvision(guard.selected,journal.runId,sourceSha256,planSha256,{
-                kind:"server",daemonSha256:hash(daemon.id),imageDigest,targets,
-              }); },
+              verify: (t) => verify(t, false),
+              receipt: async () => {
+                await recordRelationalProvision(
+                  guard.selected,
+                  journal.runId,
+                  sourceSha256,
+                  planSha256,
+                  {
+                    kind: "server",
+                    daemonSha256: hash(daemon.id),
+                    imageDigest,
+                    targets,
+                  },
+                );
+              },
             });
           } catch (error) {
             await append({
@@ -339,7 +381,10 @@ async function rehearseServerInternal(
         for (const t of targets) {
           await verify(t, false);
           await call(["container", "start", t.id], 10000);
-          authority.set(t.id, await ownedDisposable(digest(t), () => verify(t)));
+          authority.set(
+            t.id,
+            await ownedDisposable(digest(t), () => verify(t)),
+          );
           let ready = false;
           for (let attempt = 0; attempt < 40 && !ready; attempt++) {
             await active();
@@ -422,7 +467,12 @@ async function rehearseServerInternal(
           sourceRef?: RelationalSourceRef,
         ) => {
           const statementSha256 = hash(statement),
-            base = { stage, targetSha256, statementSha256, ...(sourceRef ? {sourceRef} : {}) };
+            base = {
+              stage,
+              targetSha256,
+              statementSha256,
+              ...(sourceRef ? { sourceRef } : {}),
+            };
           await active();
           await verifyRole(origin);
           await append({ ...base, phase: "intent", result: null });
@@ -506,7 +556,15 @@ async function rehearseServerInternal(
                 lockSamples.push(Number(raw));
             } catch {}
           };
-          const trace = (index: number) => relationalSourceRef(sourceSha256, name, index, name === "setup" && plan.fixture ? plan.fixture.materializedRows + 3 : 0);
+          const trace = (index: number) =>
+            relationalSourceRef(
+              sourceSha256,
+              name,
+              index,
+              name === "setup" && plan.fixture
+                ? plan.fixture.materializedRows + 3
+                : 0,
+            );
           const preamble = session
             .trim()
             .split("; ")
@@ -516,9 +574,14 @@ async function rehearseServerInternal(
               await sample();
               const step = steps[i]!;
               if (step.durability === "implicit-commit") {
-                await execute(name, step.sql, async () => {
-                  await query(step.sql);
-                }, trace(i));
+                await execute(
+                  name,
+                  step.sql,
+                  async () => {
+                    await query(step.sql);
+                  },
+                  trace(i),
+                );
                 acknowledged++;
                 implicitCommits++;
                 i++;
@@ -541,11 +604,13 @@ async function rehearseServerInternal(
               ];
               const token = authority.get(origin.id);
               if (!token) throw Error("SERVER_AUTHORITY_BLOCKED");
-              const handle = await useOwned(token, digest(origin), () => openServer(p, origin.id, [
-                ...preamble,
-                ...transaction,
-                ...group.map((x) => x.sql),
-              ]));
+              const handle = await useOwned(token, digest(origin), () =>
+                openServer(p, origin.id, [
+                  ...preamble,
+                  ...transaction,
+                  ...group.map((x) => x.sql),
+                ]),
+              );
               let closed = false,
                 committed = false;
               const runStatement = async (statement: string) => {
@@ -555,10 +620,12 @@ async function rehearseServerInternal(
                 signal?.addEventListener("abort", abort, { once: true });
                 if (signal?.aborted) abort();
                 try {
-                  const r = await useOwned(token, digest(origin), () => handle.execute(
-                    statement,
-                    Math.max(1, Math.min(15000, deadline - Date.now())),
-                  ));
+                  const r = await useOwned(token, digest(origin), () =>
+                    handle.execute(
+                      statement,
+                      Math.max(1, Math.min(15000, deadline - Date.now())),
+                    ),
+                  );
                   if (r.kind === "sql-error")
                     throw new DockerSqlError(r.sqlState);
                   if (r.kind !== "success")
@@ -578,7 +645,12 @@ async function rehearseServerInternal(
                   runStatement(transaction[1]!),
                 );
                 for (const [offset, item] of group.entries()) {
-                  await execute(name, item.sql, () => runStatement(item.sql), trace(groupStart + offset));
+                  await execute(
+                    name,
+                    item.sql,
+                    () => runStatement(item.sql),
+                    trace(groupStart + offset),
+                  );
                   acknowledged++;
                 }
                 await execute(name, transaction[2]!, () =>
@@ -601,26 +673,62 @@ async function rehearseServerInternal(
               if (!closed || !committed)
                 throw Error("SERVER_SESSION_UNCERTAIN");
             }
-            if (name === "setup") for (const probe of plan.rejectionProbes ?? []) {
-              await verifyRole(origin);
-              const before = await capture();
-              const base = {stage:name,targetSha256,statementSha256:hash(probe.sql),expectedRejection:probe.expectedCode,...(probe.engineCode?{expectedEngineCode:probe.engineCode}:{})};
-              await active();
-              await append({...base,phase:"intent",result:null});
-              let code: string | undefined, engineCode: string | undefined;
-              let result: "OK" | "FAIL" | "UNKNOWN" = "UNKNOWN";
-              try {
+            if (name === "setup")
+              for (const probe of plan.rejectionProbes ?? []) {
+                await verifyRole(origin);
+                const before = await capture();
+                const base = {
+                  stage: name,
+                  targetSha256,
+                  statementSha256: hash(probe.sql),
+                  expectedRejection: probe.expectedCode,
+                  ...(probe.engineCode
+                    ? { expectedEngineCode: probe.engineCode }
+                    : {}),
+                };
                 await active();
-                try { await query(probe.sql); result = "FAIL"; }
-                catch (error) {
-                  if (error instanceof DockerSqlError) { code=error.sqlState; engineCode=error.engineCode; result="FAIL"; }
-                  else throw error;
-                }
-                if (code === probe.expectedCode && engineCode === probe.engineCode && snapshotDigest(await capture()) === snapshotDigest(before)) result="OK";
-              } catch {}
-              await append({...base,phase:"observed",result,...(result==="OK"?{observedRejection:code!,...(engineCode?{observedEngineCode:engineCode}:{})}:{failure:result==="FAIL"?"SQL" as const:"UNKNOWN" as const})});
-              if (result !== "OK") throw Error("SERVER_STATEMENT_UNCERTAIN");
-            }
+                await append({ ...base, phase: "intent", result: null });
+                let code: string | undefined, engineCode: string | undefined;
+                let result: "OK" | "FAIL" | "UNKNOWN" = "UNKNOWN";
+                try {
+                  await active();
+                  try {
+                    await query(probe.sql);
+                    result = "FAIL";
+                  } catch (error) {
+                    if (error instanceof DockerSqlError) {
+                      code = error.sqlState;
+                      engineCode = error.engineCode;
+                      result = "FAIL";
+                    } else throw error;
+                  }
+                  if (
+                    code === probe.expectedCode &&
+                    engineCode === probe.engineCode &&
+                    snapshotDigest(await capture()) === snapshotDigest(before)
+                  )
+                    result = "OK";
+                } catch {}
+                await append({
+                  ...base,
+                  phase: "observed",
+                  result,
+                  ...(result === "OK"
+                    ? {
+                        observedRejection: code!,
+                        ...(engineCode
+                          ? { observedEngineCode: engineCode }
+                          : {}),
+                      }
+                    : {
+                        failure:
+                          result === "FAIL"
+                            ? ("SQL" as const)
+                            : ("UNKNOWN" as const),
+                      }),
+                });
+                if (result !== "OK") throw Error("SERVER_STATEMENT_UNCERTAIN");
+              }
             for (const check of checks) {
               const raw = (await query(check.sql)).trim();
               const actual =
@@ -776,7 +884,11 @@ async function rehearseServerInternal(
             if (!cleanupDaemon.ready || cleanupDaemon.id !== daemon.id)
               throw Error("SERVER_CLEANUP_OWNERSHIP");
             // The validator throws on changed isolation; both running and stopped are eligible.
-            verifyServerTarget(JSON.parse(await run(["container", "inspect", t.id], 10000)), t, p);
+            verifyServerTarget(
+              JSON.parse(await run(["container", "inspect", t.id], 10000)),
+              t,
+              p,
+            );
             await run(["container", "rm", "-f", t.id], 15000);
             if (
               (

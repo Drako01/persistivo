@@ -309,7 +309,7 @@ export function serverSqlRejectionDetails(stderr: string) {
     /^(08|HYT)/.test(match[2]!)
   )
     return undefined;
-  return {sqlState:match[2]!, engineCode:match[1]!};
+  return { sqlState: match[2]!, engineCode: match[1]! };
 }
 export function serverSqlRejection(stderr: string) {
   return serverSqlRejectionDetails(stderr)?.sqlState;

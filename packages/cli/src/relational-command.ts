@@ -10,11 +10,16 @@ export async function interactiveRelational(args: readonly string[]) {
     command === "workspace-rehearse" ||
     command === "workspace-rehearse-independent";
   if (
-    (!postgres && !cleanupWorkspace &&
+    (!postgres &&
+      !cleanupWorkspace &&
       command !== "relational-rehearse" &&
       command !== "relational-cleanup") ||
     (postgres && !digest) ||
-    (cleanupWorkspace && (!digest || !selection || !["runtime","origin","destination"].includes(selection) || positional.length !== 5)) ||
+    (cleanupWorkspace &&
+      (!digest ||
+        !selection ||
+        !["runtime", "origin", "destination"].includes(selection) ||
+        positional.length !== 5)) ||
     (command === "workspace-rehearse-independent" && selection !== undefined) ||
     (command === "relational-cleanup" && !digest) ||
     !root ||
@@ -65,8 +70,18 @@ export async function interactiveRelational(args: readonly string[]) {
       );
     };
     if (cleanupWorkspace) {
-      const {recoverOwnedWorkspace} = await import("../../adapters/src/workspace-owned-recovery.js");
-      const result = await recoverOwnedWorkspace({root, draft: file, runId: digest!, side: selection as "runtime" | "origin" | "destination", current: () => !cancel.signal.aborted, cancelled: () => cancel.signal.aborted, approve});
+      const { recoverOwnedWorkspace } = await import(
+        "../../adapters/src/workspace-owned-recovery.js"
+      );
+      const result = await recoverOwnedWorkspace({
+        root,
+        draft: file,
+        runId: digest!,
+        side: selection as "runtime" | "origin" | "destination",
+        current: () => !cancel.signal.aborted,
+        cancelled: () => cancel.signal.aborted,
+        approve,
+      });
       process.stdout.write(JSON.stringify(result, null, 2) + "\n");
       return 3; // local cleanup observation is never release attestation
     }

@@ -1,11 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appendFile, mkdtemp, realpath, rm, writeFile, readFile } from "node:fs/promises";
+import {
+  appendFile,
+  mkdtemp,
+  realpath,
+  rm,
+  writeFile,
+  readFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { relationalCommerceFixture } from "../dist/packages/core/src/relational-commerce-fixture.js";
-import { compileRelationalPlan, compilePostgresCommerceFixture } from "../dist/packages/core/src/relational-plan.js";
+import {
+  compileRelationalPlan,
+  compilePostgresCommerceFixture,
+} from "../dist/packages/core/src/relational-plan.js";
 import { rehearseRelational } from "../dist/packages/adapters/src/relational-service.js";
 import { reviewRelationalJournal } from "../dist/packages/adapters/src/relational-journal.js";
 import { readRelationalEvidence } from "../dist/packages/adapters/src/relational-evidence.js";
@@ -63,7 +73,8 @@ test("commerce fixtures are deterministic, bounded and typed for each relational
     assert.equal(compiled.setup.length, 21);
     assert.equal(compiled.rejectionProbes.length, 3);
     assert.equal(compiled.beforeChecks.length, engine === "sqlite" ? 10 : 12);
-    if (engine !== "sqlite") assert.match(compiled.setup[1].sql, /DECIMAL\(12,2\)/);
+    if (engine !== "sqlite")
+      assert.match(compiled.setup[1].sql, /DECIMAL\(12,2\)/);
     assert.deepEqual(compiled.beforeChecks, compiled.afterChecks);
     assert.equal(compiled.fixture.seed, 123);
     assert.match(compiled.setup[1].sql, /FOREIGN KEY/);
@@ -73,7 +84,7 @@ test("commerce fixtures are deterministic, bounded and typed for each relational
   assert.equal(pg.setup.length, 21);
   assert.equal(pg.checks.length, 12);
   assert.match(pg.setup[1].sql, /DECIMAL\(12,2\)/);
-  assert.deepEqual(pg, compilePostgresCommerceFixture({...fixture}));
+  assert.deepEqual(pg, compilePostgresCommerceFixture({ ...fixture }));
 });
 
 test("fixture rejects external data, invalid clocks and unbounded row counts", () => {
@@ -118,10 +129,27 @@ test("real SQLite applies the synthetic commerce fixture only to its owned targe
       assert.equal(result.result, profile === "commerce" ? "PASS" : "FAIL");
       const journal = await reviewRelationalJournal(root, result.runId);
       assert.equal(journal.sourceTrace.length, 22);
-      assert.deepEqual(journal.rejectionProbes.map(p=>[p.expectedCode,p.observedCode,p.result]), [["1555","1555","OK"],["787","787","OK"],["1299","1299","OK"]]);
-      assert.equal(journal.sourceTrace[0].sourceRef.pointer, "/fixture/generated/0");
+      assert.deepEqual(
+        journal.rejectionProbes.map((p) => [
+          p.expectedCode,
+          p.observedCode,
+          p.result,
+        ]),
+        [
+          ["1555", "1555", "OK"],
+          ["787", "787", "OK"],
+          ["1299", "1299", "OK"],
+        ],
+      );
+      assert.equal(
+        journal.sourceTrace[0].sourceRef.pointer,
+        "/fixture/generated/0",
+      );
       assert.equal(journal.sourceTrace.at(-1).sourceRef.pointer, "/up/0");
-      assert.equal(new Set(journal.sourceTrace.map(x=>x.sourceRef.sourceSha256)).size, 1);
+      assert.equal(
+        new Set(journal.sourceTrace.map((x) => x.sourceRef.sourceSha256)).size,
+        1,
+      );
       const evidence = await readRelationalEvidence(root, result.runId);
       assert.equal(evidence.planBinding.bound, true);
       assert.equal(evidence.planBinding.statements, 22);
@@ -130,10 +158,16 @@ test("real SQLite applies the synthetic commerce fixture only to its owned targe
       assert.equal(evidence.rehearsalSnapshots[0].drift.changes.length, 3);
       assert.equal(evidence.rehearsalSnapshots[1].drift.comparable, true);
       if (profile === "commerce") {
-        const manifest = join(root, "relational-plan-" + result.runId + ".json");
+        const manifest = join(
+          root,
+          "relational-plan-" + result.runId + ".json",
+        );
         const original = await readFile(manifest);
         await appendFile(manifest, "\n");
-        await assert.rejects(readRelationalEvidence(root, result.runId), /RELATIONAL_PLAN_EVIDENCE_UNBOUND/);
+        await assert.rejects(
+          readRelationalEvidence(root, result.runId),
+          /RELATIONAL_PLAN_EVIDENCE_UNBOUND/,
+        );
         await writeFile(manifest, original);
         const file = `relational-snapshot-${result.runId}-up-snapshot-after.json`;
         await appendFile(join(root, file), "\n");

@@ -604,43 +604,56 @@ export async function captureServerSource(o: Options) {
           Math.max(1, Math.min(20000, deadline - Date.now())),
         ),
       ]);
-    const binding = hash(JSON.stringify([initial.profileSha256, hash(program), addresses]));
+    const binding = hash(
+      JSON.stringify([initial.profileSha256, hash(program), addresses]),
+    );
     const authority = await sourceReadOnly(binding, async () => {
-      if (!current() || (await checked()).profileSha256 !== initial.profileSha256 || JSON.stringify(await resolveSource(p)) !== JSON.stringify(addresses) || !current()) return fail();
+      if (
+        !current() ||
+        (await checked()).profileSha256 !== initial.profileSha256 ||
+        JSON.stringify(await resolveSource(p)) !== JSON.stringify(addresses) ||
+        !current()
+      )
+        return fail();
     });
-    const output = await readSource(authority, binding, () => new Promise<string>((ok, no) => {
-      const child = execFile(
-        o.client,
-        serverSourceArguments(p, work),
-        {
-          cwd: work,
-          env: {
-            PATH: "",
-            HOME: work,
-            USERPROFILE: work,
-            APPDATA: work,
-            MYSQL_TEST_LOGIN_FILE: join(work, "absent-login.cnf"),
-            LANG: "C",
-            LC_ALL: "C",
-            ...(process.platform === "win32" && process.env.SystemRoot
-              ? { SystemRoot: process.env.SystemRoot }
-              : {}),
-          },
-          shell: false,
-          windowsHide: true,
-          signal,
-          timeout: 20000,
-          maxBuffer: 5 * 1024 * 1024,
-          encoding: "utf8",
-        },
-        (err, stdout, stderr) =>
-          err || stderr.trim()
-            ? no(Error(serverClientFailure(stderr, err?.code)))
-            : ok(stdout),
-      );
-      child.stdin?.on("error", () => {});
-      child.stdin?.end(program);
-    }));
+    const output = await readSource(
+      authority,
+      binding,
+      () =>
+        new Promise<string>((ok, no) => {
+          const child = execFile(
+            o.client,
+            serverSourceArguments(p, work),
+            {
+              cwd: work,
+              env: {
+                PATH: "",
+                HOME: work,
+                USERPROFILE: work,
+                APPDATA: work,
+                MYSQL_TEST_LOGIN_FILE: join(work, "absent-login.cnf"),
+                LANG: "C",
+                LC_ALL: "C",
+                ...(process.platform === "win32" && process.env.SystemRoot
+                  ? { SystemRoot: process.env.SystemRoot }
+                  : {}),
+              },
+              shell: false,
+              windowsHide: true,
+              signal,
+              timeout: 20000,
+              maxBuffer: 5 * 1024 * 1024,
+              encoding: "utf8",
+            },
+            (err, stdout, stderr) =>
+              err || stderr.trim()
+                ? no(Error(serverClientFailure(stderr, err?.code)))
+                : ok(stdout),
+          );
+          child.stdin?.on("error", () => {});
+          child.stdin?.end(program);
+        }),
+    );
     if (
       !current() ||
       (await checked()).profileSha256 !== initial.profileSha256 ||

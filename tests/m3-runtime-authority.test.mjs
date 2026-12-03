@@ -19,10 +19,19 @@ test("source and owned capabilities cannot be interchanged or deserialized", asy
   const action = async () => ++calls;
   assert.equal(await readSource(source, binding, action), 1);
   assert.equal(await useOwned(owned, binding, action), 2);
-  await assert.rejects(readSource(owned, binding, action), /AUTHORITY_MISMATCH/);
+  await assert.rejects(
+    readSource(owned, binding, action),
+    /AUTHORITY_MISMATCH/,
+  );
   await assert.rejects(useOwned(source, binding, action), /AUTHORITY_MISMATCH/);
-  await assert.rejects(useOwned(JSON.parse(JSON.stringify(owned)), binding, action), /AUTHORITY_MISMATCH/);
-  await assert.rejects(useOwned(owned, "b".repeat(64), action), /AUTHORITY_MISMATCH/);
+  await assert.rejects(
+    useOwned(JSON.parse(JSON.stringify(owned)), binding, action),
+    /AUTHORITY_MISMATCH/,
+  );
+  await assert.rejects(
+    useOwned(owned, "b".repeat(64), action),
+    /AUTHORITY_MISMATCH/,
+  );
   current = false;
   await assert.rejects(useOwned(owned, binding, action), /STALE/);
   await assert.rejects(readSource(source, binding, action), /STALE/);
