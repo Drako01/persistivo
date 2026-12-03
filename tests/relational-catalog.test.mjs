@@ -382,12 +382,23 @@ test("imported server catalog rejects out-of-dialect type shapes", () => {
     const snapshot = normalizeServerCatalog(family, version, "s", "src", {
       tables: [["t", "InnoDB"]],
       columns: [["t", "id", "1", "decimal(65,2)", "NO", "NULL", ""]],
-      constraints: [], indexes: [], foreignKeys: [], rules: [],
+      constraints: [],
+      indexes: [],
+      foreignKeys: [],
+      rules: [],
     });
-    const column = snapshot.objects[0].components.find((c) => c.kind === "column");
-    assert.deepEqual(column.typeShape, { kind: "decimal", precision: 65, scale: 2 });
+    const column = snapshot.objects[0].components.find(
+      (c) => c.kind === "column",
+    );
+    assert.deepEqual(column.typeShape, {
+      kind: "decimal",
+      precision: 65,
+      scale: 2,
+    });
     const changed = structuredClone(snapshot);
-    changed.objects[0].components.find((c) => c.kind === "column").typeShape.scale = invalidScale;
+    changed.objects[0].components.find(
+      (c) => c.kind === "column",
+    ).typeShape.scale = invalidScale;
     assert.throws(() => parseRelationalCatalog(changed));
     assert.throws(() => compareRelationalCatalogs(snapshot, changed));
   }

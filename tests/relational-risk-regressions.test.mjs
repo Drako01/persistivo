@@ -208,20 +208,17 @@ test("static scopes describe syntax rather than observed effects", () => {
 });
 
 test("duplicate live definitions block dependency order without consumers", () => {
-  const report = reviewRelationalDependencies([
-    ref("defines", 1),
-    ref("defines", 2),
-    ref("defines", 3),
-  ], [1, 2, 3, 4]);
+  const report = reviewRelationalDependencies(
+    [ref("defines", 1), ref("defines", 2), ref("defines", 3)],
+    [1, 2, 3, 4],
+  );
   assert.deepEqual(report.unknownOrdinals, [1, 2, 3]);
   assert.equal(report.order, null);
   assert.deepEqual(report.edges, []);
-  const lifecycle = reviewRelationalDependencies([
-    ref("defines", 1),
-    ref("drops", 2),
-    ref("defines", 3),
-    ref("reads", 4),
-  ], [1, 2, 3, 4]);
+  const lifecycle = reviewRelationalDependencies(
+    [ref("defines", 1), ref("drops", 2), ref("defines", 3), ref("reads", 4)],
+    [1, 2, 3, 4],
+  );
   assert.deepEqual(lifecycle.unknownOrdinals, []);
   assert.ok(lifecycle.order);
   assert.equal(lifecycle.edges[1].to, 3);

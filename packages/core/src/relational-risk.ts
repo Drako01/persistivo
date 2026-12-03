@@ -218,13 +218,11 @@ export function reviewRelationalDependencies(
     });
     if (r.role === "drops" && kind === "resolved") active.delete(r.key);
   }
-  const unknown = [...new Set([...unknownOrdinals, ...ambiguousDefinitions])].sort((a, b) => a - b);
+  const unknown = [
+    ...new Set([...unknownOrdinals, ...ambiguousDefinitions]),
+  ].sort((a, b) => a - b);
   const nodes = [
-    ...new Set([
-      ...ordinals,
-      ...unknown,
-      ...refs.map((r) => r.ordinal),
-    ]),
+    ...new Set([...ordinals, ...unknown, ...refs.map((r) => r.ordinal)]),
   ]
     .sort((a, b) => a - b)
     .map(String);

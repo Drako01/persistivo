@@ -46,7 +46,10 @@ export async function verifyCatalogInputs(
 ) {
   for (const input of inputs) {
     await guard.verify();
-    if (digest((await readLocalJson(guard.selected, input.file)).bytes) !== input.inputSha256)
+    if (
+      digest((await readLocalJson(guard.selected, input.file)).bytes) !==
+      input.inputSha256
+    )
       throw Error("CATALOG_CHANGED");
   }
   await guard.verify();

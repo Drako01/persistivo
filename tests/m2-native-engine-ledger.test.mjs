@@ -122,24 +122,52 @@ test("duplicate or absent ledger identities cannot hide failed native states", (
 
 test("Liquibase rank discontinuities are observations, not missing history proof", () => {
   const rows = [
-    { id: "b", author: "dev", orderexecuted: 7, md5sum: null, exectype: "MARK_RAN" },
-    { id: "a", author: "dev", orderexecuted: 2, md5sum: null, exectype: "EXECUTED" },
+    {
+      id: "b",
+      author: "dev",
+      orderexecuted: 7,
+      md5sum: null,
+      exectype: "MARK_RAN",
+    },
+    {
+      id: "a",
+      author: "dev",
+      orderexecuted: 2,
+      md5sum: null,
+      exectype: "EXECUTED",
+    },
   ];
   const ledger = normalizeLiquibaseLedger({
-    schemaVersion: 2, kind: "native-ledger-projection", framework: "liquibase",
-    coverage: "partial", rows,
-  });
-  const review = compareFrameworkLedger({
+    schemaVersion: 2,
+    kind: "native-ledger-projection",
     framework: "liquibase",
-    entries: ["dev.a", "dev.b", "dev.c"].map((id) => ({ id, sha256: "a".repeat(64) })),
-  }, ledger);
+    coverage: "partial",
+    rows,
+  });
+  const review = compareFrameworkLedger(
+    {
+      framework: "liquibase",
+      entries: ["dev.a", "dev.b", "dev.c"].map((id) => ({
+        id,
+        sha256: "a".repeat(64),
+      })),
+    },
+    ledger,
+  );
   assert.deepEqual(review.rankGaps, [{ after: 2, before: 7 }]);
   assert.equal(review.counts.NOT_LISTED, 1);
   assert.equal(review.counts.UNKNOWN_STATE, 1);
   assert.equal(review.completeHistory, false);
   assert.equal(review.verdict, "INCONCLUSIVE");
-  assert.throws(() => normalizeLiquibaseLedger({
-    schemaVersion: 2, kind: "native-ledger-projection", framework: "liquibase",
-    coverage: "partial", rows: [...rows, { ...rows[0], id: "c" }],
-  }), /AMBIGUOUS_LEDGER_ORDER/);
+  assert.throws(
+    () =>
+      normalizeLiquibaseLedger({
+        schemaVersion: 2,
+        kind: "native-ledger-projection",
+        framework: "liquibase",
+        coverage: "partial",
+        rows: [...rows, { ...rows[0], id: "c" }],
+      }),
+    /AMBIGUOUS_LEDGER_ORDER/,
+  );
 });

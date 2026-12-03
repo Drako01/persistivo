@@ -161,24 +161,21 @@ export function reviewNativeState(
       })
       .sort((a, b) => a.rank - b.rank);
     if (new Set(rows.map((e) => e.rank)).size !== rows.length) return fail();
-    return compareFrameworkLedger(
-      manifest,
-      {
-        ...parseFrameworkLedger({
-          ...ledgerCoverageFields(
-            v2 && r.coverage === "declared-complete"
-              ? "declared-complete"
-              : v2
-                ? "partial"
-                : "legacy-unverified",
-          ),
-          kind: "framework-ledger-export",
-          framework: "typeorm",
-          entries: rows.map(({ rank, ...e }) => e),
-        }),
-        rankGaps: observedRankGaps(rows),
-      },
-    );
+    return compareFrameworkLedger(manifest, {
+      ...parseFrameworkLedger({
+        ...ledgerCoverageFields(
+          v2 && r.coverage === "declared-complete"
+            ? "declared-complete"
+            : v2
+              ? "partial"
+              : "legacy-unverified",
+        ),
+        kind: "framework-ledger-export",
+        framework: "typeorm",
+        entries: rows.map(({ rank, ...e }) => e),
+      }),
+      rankGaps: observedRankGaps(rows),
+    });
   }
   return fail();
 }

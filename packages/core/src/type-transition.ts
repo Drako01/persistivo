@@ -70,7 +70,8 @@ export function describeTypeShape(
       precision > (family === "postgresql" ? 1000 : 65) ||
       (family === "postgresql"
         ? scale < -1000 || scale > 1000
-        : scale < 0 || scale > precision ||
+        : scale < 0 ||
+          scale > precision ||
           (family === "mysql" && scale > 30) ||
           (family === "mariadb" && scale > 38))
     )
@@ -82,7 +83,11 @@ export function describeTypeShape(
   if (character) {
     const length = Number(character[2]);
     const fixed = character[1] === "char" || character[1] === "character";
-    if (length < 1 || (family !== "postgresql" && length > (fixed ? 255 : 65535))) return null;
+    if (
+      length < 1 ||
+      (family !== "postgresql" && length > (fixed ? 255 : 65535))
+    )
+      return null;
     return {
       kind: "character",
       length,
@@ -111,15 +116,24 @@ export function parseTypeShape(
   if (kind === "decimal") {
     const r = exactRecord(value, ["kind", "precision", "scale"]);
     const precision = boundedInteger(r.precision, 1, family ? 65 : 1000);
-    const maxScale = family === "mysql" ? 30 : family === "mariadb" ? 38 : precision;
-    return { kind, precision, scale: boundedInteger(r.scale, 0, Math.min(precision, maxScale)) };
+    const maxScale =
+      family === "mysql" ? 30 : family === "mariadb" ? 38 : precision;
+    return {
+      kind,
+      precision,
+      scale: boundedInteger(r.scale, 0, Math.min(precision, maxScale)),
+    };
   }
   if (kind === "character") {
     const r = exactRecord(value, ["kind", "length", "fixed"]);
     if (typeof r.fixed !== "boolean") throw Error("TYPE_SHAPE");
     return {
       kind,
-      length: boundedInteger(r.length, 1, family ? (r.fixed ? 255 : 65535) : 9999999),
+      length: boundedInteger(
+        r.length,
+        1,
+        family ? (r.fixed ? 255 : 65535) : 9999999,
+      ),
       fixed: r.fixed,
     };
   }

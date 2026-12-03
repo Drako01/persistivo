@@ -60,7 +60,9 @@ test("unsigned ranges and unknown SQLite affinity remain conservative", () => {
   );
   assert.equal(describeTypeShape("postgresql", "int unsigned"), null);
   assert.deepEqual(describeTypeShape("postgresql", "numeric(2,3)"), {
-    kind: "decimal", precision: 2, scale: 3,
+    kind: "decimal",
+    precision: 2,
+    scale: 3,
   });
   assert.throws(() =>
     parseTypeShape({ kind: "integer", bits: 7, unsigned: false }),
@@ -86,9 +88,18 @@ test("type declarations are case-insensitive and respect dialect scale limits", 
 });
 
 test("PostgreSQL numeric scales outside precision remain distinct from server dialect limits", () => {
-  assert.equal(transition("postgresql", "numeric(2,-3)", "numeric(5,0)"), "widening");
-  assert.equal(transition("postgresql", "numeric(5,0)", "numeric(2,-3)"), "narrowing");
-  assert.equal(transition("postgresql", "numeric(2,3)", "numeric(2,4)"), "mixed");
+  assert.equal(
+    transition("postgresql", "numeric(2,-3)", "numeric(5,0)"),
+    "widening",
+  );
+  assert.equal(
+    transition("postgresql", "numeric(5,0)", "numeric(2,-3)"),
+    "narrowing",
+  );
+  assert.equal(
+    transition("postgresql", "numeric(2,3)", "numeric(2,4)"),
+    "mixed",
+  );
   assert.equal(describeTypeShape("postgresql", "numeric(2,-1001)"), null);
   assert.equal(describeTypeShape("postgresql", "numeric(2,1001)"), null);
   for (const family of ["mysql", "mariadb"]) {
@@ -96,11 +107,22 @@ test("PostgreSQL numeric scales outside precision remain distinct from server di
     assert.equal(describeTypeShape(family, "numeric(2,3)"), null);
     assert.equal(describeTypeShape(family, "char(256)"), null);
     assert.equal(describeTypeShape(family, "varchar(65536)"), null);
-    assert.throws(() => parseTypeShape({ kind: "decimal", precision: 66, scale: 0 }, family));
-    assert.throws(() => parseTypeShape({ kind: "character", length: 256, fixed: true }, family));
+    assert.throws(() =>
+      parseTypeShape({ kind: "decimal", precision: 66, scale: 0 }, family),
+    );
+    assert.throws(() =>
+      parseTypeShape({ kind: "character", length: 256, fixed: true }, family),
+    );
   }
-  assert.throws(() => parseTypeShape({ kind: "decimal", precision: 65, scale: 31 }, "mysql"));
-  assert.deepEqual(parseTypeShape({ kind: "decimal", precision: 65, scale: 38 }, "mariadb"), {
-    kind: "decimal", precision: 65, scale: 38,
-  });
+  assert.throws(() =>
+    parseTypeShape({ kind: "decimal", precision: 65, scale: 31 }, "mysql"),
+  );
+  assert.deepEqual(
+    parseTypeShape({ kind: "decimal", precision: 65, scale: 38 }, "mariadb"),
+    {
+      kind: "decimal",
+      precision: 65,
+      scale: 38,
+    },
+  );
 });

@@ -146,7 +146,12 @@ export function parseRelationalCatalog(input: unknown): CatalogSnapshot {
           digest: c.digest,
           flags: [...c.flags].sort() as string[],
           ...(Object.hasOwn(c, "typeShape")
-            ? { typeShape: parseTypeShape(c.typeShape, family === "sqlite" ? undefined : family) }
+            ? {
+                typeShape: parseTypeShape(
+                  c.typeShape,
+                  family === "sqlite" ? undefined : family,
+                ),
+              }
             : {}),
         };
       });

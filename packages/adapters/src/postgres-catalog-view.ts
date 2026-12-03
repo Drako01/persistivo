@@ -126,7 +126,11 @@ export async function postgresCaptureView(root: string, file: string) {
     capture = importCatalogCapture(raw.value);
   const projected = projectPostgresCatalog(capture.snapshot);
   await guard.verify();
-  if (!(await readLocalJson(guard.selected, file, 5 * 1024 * 1024)).bytes.equals(raw.bytes))
+  if (
+    !(await readLocalJson(guard.selected, file, 5 * 1024 * 1024)).bytes.equals(
+      raw.bytes,
+    )
+  )
     throw Error("CATALOG_CHANGED");
   await guard.verify();
   return {

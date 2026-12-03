@@ -137,8 +137,10 @@ function column(value: unknown): Column {
     (!/^[a-zA-Z_][a-zA-Z0-9_. ]{0,79}(?:\([0-9]{1,7}(?:, ?[0-9]{1,7})?\))?(?:\[\])?$/.test(
       row.type,
     ) &&
-      !(/^(?:numeric|decimal)\(\d{1,4}, ?-\d{1,4}\)$/i.test(row.type) &&
-        describeTypeShape("postgresql", row.type) !== null))
+      !(
+        /^(?:numeric|decimal)\(\d{1,4}, ?-\d{1,4}\)$/i.test(row.type) &&
+        describeTypeShape("postgresql", row.type) !== null
+      ))
   )
     throw new Error("INVALID_TYPE");
   const result: Column = {

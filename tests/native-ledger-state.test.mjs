@@ -125,7 +125,11 @@ test("Goose latest observed state never invents missing history or checksums", (
   assert.deepEqual(r.rankGaps, [{ after: 3, before: 5 }]);
   for (const locale of ["en", "es-AR", "pt-BR"]) {
     const view = projectProductResult(locale, "engineFramework", { ledger: r });
-    assert.ok(view.tables.some((t) => t.rows.some((row) => row[0] === 3 && row[1] === 5)));
+    assert.ok(
+      view.tables.some((t) =>
+        t.rows.some((row) => row[0] === 3 && row[1] === 5),
+      ),
+    );
   }
   assert.equal(r.completeHistory, false);
   assert.equal(r.executable, false);
@@ -160,15 +164,28 @@ test("TypeORM explicit partial coverage preserves rank gaps without inventing mi
   assert.deepEqual(review.rankGaps, [{ after: 1, before: 4 }]);
   assert.equal(review.completeHistory, false);
   assert.equal(review.writes, false);
-  assert.deepEqual(reviewNativeState(manifest, {
-    ...projection,
-    state: { rows: [...projection.state.rows].reverse() },
-  }), review);
-  assert.equal(reviewNativeState(manifest, {
-    ...projection, coverage: "declared-complete",
-  }).counts.NOT_APPLIED, 1);
-  assert.throws(() => reviewNativeState(manifest, { ...projection, coverage: "verified" }));
-  assert.throws(() => reviewNativeState(m("alembic", [["abc", "a.sql"]]), {
-    ...s("alembic", { heads: ["abc"] }), schemaVersion: 2, coverage: "declared-complete",
-  }));
+  assert.deepEqual(
+    reviewNativeState(manifest, {
+      ...projection,
+      state: { rows: [...projection.state.rows].reverse() },
+    }),
+    review,
+  );
+  assert.equal(
+    reviewNativeState(manifest, {
+      ...projection,
+      coverage: "declared-complete",
+    }).counts.NOT_APPLIED,
+    1,
+  );
+  assert.throws(() =>
+    reviewNativeState(manifest, { ...projection, coverage: "verified" }),
+  );
+  assert.throws(() =>
+    reviewNativeState(m("alembic", [["abc", "a.sql"]]), {
+      ...s("alembic", { heads: ["abc"] }),
+      schemaVersion: 2,
+      coverage: "declared-complete",
+    }),
+  );
 });

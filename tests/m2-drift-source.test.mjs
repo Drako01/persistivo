@@ -4,7 +4,11 @@ import { mkdtemp, realpath, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { reviewCatalogFiles } from "../dist/packages/adapters/src/relational-catalog-service.js";
-import { loadCatalog, schemaSummary, verifyCatalogInputs } from "../dist/packages/adapters/src/metadata-analysis.js";
+import {
+  loadCatalog,
+  schemaSummary,
+  verifyCatalogInputs,
+} from "../dist/packages/adapters/src/metadata-analysis.js";
 import { rootGuard } from "../dist/packages/adapters/src/runtime-journal-store.js";
 import { postgresDriftView } from "../dist/packages/adapters/src/postgres-catalog-view.js";
 import { readFindingSource } from "../dist/packages/adapters/src/finding-source.js";
@@ -78,7 +82,9 @@ for (const [review, snapshot] of [
 }
 
 test("PostgreSQL legacy schema summary uses exact-byte bound normalized inputs", async () => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), "persistivo-m2-catalog-")));
+  const root = await realpath(
+    await mkdtemp(join(tmpdir(), "persistivo-m2-catalog-")),
+  );
   try {
     const raw = JSON.stringify(pg);
     await writeFile(join(root, "before.json"), raw);
