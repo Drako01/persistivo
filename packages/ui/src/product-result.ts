@@ -630,7 +630,10 @@ export function projectProductResult(
     );
   }
   if (Object.hasOwn(dependencyReview, "order")) {
-    metric(extra.dependencyOrderAvailable, Array.isArray(dependencyReview.order));
+    metric(
+      extra.dependencyOrderAvailable,
+      Array.isArray(dependencyReview.order),
+    );
     table(
       extra.dependencyOrder,
       [t.ordinal, t.id],

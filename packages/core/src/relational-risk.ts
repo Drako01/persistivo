@@ -195,7 +195,11 @@ export function reviewRelationalDependencies(
     if (r.role === "drops" && kind === "resolved") active.delete(r.key);
   }
   const nodes = [
-    ...new Set([...ordinals, ...unknownOrdinals, ...refs.map((r) => r.ordinal)]),
+    ...new Set([
+      ...ordinals,
+      ...unknownOrdinals,
+      ...refs.map((r) => r.ordinal),
+    ]),
   ]
     .sort((a, b) => a - b)
     .map(String);

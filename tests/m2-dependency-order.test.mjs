@@ -14,10 +14,7 @@ test("unknown and duplicate migration ordinals prevent a static order", () => {
   assert.deepEqual(duplicate.duplicateOrdinals, [1]);
   assert.equal(duplicate.order, null);
   assert.deepEqual(reviewRelationalDependencies([], [1, 2]).order, [1, 2]);
-  assert.equal(
-    dependencyView({ dependencies: unknown }).nodes.length,
-    2,
-  );
+  assert.equal(dependencyView({ dependencies: unknown }).nodes.length, 2);
   for (const locale of ["en", "es-AR", "pt-BR"]) {
     const view = projectProductResult(locale, "engineProject", {
       dependencies: unknown,
@@ -37,10 +34,7 @@ test("framework order includes isolated nodes and rejects cycles and missing edg
   assert.deepEqual(result.order, [2, 3, 1]);
   assert.equal(result.executable, false);
   assert.deepEqual(result.outOfOrder, [1]);
-  assert.equal(
-    inspectFrameworkDependencies([entry("a", ["a"])]).order,
-    null,
-  );
+  assert.equal(inspectFrameworkDependencies([entry("a", ["a"])]).order, null);
   assert.equal(
     inspectFrameworkDependencies([entry("a", ["unknown"])]).order,
     null,
