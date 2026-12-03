@@ -434,6 +434,16 @@ export function projectProductResult(
     metric(guidance.blocking, gate.blocking);
     metric(guidance.existing, gate.existing);
     metric(guidance.introduced, gate.introduced);
+    metric(guidance.waived, gate.waived);
+    metric(guidance.revoked, gate.revokedWaivers);
+    metric(guidance.comparable, gate.comparable);
+    if (gate.sourceSetSha256 !== undefined)
+      metrics.push([guidance.sourceSet, hash(gate.sourceSetSha256)]);
+    if (gate.policySha256 !== undefined)
+      metrics.push([guidance.policyDigest, hash(gate.policySha256)]);
+    if (typeof gate.evaluatedAt === "string" &&
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(gate.evaluatedAt))
+      metrics.push([guidance.evaluatedAt, gate.evaluatedAt]);
     table(
       guidance.reasons,
       [t.rule],
@@ -444,6 +454,7 @@ export function projectProductResult(
           "AMBIGUOUS_FINDINGS",
           "BASELINE_NOT_COMPARABLE",
           "BLOCKING_FINDINGS",
+          "WAIVER_NO_LONGER_ACTIVE",
         ]),
       ],
     );
