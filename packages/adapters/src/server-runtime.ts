@@ -182,6 +182,38 @@ async function rehearseServerInternal(
           15000,
         ));
       };
+      const verifyRole = async (t: OwnedTarget) => {
+        if (
+          (await sql(t, "SELECT CURRENT_USER();")).trim() !==
+          "persistivo_runner@localhost"
+        )
+          throw Error("SERVER_ROLE_MISMATCH");
+        verifyServerSessionPolicy(
+          await sql(
+            t,
+            "SELECT @@session.sql_mode,@@session.foreign_key_checks,@@session.innodb_lock_wait_timeout,@@session.lock_wait_timeout,@@session.autocommit;",
+          ),
+        );
+        const grants = (await sql(t, "SHOW GRANTS FOR CURRENT_USER();"))
+          .trim()
+          .split("\n");
+        if (
+          grants.length !== 2 ||
+          !grants.some((g) => /^GRANT USAGE ON \*\.\* TO /.test(g)) ||
+          !grants.some((g) => {
+            const match =
+              /^GRANT ([A-Z ,]+) ON [`]?persistivo_fixture[`]?\.\* TO [`\']?persistivo_runner[`\']?@[`\']?localhost[`\']?$/.exec(
+                g,
+              );
+            return (
+              !!match &&
+              match[1]!.split(", ").sort().join(",") ===
+                "ALTER,CREATE,DELETE,DROP,INDEX,INSERT,REFERENCES,SELECT,UPDATE"
+            );
+          })
+        )
+          throw Error("SERVER_ROLE_GRANTS");
+      };
       try {
         const imageId = inspectServerImage(
           JSON.parse(await call(["image", "inspect", p.image], 10000)),
@@ -354,36 +386,7 @@ async function rehearseServerInternal(
           )
             throw Error("SERVER_LIVE_ISOLATION");
           await sql(t, provision, "root", false);
-          if (
-            (await sql(t, "SELECT CURRENT_USER();")).trim() !==
-            "persistivo_runner@localhost"
-          )
-            throw Error("SERVER_ROLE_MISMATCH");
-          verifyServerSessionPolicy(
-            await sql(
-              t,
-              "SELECT @@session.sql_mode,@@session.foreign_key_checks,@@session.innodb_lock_wait_timeout,@@session.lock_wait_timeout,@@session.autocommit;",
-            ),
-          );
-          const grants = (await sql(t, "SHOW GRANTS FOR CURRENT_USER();"))
-            .trim()
-            .split("\n");
-          if (
-            grants.length !== 2 ||
-            !grants.some((g) => /^GRANT USAGE ON \*\.\* TO /.test(g)) ||
-            !grants.some((g) => {
-              const match =
-                /^GRANT ([A-Z ,]+) ON [`]?persistivo_fixture[`]?\.\* TO [`\']?persistivo_runner[`\']?@[`\']?localhost[`\']?$/.exec(
-                  g,
-                );
-              return (
-                !!match &&
-                match[1]!.split(", ").sort().join(",") ===
-                  "ALTER,CREATE,DELETE,DROP,INDEX,INSERT,REFERENCES,SELECT,UPDATE"
-              );
-            })
-          )
-            throw Error("SERVER_ROLE_GRANTS");
+          await verifyRole(t);
         }
         const origin = targets[0]!,
           destination = targets[1]!;
@@ -410,6 +413,7 @@ async function rehearseServerInternal(
           const statementSha256 = hash(statement),
             base = { stage, targetSha256, statementSha256, ...(sourceRef ? {sourceRef} : {}) };
           await active();
+          await verifyRole(origin);
           await append({ ...base, phase: "intent", result: null });
           let outcome: "OK" | "FAIL" | "UNKNOWN" = "UNKNOWN";
           let failure: OperationFailure | undefined,
@@ -587,6 +591,7 @@ async function rehearseServerInternal(
                 throw Error("SERVER_SESSION_UNCERTAIN");
             }
             if (name === "setup") for (const probe of plan.rejectionProbes ?? []) {
+              await verifyRole(origin);
               const before = await capture();
               const base = {stage:name,targetSha256,statementSha256:hash(probe.sql),expectedRejection:probe.expectedCode};
               await active();

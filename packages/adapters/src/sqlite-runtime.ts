@@ -244,6 +244,7 @@ async function rehearseSqliteInternal(
         for (const file of owned) await verifyFile(file);
       }
       if (!authority || !targetSha256) throw Error("SQLITE_AUTHORITY_BLOCKED");
+      if (requireActive && db!.prepare("PRAGMA foreign_keys").get()?.foreign_keys !== 1) throw Error("SQLITE_TARGET_PROFILE");
       await useOwned(authority, targetSha256, async () => db!.exec(sql));
       outcome = "OK";
     } catch (e) {

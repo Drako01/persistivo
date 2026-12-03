@@ -29,3 +29,19 @@ test("cleanup intent persists before effects and unknown outcomes forbid continu
     await assert.rejects(reviewCleanupAttempt(root,binding.runId,next.attemptId));
   }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test("cleanup cannot finish or start another deletion while its first effect is pending",async()=>{
+  const root=await mkdtemp(join(await realpath(tmpdir()),"m3-cleanup-overlap-"));
+  try {
+    const attempt=await createCleanupAttempt(root,binding);
+    let started,release;
+    const ready=new Promise(resolve=>started=resolve),gate=new Promise(resolve=>release=resolve);
+    const work=attempt.remove("file","e".repeat(64),async()=>{started();await gate;},async()=>true);
+    await ready;
+    await assert.rejects(attempt.remove("file","f".repeat(64),async()=>{},async()=>true),/BLOCKED/);
+    await assert.rejects(attempt.finish("CLEANED"),/BLOCKED/);
+    release();await work;
+    await attempt.finish("CLEANED");
+    assert.equal((await reviewCleanupAttempt(root,binding.runId,attempt.attemptId)).completed,true);
+  }finally{await rm(root,{recursive:true,force:true});}
+});

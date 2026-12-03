@@ -274,7 +274,7 @@ export async function executeWorkspaceRuntime(
     } catch {}
     const ownedAfter = options.snapshot ? await options.snapshot(snapshotBinding, "after", query).catch(() => null) : null;
     const evidenceComplete = !options.snapshot || !!(ownedBefore?.complete && ownedAfter?.complete);
-    const observedEffect = !ownedBefore || !ownedAfter ? "UNKNOWN" : ownedBefore.schemaSha256 === ownedAfter.schemaSha256 && ownedBefore.dataSha256 === ownedAfter.dataSha256 ? "UNCHANGED" : "CHANGED";
+    const observedEffect = !ownedBefore?.complete || !ownedAfter?.complete ? "UNKNOWN" : ownedBefore.schemaSha256 === ownedAfter.schemaSha256 && ownedBefore.dataSha256 === ownedAfter.dataSha256 ? "UNCHANGED" : "CHANGED";
     const result =
       execution.result === "PASS" && after?.matched && data?.matched && evidenceComplete
         ? ("PASS" as const)
