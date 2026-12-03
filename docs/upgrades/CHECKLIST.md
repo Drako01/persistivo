@@ -43,9 +43,9 @@ Cada registro de evidencia: ID | estado | fecha UTC | SHA exacto | PR/issue | co
 - [ ] **RF-08.1** — Detectar narrowing, precision/scale, conversiones, NOT NULL, defaults y cambios de collation según dialecto/version; no deducir rewrite sin evidencia. | Estado: EN_CURSO (implementación ampliada; aceptación integral NOT_RUN; ver checkpoint acumulativo)
 - [ ] **RF-08.2** — Generar precondiciones explícitas de validación/backfill; probar límites numéricos, valores nulos, truncamiento y conversions con fixtures por motor. | Estado: EN_CURSO (implementación ampliada; aceptación integral NOT_RUN; ver checkpoint acumulativo)
 - [ ] **RF-09.1** — Detectar cambios PK/FK/unique/check, acciones ON DELETE/UPDATE, validación diferida, índices y constraints compuestos; representar dependencias. | Estado: EN_CURSO (implementación ampliada; aceptación integral NOT_RUN; ver checkpoint acumulativo)
-- [ ] **RF-09.2** — Probar duplicados, huérfanos, null semantics y restricciones nuevas con control positivo/negativo; unsupported no equivale a validado. | Estado: POR_RECONCILIAR
+- [ ] **RF-09.2** — Probar duplicados, huérfanos, null semantics y restricciones nuevas con control positivo/negativo; unsupported no equivale a validado. | Estado: EN_CURSO (fixtures incorporados; aceptación integral NOT_RUN)
 - [ ] **RF-10.1** — Reglas versionadas sobre creación/remoción/rebuild, concurrent index, online DDL, lock/rewrite e implicit commits; explicar límites por engine/version. | Estado: EN_CURSO (implementación ampliada; aceptación integral NOT_RUN; ver checkpoint acumulativo)
-- [ ] **RF-10.2** — Requerir observación acotada en sandbox para afirmar tiempo/bloqueo; no estimar downtime productivo. Probar casos de índice inválido y partial commit. | Estado: POR_RECONCILIAR
+- [ ] **RF-10.2** — Requerir observación acotada en sandbox para afirmar tiempo/bloqueo; no estimar downtime productivo. Probar casos de índice inválido y partial commit. | Estado: EN_CURSO (fixtures incorporados; aceptación integral NOT_RUN)
 - [ ] **RF-11.1** — Detectar UPDATE/DELETE amplio, predicate incierto, backfill masivo, transformaciones irreversibles y orden incorrecto; no ejecutar en análisis. | Estado: EN_CURSO (implementación ampliada; aceptación integral NOT_RUN; ver checkpoint acumulativo)
 - [ ] **RF-11.2** — Proponer preconditions e invariantes explícitas; probar where, joins/CTE no soportadas, nulls y operaciones ambiguas sin falsos PASS. | Estado: EN_CURSO (implementación ampliada; aceptación integral NOT_RUN; ver checkpoint acumulativo)
 - [ ] **RF-12.1** — Diff determinista added/removed/changed/unknown entre snapshots comparables; validar engine, scope, completeness y fingerprint. | Estado: EN_CURSO (implementación ampliada; aceptación integral NOT_RUN; ver checkpoint acumulativo)
@@ -292,5 +292,37 @@ Pendientes: cobertura completa de RF-07–15; semánticas nativas de ledger no c
 - Pendientes: aceptación de RF-07–15 y M2.G, formatos/checksums nativos
   no cubiertos y comprobaciones E2E. Mantener rama acumulativa, sin PR
   parcial ni publicación. Manifest 0.1.1 preservado.
+  CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO;
+  PR_CREATED=NO; AUTOMERGE=NO.
+
+### M2 — DDL, drift y registro de riesgos (2026-12-03)
+
+- Mandato del owner: implementar y publicar el código completo en la rama
+  acumulativa sin detenerse por la falta de herramientas locales. El owner
+  ejecutará formato y validaciones en F:/persistivo y publicará correcciones.
+  No confundir implementación con aceptación ejecutada.
+- `bf61ef1`: RF-07/08/10/11/14. Clasificación conservadora de DDL,
+  opciones de collation/charset/engine y cambios de nulabilidad; predicados
+  DML ya no activan falsos hallazgos de DDL. Límites de escala por dialecto.
+  Renombrado de tabla transfiere identidad de dependencias; referencias con
+  esquema ambiguo y DROP múltiple permanecen unsupported.
+  RULE_VERSION 1.3.0 invalida baselines y waivers anteriores para decisiones
+  actuales. No reinterpretar evidencia histórica como vigente.
+- `f4cbc5e`: RF-12/14. Prioridad estática de revisión de drift para
+  PostgreSQL y catálogos relacionales, filtros por prioridad y categoría,
+  referencias de catálogo no resueltas en el grafo y tabla accesible.
+  Ausencia parcial sigue desconocida; prioridad no equivale a pérdida
+  observada. Protección adicional del root en revisión de drift PostgreSQL.
+- `fc8514c`: RF-10/15. Registro de reglas relacionales compartido con
+  descriptores versionados y confianza cualitativa; detalles de reglas
+  en Control Center con allowlist exacta y etiquetas localizadas.
+  ALTER TABLE de opciones no afirma reconstrucción efectiva.
+- Nuevas regresiones agregadas para DDL, límites, rename, drift, grafo y
+  descriptores; ejecución integral NOT_RUN. Formato, typecheck, build,
+  suite, coverage, benchmark, matriz real y host/VSIX pendientes de
+  evidencia del owner. Mantener gates y umbrales existentes.
+- No se acredita todavía la totalidad de RF-07–15/M2.G. Pendientes:
+  reconciliar cobertura nativa y casos límite restantes, integración y
+  aceptación de la rama exacta. Manifest 0.1.1 preservado; sin PR parcial.
   CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO;
   PR_CREATED=NO; AUTOMERGE=NO.

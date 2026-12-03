@@ -450,3 +450,35 @@ Pendientes: cobertura completa de RF-07–15; semánticas nativas de ledger no c
   parcial ni publicación. Manifest 0.1.1 preservado.
   CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO;
   PR_CREATED=NO; AUTOMERGE=NO.
+
+### M2 — DDL, drift y registro de riesgos (2026-12-03)
+
+- Mandato del owner: implementar y publicar el código completo en la rama
+  acumulativa sin detenerse por la falta de herramientas locales. El owner
+  ejecutará formato y validaciones en F:/persistivo y publicará correcciones.
+  No confundir implementación con aceptación ejecutada.
+- `bf61ef1`: RF-07/08/10/11/14. Clasificación conservadora de DDL,
+  opciones de collation/charset/engine y cambios de nulabilidad; predicados
+  DML ya no activan falsos hallazgos de DDL. Límites de escala por dialecto.
+  Renombrado de tabla transfiere identidad de dependencias; referencias con
+  esquema ambiguo y DROP múltiple permanecen unsupported.
+  RULE_VERSION 1.3.0 invalida baselines y waivers anteriores para decisiones
+  actuales. No reinterpretar evidencia histórica como vigente.
+- `f4cbc5e`: RF-12/14. Prioridad estática de revisión de drift para
+  PostgreSQL y catálogos relacionales, filtros por prioridad y categoría,
+  referencias de catálogo no resueltas en el grafo y tabla accesible.
+  Ausencia parcial sigue desconocida; prioridad no equivale a pérdida
+  observada. Protección adicional del root en revisión de drift PostgreSQL.
+- `fc8514c`: RF-10/15. Registro de reglas relacionales compartido con
+  descriptores versionados y confianza cualitativa; detalles de reglas
+  en Control Center con allowlist exacta y etiquetas localizadas.
+  ALTER TABLE de opciones no afirma reconstrucción efectiva.
+- Nuevas regresiones agregadas para DDL, límites, rename, drift, grafo y
+  descriptores; ejecución integral NOT_RUN. Formato, typecheck, build,
+  suite, coverage, benchmark, matriz real y host/VSIX pendientes de
+  evidencia del owner. Mantener gates y umbrales existentes.
+- No se acredita todavía la totalidad de RF-07–15/M2.G. Pendientes:
+  reconciliar cobertura nativa y casos límite restantes, integración y
+  aceptación de la rama exacta. Manifest 0.1.1 preservado; sin PR parcial.
+  CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO;
+  PR_CREATED=NO; AUTOMERGE=NO.
