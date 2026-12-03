@@ -413,10 +413,10 @@ async function rehearseSqliteInternal(
     cleanup = "UNKNOWN";
     dir = await mkdtemp(join(guard.selected, ".persistivo-sqlite-"));
     dirGuard = await rootGuard(dir);
-    const directory = await relationalSqliteDirectoryIdentity(dir);
+    const directory = process.platform === "win32" ? undefined : await relationalSqliteDirectoryIdentity(dir);
     const recordProvision = () => recordRelationalProvision(
       guard.selected, journal.runId, sourceSha256, planSha256,
-      { kind: "sqlite", directory, targets: owned.map((o) => ({ name: o.path, dev: String(o.dev), ino: String(o.ino) })) },
+      { kind: "sqlite", directory: directory!, targets: owned.map((o) => ({ name: o.path, dev: String(o.dev), ino: String(o.ino) })) },
     );
     if (process.platform !== "win32") await recordProvision();
     const origin = await ownFile(join(dir, "origin.db"));
@@ -441,7 +441,7 @@ async function rehearseSqliteInternal(
         targetSha256,
         {
           kind: "sqlite",
-          directory,
+          directory: directory!,
           targets: identities,
         },
       );

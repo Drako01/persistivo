@@ -1,8 +1,20 @@
+import { randomBytes } from "node:crypto";
+import { lstat, open, opendir, unlink } from "node:fs/promises";
+import { join } from "node:path";
 import { rootGuard } from "./runtime-journal-store.js";
 
-// Shared by the product entry points and direct runtime adapters. This is a
-// process-local exclusion, not a claim of a cross-process filesystem lock.
+// Every contender publishes its own unique claim before checking competitors.
+// A competing live claim blocks entry. A dead claim never grants cleanup authority.
 const activeRoots = new Set<string>();
+const claim = /^\.persistivo-owned-run-([1-9]\d{0,9})-([a-f0-9]{32})\.lock$/;
+function gone(pid: number) {
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "ESRCH";
+  }
+}
 
 export async function withOwnedRun<T>(
   root: string,
@@ -11,10 +23,47 @@ export async function withOwnedRun<T>(
   const guard = await rootGuard(root);
   if (activeRoots.has(guard.selected)) throw Error("OWNED_RUN_BUSY");
   activeRoots.add(guard.selected);
+  const name = ".persistivo-owned-run-" + process.pid + "-" +
+    randomBytes(16).toString("hex") + ".lock";
+  const path = join(guard.selected, name);
+  let own: { dev: bigint; ino: bigint } | undefined;
+  const verifyOwn = async () => {
+    await guard.verify();
+    const s = await lstat(path, { bigint: true });
+    if (!own || !s.isFile() || s.isSymbolicLink() || s.nlink !== 1n ||
+        s.dev !== own.dev || s.ino !== own.ino) throw Error("OWNED_RUN_CLAIM_CHANGED");
+  };
   try {
     await guard.verify();
+    const h = await open(path, "wx", 0o600);
+    try {
+      own = await h.stat({ bigint: true });
+      await h.sync();
+    } finally {
+      await h.close();
+    }
+    await verifyOwn();
+    let seen = 0, self = false;
+    for await (const entry of await opendir(guard.selected)) {
+      if (++seen > 10000) throw Error("OWNED_RUN_ROOT_LIMIT");
+      if (!entry.name.startsWith(".persistivo-owned-run-")) continue;
+      const parsed = claim.exec(entry.name);
+      if (!parsed || !entry.isFile() || entry.isSymbolicLink()) throw Error("OWNED_RUN_CLAIM_UNSAFE");
+      if (entry.name === name) { self = true; continue; }
+      const pid = Number(parsed[1]);
+      if (!Number.isSafeInteger(pid) || pid > 2147483647 || !gone(pid)) throw Error("OWNED_RUN_BUSY");
+    }
+    if (!self) throw Error("OWNED_RUN_CLAIM_CHANGED");
+    await verifyOwn();
     return await operation();
   } finally {
-    activeRoots.delete(guard.selected);
+    try {
+      if (own) {
+        await verifyOwn();
+        await unlink(path);
+      }
+    } finally {
+      activeRoots.delete(guard.selected);
+    }
   }
 }

@@ -294,12 +294,12 @@ async function exists(path: string) {
 async function latestReceipt(runId: string) {
   // Each observed resource is durably recorded before attempting the next one.
   // A corrupt or unsafe receipt is never treated as absent.
+  const store = await privateStore(true);
   for (const checkpoint of [undefined, 2, 1, 0]) {
-    try {
-      return await readReceipt(runId, checkpoint);
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
-    }
+    await store.verify();
+    if (!(await exists(join(store.dir, filename(runId, checkpoint))))) continue;
+    // Once observed, disappearance is a stale receipt, never a fallback.
+    return readReceipt(runId, checkpoint);
   }
   throw Error("OWNERSHIP_RECEIPT_MISSING");
 }
@@ -376,7 +376,8 @@ async function recoverRelationalOwnershipInternal(o: Options) {
   const approve = async (details: unknown) => {
     await active();
     const approvalSha256 = digest(details);
-    if (!(await o.approve({ digest: approvalSha256, details, expiresAt })))
+    const approvedDetails = structuredClone(details);
+    if (!(await o.approve({ digest: approvalSha256, details: approvedDetails, expiresAt })) || digest(approvedDetails) !== approvalSha256)
       throw Error("OWNERSHIP_RECOVERY_DENIED");
     await active();
     return approvalSha256;
