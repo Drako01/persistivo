@@ -11,9 +11,9 @@ import {
 } from "../../core/src/static-policy-gate.js";
 import { readLocalJson } from "./local-file.js";
 import type { rootGuard } from "./runtime-journal-store.js";
+import type { Finding } from "../../core/src/risk-rules.js";
 const hash = (v: Buffer) => createHash("sha256").update(v).digest("hex");
 const policyBytes = 2 * 1024 * 1024;
-import type { Finding } from "../../core/src/risk-rules.js";
 
 type Migration = {
   ordinal: number;
@@ -29,6 +29,7 @@ export async function reviewStaticPolicy(
   migrations: readonly Migration[],
   incomplete: boolean,
   waiver?: string,
+  scopeConfigSha256 = configSha256,
 ) {
   const evaluatedAt = new Date().toISOString();
   let policy = null;
@@ -106,7 +107,7 @@ export async function reviewStaticPolicy(
   }));
   const decisionGate = evaluateStaticGate(
     mode,
-    hash(Buffer.from(JSON.stringify([guard.selected, configSha256]))),
+    hash(Buffer.from(JSON.stringify([guard.selected, scopeConfigSha256]))),
     gateFindings,
     incomplete,
     baseline,
@@ -125,7 +126,6 @@ export async function reviewStaticPolicy(
     ),
     policySha256: policy?.policySha256 ?? null,
     ...(policy ? { evaluatedAt } : {}),
-
   };
   const verifyPolicy = async () => {
     if (

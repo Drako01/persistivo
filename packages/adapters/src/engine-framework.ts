@@ -1,4 +1,8 @@
-import { parseStaticReviewSelection, readStaticReviewEvidence } from "./static-review-evidence.js";
+import {
+  appendStaticReviewSources,
+  parseStaticReviewSelection,
+  readStaticReviewEvidence,
+} from "./static-review-evidence.js";
 import { reviewStaticPolicy } from "./static-review-policy.js";
 import { findingTargets, type FindingTarget } from "./finding-targets.js";
 import { createHash } from "node:crypto";
@@ -209,16 +213,16 @@ export async function analyzeEngineFramework(
         (input) => {
           const report = readLedger(input);
           const ledgerCounts: Record<string, number> = {};
-          if ("counts" in report) {
+          if (report.kind === "framework-ledger-review") {
             Object.assign(ledgerCounts, report.counts);
             ledgerCounts.RANK_GAPS = report.rankGaps.length;
-          } else if ("dirty" in report) {
+          } else if (report.framework === "go-migrate") {
             ledgerCounts.DIRTY = Number(report.dirty);
             ledgerCounts.UNINITIALIZED = Number(report.uninitialized);
             ledgerCounts.UNKNOWN_CURRENT = Number(
               !report.matchedCurrent && !report.uninitialized,
             );
-          } else if ("matchedHeads" in report) {
+          } else if (report.framework === "alembic") {
             ledgerCounts.UNKNOWN_HEADS = report.unknownHeads;
             ledgerCounts.MULTIPLE_HEADS = Number(
               report.matchedHeads.length + report.unknownHeads > 1,
@@ -284,13 +288,20 @@ export async function analyzeEngineFramework(
         manifest.profile.versionStatus !== "candidate" ||
           dependencyAssessment.order === null,
         typeof waiver === "string" ? waiver : undefined,
+        hash(Buffer.from(JSON.stringify([
+          file,
+          manifest.framework,
+          manifest.profile.family,
+          manifest.profile.version,
+          selection,
+        ]))),
       )
     : null;
   await integrated?.verify();
   await policyReview?.verifyPolicy();
   await verifyFrameworkInputs(guard, file, hash(raw.bytes), manifest.entries);
   await guard.verify();
-  onSources?.(
+  const sources = appendStaticReviewSources(
     findingTargets({
       dependencyAssessment,
       files: files.map((f, i) => ({
@@ -298,7 +309,9 @@ export async function analyzeEngineFramework(
         relativePath: manifest.entries[i]!.path,
       })),
     }),
+    integrated?.snapshots ?? [],
   );
+  onSources?.(sources.targets);
   return {
     schemaVersion: 1,
     kind: "engine-framework-analysis",
@@ -317,7 +330,7 @@ export async function analyzeEngineFramework(
           policy: policyReview.policy,
           staticGate: {
             ...policyReview.staticGate,
-            integrated: integrated.evidence,
+            integrated: { ...integrated.evidence, driftSources: sources.driftSources },
             policyVerdict: policyReview.staticGate.verdict,
             verdict: policyReview.staticGate.verdict === "FAIL" ? "FAIL" : "INCONCLUSIVE",
           },

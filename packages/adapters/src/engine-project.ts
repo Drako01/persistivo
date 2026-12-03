@@ -1,7 +1,9 @@
+import { findingTargets, type FindingTarget } from "./finding-targets.js";
 import {
   parseStaticReviewConfig,
   readStaticReviewEvidence,
   reviewDeclaredLedger,
+  appendStaticReviewSources,
 } from "./static-review-evidence.js";
 import { createHash } from "node:crypto";
 import { resolveEngine } from "../../core/src/engine-registry.js";
@@ -14,6 +16,7 @@ export async function analyzeEngineProject(
   root: string,
   file: string,
   waiver?: string,
+  onSources?: (targets: readonly (FindingTarget | null)[]) => void,
 ) {
   const guard = await rootGuard(root),
     raw = await readLocalJson(guard.selected, file, 16384),
@@ -53,11 +56,15 @@ export async function analyzeEngineProject(
         ),
       waiver,
     );
+  const sources = appendStaticReviewSources(
+    findingTargets({ report }),
+    integrated?.snapshots ?? [],
+  );
   const staticGate = {
     ...policyGate,
     ...(integrated
       ? {
-          integrated: integrated.evidence,
+          integrated: { ...integrated.evidence, driftSources: sources.driftSources },
           policyVerdict: policyGate.verdict,
           verdict: policyGate.verdict === "FAIL" ? "FAIL" : "INCONCLUSIVE",
         }
@@ -73,6 +80,7 @@ export async function analyzeEngineProject(
   await integrated?.verify();
   await verify();
   await guard.verify();
+  onSources?.(sources.targets);
   return {
     configSha256: hash(raw.bytes),
     report,

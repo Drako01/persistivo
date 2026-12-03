@@ -73,7 +73,16 @@ for (const [engine, version] of [
       assert.deepEqual(gate.integrated.reasons, ["DECLARED_METADATA_ONLY"]);
       assert.deepEqual(JSON.parse((await dispatch(args)).stdout), gate);
       assert.doesNotMatch(first.stdout, /PRIVATE_CANARY/);
-      const result = await analyzeEngineProject(root, "config.json");
+      let targets;
+      const result = await analyzeEngineProject(root, "config.json", undefined, (value) => {
+        targets = value;
+      });
+      for (const source of result.staticGate.integrated.driftSources) {
+        const target = targets[source.sourceIndex];
+        assert.equal(target.sourceKind, "snapshot");
+        assert.equal(target.sha256, source.sha256);
+        assert.equal(target.bytes, source.bytes);
+      }
       for (const locale of ["en", "es-AR", "pt-BR"]) {
         const ui = projectProductResult(locale, "engineProject", result);
         const exported = exportProductResult(ui, locale, "json").content;

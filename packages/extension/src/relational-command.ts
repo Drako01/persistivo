@@ -177,7 +177,11 @@ export async function relationalCommand(
       const { analyzeEngineProject } = await import(
         "../../adapters/src/engine-project.js"
       );
-      await show(await analyzeEngineProject(root, file, waiver));
+      let targets: readonly (FindingTarget | null)[] | undefined;
+      const result = await analyzeEngineProject(root, file, waiver, (value) => {
+        targets = value;
+      });
+      await show(result, false, targets);
       return;
     }
     if (

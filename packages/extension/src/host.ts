@@ -361,8 +361,16 @@ export function activate(
           state = { kind: "failed", reason: "BLOCKED" };
           return;
         }
+        let targets: readonly (FindingTarget | null)[] | undefined;
         const expected = selection.sha256,
-          result = await analyzeEngineProject(filesystemRoot, selection.file);
+          result = await analyzeEngineProject(
+            filesystemRoot,
+            selection.file,
+            undefined,
+            (value) => {
+              targets = value;
+            },
+          );
         if (!projectValid()) return;
         const latest = await inspectSelectedProject(filesystemRoot);
         if (!projectValid()) return;
@@ -376,7 +384,10 @@ export function activate(
           state = { kind: "changed" };
           return;
         }
-        rememberSources(result, root);
+        if (targets) {
+          sources = targets;
+          sourceRoot = root;
+        } else rememberSources(result, root);
         state = {
           kind: "product",
           result: projectProductResult(locale(), "engineProject", result),

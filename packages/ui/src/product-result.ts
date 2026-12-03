@@ -11,7 +11,7 @@ import { messages, type Locale } from "./i18n.js";
 import type { Action } from "./actions.js";
 import { riskGuidance } from "../../core/src/risk-guidance.js";
 import { riskDescriptor } from "../../core/src/risk-descriptors.js";
-import { dependencySourceIndex } from "../../core/src/review-source-slots.js";
+import { dependencySourceIndex, maxReviewSources } from "../../core/src/review-source-slots.js";
 import { riskGuidanceCopy } from "./risk-guidance-copy.js";
 
 export type Cell = string | number | boolean;
@@ -640,7 +640,8 @@ export function projectProductResult(
           ? messages(locale).onlyAfter
           : t.unknown
       : allowed(x.kind, ["added", "removed", "changed"]);
-  const driftSources = list(r.driftSources).slice(0, 2);
+  const integratedSources = list(integrated.driftSources);
+  const driftSources = (integratedSources.length ? integratedSources : list(r.driftSources)).slice(0, 2);
   table(t.driftSources, [t.kind, t.digest, t.bytes], driftSources, (x) => [
     x.role === "before"
       ? t.previousSnapshot
@@ -650,7 +651,20 @@ export function projectProductResult(
     hash(x.sha256),
     bounded(x.bytes),
   ]);
-  if (driftSources.length) tables[tables.length - 1]!.sourceLinked = true;
+  if (driftSources.length) {
+    const target = tables[tables.length - 1]!;
+    target.sourceLinked = true;
+    if (integratedSources.length)
+      target.sourceIndexes = driftSources.map((source) => {
+        const index = record(source).sourceIndex;
+        return typeof index === "number" &&
+          Number.isSafeInteger(index) &&
+          index >= 0 &&
+          index < maxReviewSources
+          ? index
+          : null;
+      });
+  }
   const driftRows = list(r.changes),
     componentRows = list(r.componentChanges);
   const driftFilter = (x: unknown) => {

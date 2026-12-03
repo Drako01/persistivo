@@ -13,6 +13,9 @@ import {
 import { compareSchemas } from "../../core/src/schema-diff.js";
 import { readLocalJson } from "./local-file.js";
 import type { rootGuard } from "./runtime-journal-store.js";
+import { snapshotSource } from "./snapshot-source.js";
+import { maxReviewSources } from "../../core/src/review-source-slots.js";
+import type { FindingTarget } from "./finding-targets.js";
 
 const hash = (bytes: Buffer) =>
   createHash("sha256").update(bytes).digest("hex");
@@ -113,7 +116,7 @@ export async function readStaticReviewEvidence<T extends LedgerSummary>(
     [selection.ledger, selection.before, selection.after].map(async (file) => {
       await guard.verify();
       const raw = await readLocalJson(guard.selected, file, limit);
-      return { file, value: raw.value, sha256: hash(raw.bytes) };
+      return { file, value: raw.value, sha256: hash(raw.bytes), bytes: raw.bytes.length };
     }),
   );
   const [ledger, before, after] = [inputs[0]!, inputs[1]!, inputs[2]!];
@@ -202,5 +205,23 @@ export async function readStaticReviewEvidence<T extends LedgerSummary>(
     await guard.verify();
   };
   await verify();
-  return { evidence, verify, ledgerReview };
+  const snapshots = [
+    snapshotSource(before.file, "before", before.sha256, before.bytes),
+    snapshotSource(after.file, "after", after.sha256, after.bytes),
+  ];
+  return { evidence, verify, ledgerReview, snapshots };
+}
+
+/** Append private snapshot capabilities after the existing SQL finding and edge slots. */
+export function appendStaticReviewSources(
+  existing: readonly (FindingTarget | null)[],
+  snapshots: readonly ReturnType<typeof snapshotSource>[],
+) {
+  const targets = [...existing].slice(0, maxReviewSources);
+  const driftSources = snapshots.map(({ summary, target }) => {
+    const sourceIndex = targets.length < maxReviewSources ? targets.length : null;
+    if (sourceIndex !== null) targets.push(target);
+    return { ...summary, sourceIndex };
+  });
+  return { targets, driftSources };
 }
