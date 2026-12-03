@@ -1,12 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { relationalCommerceFixture } from "../dist/packages/core/src/relational-commerce-fixture.js";
 import { compileRelationalPlan } from "../dist/packages/core/src/relational-plan.js";
 import { rehearseRelational } from "../dist/packages/adapters/src/relational-service.js";
+import { readRelationalEvidence } from "../dist/packages/adapters/src/relational-evidence.js";
 
 const fixture = {
   schemaVersion: 1,
@@ -94,6 +95,16 @@ test("real SQLite applies the synthetic commerce fixture only to its owned targe
       assert.equal(result.evidencePersisted, true);
       assert.equal(result.stages[0].checks.length, 10);
       assert.equal(result.result, profile === "commerce" ? "PASS" : "FAIL");
+      const evidence = await readRelationalEvidence(root, result.runId);
+      assert.equal(evidence.rehearsalSnapshots.length, 2);
+      assert.equal(evidence.rehearsalSnapshots[0].drift.comparable, true);
+      assert.equal(evidence.rehearsalSnapshots[0].drift.changes.length, 3);
+      assert.equal(evidence.rehearsalSnapshots[1].drift.comparable, true);
+      if (profile === "commerce") {
+        const file = `relational-snapshot-${result.runId}-up-snapshot-after.json`;
+        await appendFile(join(root, file), "\n");
+        await assert.rejects(readRelationalEvidence(root, result.runId), /REHEARSAL_SNAPSHOT_UNBOUND/);
+      }
       if (profile === "duplicate-reference") {
         assert.equal(result.stages[1].rollbackVerified, true);
         assert.equal(

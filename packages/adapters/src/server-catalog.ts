@@ -54,6 +54,13 @@ export async function readOwnedServerCatalog(
     ),
     8,
   );
+  const constraints = rows(
+    await query(
+      "SELECT TABLE_NAME,CONSTRAINT_NAME,CONSTRAINT_TYPE FROM information_schema.TABLE_CONSTRAINTS WHERE " +
+        scope + " ORDER BY TABLE_NAME,CONSTRAINT_NAME LIMIT 2049",
+    ),
+    3,
+  );
   const indexes = rows(
     await query(
       "SELECT TABLE_NAME,INDEX_NAME,NON_UNIQUE,SEQ_IN_INDEX,COALESCE(COLUMN_NAME,'NULL'),COALESCE(COLLATION,'NULL'),INDEX_TYPE," +
@@ -66,19 +73,21 @@ export async function readOwnedServerCatalog(
   );
   const foreignKeys = rows(
     await query(
-      "SELECT TABLE_NAME,CONSTRAINT_NAME,COLUMN_NAME,ORDINAL_POSITION,REFERENCED_TABLE_NAME,REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE " +
+      "SELECT TABLE_NAME,CONSTRAINT_NAME,COLUMN_NAME,ORDINAL_POSITION,REFERENCED_TABLE_SCHEMA,REFERENCED_TABLE_NAME,REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE " +
         scope +
         " AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY TABLE_NAME,CONSTRAINT_NAME,ORDINAL_POSITION LIMIT 2049",
     ),
-    6,
+    7,
   );
+  if (foreignKeys.some((row) => row[4] !== "persistivo_fixture"))
+    throw Error("SERVER_CATALOG_FOREIGN_SCOPE");
   const rules = rows(
     await query(
       "SELECT TABLE_NAME,CONSTRAINT_NAME,UPDATE_RULE,DELETE_RULE FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='persistivo_fixture' ORDER BY TABLE_NAME,CONSTRAINT_NAME LIMIT 2049",
     ),
     4,
   );
-  return { family, tables, columns, indexes, foreignKeys, rules };
+  return { family, tables, columns, constraints, indexes, foreignKeys, rules };
 }
 export async function ownedServerSnapshot(
   query: ServerQuery,
@@ -130,8 +139,8 @@ export async function ownedServerSnapshot(
     rows: data.reduce((n, r) => n + r.rows, 0),
     ...(context ? { catalog: normalizeServerCatalog(family, context.version, "persistivo_fixture", context.identity, {
       ...catalog,
-      constraints: [],
-      foreignKeys: catalog.foreignKeys.map((r) => [...r.slice(0,4), "persistivo_fixture", ...r.slice(4)]),
+      constraints: catalog.constraints,
+      foreignKeys: catalog.foreignKeys,
     }) } : {}),
   };
 }

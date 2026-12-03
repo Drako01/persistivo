@@ -259,6 +259,7 @@ async function rehearseSqliteInternal(
     checks: CompiledCheck[],
     expected?: ReturnType<typeof capture>,
   ) => {
+    await active();
     const began = performance.now(),
       before = capture(db!),
       observations: ReturnType<typeof metric>[] = [];

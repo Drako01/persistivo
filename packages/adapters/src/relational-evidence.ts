@@ -458,7 +458,7 @@ export async function compareRelationalEvidence(
 function assertSnapshotBinding(
   evidence: Evidence,
   snapshots: Awaited<ReturnType<typeof reviewRehearsalSnapshots>>,
-  schemaVersion: number,
+  schemaVersion: number | null,
 ) {
   if (schemaVersion !== 2) return;
   for (const stage of evidence.stages) {
