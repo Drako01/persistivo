@@ -64,6 +64,7 @@ export async function analyzeEngineProject(
   );
   const staticGate = {
     ...policyGate,
+    dependencies: report.dependencies,
     ...(integrated
       ? {
           integrated: { ...integrated.evidence, driftSources: sources.driftSources },

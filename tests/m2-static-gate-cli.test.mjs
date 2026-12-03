@@ -44,6 +44,17 @@ for (const [engine, version] of [
       assert.match(review.sourceSetSha256, /^[a-f0-9]{64}$/);
       assert.match(review.configSha256, /^[a-f0-9]{64}$/);
       assert.equal(review.policySha256, null);
+      assert.ok(review.riskFindings.some((finding) => finding.severity === "high"));
+      for (const finding of review.riskFindings) {
+        assert.ok(review.baseline.findings.includes(finding.key));
+        assert.match(finding.sourceHash, /^[a-f0-9]{64}$/);
+        assert.equal(finding.ordinal, 1);
+        assert.equal(finding.evidence, "STATIC_RISK");
+        assert.ok(finding.checks.length > 0);
+        assert.ok(finding.alternatives.length > 0);
+      }
+      assert.deepEqual(review.dependencies.nodes, [1]);
+      assert.doesNotMatch(strict.stdout, /1_init\.sql|CREATE INDEX/);
       const repeat = await dispatch([
         "engine-static-gate",
         root,

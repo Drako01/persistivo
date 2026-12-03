@@ -110,6 +110,9 @@ for (const [engine, version] of engines)
         assert.equal(gate.integrated.comparable, true);
         assert.equal(gate.release, "INCONCLUSIVE");
         assert.equal(gate.executable, false);
+        assert.deepEqual(gate.dependencies.nodes, [1]);
+        assert.ok(gate.riskFindings.length > 0);
+        assert.ok(gate.riskFindings.every((finding) => finding.sourceHash === sha(sql)));
         assert.ok(["FAIL", "INCONCLUSIVE"].includes(gate.verdict));
         const args = ["engine-framework-gate", root, "manifest.json"];
         const cli = await dispatch(args);

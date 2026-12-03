@@ -11,7 +11,8 @@ import {
 } from "../../core/src/static-policy-gate.js";
 import { readLocalJson } from "./local-file.js";
 import type { rootGuard } from "./runtime-journal-store.js";
-import type { Finding } from "../../core/src/risk-rules.js";
+import { riskConfidence, type Finding } from "../../core/src/risk-rules.js";
+import { riskAlternatives, riskGuidance } from "../../core/src/risk-guidance.js";
 const hash = (v: Buffer) => createHash("sha256").update(v).digest("hex");
 const policyBytes = 2 * 1024 * 1024;
 
@@ -128,6 +129,26 @@ export async function reviewStaticPolicy(
   // The clock is relevant only for policies containing time-bound exceptions.
   const staticGate = {
     ...decisionGate,
+    riskFindings: decision.decisions.map(({ finding, waived }, i) => ({
+      key: gateFindings[i]!.key,
+      ordinal: sources[i]!.ordinal,
+      ruleId: finding.id,
+      ruleVersion: finding.ruleVersion,
+      severity: finding.severity,
+      rationale: finding.rationale,
+      confidence: finding.confidence ?? riskConfidence(finding),
+      scope: finding.scope ?? "unknown",
+      sourceHash: finding.sourceHash,
+      span: { start: finding.span.start, end: finding.span.end },
+      line: finding.line,
+      column: finding.column,
+      evidence: finding.evidence,
+      waivable: !gateFindings[i]!.nonWaivable && finding.severity !== "critical",
+      waived,
+      checks: riskGuidance(finding.id),
+      alternatives: riskAlternatives(finding.id),
+    })),
+    ...(policy ? { waiverReview: { statuses: policy.statuses, decisions: policy.decisions } } : {}),
     configSha256,
     sourceSetSha256: hash(
       Buffer.from(

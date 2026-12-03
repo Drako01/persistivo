@@ -334,6 +334,7 @@ export async function analyzeEngineFramework(
           policy: policyReview.policy,
           staticGate: {
             ...policyReview.staticGate,
+            dependencies: dependencyAssessment,
             integrated: { ...integrated.evidence, driftSources: sources.driftSources },
             policyVerdict: policyReview.staticGate.verdict,
             verdict: policyReview.staticGate.verdict === "FAIL" ? "FAIL" : "INCONCLUSIVE",
