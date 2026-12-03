@@ -351,6 +351,7 @@ export async function qualifyIndependentRecovery(
       if (!again.ready || again.id !== image.id)
         throw new Error("IMAGE_CHANGED");
       await mark(side === "origin" ? "create-origin" : "create-destination");
+      await workspace?.recordOwnership?.intent?.(side, {imageId: image.id, nonce: nonces[side]}, hash(daemonId), planSha256);
       cleanup[side] = "UNKNOWN";
       const id = exactContainerId((await call(args[side], 30000)).trim());
       if (targets.origin?.id === id) throw new Error("DUPLICATE_TARGET");

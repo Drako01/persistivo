@@ -231,6 +231,7 @@ export async function qualifyRuntime(
     const again = await imageObservation(call, config);
     if (!again.ready || again.id !== image.id) throw new Error("IMAGE_CHANGED");
     await mark("create");
+    await workspace?.recordOwnership?.intent?.("runtime", {imageId: image.id, nonce}, hash(daemonId), planSha256);
     attempted = true;
     cleanup = "UNKNOWN";
     const id = exactContainerId((await call(args, 30000)).trim());
