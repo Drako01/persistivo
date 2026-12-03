@@ -17,6 +17,7 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { captureServerSource } from "../../dist/packages/adapters/src/server-source.js";
+import { waitForServerSource } from "./server-source-readiness.mjs";
 const exec = promisify(execFile),
   hash = (b) => createHash("sha256").update(b).digest("hex");
 const [engine, version, digest, clientPath] = process.argv.slice(2);
@@ -31,11 +32,19 @@ const nonce = randomBytes(8).toString("hex"),
   name = "persistivo-source-" + nonce,
   secret = randomBytes(24).toString("hex");
 let id;
-const run = async (bin, args) =>
-  (
-    await exec(bin, args, { timeout: 30000, maxBuffer: 5 * 1024 * 1024 })
-  ).stdout.trim();
-const docker = (args) => run("docker", args);
+const run = async (bin, args, timeout = 30000) => {
+  try {
+    return (await exec(bin, args, { timeout, maxBuffer: 5 * 1024 * 1024 })).stdout.trim();
+  } catch (error) {
+    // Never surface the original child-process command (contains fixture credentials).
+    const stderr = String(error.stderr ?? "").replaceAll(secret, "[REDACTED]");
+    throw Object.assign(Error("TLS_FIXTURE_COMMAND_FAILED: " + bin), {
+      code: error.code,
+      stderr,
+    });
+  }
+};
+const docker = (args, timeout) => run("docker", args, timeout);
 const port = await new Promise((resolve, reject) => {
   const s = createServer();
   s.on("error", reject);
@@ -123,7 +132,7 @@ try {
     "--ssl-key=/tls/server.key",
   ]);
   assert.match(id, /^[a-f0-9]{64}$/);
-  const admin = (sql) =>
+  const admin = (sql, timeout) =>
     docker([
       "exec",
       "-e",
@@ -136,17 +145,12 @@ try {
       "--skip-column-names",
       "-e",
       sql,
-    ]);
-  let ready = false;
-  for (let i = 0; i < 60 && !ready; i++) {
-    try {
-      await admin("SELECT 1");
-      ready = true;
-    } catch {
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-  assert.equal(ready, true, "TLS fixture not ready");
+    ], timeout);
+  await waitForServerSource(
+    (timeout) => admin("SELECT @@GLOBAL.skip_networking,@@GLOBAL.port", timeout),
+    port,
+  );
+  console.log("TLS_FIXTURE_FINAL_SERVER_READY " + engine + " " + version);
   await admin(
     "CREATE DATABASE fixture; CREATE TABLE fixture.parent(id BIGINT PRIMARY KEY); CREATE TABLE fixture.child(id BIGINT PRIMARY KEY,parent_id BIGINT, CONSTRAINT fk FOREIGN KEY(parent_id) REFERENCES fixture.parent(id)); INSERT INTO fixture.parent VALUES(1); CREATE USER 'metadata'@'%' IDENTIFIED BY '" +
       secret +
