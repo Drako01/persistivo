@@ -42,6 +42,62 @@ free -h
 df -h "$HOME"
 ~~~
 
+
+### Docker Desktop en WSL: CLI local de confianza
+
+En Ubuntu 26.04 / WSL 2 se observó con Docker Desktop 29.9.3 que /usr/bin/docker es un enlace absoluto a /mnt/wsl/docker-desktop/cli-tools/usr/bin/docker. El destino está en una imagen ISO9660 de solo lectura, con UID/GID 0 y modo 0775. La política de la rama previa rechazaba el enlace con LOCAL_DOCKER_UNVERIFIED, aunque socket y daemon pasaban todos los controles. PostgreSQL 16.16 y SQLite ya habían pasado en el SHA histórico 6007624; MySQL quedó BLOCKED antes del provisionamiento.
+
+La compatibilidad requiere una copia explícitamente instalada por el administrador, no relaja permisos ni ejecuta el enlace de Desktop. El adaptador admite únicamente el enlace exacto de integración y selecciona /usr/local/lib/persistivo/docker, un archivo regular canónico propiedad de root, sin escritura de grupo/otros, ni bits especiales. Verifica también los directorios y la identidad del archivo/enlace antes de cada comando y sesión. El socket fijo /run/docker.sock y los controles del daemon y los contenedores se conservan. No utiliza PATH, DOCKER_HOST, un endpoint remoto ni una ruta suministrada por el workspace.
+
+Después de actualizar a una revisión que incluya docker-binary.ts, y solo si se confía en la instalación oficial de Docker Desktop:
+
+~~~bash
+(
+set -euo pipefail
+source_cli=/mnt/wsl/docker-desktop/cli-tools/usr/bin/docker
+target_dir=/usr/local/lib/persistivo
+
+test "$(readlink /usr/bin/docker)" = "$source_cli"
+test "$(realpath /usr/bin/docker)" = "$source_cli"
+test -f "$source_cli"
+test "$(stat -c '%u:%g' "$source_cli")" = 0:0
+test "$(findmnt -n -o FSTYPE -T "$source_cli")" = iso9660
+findmnt -n -o OPTIONS -T "$source_cli" | grep -Eq '(^|,)ro(,|$)'
+sha256sum "$source_cli"
+
+for dir in /usr /usr/local /usr/local/lib; do
+  test -d "$dir"
+  test "$(realpath "$dir")" = "$dir"
+  test "$(stat -c '%u' "$dir")" = 0
+  mode="$(stat -c '%a' "$dir")"
+  (( (8#$mode & 022) == 0 ))
+done
+test ! -L "$target_dir"
+test ! -L "$target_dir/docker"
+sudo install -d -o root -g root -m 0755 "$target_dir"
+sudo install -o root -g root -m 0755 "$source_cli" "$target_dir/docker"
+cmp "$source_cli" "$target_dir/docker"
+"$target_dir/docker" --version
+stat -c '%F UID=%u GID=%g MODE=%a' "$target_dir/docker"
+)
+~~~
+
+El hash se registra para comparar los bytes, no constituye una firma ni una certificación del proveedor. La confianza en la instalación origen es responsabilidad del administrador. Repetir la copia y la calificación tras actualizar Docker Desktop. No cambiar ni reemplazar /usr/bin/docker ni /run/docker.sock. No ejecutar los harnesses con sudo, ni modificar los permisos del socket. Si no hay copia, LOCAL_DOCKER_DESKTOP_CLI_REQUIRED es un bloqueo intencional. En otros tipos de enlaces o destinos, usar Docker Engine nativo en un entorno de pruebas. Esta alternativa es candidata hasta que los harnesses reales pasen en WSL; no garantiza por sí sola que Desktop satisfaga el aislamiento de los contenedores.
+
+### Ubuntu 26.04 y NVM
+
+Si ya se dispone de NVM, se puede sustituir la descarga del tarball por:
+
+~~~bash
+source "$HOME/.nvm/nvm.sh"
+nvm install 22.16.0
+nvm use 22.16.0
+corepack enable
+corepack prepare pnpm@10.11.0 --activate
+~~~
+
+Mantener Node 24 u otras versiones para otros proyectos. En los bloques de esta guía seleccionar la toolchain NVM de Node 22.16.0 en vez de exportar la ruta del tarball (no mezclar versiones). Para PostgreSQL 16, si no está en APT, instalar postgresql-common y usar el asistente oficial PGDG /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh; después instalar postgresql-16 y postgresql-client-16. En Ubuntu 26.04 el paquete cliente MySQL es mysql-client-core, en vez de mysql-client-core-8.0. Mantener las versiones de servidores Docker del workflow. No se requiere instalar otra distribución. La evidencia de WSL 26.04 se distingue del runner Ubuntu 24.04 de CI.
+
 ## 2. Dependencias (Ubuntu 24.04 amd64)
 
 ~~~bash
