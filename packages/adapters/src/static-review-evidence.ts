@@ -12,6 +12,7 @@ import {
 } from "../../core/src/relational-catalog.js";
 import { compareSchemas } from "../../core/src/schema-diff.js";
 import { readLocalJson } from "./local-file.js";
+import { projectPostgresDrift } from "./postgres-catalog-view.js";
 import type { rootGuard } from "./runtime-journal-store.js";
 import { snapshotSource } from "./snapshot-source.js";
 import { maxReviewSources } from "../../core/src/review-source-slots.js";
@@ -128,6 +129,7 @@ export async function readStaticReviewEvidence<T extends LedgerSummary>(
   let unknownChanges: number;
   let catalogUnresolved: number;
   let catalogCycles: number;
+  let drift: ReturnType<typeof projectPostgresDrift> | ReturnType<typeof compareRelationalCatalogs>;
   if (project.engine === "postgresql") {
     const a = normalizeCatalog(before.value),
       b = normalizeCatalog(after.value);
@@ -139,6 +141,7 @@ export async function readStaticReviewEvidence<T extends LedgerSummary>(
     const diff = compareSchemas(a, b);
     const first = postgresDependencies(a),
       second = postgresDependencies(b);
+    drift = projectPostgresDrift(diff);
     comparable = diff.comparable;
     fingerprintBound = !!a.sourceSha256 && a.sourceSha256 === b.sourceSha256;
     changes = diff.differences.length;
@@ -146,7 +149,7 @@ export async function readStaticReviewEvidence<T extends LedgerSummary>(
       (d) => d.certainty === "unknown",
     ).length;
     catalogUnresolved = first.unresolved + second.unresolved;
-    catalogCycles = first.cycles.length + second.cycles.length;
+    catalogCycles = first.cycles.flat().length + second.cycles.flat().length;
   } else {
     const a = parseRelationalCatalog(before.value),
       b = parseRelationalCatalog(after.value);
@@ -160,6 +163,7 @@ export async function readStaticReviewEvidence<T extends LedgerSummary>(
     const diff = compareRelationalCatalogs(before.value, after.value);
     const first = catalogDependencies(a),
       second = catalogDependencies(b);
+    drift = diff;
     comparable = diff.comparable;
     fingerprintBound = a.sourceSha256 === b.sourceSha256;
     changes = diff.changes.length + diff.componentChanges.length;
@@ -185,6 +189,7 @@ export async function readStaticReviewEvidence<T extends LedgerSummary>(
     afterSha256: after.sha256,
     ledgerCounts,
     ledgerIssues,
+    drift,
     comparable,
     fingerprintBound,
     changes,

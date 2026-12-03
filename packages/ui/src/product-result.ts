@@ -494,6 +494,21 @@ export function projectProductResult(
     metric(guidance.fingerprintBound, integrated.fingerprintBound);
     metric(guidance.catalogUnresolved, integrated.catalogUnresolved);
     metric(guidance.catalogCycles, integrated.catalogCycles);
+    const ledgerCounts = record(integrated.ledgerCounts);
+    table(
+      guidance.ledgerIssues,
+      [t.rule, t.count],
+      [
+        "DUPLICATE_LOCAL", "DUPLICATE_LEDGER", "CHECKSUM_CHANGED", "MISSING_LOCAL",
+        "NOT_LISTED_AS_APPLIED", "REORDERED", "DUPLICATE", "NOT_APPLIED",
+        "NOT_LISTED", "CHECKSUM_UNCOMPARABLE", "FAILED", "UNKNOWN_STATE",
+        "RANK_GAPS", "DIRTY", "UNINITIALIZED", "UNKNOWN_CURRENT",
+        "UNKNOWN_HEADS", "MULTIPLE_HEADS", "NO_HEADS", "UNKNOWN_VERSIONS",
+        "REVERTED", "BASELINE_NOT_OBSERVED",
+      ].filter((code) => Object.hasOwn(ledgerCounts, code))
+        .map((code) => ({ code, count: ledgerCounts[code] })),
+      (x) => [safeId(x.code), bounded(x.count)],
+    );
     for (const key of ["ledgerSha256", "beforeSha256", "afterSha256"])
       metrics.push([t.digest + " (" + key + ")", hash(integrated[key])]);
     table(
@@ -665,8 +680,9 @@ export function projectProductResult(
           : null;
       });
   }
-  const driftRows = list(r.changes),
-    componentRows = list(r.componentChanges);
+  const integratedDrift = record(integrated.drift);
+  const driftRows = list(integratedDrift.changes ?? r.changes),
+    componentRows = list(integratedDrift.componentChanges ?? r.componentChanges);
   const driftFilter = (x: unknown) => {
     const item = record(x);
     return item.certainty === "unknown" || item.kind === "unknown"

@@ -57,6 +57,28 @@ for (const [framework, id, path, projection, code] of cases)
       const cli = await dispatch(["engine-framework", root, "manifest.json"]);
       assert.equal(cli.code, 3);
       assert.deepEqual(JSON.parse(cli.stdout), report);
+      const gateCli = await dispatch(["engine-framework-gate", root, "manifest.json"]);
+      assert.equal(gateCli.code, 1);
+      assert.deepEqual(JSON.parse(gateCli.stdout), report.staticGate);
+      await put("policy.json", {
+        schemaVersion: 2,
+        engine,
+        version,
+        mode: "regression-only",
+        baseline: report.staticGate.baseline,
+        policy: {
+          schemaVersion: 1,
+          kind: "risk-waiver-policy",
+          asOf: "2020-01-01T00:00:00.000Z",
+          waivers: [],
+        },
+      });
+      await put("manifest.json", { ...manifest, policy: "policy.json" });
+      const regression = await analyzeEngineFramework(root, "manifest.json");
+      assert.equal(regression.staticGate.policyVerdict, "PASS");
+      assert.equal(regression.staticGate.verdict, "INCONCLUSIVE");
+      assert.equal(regression.staticGate.comparable, true);
+      assert.equal(regression.staticGate.baseline.scopeSha256, report.staticGate.baseline.scopeSha256);
       for (const locale of ["en", "es-AR", "pt-BR"]) {
         const ui = projectProductResult(locale, "engineFramework", report);
         assert.ok(ui.tables.some((table) => table.sourceIndexes?.some((i) => targets[i]?.sourceKind === "snapshot")));

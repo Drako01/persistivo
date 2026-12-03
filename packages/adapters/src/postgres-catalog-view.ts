@@ -65,30 +65,10 @@ export async function postgresCatalogView(root: string, file: string) {
     normalizedSha256: c.normalizedSha256,
   };
 }
-export async function postgresDriftView(
-  root: string,
-  before: string,
-  after: string,
-  onSources?: (targets: readonly FindingTarget[]) => void,
-) {
-  const guard = await rootGuard(root),
-    a = await loadCatalog(guard.selected, before),
-    b = await loadCatalog(guard.selected, after),
-    diff = compareSchemas(a.snapshot, b.snapshot);
-  await verifyCatalogInputs(guard, [
-    { file: before, inputSha256: a.inputSha256 },
-    { file: after, inputSha256: b.inputSha256 },
-  ]);
-  const inputs = [
-    snapshotSource(before, "before", a.inputSha256, a.inputBytes),
-    snapshotSource(after, "after", b.inputSha256, b.inputBytes),
-  ];
-  onSources?.(inputs.map((input) => input.target));
+export function projectPostgresDrift(diff: ReturnType<typeof compareSchemas>) {
   const kind = (d: Difference) =>
     d.certainty === "unknown" ? "unknown" : "changed";
   return {
-    family: "postgresql",
-    version: a.snapshot.engine.version,
     comparable: diff.comparable,
     limitations: diff.limitations,
     changes: diff.differences
@@ -113,6 +93,32 @@ export async function postgresDriftView(
         fields: d.fields,
         priority: driftReviewPriority({ ...d, component: d.object }),
       })),
+  };
+}
+
+export async function postgresDriftView(
+  root: string,
+  before: string,
+  after: string,
+  onSources?: (targets: readonly FindingTarget[]) => void,
+) {
+  const guard = await rootGuard(root),
+    a = await loadCatalog(guard.selected, before),
+    b = await loadCatalog(guard.selected, after),
+    diff = compareSchemas(a.snapshot, b.snapshot);
+  await verifyCatalogInputs(guard, [
+    { file: before, inputSha256: a.inputSha256 },
+    { file: after, inputSha256: b.inputSha256 },
+  ]);
+  const inputs = [
+    snapshotSource(before, "before", a.inputSha256, a.inputBytes),
+    snapshotSource(after, "after", b.inputSha256, b.inputBytes),
+  ];
+  onSources?.(inputs.map((input) => input.target));
+  return {
+    family: "postgresql",
+    version: a.snapshot.engine.version,
+    ...projectPostgresDrift(diff),
     beforeSha256: a.normalizedSha256,
     afterSha256: b.normalizedSha256,
     driftSources: inputs.map((input) => input.summary),
