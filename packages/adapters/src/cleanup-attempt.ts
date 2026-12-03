@@ -82,6 +82,7 @@ export async function reviewCleanupAttempt(root:string,runId:string,attemptId:st
   if(!names.length)throw Error("CLEANUP_JOURNAL_MISSING");
   names.sort();
   let previous:string|null=null, pending:Event|null=null, completed=false, uncertain=false, removed=0, identity:string|null=null;
+  let parentChainSha256: string | null = null;
   const targets = new Set<string>();
   for(const [i,name] of names.entries()){
     if(name!==filename(runId,attemptId,i+1)||completed||uncertain)throw Error("CLEANUP_JOURNAL_CHAIN");
@@ -90,6 +91,7 @@ export async function reviewCleanupAttempt(root:string,runId:string,attemptId:st
     const current=JSON.stringify([sha256(r.receiptSha256),sha256(r.parentChainSha256),sha256(r.approvalSha256)]);
     if(identity!==null&&current!==identity)throw Error("CLEANUP_JOURNAL_CHAIN");
     identity=current;
+    parentChainSha256=sha256(r.parentChainSha256);
     const event=exactRecord(r.event,["phase","targetSha256","action","outcome"]) as Event;
     validate(event);
     if(i===0?event.phase!=="approved":event.phase==="approved")throw Error("CLEANUP_JOURNAL_CHAIN");
@@ -109,7 +111,7 @@ export async function reviewCleanupAttempt(root:string,runId:string,attemptId:st
     previous=hash(raw.bytes);
   }
   await guard.verify();
-  return {runId,attemptId,chainSha256:previous,removed,completed,pending:!!pending,uncertain,provenance:"local-unverified" as const,release:"INCONCLUSIVE" as const,resumeAuthorized:false as const,cleanupAuthorized:false as const};
+  return {runId,attemptId,parentChainSha256,chainSha256:previous,removed,completed,pending:!!pending,uncertain,provenance:"local-unverified" as const,release:"INCONCLUSIVE" as const,resumeAuthorized:false as const,cleanupAuthorized:false as const};
 }
 
 /** Offline review only: no imported attempt can authorize any deletion. */

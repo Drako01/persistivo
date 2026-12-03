@@ -1,3 +1,4 @@
+import { attachCleanupReview } from "../../adapters/src/cleanup-review-projection.js";
 import { analyzeEngineDirectory } from "../../adapters/src/engine-analysis.js";
 import { resolveEngine } from "../../core/src/engine-registry.js";
 import {
@@ -256,7 +257,7 @@ export async function dispatch(args: readonly string[]): Promise<CliResult> {
       const { reviewRelationalJournal } = await import(
         "../../adapters/src/relational-journal.js"
       );
-      return success(json(await reviewRelationalJournal(root, file)), 4);
+      return success(json(await attachCleanupReview(root,await reviewRelationalJournal(root, file))), 4);
     } catch {
       return { code: 4, stdout: "", stderr: "RELATIONAL_OPERATION_BLOCKED\n" };
     }
@@ -576,11 +577,11 @@ export async function dispatch(args: readonly string[]): Promise<CliResult> {
     if (command === "independent-plan")
       return success(json(await independentPlan(root, file)), 4);
     if (command === "independent-review")
-      return success(json(await readIndependentJournal(root, file)), 4);
+      return success(json(await attachCleanupReview(root,await readIndependentJournal(root, file))), 4);
     if (command === "runtime-history")
       return success(json(await runtimeHistory(root)), 4);
     if (command === "runtime-journal")
-      return success(json(await readRuntimeJournal(root, file)), 4);
+      return success(json(await attachCleanupReview(root,await readRuntimeJournal(root, file))), 4);
     if (command === "runtime-preflight")
       return success(json(await runtimePreflight(root, file)), 4);
     if (command === "recovery")

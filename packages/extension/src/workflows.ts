@@ -1,3 +1,4 @@
+import { attachCleanupReview } from "../../adapters/src/cleanup-review-projection.js";
 import { reviewProjectPolicy } from "../../adapters/src/policy-analysis.js";
 import { readBoundStatementJournal } from "../../adapters/src/statement-binding.js";
 import { compareStatementRuns } from "../../core/src/statement-evidence.js";
@@ -592,7 +593,7 @@ export async function runWorkflow(
         kind: "metadata",
         metadata: {
           kind: "independentReview",
-          data: await readIndependentJournal(root, request.runId),
+          data: await attachCleanupReview(root,await readIndependentJournal(root, request.runId)),
         },
       };
     case "runtimeHistory":
@@ -613,7 +614,7 @@ export async function runWorkflow(
         kind: "metadata",
         metadata: {
           kind: "runtimeJournal",
-          data: await readRuntimeJournal(root, request.runId),
+          data: await attachCleanupReview(root,await readRuntimeJournal(root, request.runId)),
         },
       };
     case "runtimePreflight":

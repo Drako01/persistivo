@@ -379,9 +379,9 @@ export async function relationalCommand(
     if (action === "relationalJournal") {
       const id = selectedRun ?? (await ask(t.run));
       if (id && current()) {
-        const {reviewCleanupAttempts}=await import("../../adapters/src/cleanup-attempt.js");
+        const {attachCleanupReview}=await import("../../adapters/src/cleanup-review-projection.js");
         const report=await reviewRelationalJournal(root,id);
-        await show({...report,cleanupAttempts:await reviewCleanupAttempts(root,id).catch(()=>null)});
+        await show(await attachCleanupReview(root,report));
       }
       return;
     }

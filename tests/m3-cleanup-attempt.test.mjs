@@ -45,3 +45,20 @@ test("cleanup cannot finish or start another deletion while its first effect is 
     assert.equal((await reviewCleanupAttempt(root,binding.runId,attempt.attemptId)).completed,true);
   }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test("offline cleanup projection binds parent chain without granting authority",async()=>{
+  const {attachCleanupReview}=await import("../dist/packages/adapters/src/cleanup-review-projection.js");
+  const root=await mkdtemp(join(await realpath(tmpdir()),"m3-cleanup-projection-"));
+  try {
+    const attempt=await createCleanupAttempt(root,binding);
+    await attempt.finish("PARTIAL");
+    const good=await attachCleanupReview(root,{runId:binding.runId,chainSha256:binding.parentChainSha256,residual:true});
+    assert.equal(good.cleanupReviewStatus,"BOUND");
+    assert.equal(good.cleanupAttempts.length,1);
+    assert.equal(good.residual,true);
+    assert.equal(good.cleanupAuthorized,false);
+    const wrong=await attachCleanupReview(root,{runId:binding.runId,chainSha256:"f".repeat(64)});
+    assert.equal(wrong.cleanupReviewStatus,"UNBOUND");
+    assert.deepEqual(wrong.cleanupAttempts,[]);
+  }finally{await rm(root,{recursive:true,force:true});}
+});

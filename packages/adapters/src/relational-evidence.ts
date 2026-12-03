@@ -1,4 +1,4 @@
-import { reviewCleanupAttempts } from "./cleanup-attempt.js";
+import { attachCleanupReview } from "./cleanup-review-projection.js";
 import { reconcileRelationalPlan } from "./relational-plan-evidence.js";
 import { reviewRehearsalSnapshots } from "./rehearsal-snapshot.js";
 import { createHash } from "node:crypto";
@@ -302,10 +302,15 @@ export async function readRelationalEvidence(root: string, id: string) {
   const rehearsalSnapshots = await reviewRehearsalSnapshots(root, journal);
   assertSnapshotBinding(evidence, rehearsalSnapshots, journal.schemaVersion);
   const planBinding = await reconcileRelationalPlan(root, journal, evidence);
+  const recovery = await attachCleanupReview(root,journal);
   return {
     evidence,
     rehearsalSnapshots,
     planBinding,
+    cleanupAttempts: recovery.cleanupAttempts,
+    cleanupReviewStatus: recovery.cleanupReviewStatus,
+    sourceTrace: journal.sourceTrace,
+    rejectionProbes: journal.rejectionProbes,
     sha256: hash(evidence),
     provenance: "local-unverified" as const,
     release: "INCONCLUSIVE" as const,
@@ -334,6 +339,7 @@ export async function relationalHistory(root: string) {
         await readRelationalEvidence(root, id);
         evidence = true;
       } catch {}
+      const recovery = await attachCleanupReview(root,journal);
       runs.push({
         id,
         engine: journal.engine,
@@ -343,7 +349,8 @@ export async function relationalHistory(root: string) {
         evidence,
         residual: journal.residual,
         lifecycle: journal.lifecycle,
-        cleanupAttempts: await reviewCleanupAttempts(root, id).catch(() => null),
+        cleanupAttempts: recovery.cleanupAttempts,
+        cleanupReviewStatus: recovery.cleanupReviewStatus,
       });
     } catch {
       runs.push({
@@ -356,6 +363,7 @@ export async function relationalHistory(root: string) {
         residual: true,
         lifecycle: "UNKNOWN" as const,
         cleanupAttempts: null,
+        cleanupReviewStatus: "CORRUPT" as const,
       });
     }
   }

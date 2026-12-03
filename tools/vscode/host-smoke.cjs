@@ -234,6 +234,9 @@ exports.run = async () => {
   );
   const evidence = await readRelationalEvidence(workspace, result.runId);
   assert.equal(evidence.evidence.result, "PASS");
+  assert.equal(evidence.planBinding.bound,true);
+  assert.ok(evidence.sourceTrace.length>=4);
+  assert.equal(evidence.rehearsalSnapshots.length,4);
   for (const format of ["json", "markdown", "junit"]) {
     const report = formatRelationalEvidence(evidence, format);
     assert.equal(typeof report, "string");
@@ -287,6 +290,21 @@ exports.run = async () => {
     fs.readFileSync(join(workspace, "migrations/002_drop.sql"), "utf8"),
     source,
   );
+  const commercePlan = {schemaVersion:1,engine:"sqlite",version:sqliteVersion,fixture:{schemaVersion:1,seed:123,rows:8,clock:"2026-01-02T03:04:05.000Z",profile:"commerce"},setup:[],up:[{kind:"create-index",table:"m3_orders",index:"unique_reference",columns:["reference"],unique:true}],down:[],forward:[],beforeChecks:[],afterChecks:[]};
+  fs.writeFileSync(join(workspace,file),JSON.stringify(commercePlan));
+  const commerce=await rehearseRelational(workspace,file,undefined,async()=>true);
+  assert.equal(commerce.result,"PASS");
+  const observed=await readRelationalEvidence(workspace,commerce.runId);
+  assert.equal(observed.planBinding.bound,true);
+  assert.deepEqual(observed.rejectionProbes.map(x=>x.observedCode),["1555","787","1299"]);
+  for(const locale of ["en","es-AR","pt-BR"]){
+    const projection=projectProductResult(locale,"relationalEvidence",observed);
+    assert.ok(projection.tables.some(t=>t.rows.some(r=>r.includes("/up/0"))));
+    assert.ok(projection.tables.some(t=>t.rows.some(r=>r.includes("787"))));
+    const html=render(locale,{kind:"product",result:projection},"a".repeat(32));
+    assert.match(html,/787/);
+    assert.doesNotMatch(html,/CREATE INDEX|INSERT INTO|synthetic-1/);
+  }
   const cfg = vscode.workspace.getConfiguration("persistivo");
   const original = cfg.inspect("language")?.globalValue;
   try {

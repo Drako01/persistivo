@@ -293,18 +293,23 @@ export function runtimeProductDetails(locale: Locale, input: unknown) {
   const effects = (v: unknown): Cell => v === "UNCHANGED" ? t.unchanged : v === "CHANGED" ? t.changed : t.unknownEffect;
   const failures = obj(r.failures);
   table(t.failures,[t.result,t.entries],operationFailures.filter(k=>Object.hasOwn(failures,k)).map(k=>[k,count(failures[k])]));
-  table(t.trace,[t.stage,t.pointer,t.source,t.compiled,t.result],arr(r.sourceTrace).slice(0,128).map(raw=>{
+  table(t.trace,[t.stage,t.pointer,t.source,t.compiled,t.result],arr(outer.sourceTrace ?? r.sourceTrace).slice(0,128).map(raw=>{
     const step=obj(raw), ref=obj(step.sourceRef), pointer=ref.pointer;
     return [stage(step.stage),typeof pointer === "string" && /^\/(?:setup|up|down|forward|fixture\/generated)\/[0-9]{1,3}$/.test(pointer)?pointer:"—",digest(ref.sourceSha256),digest(step.statementSha256),outcome(step.result)];
   }));
   const code = (v:unknown): Cell => choose(v,["23000","23505","23503","23502","1555","787","1299"]);
-  table(t.checks,[t.compiled,t.expected,t.actual,t.result],arr(r.rejectionProbes).map(raw=>{
+  table(t.checks,[t.compiled,t.expected,t.actual,t.result],arr(outer.rejectionProbes ?? r.rejectionProbes).map(raw=>{
     const probe=obj(raw);
     return [digest(probe.statementSha256),code(probe.expectedCode),code(probe.observedCode),outcome(probe.result)];
   }));
-  table(t.cleanup,[t.digest,t.completed,t.pending,t.unknown],arr(r.cleanupAttempts).map(raw=>{
+  table(t.cleanup,[t.digest,t.completed,t.pending,t.unknown],arr(outer.cleanupAttempts ?? r.cleanupAttempts).map(raw=>{
     const attempt=obj(raw);
     return [digest(attempt.chainSha256),bool(attempt.completed),bool(attempt.pending),bool(attempt.uncertain)];
+  }));
+  metric(t.cleanup, outer.cleanupReviewStatus ?? r.cleanupReviewStatus, v => choose(v,["NONE","BOUND","UNBOUND","CORRUPT"]));
+  table(t.cleanup,[t.digest,t.entries,t.unknown],arr(r.runs).filter(x=>obj(x).cleanupReviewStatus!==undefined).map(raw=>{
+    const row=obj(raw), id=row.runId??row.id;
+    return [typeof id==="string" && /^[a-f0-9]{32}$/.test(id)?id:"—",Array.isArray(row.cleanupAttempts)?row.cleanupAttempts.length:"—",choose(row.cleanupReviewStatus,["NONE","BOUND","UNBOUND","CORRUPT"])];
   }));
   metric(t.archive, r.archiveSha256 ?? obj(r.archive).sha256, digest);
   const origin = obj(r.originSnapshot),
