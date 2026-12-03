@@ -96,6 +96,19 @@ test("capture result must match selected scope and exact server version and emit
     sourceCaptureResult(JSON.stringify(capture), p).summary.readOnlyVerified,
     true,
   );
+  const first = sourceCaptureResult(JSON.stringify(capture), p);
+  assert.equal(first.capture.schemaVersion, 2);
+  assert.match(first.capture.sourceSha256, /^[a-f0-9]{64}$/);
+  assert.equal(first.summary.sourceSha256, first.capture.sourceSha256);
+  assert.equal(
+    sourceCaptureResult(JSON.stringify(capture), { ...p, clientSha256: "f".repeat(64) }).capture.sourceSha256,
+    first.capture.sourceSha256,
+  );
+  assert.notEqual(
+    sourceCaptureResult(JSON.stringify(capture), { ...p, database: "other" }).capture.sourceSha256,
+    first.capture.sourceSha256,
+  );
+  assert.throws(() => sourceCaptureResult(JSON.stringify(first.capture), p));
   for (const patch of [
     { scope: "other" },
     { serverVersionNum: 160015 },

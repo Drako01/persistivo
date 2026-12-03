@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { normalizeCatalog } from "../../core/src/catalog.js";
+import { normalizePostgresReviewSnapshot } from "../../core/src/catalog-capture.js";
 import { compareSchemas } from "../../core/src/schema-diff.js";
 import { catalogDependencies } from "../../core/src/dependencies.js";
 import { compareLedger } from "../../core/src/ledger.js";
@@ -31,8 +31,8 @@ export async function analyzeProject(root: string, config: string) {
   return { project, report };
 }
 export async function loadCatalog(root: string, file: string) {
-  const raw = await readLocalJson(root, file);
-  const snapshot = normalizeCatalog(raw.value);
+  const raw = await readLocalJson(root, file, 5 * 1024 * 1024);
+  const snapshot = normalizePostgresReviewSnapshot(raw.value);
   return {
     snapshot,
     inputSha256: digest(raw.bytes),
@@ -47,7 +47,7 @@ export async function verifyCatalogInputs(
   for (const input of inputs) {
     await guard.verify();
     if (
-      digest((await readLocalJson(guard.selected, input.file)).bytes) !==
+      digest((await readLocalJson(guard.selected, input.file, 5 * 1024 * 1024)).bytes) !==
       input.inputSha256
     )
       throw Error("CATALOG_CHANGED");

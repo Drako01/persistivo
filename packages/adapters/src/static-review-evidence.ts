@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { normalizeCatalog } from "../../core/src/catalog.js";
+import { normalizePostgresReviewSnapshot } from "../../core/src/catalog-capture.js";
 import { catalogDependencies as postgresDependencies } from "../../core/src/dependencies.js";
 import { parseEngineProjectConfig } from "../../core/src/engine-project-config.js";
 import { compareLedger, type LedgerEntry } from "../../core/src/ledger.js";
@@ -116,8 +116,16 @@ export async function readStaticReviewEvidence<T extends LedgerSummary>(
   const inputs = await Promise.all(
     [selection.ledger, selection.before, selection.after].map(async (file) => {
       await guard.verify();
-      const raw = await readLocalJson(guard.selected, file, limit);
-      return { file, value: raw.value, sha256: hash(raw.bytes), bytes: raw.bytes.length };
+      const maxBytes = project.engine === "postgresql" && file !== selection.ledger
+        ? 5 * limit : limit;
+      const raw = await readLocalJson(guard.selected, file, maxBytes);
+      return {
+        file,
+        value: raw.value,
+        sha256: hash(raw.bytes),
+        bytes: raw.bytes.length,
+        maxBytes,
+      };
     }),
   );
   const [ledger, before, after] = [inputs[0]!, inputs[1]!, inputs[2]!];
@@ -131,8 +139,8 @@ export async function readStaticReviewEvidence<T extends LedgerSummary>(
   let catalogCycles: number;
   let drift: ReturnType<typeof projectPostgresDrift> | ReturnType<typeof compareRelationalCatalogs>;
   if (project.engine === "postgresql") {
-    const a = normalizeCatalog(before.value),
-      b = normalizeCatalog(after.value);
+    const a = normalizePostgresReviewSnapshot(before.value),
+      b = normalizePostgresReviewSnapshot(after.value);
     if (
       a.engine.version !== project.version ||
       b.engine.version !== project.version
@@ -203,7 +211,7 @@ export async function readStaticReviewEvidence<T extends LedgerSummary>(
   const verify = async () => {
     for (const input of inputs) {
       await guard.verify();
-      const current = await readLocalJson(guard.selected, input.file, limit);
+      const current = await readLocalJson(guard.selected, input.file, input.maxBytes);
       if (hash(current.bytes) !== input.sha256)
         throw Error("STATIC_REVIEW_INPUT_CHANGED");
     }

@@ -79,6 +79,8 @@ const postgres: EngineAdapter = {
     profile("postgresql", version, /^16\./.test(version), {
       metadataOnly: partial,
       catalog: partial,
+      drift: partial,
+      ledger: partial,
       execution: partial,
       journal: partial,
       backupRestore: partial,

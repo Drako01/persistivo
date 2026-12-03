@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { importCatalogCapture } from "../../core/src/catalog-capture.js";
+import { importCatalogCapture, normalizePostgresReviewSnapshot } from "../../core/src/catalog-capture.js";
 import { readLocalJson } from "./local-file.js";
 import { loadCatalog, verifyCatalogInputs } from "./metadata-analysis.js";
 import { catalogDependencies } from "../../core/src/dependencies.js";
@@ -130,7 +130,7 @@ export async function postgresCaptureView(root: string, file: string) {
   const guard = await rootGuard(root);
   const raw = await readLocalJson(guard.selected, file, 5 * 1024 * 1024),
     capture = importCatalogCapture(raw.value);
-  const projected = projectPostgresCatalog(capture.snapshot);
+  const projected = projectPostgresCatalog(normalizePostgresReviewSnapshot(raw.value));
   await guard.verify();
   if (
     !(await readLocalJson(guard.selected, file, 5 * 1024 * 1024)).bytes.equals(
