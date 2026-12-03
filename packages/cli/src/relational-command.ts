@@ -2,16 +2,18 @@ import { relationalFailure } from "../../core/src/relational-failure.js";
 import { createInterface } from "node:readline/promises";
 import { rehearseRelational } from "../../adapters/src/relational-service.js";
 export async function interactiveRelational(args: readonly string[]) {
-  const [command, root, file, digest] = args;
+  const piped = args.at(-1) === "--approval-stdin";
+  const positional = piped ? args.slice(0, -1) : args;
+  const [command, root, file, digest] = positional;
   if (
     (command !== "relational-rehearse" && command !== "relational-cleanup") ||
     (command === "relational-cleanup" && !digest) ||
     !root ||
     !file ||
-    args.length < 3 ||
-    args.length > 4 ||
-    !process.stdin.isTTY ||
-    !process.stderr.isTTY
+    positional.length < 3 ||
+    positional.length > 4 ||
+    positional.some((value) => value.startsWith("--")) ||
+    (!piped && (!process.stdin.isTTY || !process.stderr.isTTY))
   ) {
     process.stderr.write("INTERACTIVE_APPROVAL_REQUIRED\n");
     return 4;
@@ -30,9 +32,21 @@ export async function interactiveRelational(args: readonly string[]) {
       expiresAt: number;
     }) => {
       if (cancel.signal.aborted || Date.now() >= review.expiresAt) return false;
-      process.stderr.write(JSON.stringify(review, null, 2) + "\n");
-      const answer = await input
-        .question("Approve exact SHA-256: ", { signal: cancel.signal })
+      const remaining = review.expiresAt - Date.now();
+      if (remaining <= 0) return false;
+      const signal = AbortSignal.any([
+        cancel.signal,
+        AbortSignal.timeout(remaining),
+      ]);
+      const pending = input.question(piped ? "" : "Approve exact SHA-256: ", {
+        signal,
+      });
+      process.stderr.write(
+        piped
+          ? "PERSISTIVO_APPROVAL " + JSON.stringify(review) + "\n"
+          : "\n" + JSON.stringify(review, null, 2) + "\n",
+      );
+      const answer = await pending
         .catch(() => "");
       return (
         !cancel.signal.aborted &&

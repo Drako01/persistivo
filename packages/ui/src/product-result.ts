@@ -686,7 +686,15 @@ export function projectProductResult(
         x.engine ?? (action === "runtimeHistory" ? "postgresql" : undefined),
         engines,
       ),
-      allowed(
+      x.lifecycle === "COMPLETED"
+        ? hc.completed
+        : x.lifecycle === "INTERRUPTED"
+          ? hc.interrupted
+          : x.lifecycle === "CLEANUP_PENDING"
+            ? hc.cleanupPending
+            : x.lifecycle === "UNKNOWN"
+              ? hc.unknown
+              : allowed(
         x.status ??
           (x.terminal === true
             ? "TERMINAL"

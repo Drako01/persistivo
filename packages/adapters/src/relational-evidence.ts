@@ -331,6 +331,7 @@ export async function relationalHistory(root: string) {
         result: journal.terminalResult,
         evidence,
         residual: journal.residual,
+        lifecycle: journal.lifecycle,
       });
     } catch {
       runs.push({
@@ -341,6 +342,7 @@ export async function relationalHistory(root: string) {
         result: null,
         evidence: false,
         residual: true,
+        lifecycle: "UNKNOWN" as const,
       });
     }
   }

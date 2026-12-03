@@ -229,7 +229,7 @@ export function runtimeProductDetails(locale: Locale, input: unknown) {
   )
     metrics.push([t.provenance, t.declared]);
   metric(t.claimed, r.claimedResult ?? r.terminalResult, outcome);
-  metric(t.entries, r.entries, count);
+  metric(t.entries, r.entries ?? r.records, count);
   metric(t.interrupted, r.interrupted, bool);
   metric(t.residual, r.residual, bool);
   metric(t.lastPhase, r.lastPhase, (v) => choose(v, phaseNames));
