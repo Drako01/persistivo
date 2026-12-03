@@ -1,3 +1,4 @@
+import { provisionOwnedTarget } from "./provision-owned-target.js";
 import { abortableDockerCommand } from "./abortable-docker.js";
 import { ownedDisposable, useOwned, type OwnedDisposable } from "./runtime-authority.js";
 import type { RecordOwnership } from "./workspace-owned-recovery.js";
@@ -21,7 +22,6 @@ import { randomBytes } from "node:crypto";
 import { parseStrictJson } from "../../core/src/strict-json.js";
 import { sha256 } from "../../core/src/rehearsal-contract.js";
 import {
-  exactContainerId,
   runtimePolicyVersion,
   versionNumber,
   socketMount,
@@ -241,20 +241,26 @@ export async function qualifyRuntime(
     const again = await imageObservation(call, config);
     if (!again.ready || again.id !== image.id) throw new Error("IMAGE_CHANGED");
     await mark("create");
-    await receipt?.intent?.("runtime", {imageId: image.id, nonce}, hash(daemonId), planSha256);
-    attempted = true;
-    cleanup = "UNKNOWN";
-    const id = exactContainerId((await call(args, 30000)).trim());
-    target = { id, imageId: image.id, nonce };
-    await mark("inspect-created");
-    await verify(false);
-    if (receipt)
-      await receipt(
-        "runtime",
-        target,
-        hash(daemonId),
-        planSha256,
-      );
+    const created = await provisionOwnedTarget({
+      imageId: image.id, nonce,
+      intent: async () => {
+        attempted = true;
+        cleanup = "UNKNOWN";
+        await receipt?.intent?.("runtime", {imageId: image.id, nonce}, hash(daemonId), planSha256);
+      },
+      current: async () => {
+        await assertConfig();
+        await assertDaemon(call);
+        const fresh = await imageObservation(call,config);
+        if (!fresh.ready || fresh.id !== image.id) throw Error("IMAGE_CHANGED");
+      },
+      create: () => call(args,30000),
+      observed: value => { target = value; },
+      verify: async () => { await mark("inspect-created"); await verify(false); },
+      receipt: async value => { await receipt?.("runtime",value,hash(daemonId),planSha256); },
+    });
+    target = created;
+    const id = created.id;
     await mark("execution-approval");
     if (
       !(await review("execute", {

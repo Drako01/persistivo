@@ -1,3 +1,4 @@
+import { provisionOwnedTarget } from "./provision-owned-target.js";
 import { abortableDockerCommand } from "./abortable-docker.js";
 import { postgresCommerceProgram, runPostgresCommerce } from "./postgres-commerce-fixture.js";
 import { type persistWorkspaceRehearsalSnapshot } from "./workspace-rehearsal-snapshot.js";
@@ -35,7 +36,6 @@ import {
   type IndependentPhase,
 } from "../../core/src/independent-recovery-contract.js";
 import {
-  exactContainerId,
   socketMount,
   versionNumber,
   type RuntimeConfig,
@@ -363,19 +363,26 @@ export async function qualifyIndependentRecovery(
       if (!again.ready || again.id !== image.id)
         throw new Error("IMAGE_CHANGED");
       await mark(side === "origin" ? "create-origin" : "create-destination");
-      await receipt?.intent?.(side, {imageId: image.id, nonce: nonces[side]}, hash(daemonId), planSha256);
-      cleanup[side] = "UNKNOWN";
-      const id = exactContainerId((await call(args[side], 30000)).trim());
-      if (targets.origin?.id === id) throw new Error("DUPLICATE_TARGET");
-      targets[side] = { id, imageId: image.id, nonce: nonces[side] };
-      await verify(side, false);
-      if (receipt)
-        await receipt(
-          side,
-          targets[side]!,
-          hash(daemonId),
-          planSha256,
-        );
+      await provisionOwnedTarget({
+        imageId: image.id, nonce: nonces[side],
+        intent: async () => {
+          cleanup[side] = "UNKNOWN";
+          await receipt?.intent?.(side,{imageId:image.id,nonce:nonces[side]},hash(daemonId),planSha256);
+        },
+        current: async () => {
+          await current();
+          await assertDaemon(call);
+          const fresh = await imageObservation(call,config);
+          if (!fresh.ready || fresh.id !== image.id) throw Error("IMAGE_CHANGED");
+        },
+        create: () => call(args[side],30000),
+        observed: value => {
+          if (targets.origin?.id === value.id) throw Error("DUPLICATE_TARGET");
+          targets[side]=value;
+        },
+        verify: () => verify(side,false),
+        receipt: async value => { await receipt?.(side,value,hash(daemonId),planSha256); },
+      });
     }
     await mark("execute-review");
     await review("execute", {

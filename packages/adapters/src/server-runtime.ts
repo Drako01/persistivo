@@ -1,3 +1,4 @@
+import { provisionOwnedTarget } from "./provision-owned-target.js";
 import { recordRelationalPlan } from "./relational-plan-evidence.js";
 import { ownedDisposable, useOwned, type OwnedDisposable } from "./runtime-authority.js";
 import {
@@ -265,21 +266,29 @@ async function rehearseServerInternal(
           });
           cleanup = "UNKNOWN";
           createUncertain = true;
-          await recordRelationalServerIntent(guard.selected, journal.runId, sourceSha256, planSha256, {
-            kind: "server", daemonSha256: hash(daemon.id), imageDigest, targets,
-            pending: {imageId, nonce: nonces[i]!},
-          });
           try {
-            const id = (await call(commands[i]!, 15000)).trim();
-            if (!/^[a-f0-9]{64}$/.test(id)) throw Error("SERVER_CREATE_ID");
-            const t = { id, imageId, nonce: nonces[i]! };
-            targets.push(t);
-            createUncertain = false;
-            await verify(t, false);
-            await recordRelationalProvision(
-              guard.selected, journal.runId, sourceSha256, planSha256,
-              { kind: "server", daemonSha256: hash(daemon.id), imageDigest, targets },
-            );
+            await provisionOwnedTarget({
+              imageId, nonce:nonces[i]!,
+              intent: async () => { await recordRelationalServerIntent(guard.selected,journal.runId,sourceSha256,planSha256,{
+                kind:"server",daemonSha256:hash(daemon.id),imageDigest,targets,pending:{imageId,nonce:nonces[i]!},
+              }); },
+              current: async () => {
+                await active();
+                const d = await daemonObservation(call);
+                const img = inspectServerImage(JSON.parse(await call(["image","inspect",p.image],10000)),p);
+                if (!d.ready || d.id !== daemon.id || img !== imageId) throw Error("SERVER_PROVISION_CHANGED");
+              },
+              create: () => call(commands[i]!,15000),
+              observed: t => {
+                if (targets.some(known=>known.id===t.id)) throw Error("DUPLICATE_TARGET");
+                targets.push(t);
+                createUncertain=false;
+              },
+              verify: t => verify(t,false),
+              receipt: async () => { await recordRelationalProvision(guard.selected,journal.runId,sourceSha256,planSha256,{
+                kind:"server",daemonSha256:hash(daemon.id),imageDigest,targets,
+              }); },
+            });
           } catch (error) {
             await append({
               ...provision,
