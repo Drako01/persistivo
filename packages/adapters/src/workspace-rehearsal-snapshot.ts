@@ -1,5 +1,5 @@
 import { postgresSourceProgram } from "./postgres-source-program.js";
-import { importCatalogCapture, normalizePostgresReviewSnapshot } from "../../core/src/catalog-capture.js";
+import { importCatalogCapture } from "../../core/src/catalog-capture.js";
 import { compareSchemas } from "../../core/src/schema-diff.js";
 import { exactRecord, sha256, boundedInteger } from "../../core/src/rehearsal-contract.js";
 import { runtimeRunId } from "../../core/src/runtime-journal.js";
@@ -40,7 +40,7 @@ const artifactName = (id: string, point: Point) =>
 function parseCapture(input: unknown, binding: Binding) {
   const r = exactRecord(input, ["catalog", "data"]);
   const imported = importCatalogCapture(r.catalog);
-  const snapshot = normalizePostgresReviewSnapshot(r.catalog);
+  const snapshot = imported.snapshot;
   if (
     snapshot.sourceSha256 !== binding.targetSha256 ||
     snapshot.scope.length !== 1 || snapshot.scope[0] !== workspaceSchema ||

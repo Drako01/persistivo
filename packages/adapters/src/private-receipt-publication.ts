@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { constants } from "node:fs";
-import { link, lstat, open, realpath, unlink } from "node:fs/promises";
+import { link, lstat, open, opendir, realpath, unlink } from "node:fs/promises";
 import { join } from "node:path";
 
 type Store = { dir: string; verify: () => Promise<void> };
@@ -48,4 +48,30 @@ export async function publishPrivateReceipt(store: Store, name: string, bytes: s
     await store.verify();
   }
   await verifyFile(out, 1n);
+}
+
+/** Recognize the single private staging link left by an interrupted publication.
+ * No unlink, permission change or trust in an arbitrary external hard link.
+ */
+export async function verifyPrivateReceiptLinks(store: Store, name: string, identity: {dev: bigint; ino: bigint; nlink: bigint; uid: bigint; mode: bigint}) {
+  if (identity.nlink === 1n) return;
+  if (identity.nlink !== 2n) throw Error("OWNERSHIP_RECEIPT_UNSAFE");
+  await store.verify();
+  let scanned = 0, matches = 0;
+  for await (const entry of await opendir(store.dir)) {
+    if (++scanned > 10000) throw Error("OWNERSHIP_RECEIPT_LIMIT");
+    if (!/^\.receipt-[a-f0-9]{32}\.tmp$/.test(entry.name) || !entry.isFile() || entry.isSymbolicLink()) continue;
+    const path = join(store.dir,entry.name);
+    const stat = await lstat(path,{bigint:true});
+    if (stat.dev === identity.dev && stat.ino === identity.ino) {
+      if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink !== 2n ||
+          stat.uid !== identity.uid || stat.mode !== identity.mode ||
+          await realpath(path) !== path) throw Error("OWNERSHIP_RECEIPT_UNSAFE");
+      matches++;
+    }
+  }
+  const final = await lstat(join(store.dir,name),{bigint:true});
+  if(matches!==1 || final.dev!==identity.dev || final.ino!==identity.ino || final.nlink!==2n)
+    throw Error("OWNERSHIP_RECEIPT_UNSAFE");
+  await store.verify();
 }

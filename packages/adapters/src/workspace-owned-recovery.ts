@@ -1,4 +1,4 @@
-import { publishPrivateReceipt } from "./private-receipt-publication.js";
+import { publishPrivateReceipt, verifyPrivateReceiptLinks } from "./private-receipt-publication.js";
 import { createCleanupAttempt } from "./cleanup-attempt.js";
 import type { RuntimeObserver } from "./operation-progress.js";
 import { withOwnedRun, verifyOwnedRun } from "./owned-run.js";
@@ -145,10 +145,12 @@ async function readReceipt(runId: string, side: OwnedSide, intent = false) {
     before.isSymbolicLink() ||
     before.uid !== BigInt(process.getuid!()) ||
     (before.mode & 0o077n) !== 0n ||
-    before.nlink !== 1n ||
+    before.ino === 0n ||
+    ![1n,2n].includes(before.nlink) ||
     before.size > 8192n
   )
     throw Error("OWNERSHIP_RECEIPT_UNSAFE");
+  await verifyPrivateReceiptLinks({dir,verify}, fileName(runId,side,intent), before);
   const h = await open(path, "r");
   try {
     const s = await h.stat({ bigint: true });
@@ -156,6 +158,7 @@ async function readReceipt(runId: string, side: OwnedSide, intent = false) {
       s.dev !== before.dev ||
       s.ino !== before.ino ||
       s.size !== before.size ||
+      s.nlink !== before.nlink ||
       s.uid !== before.uid ||
       (s.mode & 0o077n) !== 0n
     )
@@ -174,12 +177,13 @@ async function readReceipt(runId: string, side: OwnedSide, intent = false) {
           v.mtimeNs !== s.mtimeNs ||
           v.ctimeNs !== s.ctimeNs ||
           v.uid !== s.uid ||
-          v.nlink !== 1n ||
+          v.nlink !== before.nlink ||
           !v.isFile() ||
           (v.mode & 0o077n) !== 0n,
       )
     )
       throw Error("OWNERSHIP_RECEIPT_CHANGED");
+    await verifyPrivateReceiptLinks({dir,verify}, fileName(runId,side,intent), before);
     const receipt = parseReceipt(parseStrictJson(bytes.toString("utf8")));
     if (intent !== (receipt.kind === "private-workspace-provision-intent")) throw Error("OWNERSHIP_RECEIPT_KIND");
     return {

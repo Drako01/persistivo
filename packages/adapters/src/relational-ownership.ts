@@ -1,4 +1,4 @@
-import { publishPrivateReceipt } from "./private-receipt-publication.js";
+import { publishPrivateReceipt, verifyPrivateReceiptLinks } from "./private-receipt-publication.js";
 import { createCleanupAttempt } from "./cleanup-attempt.js";
 import type { RuntimeObserver } from "./operation-progress.js";
 import { withOwnedRun, verifyOwnedRun } from "./owned-run.js";
@@ -240,10 +240,12 @@ async function readReceipt(runId: string, checkpoint?: Checkpoint) {
     before.isSymbolicLink() ||
     before.uid !== BigInt(process.getuid!()) ||
     (before.mode & 0o077n) !== 0n ||
-    before.nlink !== 1n ||
+    before.ino === 0n ||
+    ![1n,2n].includes(before.nlink) ||
     before.size > 16384n
   )
     throw Error("OWNERSHIP_RECEIPT_UNSAFE");
+  await verifyPrivateReceiptLinks(store, filename(runId,checkpoint), before);
   const h = await open(path, "r");
   try {
     const s = await h.stat({ bigint: true });
@@ -251,6 +253,7 @@ async function readReceipt(runId: string, checkpoint?: Checkpoint) {
       s.dev !== before.dev ||
       s.ino !== before.ino ||
       s.size !== before.size ||
+      s.nlink !== before.nlink ||
       s.uid !== before.uid ||
       (s.mode & 0o077n) !== 0n
     )
@@ -269,12 +272,13 @@ async function readReceipt(runId: string, checkpoint?: Checkpoint) {
           v.mtimeNs !== s.mtimeNs ||
           v.ctimeNs !== s.ctimeNs ||
           v.uid !== s.uid ||
-          v.nlink !== 1n ||
+          v.nlink !== before.nlink ||
           !v.isFile() ||
           (v.mode & 0o077n) !== 0n,
       )
     )
       throw Error("OWNERSHIP_RECEIPT_CHANGED");
+    await verifyPrivateReceiptLinks(store, filename(runId,checkpoint), before);
     const receipt = parseReceipt(parseStrictJson(bytes.toString("utf8")));
     if (!validCheckpoint(receipt.ownership, checkpoint))
       throw Error("OWNERSHIP_CHECKPOINT");

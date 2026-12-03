@@ -66,7 +66,8 @@ export async function reconcileRelationalPlan(root: string, journal: Journal, ev
       r.planSha256 !== evidence.planSha256 || r.sourceSha256 !== evidence.sourceSha256 ||
       r.engine !== evidence.engine || r.version !== evidence.version || r.image !== evidence.image ||
       !Array.isArray(r.stages) || ![2,4].includes(r.stages.length)) throw Error("RELATIONAL_PLAN_EVIDENCE_UNBOUND");
-  sha256(r.projectSha256);
+  const guard = await rootGuard(root);
+  if (sha256(r.projectSha256) !== hash(guard.selected)) throw Error("RELATIONAL_PLAN_PROJECT_MISMATCH");
   if (r.fixtureSha256 !== null) sha256(r.fixtureSha256);
   const probes = hasProbes ? r.rejectionProbes : [];
   if (!Array.isArray(probes) || probes.length > 3 || (hasProbes && probes.length !== 3) || journal.rejectionProbes.length > probes.length) throw Error("RELATIONAL_REJECTION_BINDING");
@@ -121,5 +122,6 @@ export async function reconcileRelationalPlan(root: string, journal: Journal, ev
   }
   if (evidence.result === "PASS" && (evidence.stages.length !== planned.length || journal.sourceTrace.length !== ordered.length))
     throw Error("RELATIONAL_PLAN_TRACE_MISMATCH");
+  await guard.verify();
   return {bound: true, statements: journal.sourceTrace.length};
 }
