@@ -100,3 +100,7 @@ relational-gate ROOT RUNID
 ```
 
 Use the installed CLI or built CLI entry point. Interactive source, rehearsal and cleanup actions require exact SHA-256 approval, a trusted local project and current target identity; credentials are not accepted in command arguments. Rehearsal exit 0 requires actual PASS; inspection exit 3 is informational, blocked/inconclusive exit 4, usage exit 2. Local release review remains INCONCLUSIVE. Supported exact versions and native CI evidence: [MULTI_ENGINE_QUALIFICATION](MULTI_ENGINE_QUALIFICATION.md). Owner-host and VSIX qualification are not replaced by CI.
+
+### M2 static-policy gate (candidate)
+
+`engine-static-gate ROOT CONFIG [POLICY]` uses the same offline analysis as engine-project/engine-policy. With no policy, strict mode applies. A version-2 policy wrapper accepts engine, version, mode (strict or regression-only), baseline (null or the reviewed static baseline), and the version-1 waiver policy. A baseline is local-unverified and scope/config/rule-bound; regression-only does not exempt critical or non-waivable findings. Preserve the baseline from a trusted prior review rather than generating it from the change under review. Exit 0 is static gate PASS only; 1 is static FAIL; 3 is INCONCLUSIVE; 4 is blocked/invalid evidence. A PASS is not runtime proof, permission to execute SQL, or release approval. Release remains INCONCLUSIVE, executable false. Full integration tests NOT_RUN.
