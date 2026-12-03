@@ -1,4 +1,4 @@
-import { boundedInteger, exactRecord } from "./rehearsal-contract.js";
+import { parseCommerceFixtureSpec } from "./rehearsal-contract.js";
 import { generateSyntheticFixture } from "./synthetic-fixture.js";
 
 const field = (
@@ -24,30 +24,8 @@ const insert = (
 
 /** Pure synthetic program. Only the owned rehearsal runner materializes it. */
 export function relationalCommerceFixture(input: unknown) {
-  const r = exactRecord(input, [
-    "schemaVersion",
-    "seed",
-    "rows",
-    "clock",
-    "profile",
-  ]);
-  if (
-    r.schemaVersion !== 1 ||
-    (r.profile !== "commerce" && r.profile !== "duplicate-reference") ||
-    typeof r.clock !== "string" ||
-    !/^20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.000Z$/.test(r.clock)
-  )
-    throw Error("RELATIONAL_FIXTURE_INVALID");
-  const time = new Date(r.clock);
-  if (!Number.isFinite(time.getTime()) || time.toISOString() !== r.clock)
-    throw Error("RELATIONAL_FIXTURE_CLOCK");
-  const spec = {
-    schemaVersion: 1 as const,
-    seed: boundedInteger(r.seed, 0, 4294967295),
-    rows: boundedInteger(r.rows, 8, 20),
-    clock: r.clock,
-    profile: r.profile,
-  };
+  const spec = parseCommerceFixtureSpec(input);
+  const time = new Date(spec.clock);
   const generated = generateSyntheticFixture({
     kind: "synthetic",
     fixtureVersion: 1,

@@ -1,3 +1,4 @@
+import { postgresCommerceProgram, runPostgresCommerce } from "./postgres-commerce-fixture.js";
 import { type persistWorkspaceRehearsalSnapshot } from "./workspace-rehearsal-snapshot.js";
 import { ownedDisposable, useOwned } from "./runtime-authority.js";
 import type { RecordOwnership } from "./workspace-owned-recovery.js";
@@ -110,6 +111,8 @@ export async function qualifyIndependentRecovery(
     )
       throw Error("WORKSPACE_BACKUP_BASELINE_INVALID");
   }
+  const commerceProgram = input.commerceFixture ? postgresCommerceProgram(input.commerceFixture) : null;
+  let commerceEvidence: { origin: Awaited<ReturnType<typeof runPostgresCommerce>>; destination: Awaited<ReturnType<typeof runPostgresCommerce>> } | null = null;
   const config = splitRecoveryBudget(input),
     deadline = now() + input.budgets.runSeconds * 1000;
   const targets: Partial<Record<RecoverySide, OwnedTarget>> = {},
@@ -331,6 +334,7 @@ export async function qualifyIndependentRecovery(
       ...(workspace
         ? { workspace: independentWorkspaceReview(workspace.plan) }
         : { fixtureProgram, independentProgram }),
+      ...(commerceProgram ? { commerceProgram } : {}),
       archiveLimit: 384 * 1024,
       cleanup: "exact owned IDs only",
       budget: config.budgets,
@@ -389,6 +393,13 @@ export async function qualifyIndependentRecovery(
       throw new Error("SHARED_NAMESPACE");
     checks.push("namespace-isolation");
     await mark("fixture");
+    if (input.commerceFixture) {
+      const spec = input.commerceFixture;
+      const origin = await runPostgresCommerce(spec, (q) => sql("origin", q));
+      const destination = await runPostgresCommerce(spec, (q) => sql("destination", q));
+      if (origin.dataSha256 !== destination.dataSha256) throw Error("COMMERCE_REPRODUCIBILITY");
+      commerceEvidence = {origin, destination};
+    }
     if (workspace) {
       for (const statement of workspaceSetup)
         if ((await sql("origin", statement)).trim() !== "")
@@ -640,6 +651,7 @@ export async function qualifyIndependentRecovery(
     archive,
     originSnapshot,
     destinationSnapshot,
+    ...(commerceProgram ? { commerceEvidence } : {}),
     verdict: "BLOCKED" as const,
     release: "INCONCLUSIVE" as const,
     userMigrationsExecuted:

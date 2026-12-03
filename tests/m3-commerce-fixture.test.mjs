@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { relationalCommerceFixture } from "../dist/packages/core/src/relational-commerce-fixture.js";
-import { compileRelationalPlan } from "../dist/packages/core/src/relational-plan.js";
+import { compileRelationalPlan, compilePostgresCommerceFixture } from "../dist/packages/core/src/relational-plan.js";
 import { rehearseRelational } from "../dist/packages/adapters/src/relational-service.js";
 import { readRelationalEvidence } from "../dist/packages/adapters/src/relational-evidence.js";
 
@@ -60,12 +60,18 @@ test("commerce fixtures are deterministic, bounded and typed for each relational
   ]) {
     const compiled = compileRelationalPlan(plan(engine, version));
     assert.equal(compiled.setup.length, 21);
-    assert.equal(compiled.beforeChecks.length, 10);
+    assert.equal(compiled.beforeChecks.length, engine === "sqlite" ? 10 : 12);
+    if (engine !== "sqlite") assert.match(compiled.setup[1].sql, /DECIMAL\(12,2\)/);
     assert.deepEqual(compiled.beforeChecks, compiled.afterChecks);
     assert.equal(compiled.fixture.seed, 123);
     assert.match(compiled.setup[1].sql, /FOREIGN KEY/);
     assert.match(compiled.setup[2].sql, /FOREIGN KEY/);
   }
+  const pg = compilePostgresCommerceFixture(fixture);
+  assert.equal(pg.setup.length, 21);
+  assert.equal(pg.checks.length, 12);
+  assert.match(pg.setup[1].sql, /DECIMAL\(12,2\)/);
+  assert.deepEqual(pg, compilePostgresCommerceFixture({...fixture}));
 });
 
 test("fixture rejects external data, invalid clocks and unbounded row counts", () => {

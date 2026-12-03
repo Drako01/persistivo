@@ -1,3 +1,4 @@
+import { postgresCommerceProgram, runPostgresCommerce } from "./postgres-commerce-fixture.js";
 import {
   executeWorkspaceRuntime,
   workspaceRuntimeReview,
@@ -97,6 +98,8 @@ export async function qualifyRuntime(
   sha256(configSha256);
   if (Number(!!typed) + Number(!!statement) + Number(!!workspace) > 1)
     throw Error("FIXTURE_MODE_CONFLICT");
+  const commerceProgram = config.commerceFixture ? postgresCommerceProgram(config.commerceFixture) : null;
+  let commerceEvidence: Awaited<ReturnType<typeof runPostgresCommerce>> | null = null;
   const workspaceReview = workspace
     ? workspaceRuntimeReview(workspace, config)
     : null;
@@ -218,6 +221,7 @@ export async function qualifyRuntime(
       imageId: image.id,
       create: args,
       program: fixtureProgram,
+      ...(commerceProgram ? { commerceProgram } : {}),
       backupProgram,
       ...(typed ? { typedProgram: typedReviewProgram() } : {}),
       ...(statementReview ? { statementProgram: statementReview } : {}),
@@ -253,6 +257,7 @@ export async function qualifyRuntime(
         expiresAt: deadline,
         command: startupCommand(config),
         program: fixtureProgram,
+        ...(commerceProgram ? { commerceProgram } : {}),
         backupProgram,
         ...(typed ? { typedProgram: typedReviewProgram() } : {}),
         ...(statementReview ? { statementProgram: statementReview } : {}),
@@ -358,6 +363,10 @@ export async function qualifyRuntime(
       }
       checks.push({ id: step.id, result: "PASS" });
     }
+    if (config.commerceFixture) commerceEvidence = await runPostgresCommerce(config.commerceFixture, async (sql) => {
+      await verify(true);
+      return call(psqlArguments(id, sql), config.budgets.statementSeconds * 1000);
+    });
     for (const step of backupProgram) {
       await mark(step.id);
       await verify(true);
@@ -563,5 +572,6 @@ export async function qualifyRuntime(
     userMigrationsExecuted:
       workspaceResult !== null && workspaceResult.execution.attempted > 0,
     ...(workspace ? { workspaceResult } : {}),
+    ...(commerceProgram ? { commerceEvidence } : {}),
   };
 }
