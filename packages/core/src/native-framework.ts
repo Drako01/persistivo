@@ -4,6 +4,8 @@ import {
   frameworkId,
   frameworkPath,
   parseFrameworkLedger,
+  ledgerProjectionRecord,
+  ledgerCoverageFields,
   sqlPath,
   type FrameworkManifest,
 } from "./framework-manifest.js";
@@ -133,10 +135,21 @@ export function compareMigrationVersions(
   } as const;
 }
 // Explicit metadata projections, not arbitrary database rows or a live connector.
-export function normalizeNativeLedger(input: unknown) {
-  const r = exactRecord(input, ["schemaVersion", "kind", "framework", "rows"]);
+export function observedRankGaps(rows: readonly { rank: number }[]) {
+  return rows.flatMap((row, i) => {
+    const previous = rows[i - 1];
+    return previous && row.rank > previous.rank + 1
+      ? [{ after: previous.rank, before: row.rank }]
+      : [];
+  });
+}
+
+export function normalizeNativeLedger(
+  input: unknown,
+  manifest?: Pick<FrameworkManifest, "framework" | "entries">,
+) {
+  const { r, coverage } = ledgerProjectionRecord(input, "rows");
   if (
-    r.schemaVersion !== 1 ||
     r.kind !== "native-ledger-projection" ||
     !Array.isArray(r.rows) ||
     r.rows.length > limits.files
@@ -179,12 +192,15 @@ export function normalizeNativeLedger(input: unknown) {
       .sort((a, b) => a.rank - b.rank);
     if (new Set(rows.map((e) => e.rank)).size !== rows.length)
       throw Error("AMBIGUOUS_LEDGER_ORDER");
-    return parseFrameworkLedger({
-      schemaVersion: 1,
-      kind: "framework-ledger-export",
-      framework,
-      entries: rows.map(({ rank, ...e }) => e),
-    });
+    return {
+      ...parseFrameworkLedger({
+        ...ledgerCoverageFields(coverage),
+        kind: "framework-ledger-export",
+        framework,
+        entries: rows.map(({ rank, ...e }) => e),
+      }),
+      rankGaps: observedRankGaps(rows),
+    };
   }
   if (framework === "prisma") {
     const entries = r.rows.map((raw) => {
@@ -204,6 +220,9 @@ export function normalizeNativeLedger(input: unknown) {
       )
         return fail();
       const id = nativeVersion("prisma", e.migration_name + "/migration.sql");
+      const local = manifest?.entries.find((entry) => entry.id === id);
+      if (local && local.path.split("/").at(-2) !== e.migration_name)
+        throw Error("FRAMEWORK_NATIVE_IDENTITY");
       return {
         id,
         checksum: e.checksum,
@@ -213,7 +232,7 @@ export function normalizeNativeLedger(input: unknown) {
     });
     // Input must already be explicitly ordered by the exporter; do not invent application order.
     return parseFrameworkLedger({
-      schemaVersion: 1,
+      ...ledgerCoverageFields(coverage),
       kind: "framework-ledger-export",
       framework,
       entries,

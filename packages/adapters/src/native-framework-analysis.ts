@@ -119,7 +119,7 @@ export async function nativeLedgerReview(
   const ledger =
     a.manifest.framework === "liquibase"
       ? normalizeLiquibaseLedger(raw.value)
-      : normalizeNativeLedger(raw.value);
+      : normalizeNativeLedger(raw.value, a.manifest);
   const review = compareFrameworkLedger(a.manifest, ledger);
   await verifyFrameworkInputs(guard, file, a.digest, a.manifest.entries);
   if (

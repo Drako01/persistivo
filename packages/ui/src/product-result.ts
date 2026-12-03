@@ -898,6 +898,22 @@ export function projectProductResult(
   );
   if (frameworkLedger.kind === "framework-ledger-review") {
     metric(detail.ledgerMatched, frameworkLedger.matched);
+    metric(detail.completeHistory, frameworkLedger.completeHistory);
+    if (frameworkLedger.coverage !== undefined)
+      metrics.push([
+        detail.ledgerCoverage,
+        allowed(frameworkLedger.coverage, [
+          "legacy-unverified",
+          "partial",
+          "declared-complete",
+        ]),
+      ]);
+    table(
+      detail.rankGaps,
+      [t.from, t.to],
+      list(frameworkLedger.rankGaps),
+      (x) => [bounded(x.after), bounded(x.before)],
+    );
     metric(t.failed, record(frameworkLedger.counts).FAILED);
     metric(t.unknown, record(frameworkLedger.counts).UNKNOWN_STATE);
   }
@@ -939,6 +955,7 @@ export function projectProductResult(
         "DUPLICATE",
         "MISSING_LOCAL",
         "NOT_APPLIED",
+        "NOT_LISTED",
         "CHECKSUM_CHANGED",
         "CHECKSUM_UNCOMPARABLE",
         "FAILED",
@@ -1093,6 +1110,8 @@ const detailCopy = {
     snapshots: "Synthetic recovery snapshots",
     ledgerMatched: "Checksum matches in declared ledger",
     completeHistory: "Complete ledger history",
+    ledgerCoverage: "Declared ledger coverage",
+    rankGaps: "Observed rank discontinuities",
     uninitialized: "No current migration version",
     baselineObserved: "Initial ledger row observed",
     appliedOrdinals: "Listed as applied",
@@ -1116,6 +1135,8 @@ const detailCopy = {
     snapshots: "Snapshots sintéticos de recuperación",
     ledgerMatched: "Checksums coincidentes en el registro declarado",
     completeHistory: "Historial completo del registro",
+    ledgerCoverage: "Cobertura declarada del registro",
+    rankGaps: "Discontinuidades de rango observadas",
     uninitialized: "Sin versión de migración actual",
     baselineObserved: "Fila inicial del registro observada",
     appliedOrdinals: "Registradas como aplicadas",
@@ -1139,6 +1160,8 @@ const detailCopy = {
     snapshots: "Snapshots sintéticos de recuperação",
     ledgerMatched: "Checksums correspondentes no registro declarado",
     completeHistory: "Histórico completo do registro",
+    ledgerCoverage: "Cobertura declarada do registro",
+    rankGaps: "Descontinuidades de posição observadas",
     uninitialized: "Sem versão de migração atual",
     baselineObserved: "Linha inicial do registro observada",
     appliedOrdinals: "Registradas como aplicadas",

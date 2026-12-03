@@ -104,7 +104,7 @@ export function reviewEngineFrameworkLedger(
     manifest,
     framework === "liquibase"
       ? normalizeLiquibaseLedger(input)
-      : normalizeNativeLedger(input),
+      : normalizeNativeLedger(input, manifest),
   );
 }
 

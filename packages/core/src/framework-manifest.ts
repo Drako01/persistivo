@@ -124,15 +124,40 @@ export function parseFrameworkManifest(value: unknown) {
   };
 }
 export type FrameworkManifest = ReturnType<typeof parseFrameworkManifest>;
-export function parseFrameworkLedger(value: unknown) {
+export type LedgerCoverage = "legacy-unverified" | "partial" | "declared-complete";
+
+export function ledgerProjectionRecord(value: unknown, payload: "entries" | "rows") {
+  const v2 =
+    !!value &&
+    typeof value === "object" &&
+    (value as { schemaVersion?: unknown }).schemaVersion === 2;
   const r = exactRecord(value, [
     "schemaVersion",
     "kind",
     "framework",
-    "entries",
+    payload,
+    ...(v2 ? ["coverage"] : []),
   ]);
   if (
-    r.schemaVersion !== 1 ||
+    r.schemaVersion !== (v2 ? 2 : 1) ||
+    (v2 && r.coverage !== "partial" && r.coverage !== "declared-complete")
+  )
+    return invalid();
+  const coverage: LedgerCoverage = v2
+    ? (r.coverage as "partial" | "declared-complete")
+    : "legacy-unverified";
+  return { r, coverage };
+}
+
+export function ledgerCoverageFields(coverage: LedgerCoverage) {
+  return coverage === "legacy-unverified"
+    ? { schemaVersion: 1 }
+    : { schemaVersion: 2, coverage };
+}
+
+export function parseFrameworkLedger(value: unknown) {
+  const { r, coverage } = ledgerProjectionRecord(value, "entries");
+  if (
     r.kind !== "framework-ledger-export" ||
     typeof r.framework !== "string" ||
     !frameworks.includes(r.framework as Framework) ||
@@ -167,6 +192,6 @@ export function parseFrameworkLedger(value: unknown) {
       state: e.state,
     };
   });
-  return { framework: r.framework as Framework, entries };
+  return { framework: r.framework as Framework, coverage, entries };
 }
 export type FrameworkLedger = ReturnType<typeof parseFrameworkLedger>;

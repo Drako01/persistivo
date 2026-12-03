@@ -6,6 +6,7 @@ export const frameworkLedgerCodes = [
   "DUPLICATE",
   "MISSING_LOCAL",
   "NOT_APPLIED",
+  "NOT_LISTED",
   "CHECKSUM_CHANGED",
   "CHECKSUM_UNCOMPARABLE",
   "FAILED",
@@ -15,7 +16,10 @@ export const frameworkLedgerCodes = [
 type Code = (typeof frameworkLedgerCodes)[number];
 export function compareFrameworkLedger(
   manifest: Pick<FrameworkManifest, "framework" | "entries">,
-  ledger: FrameworkLedger,
+  ledger: Omit<FrameworkLedger, "coverage"> &
+    Partial<Pick<FrameworkLedger, "coverage">> & {
+      rankGaps?: readonly { after: number; before: number }[];
+    },
 ) {
   if (manifest.framework !== ledger.framework)
     throw Error("FRAMEWORK_MISMATCH");
@@ -49,8 +53,10 @@ export function compareFrameworkLedger(
       add("CHECKSUM_CHANGED", i);
     else if (e.state === "applied" && occurrences.get(e.id) === 1) matched++;
   }
+  const coverage = ledger.coverage ?? "legacy-unverified";
   for (const [i, e] of manifest.entries.entries())
-    if (!seen.has(e.id)) add("NOT_APPLIED", i);
+    if (!seen.has(e.id))
+      add(coverage === "partial" ? "NOT_LISTED" : "NOT_APPLIED", i);
   const counts = Object.fromEntries(
     frameworkLedgerCodes.map((code) => [
       code,
@@ -61,6 +67,9 @@ export function compareFrameworkLedger(
     kind: "framework-ledger-review" as const,
     framework: manifest.framework,
     matched,
+    coverage,
+    completeHistory: false as const,
+    rankGaps: ledger.rankGaps ?? [],
     findings,
     counts,
     provenance: "declared-unverified" as const,
