@@ -2,11 +2,13 @@ import { exactRecord, boundedInteger } from "./rehearsal-contract.js";
 import {
   frameworkId,
   parseFrameworkLedger,
+  ledgerCoverageFields,
   type FrameworkManifest,
 } from "./framework-manifest.js";
 import { limits } from "./migrations.js";
 import { compareFrameworkLedger } from "./framework-ledger.js";
 import { gooseVersion } from "./goose-native.js";
+import { observedRankGaps } from "./native-framework.js";
 function fail(): never {
   throw Error("INVALID_NATIVE_LEDGER_STATE");
 }
@@ -15,9 +17,17 @@ export function reviewNativeState(
   manifest: Pick<FrameworkManifest, "framework" | "entries">,
   value: unknown,
 ) {
-  const r = exactRecord(value, ["schemaVersion", "kind", "framework", "state"]);
+  const v2 =
+    !!value &&
+    typeof value === "object" &&
+    (value as { schemaVersion?: unknown }).schemaVersion === 2;
+  const r = exactRecord(value, [
+    "schemaVersion", "kind", "framework", "state", ...(v2 ? ["coverage"] : []),
+  ]);
   if (
-    r.schemaVersion !== 1 ||
+    r.schemaVersion !== (v2 ? 2 : 1) ||
+    (v2 && (r.framework !== "typeorm" ||
+      (r.coverage !== "partial" && r.coverage !== "declared-complete"))) ||
     r.kind !== "native-state-projection" ||
     r.framework !== manifest.framework
   )
@@ -147,12 +157,15 @@ export function reviewNativeState(
     if (new Set(rows.map((e) => e.rank)).size !== rows.length) return fail();
     return compareFrameworkLedger(
       manifest,
-      parseFrameworkLedger({
-        schemaVersion: 1,
-        kind: "framework-ledger-export",
-        framework: "typeorm",
-        entries: rows.map(({ rank, ...e }) => e),
-      }),
+      {
+        ...parseFrameworkLedger({
+          ...ledgerCoverageFields(v2 && r.coverage === "declared-complete" ? "declared-complete" : v2 ? "partial" : "legacy-unverified"),
+          kind: "framework-ledger-export",
+          framework: "typeorm",
+          entries: rows.map(({ rank, ...e }) => e),
+        }),
+        rankGaps: observedRankGaps(rows),
+      },
     );
   }
   return fail();
