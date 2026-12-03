@@ -130,6 +130,11 @@ try {
     "-verify_ip", "127.0.0.1", "-CAfile", join(tls, "ca.pem"),
     join(tls, "server.pem"),
   ]);
+  await assert.rejects(openssl([
+    "verify", "-x509_strict", "-purpose", "sslserver",
+    "-verify_ip", "127.0.0.2", "-CAfile", join(tls, "ca.pem"),
+    join(tls, "server.pem"),
+  ]), /TLS_FIXTURE_COMMAND_FAILED/);
   console.log("TLS_FIXTURE_CERTIFICATE_CHAIN_AND_IP=PASS");
   await chmod(join(tls, "server.key"), 0o644);
   await writeFile(join(root, "root.pem"), await readFile(join(tls, "ca.pem")));
@@ -339,7 +344,7 @@ try {
           console.log("TLS_FIXTURE_NATIVE_PROBE=PASS_ORIGINAL_FAILURE_PRESERVED");
         } catch (native) {
           const stderr = String(native?.stderr ?? "").slice(0,65536);
-          const code = /^ERROR (\\d{4})\\b/m.exec(stderr)?.[1] ?? "UNKNOWN";
+          const code = /^ERROR (\d{4})\b/m.exec(stderr)?.[1] ?? "UNKNOWN";
           const reason =
             /not yet valid|not valid yet/i.test(stderr) ? "CERTIFICATE_NOT_YET_VALID" :
             /expired/i.test(stderr) ? "CERTIFICATE_EXPIRED" :
