@@ -1,3 +1,4 @@
+import { ownedDisposable, useOwned, type OwnedDisposable } from "./runtime-authority.js";
 import {
   recordRehearsalSnapshot,
   snapshotDigest,
@@ -163,17 +164,19 @@ async function rehearseServerInternal(
         if (verifyServerTarget(await inspect(t), t, p) !== running)
           throw Error("SERVER_TARGET_STATE");
       };
+      const authority = new Map<string, OwnedDisposable>();
       const sql = async (
         t: OwnedTarget,
         statement: string,
         role: "root" | "persistivo_runner" = "persistivo_runner",
         database = true,
       ) => {
-        await verify(t);
-        return call(
+        const token = authority.get(t.id);
+        if (!token) throw Error("SERVER_AUTHORITY_BLOCKED");
+        return useOwned(token, digest(t), () => call(
           serverClientArgs(p, t.id, role, database, session + statement),
           15000,
-        );
+        ));
       };
       try {
         const imageId = inspectServerImage(
@@ -285,6 +288,7 @@ async function rehearseServerInternal(
         for (const t of targets) {
           await verify(t, false);
           await call(["container", "start", t.id], 10000);
+          authority.set(t.id, await ownedDisposable(digest(t), () => verify(t)));
           let ready = false;
           for (let attempt = 0; attempt < 40 && !ready; attempt++) {
             await active();

@@ -1,3 +1,4 @@
+import { sourceReadOnly, readSource } from "./runtime-authority.js";
 import { createHash, X509Certificate } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
@@ -435,7 +436,11 @@ export async function capturePostgresSource(options: SourceOptions) {
           Math.max(1, Math.min(20000, deadline - Date.now())),
         ),
       ]);
-    const stdout = await new Promise<string>((ok, no) => {
+    const binding = hash(JSON.stringify([start.profileSha256, programSha256, addresses]));
+    const authority = await sourceReadOnly(binding, async () => {
+      if (!current() || (await checked()).profileSha256 !== start.profileSha256) return fail();
+    });
+    const stdout = await readSource(authority, binding, () => new Promise<string>((ok, no) => {
       const child = execFile(
         options.client,
         sourceArguments(p),
@@ -457,7 +462,7 @@ export async function capturePostgresSource(options: SourceOptions) {
       );
       child.stdin?.on("error", () => {});
       child.stdin?.end(postgresSourceProgram);
-    });
+    }));
     if (
       !current() ||
       (await checked()).profileSha256 !== start.profileSha256 ||

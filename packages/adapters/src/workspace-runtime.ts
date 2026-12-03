@@ -1,3 +1,4 @@
+import { ownedDisposable, useOwned } from "./runtime-authority.js";
 import type { RecordOwnership } from "./workspace-owned-recovery.js";
 import {
   workspaceLockQuery,
@@ -149,7 +150,11 @@ export async function executeWorkspaceRuntime(
       throw Error("WORKSPACE_RUNTIME_EXPIRED");
     return (await ctx.run(args, timeout)).trim();
   };
-  const query = (sql: string) => call(restrictedWorkspaceArgs(ctx.id, sql));
+  const binding = hash(ctx.id);
+  const authority = await ownedDisposable(binding, async () => {
+    if (!(await current())) throw Error("WORKSPACE_RUNTIME_STALE");
+  });
+  const query = (sql: string) => useOwned(authority, binding, () => call(restrictedWorkspaceArgs(ctx.id, sql)));
   const role = async () =>
     (await query(workspaceRoleProbe)) === workspaceRoleExpected;
   if (!(await current())) throw Error("WORKSPACE_RUNTIME_STALE");
@@ -214,10 +219,10 @@ export async function executeWorkspaceRuntime(
                   });
               }, 250);
               try {
-                return await session.execute(
+                return await useOwned(authority, binding, () => session.execute(
                   sql,
                   Math.min(ms, ctx.remaining()),
-                );
+                ));
               } finally {
                 done = true;
                 clearInterval(timer);

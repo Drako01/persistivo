@@ -1,3 +1,4 @@
+import { sourceReadOnly, readSource } from "./runtime-authority.js";
 import { createHash, X509Certificate } from "node:crypto";
 import { execFile } from "node:child_process";
 import { lookup } from "node:dns/promises";
@@ -603,7 +604,11 @@ export async function captureServerSource(o: Options) {
           Math.max(1, Math.min(20000, deadline - Date.now())),
         ),
       ]);
-    const output = await new Promise<string>((ok, no) => {
+    const binding = hash(JSON.stringify([initial.profileSha256, hash(program), addresses]));
+    const authority = await sourceReadOnly(binding, async () => {
+      if (!current() || (await checked()).profileSha256 !== initial.profileSha256) return fail();
+    });
+    const output = await readSource(authority, binding, () => new Promise<string>((ok, no) => {
       const child = execFile(
         o.client,
         serverSourceArguments(p, work),
@@ -635,7 +640,7 @@ export async function captureServerSource(o: Options) {
       );
       child.stdin?.on("error", () => {});
       child.stdin?.end(program);
-    });
+    }));
     if (
       !current() ||
       (await checked()).profileSha256 !== initial.profileSha256 ||

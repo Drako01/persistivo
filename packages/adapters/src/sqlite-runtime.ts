@@ -1,3 +1,4 @@
+import { ownedDisposable, useOwned, type OwnedDisposable } from "./runtime-authority.js";
 import { normalizeSqliteCatalog } from "./relational-catalog-service.js";
 import {
   recordRehearsalSnapshot,
@@ -182,6 +183,7 @@ async function rehearseSqliteInternal(
     dir: string | undefined,
     dirGuard: Awaited<ReturnType<typeof rootGuard>> | undefined;
   const owned: FileIdentity[] = [];
+  let authority: OwnedDisposable | undefined;
   const stages: {
     stage: Stage;
     result: Outcome;
@@ -238,7 +240,8 @@ async function rehearseSqliteInternal(
         await dirGuard?.verify();
         for (const file of owned) await verifyFile(file);
       }
-      db!.exec(sql);
+      if (!authority || !targetSha256) throw Error("SQLITE_AUTHORITY_BLOCKED");
+      await useOwned(authority, targetSha256, async () => db!.exec(sql));
       outcome = "OK";
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === "ERR_SQLITE_ERROR") {
@@ -457,6 +460,11 @@ async function rehearseSqliteInternal(
       program: plan,
       cleanup: "exact-owned-files-only",
       deadline,
+    });
+    authority = await ownedDisposable(targetSha256, async () => {
+      await guard.verify();
+      await dirGuard!.verify();
+      for (const f of owned) await verifyFile(f);
     });
     db = new DatabaseSync(origin.path, {
       allowExtension: false,
