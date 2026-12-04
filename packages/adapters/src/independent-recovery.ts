@@ -295,7 +295,9 @@ export async function qualifyIndependentRecovery(
         result: terminal ? result : null,
         originCleanup: terminal ? cleanup.origin : null,
         destinationCleanup: terminal ? cleanup.destination : null,
-        ...(terminal && result!=="PASS" && guard.cancelled()?{cancelled:true as const}:{}),
+        ...(terminal && result !== "PASS" && guard.cancelled()
+          ? { cancelled: true as const }
+          : {}),
       });
     } catch {
       journalPersisted = false;

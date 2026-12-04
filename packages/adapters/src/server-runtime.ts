@@ -1150,7 +1150,7 @@ async function rehearseServerInternal(
     await append({
       stage: "cleanup",
       phase: "terminal",
-        ...(signal?.aborted ? { cancelled: true as const } : {}),
+      ...(signal?.aborted ? { cancelled: true as const } : {}),
       targetSha256,
       statementSha256: null,
       result:

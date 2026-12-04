@@ -18,11 +18,57 @@ export function relationalFailure(error: unknown): RelationalFailure {
   const m = error instanceof Error ? error.message : "";
   if (m.length > 96 || !/^[A-Z0-9_]+$/.test(m)) return "BLOCKED";
   // M5 diagnostics are allowlisted; never echo an exception, DSN, SQL or path.
-  if(["M5_BASELINE_CHANGED","M5_SELECTION_CHANGED","M5_POLICY_STALE","M5_DOSSIER_STALE","M5_SOURCE_CHANGED","M5_CONFIG_CHANGED","M5_WORKSPACE_CHANGED","M5_JOURNAL_CHANGED","M5_EVIDENCE_CHANGED","M5_PLAN_CHANGED","M5_EXPORT_CHANGED","M5_ARCHIVE_CHANGED"].includes(m))return "STALE";
-  if(["M5_ARCHIVE_APPROVAL_REQUIRED","M5_ARCHIVE_APPROVAL","M5_EXPORT_APPROVAL"].includes(m))return "APPROVAL_DENIED";
-  if(["M5_ARCHIVE_CANCELLED","M5_EXPORT_CANCELLED"].includes(m))return "INTERRUPTED";
-  if(["M5_EVIDENCE_DIGEST_MISMATCH","M5_BASELINE_MISMATCH","M5_BASELINE_DIGEST_MISMATCH","M5_SUMMARY_CONTRADICTION","M5_ASSERTION_CONTRADICTION","M5_WORKSPACE_PARENT","M5_WORKSPACE_BINDING","M5_ARCHIVE_MISMATCH"].includes(m))return "JOURNAL";
-  if(["M5_ARCHIVE_UNSAFE","M5_EXPORT_UNSAFE","M5_BASELINE_UNSAFE","M5_ARCHIVE_LOCK_CHANGED","M5_EXPORT_LOCK_CHANGED","M5_PROJECT_MISMATCH"].includes(m))return "IDENTITY";
+  if (
+    [
+      "M5_BASELINE_CHANGED",
+      "M5_SELECTION_CHANGED",
+      "M5_POLICY_STALE",
+      "M5_DOSSIER_STALE",
+      "M5_SOURCE_CHANGED",
+      "M5_CONFIG_CHANGED",
+      "M5_WORKSPACE_CHANGED",
+      "M5_JOURNAL_CHANGED",
+      "M5_EVIDENCE_CHANGED",
+      "M5_PLAN_CHANGED",
+      "M5_EXPORT_CHANGED",
+      "M5_ARCHIVE_CHANGED",
+    ].includes(m)
+  )
+    return "STALE";
+  if (
+    [
+      "M5_ARCHIVE_APPROVAL_REQUIRED",
+      "M5_ARCHIVE_APPROVAL",
+      "M5_EXPORT_APPROVAL",
+    ].includes(m)
+  )
+    return "APPROVAL_DENIED";
+  if (["M5_ARCHIVE_CANCELLED", "M5_EXPORT_CANCELLED"].includes(m))
+    return "INTERRUPTED";
+  if (
+    [
+      "M5_EVIDENCE_DIGEST_MISMATCH",
+      "M5_BASELINE_MISMATCH",
+      "M5_BASELINE_DIGEST_MISMATCH",
+      "M5_SUMMARY_CONTRADICTION",
+      "M5_ASSERTION_CONTRADICTION",
+      "M5_WORKSPACE_PARENT",
+      "M5_WORKSPACE_BINDING",
+      "M5_ARCHIVE_MISMATCH",
+    ].includes(m)
+  )
+    return "JOURNAL";
+  if (
+    [
+      "M5_ARCHIVE_UNSAFE",
+      "M5_EXPORT_UNSAFE",
+      "M5_BASELINE_UNSAFE",
+      "M5_ARCHIVE_LOCK_CHANGED",
+      "M5_EXPORT_LOCK_CHANGED",
+      "M5_PROJECT_MISMATCH",
+    ].includes(m)
+  )
+    return "IDENTITY";
   // Closed M4 diagnostic mapping. No external SQL/paths or arbitrary reason text.
   if (["M4_RESTORE_APPROVAL_DENIED"].includes(m)) return "APPROVAL_DENIED";
   if (

@@ -67,7 +67,9 @@ test("M4 real SQLite checkpoint, exact digest, lock timeout, idempotence, down a
     assert.equal(m5.report.cleanup, "CLEANED");
     assert.equal(m5.report.recovery, "VERIFIED");
     assert.ok(m5.report.startedAt && m5.report.finishedAt);
-    assert.ok(m5.report.assertions.length > 0 && m5.report.observations.length > 0);
+    assert.ok(
+      m5.report.assertions.length > 0 && m5.report.observations.length > 0,
+    );
     assert.equal(importM5Report(m5).release, "INCONCLUSIVE");
     assert.equal(evidence.planBinding.bound, true);
     assert.match(evidence.recoveryApprovalSha256, /^[a-f0-9]{64}$/);

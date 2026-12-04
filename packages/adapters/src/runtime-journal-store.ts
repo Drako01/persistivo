@@ -126,7 +126,11 @@ export async function publishRuntimeArtifact(
   const plan = /^relational-plan-[a-f0-9]{32}\.json$/.test(file);
   const report = /^m5-report-[a-f0-9]{64}\.json$/.test(file);
   const rendered = /^m5-export-[a-f0-9]{64}\.(md|xml)$/.test(file);
-  const maxBytes = snapshot ? 1048576 : plan || report || rendered ? 262144 : 65536;
+  const maxBytes = snapshot
+    ? 1048576
+    : plan || report || rendered
+      ? 262144
+      : 65536;
   if (
     (!snapshot &&
       !plan &&
@@ -183,7 +187,9 @@ export async function publishRuntimeArtifact(
     }
     await verifyTemp(Buffer.byteLength(bytes));
     await link(temp, out); // immutable publish: never overwrite
-    const actual = rendered ? await readBounded(out,maxBytes) : (await readLocalJson(selected,file,maxBytes)).bytes;
+    const actual = rendered
+      ? await readBounded(out, maxBytes)
+      : (await readLocalJson(selected, file, maxBytes)).bytes;
     if (hash(actual) !== digest) throw Error("JOURNAL_PUBLISH_CHANGED");
     await syncDirectory(selected);
     await verify();

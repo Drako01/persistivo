@@ -267,7 +267,38 @@ export const tableCopy = {
     backup: "Backup verificado",
   },
 } as const;
-const m5Copy={en:{baseline:"Baseline digest",change:"Regression classification",reason:"Reasons / omissions",claimed:"Claimed verdict",partial:"Partial history",expected:"Expected",actual:"Actual",metric:"Metric"}, "es-AR":{baseline:"Digest de referencia",change:"Clasificación de regresión",reason:"Motivos / omisiones",claimed:"Veredicto declarado",partial:"Historial parcial",expected:"Esperado",actual:"Observado",metric:"Métrica"}, "pt-BR":{baseline:"Digest de referência",change:"Classificação de regressão",reason:"Motivos / omissões",claimed:"Veredito declarado",partial:"Histórico parcial",expected:"Esperado",actual:"Observado",metric:"Métrica"}} as const;
+const m5Copy = {
+  en: {
+    baseline: "Baseline digest",
+    change: "Regression classification",
+    reason: "Reasons / omissions",
+    claimed: "Claimed verdict",
+    partial: "Partial history",
+    expected: "Expected",
+    actual: "Actual",
+    metric: "Metric",
+  },
+  "es-AR": {
+    baseline: "Digest de referencia",
+    change: "Clasificación de regresión",
+    reason: "Motivos / omisiones",
+    claimed: "Veredicto declarado",
+    partial: "Historial parcial",
+    expected: "Esperado",
+    actual: "Observado",
+    metric: "Métrica",
+  },
+  "pt-BR": {
+    baseline: "Digest de referência",
+    change: "Classificação de regressão",
+    reason: "Motivos / omissões",
+    claimed: "Veredito declarado",
+    partial: "Histórico parcial",
+    expected: "Esperado",
+    actual: "Observado",
+    metric: "Métrica",
+  },
+} as const;
 export function projectProductResult(
   locale: Locale,
   action: ProductResult["action"],
@@ -297,46 +328,296 @@ export function projectProductResult(
         truncated: items.length > 200,
       });
   };
-  const m5=m5Copy[locale];
-  const m5Outcomes=[...outcomes,"NOT_RUN","SKIP","CANCELLED"];
-  const changes=["introduced","existing","resolved","stable","new-finding","changed-expectation","unknown"];
-  if(r.kind==="persistivo-run-evidence" || ["m5-comparison","m5-history","m5-run-history","m5-gate"].includes(String(outer.kind))) {
-    metrics.push([t.release,"INCONCLUSIVE"]);
-    if(r.kind==="persistivo-run-evidence") {
-      metrics.push([t.engine,allowed(r.engine,engines)],[m5.claimed,allowed(r.outcome,m5Outcomes)],[t.cleanup,allowed(r.cleanup,m5Outcomes)],[t.digest,hash(outer.sha256)]);
-      const summary=record(r.summary);
-      metric(t.checks,summary.assertions);metric(t.findings,summary.findings);metric(t.observed,summary.observations);
-      table(t.checks,[t.digest,m5.expected,m5.actual,t.result],list(r.assertions),a=>[hash(a.identitySha256),signed(a.expected),signed(a.actual),allowed(a.verdict,m5Outcomes)]);
-      const staticFindings=list(r.findings);
-      table(t.findings,[t.rule,t.severity,t.source,t.line,t.column],staticFindings,f=>[riskDescriptor(f)?.id??"—",riskDescriptor(f)?.severity??"—",hash(f.sourceSha256),bounded(f.line),bounded(f.column)]);
-      if(staticFindings.length){
-        const ft=tables[tables.length-1]!;
-        ft.sourceLinked=action==="engineAnalyze"||action==="m5Review";
-        ft.sourceIndexes=staticFindings.slice(0,200).map((_,i)=>i<maxReviewSources?i:null);
-        ft.rowFilters=staticFindings.slice(0,200).map(f=>allowed(record(f).severity,riskLevels));
-        const guidance=riskGuidanceCopy[locale];
-        table(guidance.heading,[t.rule,guidance.preconditions,guidance.alternatives],staticFindings,f=>[riskDescriptor(f)?.id??"—",riskGuidance(riskDescriptor(f)?.id).map(check=>guidance[check]).join("; "),riskAlternatives(riskDescriptor(f)?.id).map(check=>guidance[check]).join("; ")]);
+  const m5 = m5Copy[locale];
+  const m5Outcomes = [...outcomes, "NOT_RUN", "SKIP", "CANCELLED"];
+  const changes = [
+    "introduced",
+    "existing",
+    "resolved",
+    "stable",
+    "new-finding",
+    "changed-expectation",
+    "unknown",
+  ];
+  if (
+    r.kind === "persistivo-run-evidence" ||
+    ["m5-comparison", "m5-history", "m5-run-history", "m5-gate"].includes(
+      String(outer.kind),
+    )
+  ) {
+    metrics.push([t.release, "INCONCLUSIVE"]);
+    if (r.kind === "persistivo-run-evidence") {
+      metrics.push(
+        [t.engine, allowed(r.engine, engines)],
+        [m5.claimed, allowed(r.outcome, m5Outcomes)],
+        [t.cleanup, allowed(r.cleanup, m5Outcomes)],
+        [t.digest, hash(outer.sha256)],
+      );
+      const summary = record(r.summary);
+      metric(t.checks, summary.assertions);
+      metric(t.findings, summary.findings);
+      metric(t.observed, summary.observations);
+      table(
+        t.checks,
+        [t.digest, m5.expected, m5.actual, t.result],
+        list(r.assertions),
+        (a) => [
+          hash(a.identitySha256),
+          signed(a.expected),
+          signed(a.actual),
+          allowed(a.verdict, m5Outcomes),
+        ],
+      );
+      const staticFindings = list(r.findings);
+      table(
+        t.findings,
+        [t.rule, t.severity, t.source, t.line, t.column],
+        staticFindings,
+        (f) => [
+          riskDescriptor(f)?.id ?? "—",
+          riskDescriptor(f)?.severity ?? "—",
+          hash(f.sourceSha256),
+          bounded(f.line),
+          bounded(f.column),
+        ],
+      );
+      if (staticFindings.length) {
+        const ft = tables[tables.length - 1]!;
+        ft.sourceLinked = action === "engineAnalyze" || action === "m5Review";
+        ft.sourceIndexes = staticFindings
+          .slice(0, 200)
+          .map((_, i) => (i < maxReviewSources ? i : null));
+        ft.rowFilters = staticFindings
+          .slice(0, 200)
+          .map((f) => allowed(record(f).severity, riskLevels));
+        const guidance = riskGuidanceCopy[locale];
+        table(
+          guidance.heading,
+          [t.rule, guidance.preconditions, guidance.alternatives],
+          staticFindings,
+          (f) => [
+            riskDescriptor(f)?.id ?? "—",
+            riskGuidance(riskDescriptor(f)?.id)
+              .map((check) => guidance[check])
+              .join("; "),
+            riskAlternatives(riskDescriptor(f)?.id)
+              .map((check) => guidance[check])
+              .join("; "),
+          ],
+        );
       }
-      table(t.observed,[m5.metric,t.result],list(r.observations),o=>[allowed(o.metric,["elapsed-ms","schema-digest","data-digest","check-outcome"]),typeof o.value==="number"?bounded(o.value):o.metric==="check-outcome"?allowed(o.value,m5Outcomes):hash(o.value)]);
-    } else if(outer.kind==="m5-comparison") {
-      metrics.push([m5.baseline,hash(outer.baselineSha256)],[t.digest,hash(outer.currentSha256)],[riskGuidanceCopy[locale].comparable,bounded(outer.comparable)]);
-      table(m5.change,[t.digest,t.from,t.to,t.status],list(outer.rows),a=>[hash(a.identitySha256),allowed(a.before,m5Outcomes),allowed(a.after,m5Outcomes),allowed(a.change,changes)]);
-      if(tables.length) tables[tables.length-1]!.rowFilters=list(outer.rows).slice(0,200).map(v=>{const change=record(v).change;return change==="introduced"||change==="new-finding"?"added":change==="resolved"?"removed":change==="changed-expectation"?"changed":change==="unknown"?"unknown":"stable";});
-      table(t.observed,[t.digest,m5.metric,t.from,t.to,t.status],list(outer.observationChanges),o=>[hash(o.identitySha256),allowed(o.metric,["schema-digest","data-digest"]),hash(o.before),hash(o.after),allowed(o.change,["stable","changed","added","removed","unknown"])]);
-      table(t.findings,[t.digest,t.source,t.rule,t.status],list(outer.findingChanges),f=>[hash(f.identitySha256),hash(f.sourceSha256),allowed(f.rule,["DDL-001","DDL-002","DDL-003","DDL-004","DDL-005","DML-001","DML-002","SQL-UNKNOWN"]),allowed(f.change,changes)]);
-      if(list(outer.findingChanges).length && action==="m5Review"){tables[tables.length-1]!.sourceLinked=true;tables[tables.length-1]!.sourceIndexes=list(outer.findingChanges).slice(0,200).map((_,i)=>i<maxReviewSources?i:null);tables[tables.length-1]!.rowFilters=list(outer.findingChanges).slice(0,200).map(v=>record(v).change==="new-finding"?"added":record(v).change==="resolved"?"removed":record(v).change==="existing"?"stable":"unknown");}
-    } else if(outer.kind==="m5-gate") {
-      metrics.push([m5.claimed,allowed(outer.claimedVerdict,m5Outcomes)],[t.result,allowed(outer.verdict,m5Outcomes)],[riskGuidanceCopy[locale].mode,allowed(outer.mode,["strict","regression-only"])]);
-      if(outer.scope!==undefined)metrics.push([riskGuidanceCopy[locale].scope,allowed(outer.scope,["static-review","owned-rehearsal"])]);
-      const dossier=record(outer.dossier);
-      table(t.release,[t.id,t.status],list(dossier.checks),v=>[allowed(v.id,["source","static-risk","waiver-policy","runtime-draft","docker-suite","statement-runtime","installed-vsix","extension-host","ux-accessibility","coverage","performance","engine-parity","signed-provenance","owner-release-approval"]),allowed(v.state,["MATCHED","BLOCKED","INCONSISTENT","NOT_RUN","UNVERIFIED"])]);
+      table(t.observed, [m5.metric, t.result], list(r.observations), (o) => [
+        allowed(o.metric, [
+          "elapsed-ms",
+          "schema-digest",
+          "data-digest",
+          "check-outcome",
+        ]),
+        typeof o.value === "number"
+          ? bounded(o.value)
+          : o.metric === "check-outcome"
+            ? allowed(o.value, m5Outcomes)
+            : hash(o.value),
+      ]);
+    } else if (outer.kind === "m5-comparison") {
+      metrics.push(
+        [m5.baseline, hash(outer.baselineSha256)],
+        [t.digest, hash(outer.currentSha256)],
+        [riskGuidanceCopy[locale].comparable, bounded(outer.comparable)],
+      );
+      table(
+        m5.change,
+        [t.digest, t.from, t.to, t.status],
+        list(outer.rows),
+        (a) => [
+          hash(a.identitySha256),
+          allowed(a.before, m5Outcomes),
+          allowed(a.after, m5Outcomes),
+          allowed(a.change, changes),
+        ],
+      );
+      if (tables.length)
+        tables[tables.length - 1]!.rowFilters = list(outer.rows)
+          .slice(0, 200)
+          .map((v) => {
+            const change = record(v).change;
+            return change === "introduced" || change === "new-finding"
+              ? "added"
+              : change === "resolved"
+                ? "removed"
+                : change === "changed-expectation"
+                  ? "changed"
+                  : change === "unknown"
+                    ? "unknown"
+                    : "stable";
+          });
+      table(
+        t.observed,
+        [t.digest, m5.metric, t.from, t.to, t.status],
+        list(outer.observationChanges),
+        (o) => [
+          hash(o.identitySha256),
+          allowed(o.metric, ["schema-digest", "data-digest"]),
+          hash(o.before),
+          hash(o.after),
+          allowed(o.change, [
+            "stable",
+            "changed",
+            "added",
+            "removed",
+            "unknown",
+          ]),
+        ],
+      );
+      table(
+        t.findings,
+        [t.digest, t.source, t.rule, t.status],
+        list(outer.findingChanges),
+        (f) => [
+          hash(f.identitySha256),
+          hash(f.sourceSha256),
+          allowed(f.rule, [
+            "DDL-001",
+            "DDL-002",
+            "DDL-003",
+            "DDL-004",
+            "DDL-005",
+            "DML-001",
+            "DML-002",
+            "SQL-UNKNOWN",
+          ]),
+          allowed(f.change, changes),
+        ],
+      );
+      if (list(outer.findingChanges).length && action === "m5Review") {
+        tables[tables.length - 1]!.sourceLinked = true;
+        tables[tables.length - 1]!.sourceIndexes = list(outer.findingChanges)
+          .slice(0, 200)
+          .map((_, i) => (i < maxReviewSources ? i : null));
+        tables[tables.length - 1]!.rowFilters = list(outer.findingChanges)
+          .slice(0, 200)
+          .map((v) =>
+            record(v).change === "new-finding"
+              ? "added"
+              : record(v).change === "resolved"
+                ? "removed"
+                : record(v).change === "existing"
+                  ? "stable"
+                  : "unknown",
+          );
+      }
+    } else if (outer.kind === "m5-gate") {
+      metrics.push(
+        [m5.claimed, allowed(outer.claimedVerdict, m5Outcomes)],
+        [t.result, allowed(outer.verdict, m5Outcomes)],
+        [
+          riskGuidanceCopy[locale].mode,
+          allowed(outer.mode, ["strict", "regression-only"]),
+        ],
+      );
+      if (outer.scope !== undefined)
+        metrics.push([
+          riskGuidanceCopy[locale].scope,
+          allowed(outer.scope, ["static-review", "owned-rehearsal"]),
+        ]);
+      const dossier = record(outer.dossier);
+      table(t.release, [t.id, t.status], list(dossier.checks), (v) => [
+        allowed(v.id, [
+          "source",
+          "static-risk",
+          "waiver-policy",
+          "runtime-draft",
+          "docker-suite",
+          "statement-runtime",
+          "installed-vsix",
+          "extension-host",
+          "ux-accessibility",
+          "coverage",
+          "performance",
+          "engine-parity",
+          "signed-provenance",
+          "owner-release-approval",
+        ]),
+        allowed(v.state, [
+          "MATCHED",
+          "BLOCKED",
+          "INCONSISTENT",
+          "NOT_RUN",
+          "UNVERIFIED",
+        ]),
+      ]);
     } else {
-      metrics.push([m5.partial,bounded(outer.partial)],[t.bytes,bounded(outer.totalBytes)]);
-      table(t.history,[t.id,t.engine,t.digest,t.status,t.result],list(outer.rows),a=>[typeof a.runId==="string"&&/^[a-f0-9]{32}$/.test(a.runId)?a.runId:"—",allowed(a.engine??a.family,[...engines,"relational","runtime","independent","workspace"]),hash(a.digest),allowed(a.status,["VALID","CORRUPT","REVIEWED","SELECTION_REQUIRED"]),allowed(a.outcome,m5Outcomes)]);
+      metrics.push(
+        [m5.partial, bounded(outer.partial)],
+        [t.bytes, bounded(outer.totalBytes)],
+      );
+      table(
+        t.history,
+        [t.id, t.engine, t.digest, t.status, t.result],
+        list(outer.rows),
+        (a) => [
+          typeof a.runId === "string" && /^[a-f0-9]{32}$/.test(a.runId)
+            ? a.runId
+            : "—",
+          allowed(a.engine ?? a.family, [
+            ...engines,
+            "relational",
+            "runtime",
+            "independent",
+            "workspace",
+          ]),
+          hash(a.digest),
+          allowed(a.status, [
+            "VALID",
+            "CORRUPT",
+            "REVIEWED",
+            "SELECTION_REQUIRED",
+          ]),
+          allowed(a.outcome, m5Outcomes),
+        ],
+      );
     }
-    const reasonCodes=["CONFIG_UNKNOWN","FIXTURE_UNKNOWN","SCOPE_UNKNOWN","POLICY_UNKNOWN","TIME_UNKNOWN","SOURCE_UNKNOWN","PLAN_UNKNOWN","PARTIAL_RUN","JOURNAL_UNBOUND","LEGACY_VERSION","STATIC_FINDINGS_OMITTED","OBSERVATIONS_OMITTED","REQUIRED_EVIDENCE_MISSING","BASELINE_REQUIRED","BASELINE_NOT_COMPARABLE","BASELINE_UNAUTHENTICATED","RUN_NOT_CONCLUSIVE","UNAUTHENTICATED_EVIDENCE","STATIC_RISK_REVIEW_REQUIRED","MISSING_BINDING","CLEANUP_UNVERIFIED","STATIC_SCOPE_INCOMPLETE","TERMINAL_EVIDENCE_MISSING","VERSION_UNKNOWN","projectSha256","engine","version","fixtureSha256","scopeSha256","policySha256","adapterVersion","targetKind"];
-    table(m5.reason,[t.status],list(r.omissions??outer.reasons).map(reason=>({reason})),a=>[allowed(a.reason,reasonCodes)]);
-    return {locale,action,tables,metrics};
+    const reasonCodes = [
+      "CONFIG_UNKNOWN",
+      "FIXTURE_UNKNOWN",
+      "SCOPE_UNKNOWN",
+      "POLICY_UNKNOWN",
+      "TIME_UNKNOWN",
+      "SOURCE_UNKNOWN",
+      "PLAN_UNKNOWN",
+      "PARTIAL_RUN",
+      "JOURNAL_UNBOUND",
+      "LEGACY_VERSION",
+      "STATIC_FINDINGS_OMITTED",
+      "OBSERVATIONS_OMITTED",
+      "REQUIRED_EVIDENCE_MISSING",
+      "BASELINE_REQUIRED",
+      "BASELINE_NOT_COMPARABLE",
+      "BASELINE_UNAUTHENTICATED",
+      "RUN_NOT_CONCLUSIVE",
+      "UNAUTHENTICATED_EVIDENCE",
+      "STATIC_RISK_REVIEW_REQUIRED",
+      "MISSING_BINDING",
+      "CLEANUP_UNVERIFIED",
+      "STATIC_SCOPE_INCOMPLETE",
+      "TERMINAL_EVIDENCE_MISSING",
+      "VERSION_UNKNOWN",
+      "projectSha256",
+      "engine",
+      "version",
+      "fixtureSha256",
+      "scopeSha256",
+      "policySha256",
+      "adapterVersion",
+      "targetKind",
+    ];
+    table(
+      m5.reason,
+      [t.status],
+      list(r.omissions ?? outer.reasons).map((reason) => ({ reason })),
+      (a) => [allowed(a.reason, reasonCodes)],
+    );
+    return { locale, action, tables, metrics };
   }
   const family =
     record(r.engine).family ??

@@ -83,7 +83,11 @@ export function parseIndependentEntry(v: unknown) {
     "result",
     "originCleanup",
     "destinationCleanup",
-    ...(r.checkpoint && typeof r.checkpoint==="object" && Object.hasOwn(r.checkpoint,"cancelled")?["cancelled"]:[]),
+    ...(r.checkpoint &&
+    typeof r.checkpoint === "object" &&
+    Object.hasOwn(r.checkpoint, "cancelled")
+      ? ["cancelled"]
+      : []),
     ...(r.checkpoint &&
     typeof r.checkpoint === "object" &&
     Object.hasOwn(r.checkpoint, "restoreApprovalSha256")
@@ -105,9 +109,13 @@ export function parseIndependentEntry(v: unknown) {
       : outcome !== null || a !== null || b !== null
   )
     return invalid();
-  if(Object.hasOwn(c,"cancelled")&&(c.cancelled!==true||phase!=="terminal"||outcome==="PASS"))return invalid();
+  if (
+    Object.hasOwn(c, "cancelled") &&
+    (c.cancelled !== true || phase !== "terminal" || outcome === "PASS")
+  )
+    return invalid();
   const checkpoint: IndependentCheckpoint = {
-    ...(c.cancelled===true?{cancelled:true as const}:{}),
+    ...(c.cancelled === true ? { cancelled: true as const } : {}),
     phase,
     at: utc(c.at),
     configSha256: sha256(c.configSha256),
@@ -312,7 +320,7 @@ export function inspectIndependentJournal(
     originResidual,
     destinationResidual,
     claimedResult: c.result ?? "INCONCLUSIVE",
-    ...(c.cancelled?{cancelled:true as const}:{}),
+    ...(c.cancelled ? { cancelled: true as const } : {}),
     archiveSha256: c.archiveSha256,
     ...(c.restoreApprovalSha256
       ? { restoreApprovalSha256: c.restoreApprovalSha256 }

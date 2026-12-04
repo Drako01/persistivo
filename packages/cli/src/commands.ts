@@ -108,123 +108,345 @@ const invalid = (): CliResult => ({
 });
 export async function dispatch(args: readonly string[]): Promise<CliResult> {
   const [command, root, file, extra, runId] = args;
-  if(command==="m5-compare-archive"){
-    if(!root||!file||!extra||args.length!==4)return invalid();
-    try{
-      const {compareM5ArchivedBaseline}=await import("../../adapters/src/m5-baseline.js");
-      return success(json(await compareM5ArchivedBaseline(root,file,extra)),4);
-    }catch{return {code:4,stdout:"",stderr:"M5_BASELINE_BLOCKED\n"};}
-  }
-  if(command==="m5-remove-selection-preview"||command==="m5-remove-selection"){
-    if(!root||!file||(extra!=="json"&&extra!=="markdown"&&extra!=="junit")||args.length!==(command==="m5-remove-selection"?5:4))return invalid();
-    try{
-      const a=await import("../../adapters/src/m5-history.js"),e=await import("../../adapters/src/m5-export.js");
-      const preview=command==="m5-remove-selection-preview";
-      if(extra==="json")return success(json(preview?await a.previewM5ArchiveRemoval(root,file,true):await a.removeM5Archive(root,file,runId!,()=>true,true)),4);
-      return success(json(preview?await e.previewM5ExportRemoval(root,file,extra,true):await e.removeM5Export(root,file,extra,runId!,()=>true,true)),4);
-    }catch{return {code:4,stdout:"",stderr:"M5_REMOVAL_BLOCKED\n"};}
-  }
-  if(command==="m5-run-history"){
-    if(!root||file!=="all"||args.length<3||args.length>4)return invalid();
-    try{
-      const {m5RunHistory}=await import("../../adapters/src/m5-run-history.js");
-      return success(json(await m5RunHistory(root,extra)),4);
-    }catch{return {code:4,stdout:"",stderr:"M5_HISTORY_BLOCKED\n"};}
-  }
-  if(command==="m5-review"){
-    if(!root||!file||args.length<3||args.length>4)return invalid();
-    const format=extra??"json";
-    if(format!=="json"&&format!=="markdown"&&format!=="junit")return invalid();
-    try{
-      const {readM5Selection}=await import("../../adapters/src/m5-selection.js");
-      const {formatM5Report}=await import("../../core/src/m5-evidence.js");
-      return success(formatM5Report(await readM5Selection(root,file),format),4);
-    }catch{return {code:4,stdout:"",stderr:"M5_REVIEW_BLOCKED\n"};}
-  }
-  if(command==="m5-local-policy"||command==="m5-archive-remove-preview"||command==="m5-archive-remove"){
-    if(!root||!file)return invalid();
+  if (command === "m5-compare-archive") {
+    if (!root || !file || !extra || args.length !== 4) return invalid();
     try {
-      if(command==="m5-local-policy"&&args.length===3){
-        const {reviewM5Policy}=await import("../../adapters/src/m5-policy-review.js");
-        const result=await reviewM5Policy(root,file);
-        return success(json(result),result.exitCode);
-      }
-      const {previewM5ArchiveRemoval,removeM5Archive}=await import("../../adapters/src/m5-history.js");
-      if(command==="m5-archive-remove-preview"&&args.length===3)return success(json(await previewM5ArchiveRemoval(root,file)),4);
-      if(command==="m5-archive-remove"&&args.length===4&&extra)return success(json(await removeM5Archive(root,file,extra)),4);
-      return invalid();
-    }catch{return {code:4,stdout:"",stderr:"M5_POLICY_OR_ARCHIVE_BLOCKED\n"};}
+      const { compareM5ArchivedBaseline } = await import(
+        "../../adapters/src/m5-baseline.js"
+      );
+      return success(
+        json(await compareM5ArchivedBaseline(root, file, extra)),
+        4,
+      );
+    } catch {
+      return { code: 4, stdout: "", stderr: "M5_BASELINE_BLOCKED\n" };
+    }
   }
-  if (command === "m5-history" || command === "m5-archive-preview" || command === "m5-archive-store") {
+  if (
+    command === "m5-remove-selection-preview" ||
+    command === "m5-remove-selection"
+  ) {
+    if (
+      !root ||
+      !file ||
+      (extra !== "json" && extra !== "markdown" && extra !== "junit") ||
+      args.length !== (command === "m5-remove-selection" ? 5 : 4)
+    )
+      return invalid();
+    try {
+      const a = await import("../../adapters/src/m5-history.js"),
+        e = await import("../../adapters/src/m5-export.js");
+      const preview = command === "m5-remove-selection-preview";
+      if (extra === "json")
+        return success(
+          json(
+            preview
+              ? await a.previewM5ArchiveRemoval(root, file, true)
+              : await a.removeM5Archive(root, file, runId!, () => true, true),
+          ),
+          4,
+        );
+      return success(
+        json(
+          preview
+            ? await e.previewM5ExportRemoval(root, file, extra, true)
+            : await e.removeM5Export(
+                root,
+                file,
+                extra,
+                runId!,
+                () => true,
+                true,
+              ),
+        ),
+        4,
+      );
+    } catch {
+      return { code: 4, stdout: "", stderr: "M5_REMOVAL_BLOCKED\n" };
+    }
+  }
+  if (command === "m5-run-history") {
+    if (!root || file !== "all" || args.length < 3 || args.length > 4)
+      return invalid();
+    try {
+      const { m5RunHistory } = await import(
+        "../../adapters/src/m5-run-history.js"
+      );
+      return success(json(await m5RunHistory(root, extra)), 4);
+    } catch {
+      return { code: 4, stdout: "", stderr: "M5_HISTORY_BLOCKED\n" };
+    }
+  }
+  if (command === "m5-review") {
+    if (!root || !file || args.length < 3 || args.length > 4) return invalid();
+    const format = extra ?? "json";
+    if (format !== "json" && format !== "markdown" && format !== "junit")
+      return invalid();
+    try {
+      const { readM5Selection } = await import(
+        "../../adapters/src/m5-selection.js"
+      );
+      const { formatM5Report } = await import("../../core/src/m5-evidence.js");
+      return success(
+        formatM5Report(await readM5Selection(root, file), format),
+        4,
+      );
+    } catch {
+      return { code: 4, stdout: "", stderr: "M5_REVIEW_BLOCKED\n" };
+    }
+  }
+  if (
+    command === "m5-local-policy" ||
+    command === "m5-archive-remove-preview" ||
+    command === "m5-archive-remove"
+  ) {
+    if (!root || !file) return invalid();
+    try {
+      if (command === "m5-local-policy" && args.length === 3) {
+        const { reviewM5Policy } = await import(
+          "../../adapters/src/m5-policy-review.js"
+        );
+        const result = await reviewM5Policy(root, file);
+        return success(json(result), result.exitCode);
+      }
+      const { previewM5ArchiveRemoval, removeM5Archive } = await import(
+        "../../adapters/src/m5-history.js"
+      );
+      if (command === "m5-archive-remove-preview" && args.length === 3)
+        return success(json(await previewM5ArchiveRemoval(root, file)), 4);
+      if (command === "m5-archive-remove" && args.length === 4 && extra)
+        return success(json(await removeM5Archive(root, file, extra)), 4);
+      return invalid();
+    } catch {
+      return { code: 4, stdout: "", stderr: "M5_POLICY_OR_ARCHIVE_BLOCKED\n" };
+    }
+  }
+  if (
+    command === "m5-history" ||
+    command === "m5-archive-preview" ||
+    command === "m5-archive-store"
+  ) {
     if (!root || !file) return invalid();
     try {
       const history = await import("../../adapters/src/m5-history.js");
-      if (command === "m5-history" && file === "all" && (args.length === 3 || (args.length === 4 && extra)))
-        return success(json(await history.m5History(root,extra)),4);
-      const {readM5Report} = await import("../../adapters/src/m5-evidence-review.js");
+      if (
+        command === "m5-history" &&
+        file === "all" &&
+        (args.length === 3 || (args.length === 4 && extra))
+      )
+        return success(json(await history.m5History(root, extra)), 4);
+      const { readM5Report } = await import(
+        "../../adapters/src/m5-evidence-review.js"
+      );
       if (command === "m5-archive-preview" && args.length === 3)
-        return success(json(await history.previewM5Archive(root,await readM5Report(root,file))),4);
+        return success(
+          json(
+            await history.previewM5Archive(
+              root,
+              await readM5Report(root, file),
+            ),
+          ),
+          4,
+        );
       if (command === "m5-archive-store" && args.length === 4 && extra)
-        return success(json(await history.storeM5Archive(root,await readM5Report(root,file),extra)),4);
+        return success(
+          json(
+            await history.storeM5Archive(
+              root,
+              await readM5Report(root, file),
+              extra,
+            ),
+          ),
+          4,
+        );
       return invalid();
     } catch {
-      return {code:4,stdout:"",stderr:"M5_ARCHIVE_BLOCKED\n"};
+      return { code: 4, stdout: "", stderr: "M5_ARCHIVE_BLOCKED\n" };
     }
   }
-  if(["m5-export-preview","m5-export-store","m5-export-remove-preview","m5-export-remove"].includes(command??"")) {
-    if(!root||!file||(extra!=="markdown"&&extra!=="junit")) return invalid();
-    try {
-      const e=await import("../../adapters/src/m5-export.js");
-      const {readM5Report}=await import("../../adapters/src/m5-evidence-review.js");
-      if(command==="m5-export-preview"&&args.length===4) return success(json(await e.previewM5Export(root,await readM5Report(root,file),extra)),4);
-      if(command==="m5-export-store"&&args.length===5&&runId) return success(json(await e.storeM5Export(root,await readM5Report(root,file),extra,runId)),4);
-      if(command==="m5-export-remove-preview"&&args.length===4) return success(json(await e.previewM5ExportRemoval(root,file,extra)),4);
-      if(command==="m5-export-remove"&&args.length===5&&runId) return success(json(await e.removeM5Export(root,file,extra,runId)),4);
+  if (
+    [
+      "m5-export-preview",
+      "m5-export-store",
+      "m5-export-remove-preview",
+      "m5-export-remove",
+    ].includes(command ?? "")
+  ) {
+    if (!root || !file || (extra !== "markdown" && extra !== "junit"))
       return invalid();
-    } catch {return {code:4,stdout:"",stderr:"M5_EXPORT_BLOCKED\n"};}
-  }
-  if(command==="m5-migrate"||command==="m5-workspace-report") {
-    if(!root||!file||!extra) return invalid();
     try {
-      if(command==="m5-migrate"&&args.length===4) {
-        const {migrateM5OfflineReport}=await import("../../adapters/src/m5-evidence-review.js");
-        return success(json(await migrateM5OfflineReport(root,file,extra)),4);
+      const e = await import("../../adapters/src/m5-export.js");
+      const { readM5Report } = await import(
+        "../../adapters/src/m5-evidence-review.js"
+      );
+      if (command === "m5-export-preview" && args.length === 4)
+        return success(
+          json(
+            await e.previewM5Export(
+              root,
+              await readM5Report(root, file),
+              extra,
+            ),
+          ),
+          4,
+        );
+      if (command === "m5-export-store" && args.length === 5 && runId)
+        return success(
+          json(
+            await e.storeM5Export(
+              root,
+              await readM5Report(root, file),
+              extra,
+              runId,
+            ),
+          ),
+          4,
+        );
+      if (command === "m5-export-remove-preview" && args.length === 4)
+        return success(
+          json(await e.previewM5ExportRemoval(root, file, extra)),
+          4,
+        );
+      if (command === "m5-export-remove" && args.length === 5 && runId)
+        return success(
+          json(await e.removeM5Export(root, file, extra, runId)),
+          4,
+        );
+      return invalid();
+    } catch {
+      return { code: 4, stdout: "", stderr: "M5_EXPORT_BLOCKED\n" };
+    }
+  }
+  if (command === "m5-migrate" || command === "m5-workspace-report") {
+    if (!root || !file || !extra) return invalid();
+    try {
+      if (command === "m5-migrate" && args.length === 4) {
+        const { migrateM5OfflineReport } = await import(
+          "../../adapters/src/m5-evidence-review.js"
+        );
+        return success(
+          json(await migrateM5OfflineReport(root, file, extra)),
+          4,
+        );
       }
-      if(command==="m5-workspace-report"&&args.length===6&&runId&&(args[5]==="bound"||args[5]==="independent")) {
-        const {reviewM5Workspace}=await import("../../adapters/src/m5-workspace-evidence.js");
-        return success(json(await reviewM5Workspace(root,file,extra,runId,args[5]==="independent")),4);
+      if (
+        command === "m5-workspace-report" &&
+        args.length === 6 &&
+        runId &&
+        (args[5] === "bound" || args[5] === "independent")
+      ) {
+        const { reviewM5Workspace } = await import(
+          "../../adapters/src/m5-workspace-evidence.js"
+        );
+        return success(
+          json(
+            await reviewM5Workspace(
+              root,
+              file,
+              extra,
+              runId,
+              args[5] === "independent",
+            ),
+          ),
+          4,
+        );
       }
       return invalid();
-    } catch {return {code:4,stdout:"",stderr:"M5_EVIDENCE_BLOCKED\n"};}
+    } catch {
+      return { code: 4, stdout: "", stderr: "M5_EVIDENCE_BLOCKED\n" };
+    }
   }
-  if(command==="m5-runtime-report" || command==="m5-static-report") {
-    if(!root || !file || !extra) return invalid();
+  if (command === "m5-runtime-report" || command === "m5-static-report") {
+    if (!root || !file || !extra) return invalid();
     try {
-      const adapter=await import("../../adapters/src/m5-evidence-review.js");
-      const {formatM5Report}=await import("../../core/src/m5-evidence.js");
-      const format=command==="m5-runtime-report"?args[4]??"json":args[5]??"json";
-      if(format!=="json" && format!=="markdown" && format!=="junit") return invalid();
-      if(command==="m5-runtime-report" && (args.length===4||args.length===5)) return success(formatM5Report(await adapter.reviewM5RuntimeRun(root,file,extra),format),4);
-      if(command==="m5-static-report" && runId && (args.length===5||args.length===6)) return success(formatM5Report(await adapter.reviewM5StaticProject(root,file,extra,runId),format),3);
+      const adapter = await import("../../adapters/src/m5-evidence-review.js");
+      const { formatM5Report } = await import("../../core/src/m5-evidence.js");
+      const format =
+        command === "m5-runtime-report"
+          ? (args[4] ?? "json")
+          : (args[5] ?? "json");
+      if (format !== "json" && format !== "markdown" && format !== "junit")
+        return invalid();
+      if (
+        command === "m5-runtime-report" &&
+        (args.length === 4 || args.length === 5)
+      )
+        return success(
+          formatM5Report(
+            await adapter.reviewM5RuntimeRun(root, file, extra),
+            format,
+          ),
+          4,
+        );
+      if (
+        command === "m5-static-report" &&
+        runId &&
+        (args.length === 5 || args.length === 6)
+      )
+        return success(
+          formatM5Report(
+            await adapter.reviewM5StaticProject(root, file, extra, runId),
+            format,
+          ),
+          3,
+        );
       return invalid();
-    } catch {return {code:4,stdout:"",stderr:"M5_EVIDENCE_BLOCKED\n"};}
+    } catch {
+      return { code: 4, stdout: "", stderr: "M5_EVIDENCE_BLOCKED\n" };
+    }
   }
-  if (command === "m5-relational-report" || command === "m5-compare" || command === "m5-gate") {
+  if (
+    command === "m5-relational-report" ||
+    command === "m5-compare" ||
+    command === "m5-gate"
+  ) {
     if (!root || !file) return invalid();
     try {
       const adapter = await import("../../adapters/src/m5-evidence-review.js");
       const core = await import("../../core/src/m5-evidence.js");
-      if (command === "m5-relational-report" && (args.length === 3 || (args.length === 4 && (extra === "json" || extra === "markdown" || extra === "junit"))))
-        return success(core.formatM5Report(await adapter.reviewM5RelationalRun(root,file), (extra ?? "json") as "json" | "markdown" | "junit"), 4);
+      if (
+        command === "m5-relational-report" &&
+        (args.length === 3 ||
+          (args.length === 4 &&
+            (extra === "json" || extra === "markdown" || extra === "junit")))
+      )
+        return success(
+          core.formatM5Report(
+            await adapter.reviewM5RelationalRun(root, file),
+            (extra ?? "json") as "json" | "markdown" | "junit",
+          ),
+          4,
+        );
       if (command === "m5-compare" && args.length === 5 && extra && runId)
-        return success(json(core.compareM5Reports(await adapter.readM5Report(root,file),await adapter.readM5Report(root,extra),runId)),4);
-      if (command === "m5-gate" && ((extra === "strict" && args.length === 4) || (extra === "regression-only" && args.length === 6 && runId && args[5]))) {
-        const result = core.evaluateM5Gate(await adapter.readM5Report(root,file), extra, runId ? await adapter.readM5Report(root,runId) : undefined,args[5]);
-        return success(json(result),result.exitCode);
+        return success(
+          json(
+            core.compareM5Reports(
+              await adapter.readM5Report(root, file),
+              await adapter.readM5Report(root, extra),
+              runId,
+            ),
+          ),
+          4,
+        );
+      if (
+        command === "m5-gate" &&
+        ((extra === "strict" && args.length === 4) ||
+          (extra === "regression-only" &&
+            args.length === 6 &&
+            runId &&
+            args[5]))
+      ) {
+        const result = core.evaluateM5Gate(
+          await adapter.readM5Report(root, file),
+          extra,
+          runId ? await adapter.readM5Report(root, runId) : undefined,
+          args[5],
+        );
+        return success(json(result), result.exitCode);
       }
       return invalid();
     } catch {
-      return {code:4,stdout:"",stderr:"M5_EVIDENCE_BLOCKED\n"};
+      return { code: 4, stdout: "", stderr: "M5_EVIDENCE_BLOCKED\n" };
     }
   }
   if (command === "cleanup-review") {

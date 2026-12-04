@@ -182,8 +182,18 @@ function validate(raw: unknown): Entry {
       !["OK", "FAIL", "UNKNOWN", "BLOCKED"].includes(String(r.result)))
   )
     throw Error("RELATIONAL_JOURNAL_INVALID");
-  if (Object.hasOwn(r,"cancelled") && (r.cancelled!==true || r.phase!=="terminal" || r.result==="OK")) throw Error("RELATIONAL_JOURNAL_CANCELLED");
-  if (Object.hasOwn(r, "at") && (typeof r.at !== "string" || !Number.isFinite(Date.parse(r.at)) || new Date(r.at).toISOString() !== r.at)) throw Error("RELATIONAL_JOURNAL_TIME");
+  if (
+    Object.hasOwn(r, "cancelled") &&
+    (r.cancelled !== true || r.phase !== "terminal" || r.result === "OK")
+  )
+    throw Error("RELATIONAL_JOURNAL_CANCELLED");
+  if (
+    Object.hasOwn(r, "at") &&
+    (typeof r.at !== "string" ||
+      !Number.isFinite(Date.parse(r.at)) ||
+      new Date(r.at).toISOString() !== r.at)
+  )
+    throw Error("RELATIONAL_JOURNAL_TIME");
   if (
     Object.hasOwn(r, "failure") &&
     (r.phase !== "observed" ||
@@ -397,7 +407,8 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
   const timed = first?.at !== undefined;
   for (const [index, record] of records.entries()) {
     const at = record.entry.at;
-    if ((at !== undefined) !== timed || (at && lastAt && at < lastAt)) throw Error("RELATIONAL_JOURNAL_TIME");
+    if ((at !== undefined) !== timed || (at && lastAt && at < lastAt))
+      throw Error("RELATIONAL_JOURNAL_TIME");
     if (at) lastAt = at;
     const e = record.entry;
     if (
@@ -711,7 +722,9 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
     provisionUnknown,
     terminal,
     terminalResult,
-    ...(records.at(-1)?.entry.cancelled || failures.CANCELLED ? { cancelled: true as const } : {}),
+    ...(records.at(-1)?.entry.cancelled || failures.CANCELLED
+      ? { cancelled: true as const }
+      : {}),
     cleanup,
     residual,
     lifecycle,

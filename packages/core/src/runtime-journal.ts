@@ -84,7 +84,9 @@ export function parseRuntimeCheckpoint(value: unknown): RuntimeCheckpoint {
     "targetSha256",
     "result",
     "cleanup",
-    ...(value && typeof value==="object" && Object.hasOwn(value,"cancelled")?["cancelled"]:[]),
+    ...(value && typeof value === "object" && Object.hasOwn(value, "cancelled")
+      ? ["cancelled"]
+      : []),
   ]);
   const phase = choose(r.phase, runtimePhases);
   const result = r.result === null ? null : choose(r.result, results),
@@ -95,10 +97,14 @@ export function parseRuntimeCheckpoint(value: unknown): RuntimeCheckpoint {
       : result !== null || cleanup !== null
   )
     return invalid();
-  if(Object.hasOwn(r,"cancelled")&&(r.cancelled!==true||phase!=="terminal"||result==="PASS"))return invalid();
+  if (
+    Object.hasOwn(r, "cancelled") &&
+    (r.cancelled !== true || phase !== "terminal" || result === "PASS")
+  )
+    return invalid();
   return {
     phase,
-    ...(r.cancelled===true?{cancelled:true as const}:{}),
+    ...(r.cancelled === true ? { cancelled: true as const } : {}),
     at: utc(r.at),
     configSha256: sha256(r.configSha256),
     planSha256: nullableHash(r.planSha256),
