@@ -302,6 +302,18 @@ export async function readRelationalEvidence(root: string, id: string) {
   const rehearsalSnapshots = await reviewRehearsalSnapshots(root, journal);
   assertSnapshotBinding(evidence, rehearsalSnapshots, journal.schemaVersion);
   const planBinding = await reconcileRelationalPlan(root, journal, evidence);
+  if (
+    journal.backupTransfer &&
+    (journal.backupTransfer.expectedSha256 !== evidence.backupSha256 ||
+      (evidence.backupVerified && journal.backupTransfer.result !== "PASS"))
+  )
+    throw Error("M4_BACKUP_EVIDENCE_CONTRADICTION");
+  if (
+    journal.recoveryApprovalSha256 &&
+    evidence.result === "PASS" &&
+    !journal.backupTransfer
+  )
+    throw Error("M4_BACKUP_EVIDENCE_MISSING");
   const recovery = await attachCleanupReview(root, journal);
   return {
     evidence,
@@ -310,6 +322,9 @@ export async function readRelationalEvidence(root: string, id: string) {
     cleanupAttempts: recovery.cleanupAttempts,
     cleanupReviewStatus: recovery.cleanupReviewStatus,
     sourceTrace: journal.sourceTrace,
+    checkTrace: journal.checkTrace,
+    recoveryApprovalSha256: journal.recoveryApprovalSha256,
+    backupTransfer: journal.backupTransfer,
     rejectionProbes: journal.rejectionProbes,
     sha256: hash(evidence),
     provenance: "local-unverified" as const,

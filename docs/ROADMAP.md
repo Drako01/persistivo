@@ -1,5 +1,9 @@
 # Roadmap — Persistivo
 
+## M4 — candidato 0.4.0 calificado localmente
+
+Rama `feat/m4-integrity-rollback-040`; RF-24–32 con calificación local acumulativa del subset soportado. Ver [M4_INTEGRITY_RECOVERY.md](M4_INTEGRITY_RECOVERY.md) y [CONTINUITY_STATE.md](CONTINUITY_STATE.md). CI y publicación pendientes; no M5.
+
 ## M3 — checkpoint de desarrollo
 
 M3 en desarrollo en `feat/m3-isolated-rehearsal-030`, checkpoint de código `37da7d1d1497ff6bbbc44d20ecb172a822298268`: mejoras de approvals, provisioning, journal v2, fixtures sintéticas, CLI, clasificación de fallos, snapshots y drift con evidencia enlazada. Alcance y pendientes en [M3_ISOLATED_REHEARSAL.md](M3_ISOLATED_REHEARSAL.md). Tests NOT_RUN para este SHA; no se cierran RF ni gates, no hay candidato 0.3.0 completo ni PR.

@@ -1,5 +1,7 @@
 # Persistivo — Roadmap maestro de desarrollo y cierre productivo
 
+**Actualización M4:** candidato 0.4.0 con calificación local acumulativa PASS en `feat/m4-integrity-rollback-040`. [Evidencia](../CONTINUITY_STATE.md) y [alcance y límites](../M4_INTEGRITY_RECOVERY.md). CI y publicación pendientes; criterios originales conservados.
+
 **Revisión:** 2026-12-03 | **Repositorio:** https://github.com/Drako01/persistivo | **Owner:** ArmoTuSitio
 **Archivos complementarios:** [CHECKLIST.md](CHECKLIST.md) y [PROMPT_MAESTRO.md](PROMPT_MAESTRO.md).
 

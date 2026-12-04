@@ -6,8 +6,12 @@ Read [docs/CONTINUITY_STATE.md](docs/CONTINUITY_STATE.md) if present, on main an
 
 ## Full-package delivery gate — owner 2026-12-01
 
-Do not open or enable AutoMerge on a package PR until 100% of its agreed functional implementation scope is complete, including integrations and tests. Preserve intermediate code on the active branch; do not present partial work as delivery. Do not confuse code completion with qualification: unexecuted checks remain pending, never bypass protections or claim production readiness without evidence. No next package until prerequisites are satisfied. Scheduled automation disabled; continue only in requested sessions.
+Do not open or enable AutoMerge on a package PR until 100% of its agreed functional implementation scope is complete, including integrations and tests. Preserve intermediate code on the active branch; do not present partial work as delivery. Do not confuse code completion with qualification: unexecuted checks remain pending, never bypass protections or claim production readiness without evidence. Owner-authorized development of the next milestone may start from the merged main baseline while the previous release or CI is in progress. Pending publication is not a reason to stop implementation. Preserve dependency and safety gates; do not integrate or publish a later release until its prerequisites and required qualification are satisfied. Do not begin M5 before M4 is finalized. Scheduled automation disabled; continue only in requested sessions.
 
 ## Mandatory release destinations
 
 Every owner-authorized version must publish the same qualified VSIX to GitHub Releases, Visual Studio Marketplace and Open VSX. GitHub Releases must include changelog notes, checksum, SBOM and qualification evidence. Never rebuild, replace an existing asset, bypass quality gates or republish unchanged versions on ordinary merges. A qualified new-version merge into main must automatically trigger all three destinations; no manual tag is required. Partial destination failures remain explicit and recoverable.
+
+## CI execution boundary
+
+Run the four required Quality jobs on pull requests targeting main, not on post-merge pushes. Publication must reuse the exact qualified PR artifact and verify tree equality; never rerun the full Quality matrix or rebuild the VSIX after merge.

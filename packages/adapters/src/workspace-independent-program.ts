@@ -1,3 +1,4 @@
+import { observePostgresInvariants } from "./postgres-invariants.js";
 import { socketMount } from "../../core/src/runtime-contract.js";
 import {
   workspaceRole,
@@ -68,6 +69,7 @@ export function independentWorkspaceReview(plan: WorkspacePlan) {
     setup: workspaceSetup,
     backup: workspaceBackupProgram,
     dataQueries: plan.data.map(workspaceDataQuery),
+    ...(plan.invariants ? { invariants: plan.invariants } : {}),
   };
 }
 export async function independentWorkspaceSnapshot(
@@ -83,9 +85,25 @@ export async function independentWorkspaceSnapshot(
     data = await observeWorkspaceData(plan.data, query);
   if (!schema.matched || !data.matched)
     throw Error("WORKSPACE_BACKUP_SNAPSHOT_MISMATCH");
+  const invariants = plan.invariants
+    ? await observePostgresInvariants(
+        plan.invariants.filter((check) => !check.lockProbe),
+        query,
+      )
+    : null;
+  if (invariants && invariants.result !== "PASS")
+    throw Error(
+      invariants.result === "FAIL"
+        ? "WORKSPACE_BACKUP_INVARIANT_MISMATCH"
+        : "WORKSPACE_BACKUP_INVARIANT_UNKNOWN",
+    );
   return {
     sha256: hash(
-      JSON.stringify({ schema: schema.sha256, data: data.observations }),
+      JSON.stringify({
+        schema: schema.sha256,
+        data: data.observations,
+        ...(invariants ? { invariants } : {}),
+      }),
     ),
     rows: data.observations.reduce((n, x) => n + x.observedRows, 0),
     columns: plan.model.tables.reduce((n, t) => n + t.columns.length, 0),

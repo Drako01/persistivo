@@ -93,7 +93,13 @@ export async function readLocalJson(
   name: string,
   maxBytes = 1024 * 1024,
 ): Promise<{ value: unknown; bytes: Buffer }> {
-  if (!/^[a-zA-Z0-9_-]{1,80}\.json$/.test(name))
+  // M4 checkpoint artifacts include a run ID, invariant ID and phase.
+  // Permit their exact reserved grammar without relaxing ordinary filenames.
+  const checkpoint =
+    /^m4-workspace-check-[a-f0-9]{32}-[a-z][a-z0-9_]{0,63}-(?:intent|observed)\.json$/.test(
+      name,
+    );
+  if (!/^[a-zA-Z0-9_-]{1,80}\.json$/.test(name) && !checkpoint)
     throw new Error("INVALID_JSON_NAME");
   const selected = resolve(root);
   if (

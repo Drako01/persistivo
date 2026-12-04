@@ -1,3 +1,76 @@
+## M4 — aceptación local acumulativa y candidato de release 0.4.0 (2026-12-04 ART)
+
+Base M3: PR #37 mergeado, v0.3.0 publicada. Rama `feat/m4-integrity-rollback-040`. El owner autorizó el cierre con validaciones incrementales, sin repetir la suite local completa tras cada corrección.
+
+| Control | SHA evaluado | Resultado owner |
+| --- | --- | --- |
+| Windows integral | `fa1e7a3ba0e44053dd1d0d0c723a07efef3c8ba4` | M4_WINDOWS=PASS, 1067 PASS / 5 SKIP / 0 FAIL; SQLite, coverage, benchmark y VSIX PASS |
+| WSL suite y matriz M3 | `fa1e7a3ba0e44053dd1d0d0c723a07efef3c8ba4` | 1069 PASS / 3 SKIP / 0 FAIL; SQLite, coverage, benchmark, M3_DOCKER_MATRIX PASS; M4 PostgreSQL interrumpió esa corrida |
+| Evidencia de checkpoints largos | `77cf2f43100a64dc1a3925f5bf4d3577bec6f0de` | 2/2 PASS; PostgreSQL avanzó hasta el escenario negativo de transporte |
+| Regresiones de transporte y restore | `1c64957e52c95cdf7f01e59635816cb358ab77a0` | Build PASS, 12/12 PASS |
+| M4 PostgreSQL y MySQL reales | `1c64957e52c95cdf7f01e59635816cb358ab77a0` | M4_POSTGRESQL_WORKSPACE_REAL=PASS, M4_MYSQL_REAL=PASS, M4_CORRECTIONS=PASS |
+| M4 MariaDB y recuperación abrupta | `1c64957e52c95cdf7f01e59635816cb358ab77a0` | M4_MARIADB_REAL=PASS; M4_ABRUPT_SQLITE/POSTGRESQL/MYSQL/MARIADB=PASS |
+| TLS host nativo | `1c64957e52c95cdf7f01e59635816cb358ab77a0` | MySQL y MariaDB PASS según reporte owner; cliente de cada familia instalado; Node 22.16.0 |
+| VSIX WSL | `1c64957e52c95cdf7f01e59635816cb358ab77a0` | PASS, editores 1.147.0 y 1.149.0, SHA-256 `3b2ed606c5d833a6839c283c63f06e956500bd137096afd60aa76711700c925c` |
+
+Evidencia local acumulativa, no una nueva corrida integral sobre el SHA final. No se afirma equivalencia del VSIX local con el futuro artefacto CI: el flujo oficial exige Quality y Installed VSIX E2E sobre el HEAD del PR y verificación del árbol mergeado. Se finalizan metadata de release, documentación y formato mecánico de tests; sin modificar runtime ni expectativas. M4.G local PASS para el subset soportado; permanecen explícitos los límites de RF individuales en la documentación. CI_GATE=PENDING; RELEASE_PUBLISHED=NO; M5_STARTED=NO. No certifica bases fuente, RPO/RTO ni compatibilidad productiva externa.
+
+---
+
+## M4 — correcciones de ejecución y restore (2026-12-04 ART)
+
+Evidencia owner sobre `77cf2f43100a64dc1a3925f5bf4d3577bec6f0de`: PostgreSQL superó 17/17 operaciones y los diez checks de fase/finales; el caso negativo de interrupción devolvió PASS en lugar de INCONCLUSIVE (test línea 164). MySQL superó setup/up/down/forward, transferencia y cleanup; un caso negativo de restauración devolvió INCONCLUSIVE en lugar de FAIL (test línea 71). Los dos wrappers Docker descartaban el tercer argumento de execute; se preserva el fault aprobado en ambos. En restore MySQL/MariaDB, una diferencia ya observada de snapshot o invariante no puede degradarse a UNKNOWN al consultar un agregado indefinido; la falta de observación sin divergencia probada sigue siendo INCONCLUSIVE. Se agregan regresiones y etiquetas de escenario a los asserts reales. Pendiente verificar ambos motores y matriz restante. No PR, release ni M5; no se acredita ningún resultado nuevo hasta disponer de evidencia.
+
+---
+
+## M4 — tercera calificación local y corrección de evidencia PostgreSQL (2026-12-03 ART)
+
+Windows PASS y WSL suite PASS sobre `fa1e7a3ba0e44053dd1d0d0c723a07efef3c8ba4`; regresiones M4 69/71 PASS, 0 FAIL, skips de plataforma 3/1. WSL se detuvo en etapa 14, PostgreSQL M4: tres checkpoints PASS y 11/17 operaciones durables observadas; el ID generado m4_idempotence_backfill produce nombres de evidencia de 82/84 caracteres antes de .json. El publicador admite esa gramática, pero su verificación de lectura rechazaba todo nombre superior a 80. Se admite únicamente la gramática reservada de checkpoints M4 y se agregan regresiones del round-trip y del sink/review. No se amplía el límite genérico ni se desactiva la comparación. Nueva calificación pendiente; no PR ni release.
+
+---
+
+## M4 — segunda calificación local (2026-12-03 ART)
+
+Windows y WSL sobre `bb2b6994a3dc6cd1386bbfa397663d3a10744fdc`: Prettier, TypeScript y build PASS. Regresiones selectivas: Windows 67 PASS / 2 FAIL / 3 SKIP; WSL 69 PASS / 2 FAIL / 1 SKIP. Ambas fallas derivan de alias mutables en fixtures: el test de índices mutaba el mismo objeto compartido entre motores y el plan de backfill reutilizaba una referencia para ambos pases (structuredClone preserva alias internos). Se independizan las referencias y se agregan aserciones de aislamiento; no se alteran validadores ni expectativas negativas. Pendiente repetir gates en el SHA corregido; matriz real de servidores, suite integral y VSIX NOT_RUN en esta calificación.
+
+---
+
+## M4 — primera calificación local y corrección de fase restore (2026-12-03 ART)
+
+Windows y WSL sobre `b94c5121770581af7dc8b88924ded7be763e4883`: toolchain, frozen install y Prettier PASS; Windows publicó normalización de 52 archivos. Typecheck FAIL TS2322 en host.ts:242 por fase restore ausente en OperationPhase. Se agrega restore al catálogo de fases existente y regresión de aprobación/panel en los tres idiomas, sin alterar autorización ni gates. Build, tests, Docker y VSIX NOT_RUN; repetir calificación local en ambos entornos. Sin PR ni aceptación.
+
+---
+
+## M4 — candidato para validación local (2026-12-03 ART)
+
+Rama `feat/m4-integrity-rollback-040`, base M3 publicada. HEAD funcional `9a484c9094d1435453913873159724fd7b3715a2`. Implementación candidata RF-24–32, checkpoints PostgreSQL, compensación, restore independiente, fallos deterministas, contención cancelable, evidencia durable y UI. Ver [M4_INTEGRITY_RECOVERY.md](M4_INTEGRITY_RECOVERY.md).
+
+Checkout local bloqueado por DNS; cambios publicados mediante conector GitHub. Formato, typecheck, build, suite y calificación NOT_RUN. Entrega al owner para calificar Windows y WSL con SHA final idéntico. No se certifica completitud sin evidencia ni se abre PR, publica o inicia M5.
+
+M4_IMPLEMENTATION_CANDIDATE=READY_FOR_LOCAL_VALIDATION | M4_CODE_COMPLETE=NOT_VERIFIED | M4_QUALIFICATION_GO=NO | M4_PR_CREATED=NO | M5_STARTED=NO
+
+---
+
+## M4 — checkpoint acumulativo de implementación (2026-12-03 ART)
+
+Rama `feat/m4-integrity-rollback-040`, base `a9f89dfb0a489d43273156acf93ad33159fdb4f2`. M3 v0.3.0 publicado. HEAD de código de referencia `3a6754dd59e13ff55fa35f30da4557468c030430`; esta actualización documental es posterior. Sin PR, sin cambios en main, sin inicio M5.
+
+Commits funcionales: `c6bd41f` agregados exactos; `5ac3496` proyecciones; `13af177` checkpoints; `5a802e5` journal de checks; `cbee185` aprobación restore; `115ceef` invariantes PG; `0bfac65` compensación y recibo consumidor; `7952af5` contención real; `67d6242` pruebas y scripts; `d49184a` corrección de framing y recuperación; `3a6754d` parámetros nativos.
+
+Los cambios amplían el runtime existente, sin reemplazar M3. La matriz de calificación completa no se ejecutó: GitHub accesible mediante conector, checkout local bloqueado por DNS. Prettier, typecheck, build, pruebas y coverage NOT_RUN. No se acredita ningún gate sin evidencia. Pendientes de código: paridad PG para checkpoints intermedios, compensación y expand/contract; recibo PG durable y ligado al journal; escenarios negativos de restore y fault injection por motor; integración verificable de evidencia Contractivo y paridad UI/CLI. Ver [M4_INTEGRITY_RECOVERY.md](M4_INTEGRITY_RECOVERY.md) y [checklist integral](upgrades/CHECKLIST.md). No solicitar validación owner ni abrir PR hasta cerrar implementación.
+
+M4_CODE_COMPLETE=NO | M4_QUALIFICATION_GO=NO | M4_PR_CREATED=NO | M5_STARTED=NO
+
+## M4 — inicio autorizado y CI exclusivamente pre-merge (2026-12-03 ART)
+
+Base mergeada: `a9f89dfb0a489d43273156acf93ad33159fdb4f2` (PR #37). Rama acumulativa: `feat/m4-integrity-rollback-040`. El owner autorizó comenzar desarrollo mientras M3 se publicaba; regla de continuidad actualizada sin desactivar gates. Publish M3 run 47235644728 completó los cinco jobs con SUCCESS; GitHub Release v0.3.0 contiene los seis assets requeridos.
+
+Commits de referencia: `732d344393cba690664ec349838613da879a3b0d` continuidad; `0fba6e9f58292df70d091833b4e703033916852c` Quality exclusivo de PR a main, sin repetición post-merge, con regresiones de triggers y reutilización del VSIX exacto; `b2016ceb6c189f78e211805eb629ce277d6711a2` checks de integridad compuesta y FK por tuplas para el compiler relacional existente. PostgreSQL parity, DSL completo, integración y calificación M4 siguen pendientes. Diez comprobaciones estáticas de los workflows sobre los archivos remotos coinciden; suite completa NOT_RUN en esta sesión. No se abrió PR; no se inició M5.
+
+M4_CODE_COMPLETE=NO; M4_QUALIFICATION_GO=NO; PRODUCTION_GO=NO. Continuar RF-24–32 en la misma rama antes de solicitar validación local. No actualizar aceptación de release a qualified sin evidencia.
+
+---
+
 ## M3 — aceptación local del candidato 0.3.0 (2026-12-03)
 
 Owner autorizó PR con AutoMerge y publicación condicionada a los gates. Se revisaron los logs completos de calificación:

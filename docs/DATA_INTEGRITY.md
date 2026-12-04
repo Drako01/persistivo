@@ -63,3 +63,7 @@ Modelar fase expand (nueva columna/tabla compatible), dual-write/backfill (expl�
 ## Implemented synthetic-only subset
 
 See [SYNTHETIC_INTEGRITY](SYNTHETIC_INTEGRITY.md). JSON assertion DSL runs against deterministic generated rows in memory, with allowlisted synthetic mutations and explicit comparison semantics. Not a SQL evaluator or database assertion adapter. No production input, custom SQL or live observations; release remains INCONCLUSIVE.
+
+## M4 — candidate runtime tuple assertions
+
+The existing schemaVersion 1 typed relational plan for SQLite, MySQL and MariaDB now also accepts `tuple-duplicate-count` (2–8 distinct validated column identifiers; explicit `nulls: distinct|equal`) and `tuple-orphan-count` (2–8 ordered source and target columns; MATCH SIMPLE NULL semantics). The former counts violating groups, not excess rows. Comparisons use the engine's actual column collation. Both queries are fixed SELECT templates executed only through the existing owned-target rehearsal flow; no arbitrary SQL or source-row access is introduced. PostgreSQL parity and remaining M4 operators and qualification are pending.

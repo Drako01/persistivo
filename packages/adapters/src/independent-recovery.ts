@@ -1,3 +1,21 @@
+import type { BackupTransferEvidence } from "../../core/src/m4-backup-fault.js";
+import {
+  checkBackupTransfer,
+  observeBackupTransfer,
+  checkRestoreTarget,
+  corruptArchive,
+  truncateArchive,
+  injectIncompleteRestore,
+  knownBackupFault,
+} from "./m4-backup-fault.js";
+import { postgresLockProbe } from "./m4-postgres-lock.js";
+import { checkpointRunner, type CheckResult } from "./m4-checkpoint-runner.js";
+import {
+  captureWorkspaceRehearsal,
+  comparableWorkspaceSnapshot,
+} from "./workspace-rehearsal-snapshot.js";
+import { observePostgresInvariants } from "./postgres-invariants.js";
+import type { RelationalEvent } from "./relational-journal.js";
 import { provisionOwnedTarget } from "./provision-owned-target.js";
 import { abortableDockerCommand } from "./abortable-docker.js";
 import {
@@ -88,6 +106,22 @@ export type IndependentWorkspace = {
     query: (sql: string) => Promise<string>,
   ) => ReturnType<typeof persistWorkspaceRehearsalSnapshot>;
   session: DockerWorkspaceOpen;
+  lockWaiting?: (id: string) => void;
+  checkpoint?: (
+    binding: { runId: string; planSha256: string; targetSha256: string },
+    event: RelationalEvent,
+  ) => Promise<void>;
+  restoreApproval?: (
+    binding: {
+      planSha256: string;
+      executionSha256: string;
+      baselineSha256: string;
+      originSha256: string;
+      destinationSha256: string;
+    },
+    expiresAt: number,
+    active: () => Promise<void>,
+  ) => Promise<string>;
   open: (binding: {
     planSha256: string;
     targetSha256: string;
@@ -144,6 +178,7 @@ export async function qualifyIndependentRecovery(
     result: RecoveryResult = "BLOCKED",
     journalPersisted = true;
   let workspaceRunId: string | null = null;
+  const workspaceChecks: CheckResult[] = [];
   let ownedBefore: Awaited<
     ReturnType<typeof persistWorkspaceRehearsalSnapshot>
   > | null = null;
@@ -153,6 +188,8 @@ export async function qualifyIndependentRecovery(
   let workspaceExecution: Awaited<
     ReturnType<typeof runWorkspaceStatements>
   > | null = null;
+  let restoreApprovalSha256: string | undefined;
+  let backupTransfer: BackupTransferEvidence | undefined;
   let archive: ReturnType<typeof validateArchive> | null = null,
     originSnapshot: Snapshot | null = null,
     destinationSnapshot: Snapshot | null = null;
@@ -251,6 +288,8 @@ export async function qualifyIndependentRecovery(
           ? hash(targets.destination.id)
           : null,
         archiveSha256: archive?.sha256 ?? null,
+        ...(restoreApprovalSha256 ? { restoreApprovalSha256 } : {}),
+        ...(backupTransfer ? { backupTransfer } : {}),
         originSnapshotSha256: originSnapshot?.sha256 ?? null,
         destinationSnapshotSha256: destinationSnapshot?.sha256 ?? null,
         result: terminal ? result : null,
@@ -508,6 +547,49 @@ export async function qualifyIndependentRecovery(
           throw Error("WORKSPACE_SNAPSHOT_INCOMPLETE");
         }
       }
+      const active = async () => {
+        await verify("origin", true);
+        if (!(await role()) || guard.cancelled() || remaining() < 1)
+          throw Error("WORKSPACE_ROLE_BLOCKED");
+      };
+      const lockProbe = (check: Parameters<typeof postgresLockProbe>[0]) =>
+        postgresLockProbe(check, {
+          query,
+          open: (allowed) =>
+            useOwned(authority, binding.targetSha256, () =>
+              workspace.session(target, allowed),
+            ),
+          active,
+          remaining,
+          cancelled: guard.cancelled,
+          waiting: () => workspace.lockWaiting?.(check.id),
+        });
+      const runner = checkpointRunner({
+        policy: workspace.plan.m4,
+        stage: "up",
+        targetSha256: binding.targetSha256,
+        active,
+        includeTiming: true,
+        append: async (event) => {
+          if (!workspace.checkpoint)
+            throw Error("M4_PG_CHECKPOINT_SINK_MISSING");
+          await workspace.checkpoint(binding, event);
+        },
+        metric: async (check) =>
+          check.sql === "m4-compensation-baseline" &&
+          workspace.plan.compensation
+            ? comparableWorkspaceSnapshot(
+                await captureWorkspaceRehearsal(binding, query),
+                binding,
+              ) === workspace.plan.compensation.snapshotSha256
+              ? 0
+              : 1
+            : (await observePostgresInvariants([check], query, lockProbe))
+                .observations[0]!.actual,
+        snapshot: async () =>
+          hash(JSON.stringify(await captureWorkspaceRehearsal(binding, query))),
+        observations: workspaceChecks,
+      });
       workspaceExecution = await runWorkspaceStatements(
         workspace.plan,
         {
@@ -516,9 +598,9 @@ export async function qualifyIndependentRecovery(
             if (!(await role())) throw Error("WORKSPACE_ROLE_BLOCKED");
             const session = await workspace.session(target, allowed);
             return {
-              execute: (sql, ms) =>
+              execute: (sql, ms, fault) =>
                 useOwned(authority, binding.targetSha256, () =>
-                  session.execute(sql, ms),
+                  session.execute(sql, ms, fault),
                 ),
               abort: () => session.abort?.(),
               close: () => session.close(),
@@ -532,6 +614,7 @@ export async function qualifyIndependentRecovery(
           remaining,
           cancelled: guard.cancelled,
           statementTimeoutMs: config.budgets.statementSeconds * 1000,
+          ...(workspace.plan.m4 ? { boundary: runner.checkpoint } : {}),
         },
         child.append,
       );
@@ -542,6 +625,21 @@ export async function qualifyIndependentRecovery(
       if (workspaceExecution.result !== "PASS") {
         if (workspaceExecution.result === "FAIL") result = "FAIL";
         throw Error("WORKSPACE_BACKUP_EXECUTION_FAILED");
+      }
+      if (workspace.plan.invariants) {
+        try {
+          await runner.finish(
+            workspace.plan.invariants,
+            workspace.plan.operations.length,
+          );
+        } catch (error) {
+          if (
+            error instanceof Error &&
+            error.message === "M4_CHECKPOINT_FAILED"
+          )
+            result = "FAIL";
+          throw error;
+        }
       }
       if (workspace.snapshot && !ownedAfter?.complete)
         throw Error("WORKSPACE_SNAPSHOT_INCOMPLETE");
@@ -560,6 +658,31 @@ export async function qualifyIndependentRecovery(
         )
       : parseFixtureSnapshot(await sql("origin", independentProgram.snapshot));
     checks.push("origin-snapshot");
+    if (workspace?.plan.invariants) {
+      if (!workspace.restoreApproval)
+        throw Error("M4_PG_RESTORE_APPROVAL_SINK_MISSING");
+      const active = async () => {
+        await current();
+        if (remaining() < 1 || guard.cancelled())
+          throw Error("EXPIRED_OR_CANCELLED");
+        await verify("origin", true);
+        await verify("destination", true);
+      };
+      restoreApprovalSha256 = sha256(
+        await workspace.restoreApproval(
+          {
+            planSha256,
+            executionSha256,
+            baselineSha256: originSnapshot.sha256,
+            originSha256: hash(targets.origin!.id),
+            destinationSha256: hash(targets.destination!.id),
+          },
+          deadline,
+          active,
+        ),
+      );
+      await active();
+    }
     await mark("dump");
     if (
       (
@@ -575,6 +698,33 @@ export async function qualifyIndependentRecovery(
     let encoded = await exec("origin", independentProgram.read);
     try {
       archive = validateArchive(encoded);
+      const fault = workspace?.plan.m4?.backupFault;
+      const bytes = Buffer.from(encoded.trim(), "base64");
+      try {
+        const transferred =
+          fault?.kind === "archive-corruption"
+            ? corruptArchive(bytes)
+            : fault?.kind === "archive-truncation"
+              ? truncateArchive(bytes)
+              : bytes;
+        const limit = fault?.kind === "storage-budget" ? 1 : 384 * 1024;
+        if (workspace?.plan.invariants)
+          backupTransfer = observeBackupTransfer(
+            transferred,
+            archive.sha256,
+            limit,
+            archive.bytes,
+          );
+        checkBackupTransfer(transferred, archive.sha256, limit, archive.bytes);
+      } finally {
+        bytes.fill(0);
+      }
+      if (fault)
+        checkRestoreTarget(
+          hash(targets.destination!.id),
+          hash(targets.destination!.id),
+          fault,
+        );
       if (
         !verifyArchiveDigest(
           await exec("origin", independentProgram.digest),
@@ -636,6 +786,14 @@ export async function qualifyIndependentRecovery(
           ""
         )
           throw Error("ROLE_OUTPUT");
+        await injectIncompleteRestore(
+          workspace.plan.m4?.backupFault,
+          "postgresql",
+          (q) => restricted("destination", q),
+          async () => {
+            await verify("destination", true);
+          },
+        );
         destinationSnapshot = await independentWorkspaceSnapshot(
           workspace.plan,
           (q) => restricted("destination", q),
@@ -650,14 +808,18 @@ export async function qualifyIndependentRecovery(
     }
     checks.push("destination-snapshot");
     await mark("compare");
-    if (originSnapshot.sha256 !== destinationSnapshot.sha256) {
+    if (
+      originSnapshot.sha256 !== destinationSnapshot.sha256 ||
+      workspace?.plan.m4?.backupFault
+    ) {
       result = "FAIL";
       throw new Error("SNAPSHOT_MISMATCH");
     }
     checks.push("compare");
     await mark("completed");
     result = "PASS";
-  } catch {
+  } catch (error) {
+    if (knownBackupFault(error)) result = "FAIL";
     if (result !== "FAIL") result = checks.length ? "INCONCLUSIVE" : "BLOCKED";
   } finally {
     if (targets.origin || targets.destination) {
@@ -729,6 +891,8 @@ export async function qualifyIndependentRecovery(
     checks,
     journalPersisted,
     archive,
+    ...(restoreApprovalSha256 ? { restoreApprovalSha256 } : {}),
+    ...(backupTransfer ? { backupTransfer } : {}),
     originSnapshot,
     destinationSnapshot,
     ...(commerceProgram ? { commerceEvidence } : {}),
@@ -740,6 +904,9 @@ export async function qualifyIndependentRecovery(
       ? {
           workspaceRunId,
           workspaceExecution,
+          ...(workspace.plan.invariants || workspace.plan.m4
+            ? { workspaceChecks }
+            : {}),
           ownedBefore,
           ownedAfter,
           workspacePlanSha256: workspace.plan.planSha256,

@@ -1,3 +1,5 @@
+import { approveIndependentRestore } from "./m4-restore-approval.js";
+import { persistM4WorkspaceCheck } from "./m4-workspace-evidence.js";
 import { reconcileWorkspaceObservations } from "./workspace-evidence-reconciliation.js";
 import { persistWorkspaceRehearsalSnapshot } from "./workspace-rehearsal-snapshot.js";
 import { withOwnedRun, verifyOwnedRun } from "./owned-run.js";
@@ -55,6 +57,12 @@ async function executeOwnedWorkspaceInternal(o: Options) {
       : undefined,
     plan = recovery?.up ?? (await buildWorkspacePlan(o.root, o.project)),
     { config, configSha256 } = await loadRuntimeConfig(o.root, o.draft);
+  if (
+    plan.m4?.backupFault ||
+    recovery?.down.m4?.backupFault ||
+    recovery?.forward.m4?.backupFault
+  )
+    throw Error("M4_FAULT_REQUIRES_INDEPENDENT_RESTORE");
   const current = async () => {
     try {
       await verifyOwnedRun(o.root);
@@ -129,6 +137,20 @@ async function executeOwnedWorkspaceInternal(o: Options) {
             point,
             query,
             chain,
+          );
+        },
+        lockWaiting: (id) => notify("lock:waiting:" + id),
+        checkpoint: async (binding, event) => {
+          await persistM4WorkspaceCheck(
+            o.root,
+            binding,
+            event,
+            [plan, recovery?.down, recovery?.forward].find(
+              (p) => p?.planSha256 === binding.planSha256,
+            )!,
+          );
+          notify(
+            "m4:" + event.stage + ":" + event.phase + ":" + event.check?.id,
           );
         },
         open: (binding, stage) =>
@@ -267,6 +289,30 @@ async function executeIndependentWorkspaceInternal(o: Options) {
             chain,
           );
         },
+        lockWaiting: (id) => notify("lock:waiting:" + id),
+        checkpoint: async (binding, event) => {
+          await persistM4WorkspaceCheck(o.root, binding, event, plan);
+          notify(
+            "m4:" + event.stage + ":" + event.phase + ":" + event.check?.id,
+          );
+        },
+        restoreApproval: (binding, deadline, active) =>
+          approveIndependentRestore(
+            o.root,
+            {
+              runId: journal.runId,
+              planSha256: binding.planSha256,
+              sourceSha256: plan.manifest.projectSha256,
+              targetSha256: binding.originSha256,
+              parentExecutionSha256: binding.executionSha256,
+              baselineSha256: binding.baselineSha256,
+              originSha256: binding.originSha256,
+              destinationSha256: binding.destinationSha256,
+            },
+            o.approve,
+            active,
+            deadline,
+          ),
         open: async (binding) => {
           const j = await createWorkspaceJournal(
             o.root,

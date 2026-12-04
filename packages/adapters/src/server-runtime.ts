@@ -1,3 +1,24 @@
+import {
+  executionFaultAt,
+  type M4ExecutionFaultMode,
+} from "../../core/src/m4-policy.js";
+import type { BackupTransferEvidence } from "../../core/src/m4-backup-fault.js";
+import {
+  checkBackupTransfer,
+  observeBackupTransfer,
+  checkRestoreTarget,
+  corruptArchive,
+  truncateArchive,
+  injectIncompleteRestore,
+  knownBackupFault,
+  restoredInvariantsMatch,
+} from "./m4-backup-fault.js";
+import { boundServerInvariant } from "./m4-bound-query.js";
+import {
+  verifyM4Dependencies,
+  verifyCompensationBaseline,
+} from "./m4-dependencies.js";
+import { approveIndependentRestore } from "./m4-restore-approval.js";
 import { provisionOwnedTarget } from "./provision-owned-target.js";
 import { recordRelationalPlan } from "./relational-plan-evidence.js";
 import {
@@ -22,6 +43,9 @@ import {
   recordRelationalServerIntent,
 } from "./relational-ownership.js";
 import { createHash, randomBytes } from "node:crypto";
+import { serverCheckMetric } from "./integrity-projection.js";
+import { checkpointRunner } from "./m4-checkpoint-runner.js";
+import { checkpointsAt } from "../../core/src/m4-policy.js";
 import {
   compileRelationalPlan,
   type CompiledCheck,
@@ -84,6 +108,7 @@ async function rehearseServerInternal(
     sourceSha256 !== expectedSourceSha256
   )
     throw Error("SERVER_PLAN_CHANGED");
+  await verifyM4Dependencies(guard.selected, plan, sourceSha256);
   const planSha256 = digest({ sourceSha256, plan, image: p.image }),
     journal = await createRelationalJournal(
       guard.selected,
@@ -123,7 +148,7 @@ async function rehearseServerInternal(
   const append = async (e: RelationalEvent) => {
     try {
       await journal.append(e);
-      notify(e.stage + ":" + e.phase);
+      notify(e.stage + ":" + e.phase + (e.check ? ":" + e.check.id : ""));
     } catch (err) {
       persisted = false;
       throw err;
@@ -570,6 +595,82 @@ async function rehearseServerInternal(
             .split("; ")
             .map((v) => v.replace(/;$/, ""));
           try {
+            const { checkpoint, finish } = checkpointRunner({
+              policy: plan.m4,
+              stage: name,
+              targetSha256: targetSha256!,
+              active,
+              append,
+              observations,
+              metric: async (check) => {
+                if (!check.lockProbe)
+                  return serverCheckMetric(
+                    check,
+                    await query(boundServerInvariant(check)),
+                  );
+                if (
+                  serverCheckMetric(
+                    check,
+                    await query(boundServerInvariant(check)),
+                  ) !== 1
+                )
+                  return null;
+                const token = authority.get(origin.id);
+                if (!token) return null;
+                const lock = check.lockProbe.sql,
+                  hold = check.lockProbe.holdSql;
+                const handle = await useOwned(token, digest(origin), () =>
+                  openServer(p, origin.id, [
+                    ...preamble,
+                    "START TRANSACTION",
+                    hold,
+                    "ROLLBACK",
+                  ]),
+                );
+                const abort = () => handle.abort?.();
+                signal?.addEventListener("abort", abort, { once: true });
+                let actual: number | null = null;
+                try {
+                  for (const statement of [
+                    ...preamble,
+                    "START TRANSACTION",
+                    hold,
+                  ]) {
+                    await active();
+                    const response = await handle.execute(
+                      statement,
+                      Math.min(5000, deadline - Date.now()),
+                    );
+                    if (response.kind !== "success") return null;
+                  }
+                  try {
+                    notify("lock:waiting:" + check.id);
+                    await query(
+                      "SET SESSION innodb_lock_wait_timeout=1; " + lock,
+                    );
+                    actual = 0;
+                  } catch (error) {
+                    if (
+                      error instanceof DockerSqlError &&
+                      error.engineCode === "1205"
+                    )
+                      actual = 1;
+                  }
+                  const rolled = await handle.execute(
+                    "ROLLBACK",
+                    Math.min(5000, deadline - Date.now()),
+                  );
+                  if (rolled.kind !== "success") actual = null;
+                } finally {
+                  signal?.removeEventListener("abort", abort);
+                  if (!(await handle.close().catch(() => false))) actual = null;
+                }
+                await active();
+                return actual;
+              },
+              snapshot: async () => digest(snapshotDigest(await capture())),
+            });
+            await checkpoint(0);
             for (let i = 0; i < steps.length; ) {
               await sample();
               const step = steps[i]!;
@@ -585,13 +686,16 @@ async function rehearseServerInternal(
                 acknowledged++;
                 implicitCommits++;
                 i++;
+                await checkpoint(i);
                 continue;
               }
               const groupStart = i;
               const group: CompiledStatement[] = [];
               while (
                 i < steps.length &&
-                steps[i]!.durability === "transactional"
+                steps[i]!.durability === "transactional" &&
+                (i === groupStart ||
+                  checkpointsAt(plan.m4, name, i).length === 0)
               )
                 group.push(steps[i++]!);
               const groupBefore = await capture();
@@ -613,7 +717,10 @@ async function rehearseServerInternal(
               );
               let closed = false,
                 committed = false;
-              const runStatement = async (statement: string) => {
+              const runStatement = async (
+                statement: string,
+                fault?: M4ExecutionFaultMode,
+              ) => {
                 await verify(origin);
                 await active();
                 const abort = () => handle.abort?.();
@@ -624,6 +731,7 @@ async function rehearseServerInternal(
                     handle.execute(
                       statement,
                       Math.max(1, Math.min(15000, deadline - Date.now())),
+                      fault,
                     ),
                   );
                   if (r.kind === "sql-error")
@@ -648,7 +756,15 @@ async function rehearseServerInternal(
                   await execute(
                     name,
                     item.sql,
-                    () => runStatement(item.sql),
+                    () =>
+                      runStatement(
+                        item.sql,
+                        executionFaultAt(
+                          plan.m4,
+                          name,
+                          groupStart + offset + 1,
+                        ),
+                      ),
                     trace(groupStart + offset),
                   );
                   acknowledged++;
@@ -672,6 +788,7 @@ async function rehearseServerInternal(
               }
               if (!closed || !committed)
                 throw Error("SERVER_SESSION_UNCERTAIN");
+              await checkpoint(i);
             }
             if (name === "setup")
               for (const probe of plan.rejectionProbes ?? []) {
@@ -729,25 +846,26 @@ async function rehearseServerInternal(
                 });
                 if (result !== "OK") throw Error("SERVER_STATEMENT_UNCERTAIN");
               }
-            for (const check of checks) {
-              const raw = (await query(check.sql)).trim();
-              const actual =
-                /^-?\d+$/.test(raw) && Number.isSafeInteger(Number(raw))
-                  ? Number(raw)
-                  : null;
-              const outcome =
-                actual === null
-                  ? "INCONCLUSIVE"
-                  : actual === check.expected
-                    ? "PASS"
-                    : "FAIL";
-              observations.push({
-                id: check.id,
-                expected: check.expected,
-                actual,
-                result: outcome,
-              });
-            }
+            if (plan.m4) await finish(checks, steps.length);
+            else
+              for (const check of checks) {
+                const actual = serverCheckMetric(
+                  check,
+                  await query(boundServerInvariant(check)),
+                );
+                const outcome =
+                  actual === null
+                    ? "INCONCLUSIVE"
+                    : actual === check.expected
+                      ? "PASS"
+                      : "FAIL";
+                observations.push({
+                  id: check.id,
+                  expected: check.expected,
+                  actual,
+                  result: outcome,
+                });
+              }
             snapshot = await capture();
             stageResult =
               observations.some((c) => c.result === "FAIL") ||
@@ -762,7 +880,11 @@ async function rehearseServerInternal(
               stageResult !== "PASS" &&
               snapshotDigest(snapshot) !== snapshotDigest(prior);
           } catch (e) {
-            if ((e as Error).message === "SERVER_STATEMENT_FAILED")
+            if (
+              ["SERVER_STATEMENT_FAILED", "M4_CHECKPOINT_FAILED"].includes(
+                (e as Error).message,
+              )
+            )
               stageResult = "FAIL";
             try {
               snapshot = await capture();
@@ -808,15 +930,43 @@ async function rehearseServerInternal(
           return snapshot!;
         };
         const baseline = await stage("setup", plan.setup, plan.beforeChecks);
+        await verifyM4Dependencies(guard.selected, plan, sourceSha256);
+        verifyCompensationBaseline(plan, baseline);
         const up = await stage("up", plan.up, plan.afterChecks);
         if (plan.down.length) {
           await stage("down", plan.down, plan.beforeChecks, baseline);
           await stage("forward", plan.forward, plan.afterChecks, up);
         }
+        const recoveryBinding = plan.m4
+          ? {
+              recoveryApprovalSha256: await approveIndependentRestore(
+                guard.selected,
+                {
+                  runId: journal.runId,
+                  planSha256,
+                  sourceSha256,
+                  targetSha256: targetSha256!,
+                  parentExecutionSha256: executionSha256!,
+                  baselineSha256: snapshotDigest(up),
+                  originSha256: hash(origin.id),
+                  destinationSha256: hash(destination.id),
+                },
+                approve,
+                active,
+                deadline,
+              ),
+            }
+          : {};
         const statementSha256 = hash(
             "owned-server-independent-logical-restore-v1",
           ),
-          base = { stage: "backup" as const, targetSha256, statementSha256 };
+          base = {
+            stage: "backup" as const,
+            targetSha256,
+            statementSha256,
+            ...recoveryBinding,
+          };
+        let backupTransfer: BackupTransferEvidence | undefined;
         await append({ ...base, phase: "intent", result: null });
         try {
           await verify(origin);
@@ -844,25 +994,78 @@ async function rehearseServerInternal(
           if (!dump || Buffer.byteLength(dump) > 524288)
             throw Error("SERVER_BACKUP_LIMIT");
           backupSha256 = hash(dump);
+          const fault = plan.m4?.backupFault;
+          const bytes = Buffer.from(dump);
+          const transferred =
+            fault?.kind === "archive-corruption"
+              ? corruptArchive(bytes)
+              : fault?.kind === "archive-truncation"
+                ? truncateArchive(bytes)
+                : bytes;
+          const limit = fault?.kind === "storage-budget" ? 1 : 524288;
+          if (plan.m4)
+            backupTransfer = observeBackupTransfer(
+              transferred,
+              backupSha256,
+              limit,
+              bytes.length,
+            );
+          checkBackupTransfer(transferred, backupSha256, limit, bytes.length);
           await verify(destination);
+          checkRestoreTarget(hash(destination.id), hash(destination.id), fault);
+          if (snapshotDigest(await capture()) !== snapshotDigest(up))
+            throw Error("M4_BACKUP_SOURCE_CHANGED");
+          const empty = await sql(
+            destination,
+            "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()",
+          );
+          if (empty.trim() !== "0") throw Error("M4_RESTORE_TARGET_NOT_EMPTY");
           await call(
             serverClientArgs(p, destination.id, "root", true),
             30000,
             dump,
           );
+          await verifyRole(destination);
+          await injectIncompleteRestore(
+            fault,
+            p.family,
+            (q) => sql(destination, q),
+            async () => {
+              await active();
+              await verify(destination);
+            },
+          );
           const restored = await capture((s) => sql(destination, s));
-          backupVerified = snapshotDigest(restored) === snapshotDigest(up);
+          backupVerified = await restoredInvariantsMatch(
+            snapshotDigest(restored) === snapshotDigest(up),
+            plan.afterChecks,
+            async (check) =>
+              serverCheckMetric(
+                check,
+                await sql(destination, boundServerInvariant(check)),
+              ),
+          );
+          if (fault && backupVerified) {
+            backupVerified = false;
+            throw Error("M4_FAULT_NOT_OBSERVED");
+          }
           await append({
             ...base,
             phase: "observed",
+            ...(backupTransfer ? { backupTransfer } : {}),
             result: backupVerified ? "OK" : "FAIL",
           });
           result = backupVerified ? "PASS" : "FAIL";
-        } catch {
+        } catch (error) {
+          result = knownBackupFault(error) ? "FAIL" : "INCONCLUSIVE";
           try {
-            await append({ ...base, phase: "observed", result: "UNKNOWN" });
+            await append({
+              ...base,
+              phase: "observed",
+              ...(backupTransfer ? { backupTransfer } : {}),
+              result: result === "FAIL" ? "FAIL" : "UNKNOWN",
+            });
           } catch {}
-          result = "INCONCLUSIVE";
         }
       } finally {
         // Cleanup is independent of cancellation and never acts on imported journal identifiers.

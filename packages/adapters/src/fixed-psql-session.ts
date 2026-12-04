@@ -1,15 +1,32 @@
+import type { M4ExecutionFaultMode } from "../../core/src/m4-policy.js";
 import type { OperationFailure } from "../../core/src/operation-failure.js";
 import { randomBytes } from "node:crypto";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import type { CommandOutcome } from "../../core/src/typed-migration-outcome.js";
 export type BoundedPsqlSession = {
-  execute: (sql: string, timeoutMs: number) => Promise<CommandOutcome>;
+  execute: (
+    sql: string,
+    timeoutMs: number,
+    fault?: M4ExecutionFaultMode,
+  ) => Promise<CommandOutcome>;
   close: () => Promise<boolean>;
   abort?: () => void;
   failureReason?: () => OperationFailure | undefined;
 };
+// Preserve the exact reviewed invocation across the local transport guard.
+export function guardedSessionExecution(
+  session: BoundedPsqlSession,
+  verify: () => Promise<void>,
+): BoundedPsqlSession["execute"] {
+  return async (sql, timeoutMs, fault) => {
+    await verify();
+    return session.execute(sql, timeoutMs, fault);
+  };
+}
+
 type Pending = {
   marker: string;
+  fault?: M4ExecutionFaultMode;
   resolve: (outcome: CommandOutcome) => void;
   timer: ReturnType<typeof setTimeout>;
 };
@@ -68,6 +85,7 @@ export function fixedPsqlSession(
       return;
     }
     if (pending && stdout.split(/\r?\n/).includes(pending.marker)) {
+      if (pending.fault) return; // Explicit fixture: lose acknowledgement, never report success.
       const lines = stdout.split(/\r?\n/).filter(Boolean);
       if (lines.length === 1 && stderr === "") {
         stdout = "";
@@ -116,7 +134,7 @@ export function fixedPsqlSession(
     abort() {
       if (!ended && !closing) invalidate("CANCELLED");
     },
-    execute(sql, timeoutMs) {
+    execute(sql, timeoutMs, fault) {
       if (
         ended ||
         pending ||
@@ -136,10 +154,18 @@ export function fixedPsqlSession(
         pending = {
           marker,
           resolve,
-          timer: setTimeout(() => invalidate("TIMEOUT"), timeoutMs),
+          ...(fault ? { fault } : {}),
+          timer: setTimeout(
+            () =>
+              invalidate(fault === "disconnect" ? "DISCONNECTED" : "TIMEOUT"),
+            fault ? Math.min(timeoutMs, 100) : timeoutMs,
+          ),
         };
         try {
-          child.stdin.write(sql + ";\n\\echo " + marker + "\n");
+          child.stdin.write(sql + ";\n\\echo " + marker + "\n", (error) => {
+            if (pending?.marker === marker && fault === "disconnect" && !error)
+              invalidate("DISCONNECTED");
+          });
         } catch {
           invalidate();
         }

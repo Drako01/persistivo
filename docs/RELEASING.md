@@ -35,7 +35,7 @@ No PAT secrets are needed. Restrict the GitHub environments to the release refs 
 
 Merge a release PR with a new version in `package.json`, matching finalized CHANGELOG and
 accepted `release/acceptance.json`. After all four PR Quality jobs pass, the merge into main
-automatically starts `publish.yml`. No manual tag, manual VSIX build or workflow dispatch is needed.
+automatically starts `publish.yml`. Quality runs on PRs targeting main only; it is not repeated after merge. The publish workflow verifies the exact tested PR tree, four successful checks and its existing installed-tested artifact. No manual tag, manual VSIX build or workflow dispatch is needed.
 Unchanged-version merges are skipped and downgrades rejected; the owner-authorized 0.1.1 repair
 is limited to its exact failed base revision and release-tooling paths.
 
