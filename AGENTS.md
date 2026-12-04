@@ -11,3 +11,7 @@ Do not open or enable AutoMerge on a package PR until 100% of its agreed functio
 ## Mandatory release destinations
 
 Every owner-authorized version must publish the same qualified VSIX to GitHub Releases, Visual Studio Marketplace and Open VSX. GitHub Releases must include changelog notes, checksum, SBOM and qualification evidence. Never rebuild, replace an existing asset, bypass quality gates or republish unchanged versions on ordinary merges. A qualified new-version merge into main must automatically trigger all three destinations; no manual tag is required. Partial destination failures remain explicit and recoverable.
+
+## CI execution boundary
+
+Run the four required Quality jobs on pull requests targeting main, not on post-merge pushes. Publication must reuse the exact qualified PR artifact and verify tree equality; never rerun the full Quality matrix or rebuild the VSIX after merge.

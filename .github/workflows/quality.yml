@@ -2,8 +2,8 @@ name: Quality
 
 on:
   pull_request:
-  push:
-    branches: [main, feat/production-release-readiness]
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 concurrency:
   group: quality-${{ github.workflow }}-${{ github.ref }}
