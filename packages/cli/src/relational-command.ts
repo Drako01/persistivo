@@ -6,15 +6,17 @@ export async function interactiveRelational(args: readonly string[]) {
   const positional = piped ? args.slice(0, -1) : args;
   const [command, root, file, digest, selection] = positional;
   const cleanupWorkspace = command === "workspace-cleanup";
+  const mongo = command === "mongodb-rehearse";
   const postgres =
     command === "workspace-rehearse" ||
     command === "workspace-rehearse-independent";
   if (
     (!postgres &&
       !cleanupWorkspace &&
+      !mongo &&
       command !== "relational-rehearse" &&
       command !== "relational-cleanup") ||
-    (postgres && !digest) ||
+    ((postgres || mongo) && !digest) ||
     (cleanupWorkspace &&
       (!digest ||
         !selection ||
@@ -69,6 +71,12 @@ export async function interactiveRelational(args: readonly string[]) {
         answer === review.digest
       );
     };
+    if (mongo) {
+      const { rehearseMongoFixture } = await import("../../adapters/src/m9-mongo-runtime.js");
+      const result = await rehearseMongoFixture(root, file, digest!, approve, cancel.signal);
+      process.stdout.write(JSON.stringify(result, null, 2) + "\n");
+      return result.result === "PASS" ? 0 : 4;
+    }
     if (cleanupWorkspace) {
       const { recoverOwnedWorkspace } = await import(
         "../../adapters/src/workspace-owned-recovery.js"

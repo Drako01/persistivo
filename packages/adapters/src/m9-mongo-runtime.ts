@@ -1,0 +1,251 @@
+import { randomBytes } from "node:crypto";
+import { compileMongoFixturePlan } from "../../core/src/mongodb-plan.js";
+import {
+  mongoRuntimePolicy, inspectMongoImage, mongoCreateArgs, verifyMongoTarget,
+  verifyMongoLive, mongoShellArgs,
+} from "../../core/src/mongodb-runtime-policy.js";
+import { parseStrictJson } from "../../core/src/strict-json.js";
+import { record, type OwnedTarget } from "../../core/src/docker-inspection.js";
+import { withLocalDocker, type DockerCommand } from "./docker-local.js";
+import { daemonObservation, hash } from "./runtime-preflight.js";
+import { readLocalJson } from "./local-file.js";
+import { rootGuard, publishRuntimeArtifact } from "./runtime-journal-store.js";
+import { withOwnedRun, verifyOwnedRun } from "./owned-run.js";
+import { ownedApproval } from "./owned-approval.js";
+import { provisionOwnedTarget } from "./provision-owned-target.js";
+import { ownedDisposable, useOwned } from "./runtime-authority.js";
+import { privateStore } from "./workspace-owned-recovery.js";
+import { publishPrivateReceipt } from "./private-receipt-publication.js";
+import type { Approve } from "./runtime-qualification.js";
+
+const digest = (value: unknown) => hash(JSON.stringify(value));
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const role = "persistivo_runner";
+const database = "persistivo_fixture";
+const prefix = "PERSISTIVO_MONGO ";
+const connect = 'const conn = new Mongo("mongodb://127.0.0.1:27017/?directConnection=true&serverSelectionTimeoutMS=2000");';
+const print = (expression: string) => "print(" + JSON.stringify(prefix) + " + EJSON.stringify(" + expression + "));";
+const resultOf = (output: string) => {
+  const lines = output.trim().split(/\r?\n/).filter((line) => line.startsWith(prefix));
+  if (lines.length !== 1 || lines[0]!.length > 16384)
+    throw Error("MONGO_RESPONSE_INVALID");
+  return record(parseStrictJson(lines[0]!.slice(prefix.length)));
+};
+const assertOk = 'if (Number(result.ok) !== 1 || result.writeErrors?.length || result.writeConcernError) throw Error("MONGO_COMMAND_REJECTED");';
+const auth = (name: string, password: string, dbName: string) =>
+  'const session = conn.getDB(' + JSON.stringify(dbName) + ');' +
+  'await session.auth(' + JSON.stringify(name) + ',' + JSON.stringify(password) + ');';
+function checkedCommand(command: object, password: string, field?: string) {
+  // Only internally compiled commands are accepted by this module. Imported
+  // scripts, URIs, operator names and credentials are never evaluated.
+  const value = JSON.stringify(command);
+  return connect + auth(role, password, database) +
+    'const command = EJSON.parse(' + JSON.stringify(value) + ');' +
+    'if(command.insert){command.documents=command.documents.map(d=>({_id:Int32(d._id),amount:Int32(d.amount)}));}' +
+    'const result = await session.runCommand(command);' + assertOk +
+    (field === undefined
+      ? print('{ok:1}')
+      : print('{ok:1,value:Number(' + field.split(".").map((part, i) => i === 0
+        ? "result[" + JSON.stringify(part) + "]"
+        : "[" + JSON.stringify(part) + "]").join("") + ')}'));
+}
+
+export async function rehearseMongoFixture(
+  root: string, file: string, imageDigest: string, approve: Approve, signal?: AbortSignal,
+) {
+  return withOwnedRun(root, async () => {
+    const guard = await rootGuard(root);
+    const raw = await readLocalJson(guard.selected, file, 16384);
+    const compiled = compileMongoFixturePlan(raw.value);
+    const policy = mongoRuntimePolicy(compiled.plan.version, imageDigest);
+    const sourceSha256 = hash(raw.bytes);
+    const planSha256 = digest({ sourceSha256, compiled, policy });
+    const runId = randomBytes(16).toString("hex");
+    const nonce = randomBytes(16).toString("hex");
+    const deadline = Date.now() + 300000;
+    const active = async () => {
+      if (signal?.aborted || Date.now() >= deadline) throw Error("MONGO_INTERRUPTED");
+      await guard.verify();
+      await verifyOwnedRun(guard.selected);
+      if (hash((await readLocalJson(guard.selected, file, 16384)).bytes) !== sourceSha256)
+        throw Error("MONGO_PLAN_CHANGED");
+    };
+    const review = ownedApproval(runId, deadline, approve, active);
+    const privateReceipts = await privateStore();
+    let seq = 0, previousSha256: string | null = null;
+    let result: "PASS" | "FAIL" | "BLOCKED" | "INCONCLUSIVE" = "BLOCKED";
+    let cleanup: "NOT_REQUIRED" | "CLEANED" | "UNKNOWN" = "NOT_REQUIRED";
+    let target: OwnedTarget | undefined;
+    let attempted = false;
+    let journalPersisted = true;
+    const stages: { name: string; checks: { id: string; expected: number; actual: number; result: "PASS" | "FAIL" }[] }[] = [];
+    const append = async (event: object) => {
+      if (!journalPersisted || seq >= 128) throw Error("MONGO_JOURNAL_BLOCKED");
+      try {
+        const entry = { schemaVersion: 1, kind: "mongodb-owned-checkpoint", runId,
+          seq: seq + 1, previousSha256, planSha256, at: new Date().toISOString(), event };
+        const bytes = JSON.stringify(entry) + "\n";
+        await guard.verify();
+        await verifyOwnedRun(guard.selected);
+        await publishRuntimeArtifact(guard.selected, "m9-mongo-" + runId + "-" + String(seq+1).padStart(3,"0") + ".json", bytes);
+        previousSha256 = hash(bytes);
+        seq++;
+      } catch (error) {
+        journalPersisted = false;
+        throw error;
+      }
+    };
+    await append({ phase: "review", sourceSha256, version: policy.version, imageDigest: policy.digest });
+    try {
+      await withLocalDocker(async (run) => {
+        const daemon = await daemonObservation(run);
+        if (!daemon.ready) throw Error("MONGO_DAEMON_BLOCKED");
+        const call: DockerCommand = async (args, timeout, input) => {
+          await active();
+          return run(args, Math.max(1, Math.min(timeout, deadline-Date.now())), input, signal);
+        };
+        const inspect = async (t: OwnedTarget, transport: DockerCommand = call) =>
+          parseStrictJson(await transport(["container", "inspect", t.id], 10000));
+        const verify = async (t: OwnedTarget, running: boolean, transport: DockerCommand = call) => {
+          const observed = await daemonObservation(transport);
+          if (!observed.ready || observed.id !== daemon.id ||
+              verifyMongoTarget(await inspect(t, transport), t) !== running)
+            throw Error("MONGO_TARGET_CHANGED");
+        };
+        const image = inspectMongoImage(parseStrictJson(await call(["image","inspect",policy.image],10000)), policy);
+        const binding = { runId, projectSha256: hash(guard.selected), sourceSha256, planSha256,
+          daemonSha256: hash(daemon.id), pid: process.pid, imageId: image, nonce };
+        try {
+          const provisionApprovalSha256 = await review("provision", { engine:"mongodb", version:policy.version,
+            imageDigest:policy.digest, imageId:image, planSha256, topology:"standalone",
+            network:"none", cpu:2, memoryMiB:2048, syntheticOnly:true });
+          await append({phase:"provision-approved", approvalSha256:provisionApprovalSha256});
+          const t = await provisionOwnedTarget({
+            imageId:image, nonce,
+            intent: async () => {
+              await publishPrivateReceipt(privateReceipts,"m9-mongo-"+runId+"-intent.json",
+                JSON.stringify({...binding,targetId:null})+"\n");
+              await append({phase:"create-intent",imageSha256:hash(image)});
+            },
+            current: active,
+            create: async () => {
+              attempted=true;
+              cleanup="UNKNOWN";
+              return call(mongoCreateArgs(image,nonce),30000);
+            },
+            observed: (owned) => { target=owned; },
+            verify: (owned) => verify(owned,false),
+            receipt: async (owned) => {
+              await publishPrivateReceipt(privateReceipts,"m9-mongo-"+runId+"-target.json",
+                JSON.stringify({...binding,targetId:owned.id})+"\n");
+              await append({phase:"created",targetSha256:hash(owned.id)});
+            },
+          });
+          await call(["container","start",t.id],30000);
+          await verify(t,true);
+          const live = async () => {
+            await verify(t,true);
+            const shell = (code:string) => call(["container","exec",t.id,"/bin/sh","-ec",code],5000);
+            verifyMongoLive(await shell("cat /proc/1/mountinfo"),
+              await shell("ls -1 /sys/class/net"),await shell("cat /proc/1/status"),
+              await shell("cat /sys/fs/cgroup/cpu.max /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.swap.max /sys/fs/cgroup/pids.max"));
+          };
+          const authority = await ownedDisposable(digest(t),live);
+          const shell = (script: string) => useOwned(authority,digest(t),async () =>
+            resultOf(await call(mongoShellArgs(t.id),15000,script)));
+          let ready = false;
+          for (let i=0;i<20;i++) {
+            await active();
+            try {
+              const observed = await shell(connect+'const result=await conn.getDB("admin").runCommand({ping:1});'+assertOk+print('{ok:1}'));
+              if(observed.ok===1){ready=true;break;}
+            } catch { await active(); await pause(500); }
+          }
+          if (!ready) throw Error("MONGO_READY_BLOCKED");
+          const executionApprovalSha256 = await review("execute", { engine:"mongodb",
+            targetSha256:hash(t.id), planSha256, sourceSha256, fixtureSha256:digest(compiled.setup),
+            phases:["setup","up","down","forward"], topology:"standalone",
+            independentRestore:false });
+          await append({phase:"execute-approved",approvalSha256:executionApprovalSha256});
+          // Random disposable credentials are stdin only, never command args or evidence.
+          const adminPassword = randomBytes(32).toString("hex");
+          const runnerPassword = randomBytes(32).toString("hex");
+          const bootstrap = connect +
+            'const admin=conn.getDB("admin");' +
+            'let result=await admin.runCommand({createUser:"persistivo_bootstrap",pwd:'+JSON.stringify(adminPassword)+',roles:[{role:"userAdminAnyDatabase",db:"admin"}]});'+assertOk+
+            'await admin.auth("persistivo_bootstrap",'+JSON.stringify(adminPassword)+');'+
+            'result=await conn.getDB('+JSON.stringify(database)+').runCommand({createUser:'+JSON.stringify(role)+',pwd:'+JSON.stringify(runnerPassword)+',roles:[{role:"readWrite",db:'+JSON.stringify(database)+'},{role:"dbAdmin",db:'+JSON.stringify(database)+'}]});'+assertOk+print('{ok:1}');
+          await append({phase:"bootstrap-intent"});
+          if ((await shell(bootstrap)).ok!==1) throw Error("MONGO_BOOTSTRAP_BLOCKED");
+          const identity = await shell(connect+auth(role,runnerPassword,database)+
+            'const result=await session.runCommand({connectionStatus:1});'+assertOk+
+            'const build=await session.runCommand({buildInfo:1});'+
+            print('{ok:1,version:build.version,users:result.authInfo.authenticatedUsers,roles:result.authInfo.authenticatedUserRoles}'));
+          if (identity.ok!==1 || identity.version!==policy.version ||
+              digest(identity.users)!==digest([{user:role,db:database}]) ||
+              !Array.isArray(identity.roles) || identity.roles.length!==2 ||
+              !identity.roles.every((raw)=>{
+                const value=record(raw);
+                return value.db===database && (value.role==="readWrite"||value.role==="dbAdmin");
+              }) || new Set(identity.roles.map(raw=>record(raw).role)).size!==2)
+            throw Error("MONGO_ROLE_OR_VERSION_MISMATCH");
+          await append({phase:"bootstrap-observed",roleVerified:true,versionVerified:true});
+          const phasePlans = [
+            {name:"setup",commands:compiled.setup,checks:compiled.beforeChecks},
+            {name:"up",commands:compiled.up,checks:compiled.afterChecks},
+            {name:"down",commands:compiled.down,checks:compiled.beforeChecks},
+            {name:"forward",commands:compiled.forward,checks:compiled.afterChecks},
+          ];
+          result="INCONCLUSIVE";
+          for (const phase of phasePlans) {
+            const stage: (typeof stages)[number] = {name:phase.name,checks:[]};
+            stages.push(stage);
+            for (const [i,command] of phase.commands.entries()) {
+              const statementSha256=digest(command);
+              await append({phase:"statement-intent",stage:phase.name,ordinal:i+1,statementSha256});
+              if ((await shell(checkedCommand(command,runnerPassword))).ok!==1)
+                throw Error("MONGO_COMMAND_FAILED");
+              await append({phase:"statement-observed",stage:phase.name,ordinal:i+1,statementSha256});
+            }
+            for (const check of phase.checks) {
+              const response=await shell(checkedCommand(check.command,runnerPassword,check.field));
+              if(response.ok!==1 || typeof response.value!=="number" || !Number.isSafeInteger(response.value))
+                throw Error("MONGO_CHECK_INVALID");
+              const outcome = response.value===check.expected ? "PASS" : "FAIL";
+              const observation={id:check.id,expected:check.expected,actual:response.value,result:outcome} as const;
+              stage.checks.push(observation);
+              await append({phase:"check-observed",stage:phase.name,...observation});
+            }
+          }
+          result=stages.every(stage=>stage.checks.every(check=>check.result==="PASS")) ? "PASS" : "FAIL";
+        } finally {
+          // Cleanup is restricted to the exact freshly observed target. Unknown
+          // create results are retained in the private intent, never retried.
+          if (target) {
+            try {
+              await guard.verify();
+              await verifyOwnedRun(guard.selected);
+              const observed = await daemonObservation(run);
+              if(!observed.ready || observed.id!==daemon.id) throw Error("MONGO_DAEMON_CHANGED");
+              const current = verifyMongoTarget(await inspect(target,run),target);
+              if(current) await run(["container","stop","--time","2",target.id],10000);
+              await verify(target,false,run);
+              await run(["container","rm",target.id],10000);
+              const remaining = await run(["container","ls","-a","--no-trunc","--filter","id="+target.id,"--format","{{.ID}}"],10000);
+              if(remaining.trim()) throw Error("MONGO_CLEANUP_UNVERIFIED");
+              const finalDaemon=await daemonObservation(run);
+              if(!finalDaemon.ready||finalDaemon.id!==daemon.id)throw Error("MONGO_DAEMON_CHANGED");
+              cleanup="CLEANED";
+            } catch { cleanup="UNKNOWN"; }
+          } else if(attempted) cleanup="UNKNOWN";
+        }
+      });
+    } catch { result="INCONCLUSIVE"; }
+    if(cleanup==="UNKNOWN" || signal?.aborted || !journalPersisted) result="INCONCLUSIVE";
+    try { await append({phase:"terminal",result,cleanup,cancelled:signal?.aborted===true}); }
+    catch { result="INCONCLUSIVE"; }
+    return {kind:"mongodb-owned-rehearsal",runId,planSha256,sourceSha256,version:policy.version,
+      result,cleanup,journalPersisted,stages,topology:"standalone",independentRestore:false,
+      release:"INCONCLUSIVE",executable:false};
+  });
+}

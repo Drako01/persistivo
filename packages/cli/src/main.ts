@@ -11,6 +11,7 @@ if (args[0] === "relational-source") {
       process.exitCode = 4;
     });
 } else if (
+  args[0] === "mongodb-rehearse" ||
   args[0] === "relational-rehearse" ||
   args[0] === "relational-cleanup" ||
   args[0] === "workspace-rehearse" ||
