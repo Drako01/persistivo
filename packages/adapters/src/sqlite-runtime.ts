@@ -1,3 +1,4 @@
+import { verifyM4Dependencies, verifyCompensationBaseline } from "./m4-dependencies.js";
 import { approveIndependentRestore } from "./m4-restore-approval.js";
 import { recordRelationalPlan } from "./relational-plan-evidence.js";
 import { projectionMetric } from "./integrity-projection.js";
@@ -192,6 +193,7 @@ async function rehearseSqliteInternal(
     throw Error("SQLITE_PLAN_CHANGED");
   const planSha256 = digest({ sourceSha256, plan }),
     guard = await rootGuard(root);
+  await verifyM4Dependencies(guard.selected, plan, sourceSha256);
   const journal = await createRelationalJournal(
     guard.selected,
     "sqlite",
@@ -628,6 +630,8 @@ async function rehearseSqliteInternal(
     )
       throw Error("SQLITE_TARGET_PROFILE");
     const baseline = await stage("setup", plan.setup, plan.beforeChecks);
+    await verifyM4Dependencies(guard.selected, plan, sourceSha256);
+    verifyCompensationBaseline(plan, baseline);
     const up = await stage("up", plan.up, plan.afterChecks);
     if (plan.down.length) {
       await stage("down", plan.down, plan.beforeChecks, baseline);

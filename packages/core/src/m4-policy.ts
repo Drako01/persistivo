@@ -1,3 +1,5 @@
+import { sha256 } from "./rehearsal-contract.js";
+import { runtimeRunId } from "./runtime-journal.js";
 import type { CompiledCheck, CompiledStatement } from "./relational-plan.js";
 
 export const integrityStages = ["setup", "up", "down", "forward"] as const;
@@ -57,7 +59,7 @@ export function compileM4Policy(
   const r = record(
     value,
     ["schemaVersion", "checkpoints", "independentRestore"],
-    ["idempotence", "expandContract"],
+    ["idempotence", "expandContract", "compensation"],
   );
   if (
     r.schemaVersion !== 1 ||
@@ -136,13 +138,14 @@ export function compileM4Policy(
         modern: string[];
         windowSeconds: number;
         externalContractivoSha256: string | null;
+        externalContractivoFile: string | null;
       }
     | undefined;
   if (r.expandContract !== undefined) {
     const spec = record(
       r.expandContract,
       ["expand", "coexist", "backfill", "contract", "legacy", "modern", "windowSeconds", "retireLegacy"],
-      ["externalContractivoSha256"],
+      ["externalContractivoSha256", "externalContractivoFile"],
     );
     const expand = at(spec.expand),
       coexist = at(spec.coexist),
@@ -173,6 +176,10 @@ export function compileM4Policy(
       (typeof external !== "string" || !/^[a-f0-9]{64}$/.test(external))
     )
       throw Error("M4_CONTRACTIVO_DIGEST");
+    const externalFile = spec.externalContractivoFile;
+    if ((external === undefined) !== (externalFile === undefined) ||
+        (externalFile !== undefined && (typeof externalFile !== "string" || !/^[a-zA-Z0-9_-]{1,80}\.json$/.test(externalFile))))
+      throw Error("M4_CONTRACTIVO_FILE");
     expandContract = {
       expand: expand.id,
       coexist: coexist.id,
@@ -182,6 +189,24 @@ export function compileM4Policy(
       modern,
       windowSeconds: integer(spec.windowSeconds, 1, 31536000),
       externalContractivoSha256: external ?? null,
+      externalContractivoFile: externalFile as string | undefined ?? null,
+    };
+  }
+  let compensation: {
+    runId: string; sourceSha256: string; planSha256: string; evidenceSha256: string;
+    stage: "up" | "down" | "forward"; schemaSha256: string; dataSha256: string;
+  } | undefined;
+  if (r.compensation !== undefined) {
+    const spec = record(r.compensation, ["runId", "sourceSha256", "planSha256", "evidenceSha256", "stage", "schemaSha256", "dataSha256"]);
+    if (spec.stage !== "up" && spec.stage !== "down" && spec.stage !== "forward")
+      throw Error("M4_COMPENSATION_STAGE");
+    if (!checkpoints.some((p) => p.stage === "up" && p.after === 0) ||
+        !final.before.some((c) => c.projection) || !final.after.some((c) => c.projection))
+      throw Error("M4_COMPENSATION_INVARIANTS_REQUIRED");
+    compensation = {
+      runId: runtimeRunId(spec.runId), sourceSha256: sha256(spec.sourceSha256),
+      planSha256: sha256(spec.planSha256), evidenceSha256: sha256(spec.evidenceSha256),
+      stage: spec.stage, schemaSha256: sha256(spec.schemaSha256), dataSha256: sha256(spec.dataSha256),
     };
   }
   for (const stage of integrityStages) {
@@ -201,6 +226,7 @@ export function compileM4Policy(
     checkpoints,
     ...(idempotence ? { idempotence } : {}),
     ...(expandContract ? { expandContract } : {}),
+    ...(compensation ? { compensation } : {}),
   };
 }
 export type M4Policy = ReturnType<typeof compileM4Policy>;

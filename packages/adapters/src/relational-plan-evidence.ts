@@ -71,6 +71,7 @@ export async function recordRelationalPlan(
         }
       : {}),
     ...(plan.m4 ? { m4PolicySha256: hash(JSON.stringify(plan.m4)) } : {}),
+    ...(plan.m4?.compensation ? { compensation: plan.m4.compensation } : {}),
     stages: stages
       .filter((s) => plan[s].length)
       .map((s) => makeStage(plan, binding, s)),
@@ -124,6 +125,7 @@ export async function reconcileRelationalPlan(
     typeof raw.value === "object" &&
     Object.hasOwn(raw.value, "rejectionProbes");
   const hasM4 = !!raw.value && typeof raw.value === "object" && Object.hasOwn(raw.value, "m4PolicySha256");
+  const hasCompensation = !!raw.value && typeof raw.value === "object" && Object.hasOwn(raw.value, "compensation");
   const r = exactRecord(raw.value, [
     "schemaVersion",
     "kind",
@@ -138,6 +140,7 @@ export async function reconcileRelationalPlan(
     "stages",
     ...(hasProbes ? ["rejectionProbes"] : []),
     ...(hasM4 ? ["m4PolicySha256"] : []),
+    ...(hasCompensation ? ["compensation"] : []),
   ]);
   if (
     r.schemaVersion !== 1 ||
@@ -164,6 +167,13 @@ export async function reconcileRelationalPlan(
   if (journal.recoveryApprovalSha256) {
     if (!hasM4) throw Error("M4_RESTORE_RECEIPT_UNEXPECTED");
     await reviewIndependentRestore(root, evidence.runId, journal.recoveryApprovalSha256, evidence);
+  }
+  if (hasCompensation) {
+    const c = exactRecord(r.compensation, ["runId", "sourceSha256", "planSha256", "evidenceSha256", "stage", "schemaSha256", "dataSha256"]);
+    if (!hasM4 || runtimeRunId(c.runId) === evidence.runId ||
+        sha256(c.sourceSha256) === evidence.sourceSha256 || !["up", "down", "forward"].includes(String(c.stage)))
+      throw Error("M4_COMPENSATION_BINDING");
+    for (const key of ["planSha256", "evidenceSha256", "schemaSha256", "dataSha256"]) sha256(c[key]);
   }
   const probes = hasProbes ? r.rejectionProbes : [];
   if (
