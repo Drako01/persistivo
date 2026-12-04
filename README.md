@@ -10,6 +10,11 @@ Control Center in VS Code. PostgreSQL, MySQL, MariaDB and SQLite have independen
 
 ![The installed Persistivo Control Center](https://raw.githubusercontent.com/Drako01/persistivo/5cbeff068ea596a799399b6149a9dcb894e8bd83/assets/screenshots/overview-en.jpg)
 
+## Integrity and recovery — M4 candidate
+
+The 0.4.0 development branch adds typed integrity checks, selected-value digests, phase checkpoints, separately approved restore and bounded lock probes on owned fixtures. Engine parity and qualification are pending. See [M4 integrity and recovery](https://github.com/Drako01/persistivo/blob/main/docs/M4_INTEGRITY_RECOVERY.md).
+
+
 ## Review before running
 
 Analyze configured SQL migrations offline: order, exact hashes, destructive changes, dependencies,

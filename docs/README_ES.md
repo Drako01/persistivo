@@ -9,6 +9,11 @@ Control Center central en VS Code. PostgreSQL, MySQL, MariaDB y SQLite tienen ca
 
 ![Análisis real con datos sintéticos](https://raw.githubusercontent.com/Drako01/persistivo/5cbeff068ea596a799399b6149a9dcb894e8bd83/assets/screenshots/migrations-es.jpg)
 
+## Integridad y recuperación — candidato M4
+
+La rama de desarrollo 0.4.0 incorpora invariantes tipadas, digest de valores seleccionados, checkpoints, restauración con aprobación independiente y pruebas de contención acotadas en fixtures propias. Paridad y calificación pendientes. Ver [integridad y recuperación M4](https://github.com/Drako01/persistivo/blob/main/docs/M4_INTEGRITY_RECOVERY.md).
+
+
 ## Primeros pasos
 
 1. Instalá el `.vsix` desde **Extensiones → … → Instalar desde VSIX**.

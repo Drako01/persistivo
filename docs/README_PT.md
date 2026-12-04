@@ -9,6 +9,11 @@ principal do VS Code. PostgreSQL, MySQL, MariaDB e SQLite têm capacidades indep
 
 ![Central de controle instalada com dados sintéticos](https://raw.githubusercontent.com/Drako01/persistivo/5cbeff068ea596a799399b6149a9dcb894e8bd83/assets/screenshots/overview-en.jpg)
 
+## Integridade e recuperação — candidato M4
+
+O ramo de desenvolvimento 0.4.0 incorpora invariantes tipadas, digests de valores selecionados, checkpoints, restauração com aprovação independente e testes de contenção limitados em fixtures próprias. Paridade e qualificação pendentes. Consulte [integridade e recuperação M4](https://github.com/Drako01/persistivo/blob/main/docs/M4_INTEGRITY_RECOVERY.md).
+
+
 ## Primeiros passos
 
 1. Instale o `.vsix` em **Extensões → … → Instalar do VSIX**.

@@ -1,5 +1,9 @@
 # Checklist de aceptación
 
+## M4 — candidato 0.4.0 en desarrollo
+
+Rama `feat/m4-integrity-rollback-040`; base M3 publicada. Código de invariantes, proyecciones canónicas, checkpoints, recuperación independiente y pruebas reales incorporado. Ver [M4_INTEGRITY_RECOVERY.md](M4_INTEGRITY_RECOVERY.md) para alcance y pendientes. Calificación NOT_RUN, M4_CODE_COMPLETE=NO, no PR ni inicio de M5.
+
 ## M3 — checkpoint de desarrollo
 
 M3 en desarrollo en `feat/m3-isolated-rehearsal-030`, checkpoint de código `37da7d1d1497ff6bbbc44d20ecb172a822298268`: mejoras de approvals, provisioning, journal v2, fixtures sintéticas, CLI, clasificación de fallos, snapshots y drift con evidencia enlazada. Alcance y pendientes en [M3_ISOLATED_REHEARSAL.md](M3_ISOLATED_REHEARSAL.md). Tests NOT_RUN para este SHA; no se cierran RF ni gates, no hay candidato 0.3.0 completo ni PR.

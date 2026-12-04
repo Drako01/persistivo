@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.0] — unreleased
+
+- Add typed, bounded integrity checks, canonical selected-value projections and exact aggregates.
+- Bind relational phase checks, explicit idempotence and compensation to owned-run evidence.
+- Add separately approved restore and compare post-restore invariants.
+- Extend PostgreSQL workspace checks and add bounded real lock contention probes across supported engines.
+- Add M4 fixture tests and Windows/WSL qualification scripts; qualification and remaining parity work are pending.
+- Run Quality only before merge and reuse the qualified VSIX for publication.
+
 ## [0.3.0] — 2026-12-03
 
 - Bind rehearsal evidence to the reviewed plan and observed statement order.

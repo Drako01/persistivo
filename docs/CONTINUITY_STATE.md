@@ -1,3 +1,13 @@
+## M4 — checkpoint acumulativo de implementación (2026-12-03 ART)
+
+Rama `feat/m4-integrity-rollback-040`, base `a9f89dfb0a489d43273156acf93ad33159fdb4f2`. M3 v0.3.0 publicado. HEAD de código de referencia `3a6754dd59e13ff55fa35f30da4557468c030430`; esta actualización documental es posterior. Sin PR, sin cambios en main, sin inicio M5.
+
+Commits funcionales: `c6bd41f` agregados exactos; `5ac3496` proyecciones; `13af177` checkpoints; `5a802e5` journal de checks; `cbee185` aprobación restore; `115ceef` invariantes PG; `0bfac65` compensación y recibo consumidor; `7952af5` contención real; `67d6242` pruebas y scripts; `d49184a` corrección de framing y recuperación; `3a6754d` parámetros nativos.
+
+Los cambios amplían el runtime existente, sin reemplazar M3. La matriz de calificación completa no se ejecutó: GitHub accesible mediante conector, checkout local bloqueado por DNS. Prettier, typecheck, build, pruebas y coverage NOT_RUN. No se acredita ningún gate sin evidencia. Pendientes de código: paridad PG para checkpoints intermedios, compensación y expand/contract; recibo PG durable y ligado al journal; escenarios negativos de restore y fault injection por motor; integración verificable de evidencia Contractivo y paridad UI/CLI. Ver [M4_INTEGRITY_RECOVERY.md](M4_INTEGRITY_RECOVERY.md) y [checklist integral](upgrades/CHECKLIST.md). No solicitar validación owner ni abrir PR hasta cerrar implementación.
+
+M4_CODE_COMPLETE=NO | M4_QUALIFICATION_GO=NO | M4_PR_CREATED=NO | M5_STARTED=NO
+
 ## M4 — inicio autorizado y CI exclusivamente pre-merge (2026-12-03 ART)
 
 Base mergeada: `a9f89dfb0a489d43273156acf93ad33159fdb4f2` (PR #37). Rama acumulativa: `feat/m4-integrity-rollback-040`. El owner autorizó comenzar desarrollo mientras M3 se publicaba; regla de continuidad actualizada sin desactivar gates. Publish M3 run 47235644728 completó los cinco jobs con SUCCESS; GitHub Release v0.3.0 contiene los seis assets requeridos.

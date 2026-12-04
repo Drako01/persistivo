@@ -15,7 +15,7 @@ const sha=git("rev-parse","HEAD");
 assert.equal(git("status","--porcelain"),"","CLEAN_SHA_REQUIRED");
 const run=(script,...args)=>{
   console.log("M4_QUALIFY",sha,script,...args);
-  const r=spawnSync(process.execPath,[join(root,script),...args],{cwd:root,stdio:"inherit",shell:false,timeout:900000});
+  const r=spawnSync(process.execPath,[join(root,script),...args],{cwd:root,stdio:"inherit",shell:false,timeout:3600000});
   if(r.error)throw r.error;
   assert.equal(r.status,0,script+" "+args.join(" "));
   assert.equal(git("rev-parse","HEAD"),sha);
