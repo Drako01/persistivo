@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { compileSqlServerFixturePlan } from "../dist/packages/core/src/sqlserver-fixture-plan.js";
+import { sqlServerRuntimePolicy, sqlServerCreateArgs, sqlServerClientArgs, sqlServerPasswordArgs, inspectSqlServerImage } from "../dist/packages/core/src/sqlserver-runtime-policy.js";
+const plan={schemaVersion:1,kind:"sqlserver-synthetic-plan",version:"16.0.1000.6",seed:42,rows:12,variant:"safe",license:"developer-nonproduction"};
+test("SQL Server typed fixture compiles deterministic T-SQL, not user scripts",()=>{
+  const p=compileSqlServerFixturePlan(plan);
+  assert.deepEqual(p,compileSqlServerFixturePlan(plan));
+  assert.deepEqual(p.forward,p.up);
+  assert.ok(p.up.some(s=>s.startsWith("UPDATE")));
+  assert.equal(p.beforeChecks[0].expected,12);
+  const regression=compileSqlServerFixturePlan({...plan,variant:"regressed"});
+  assert.ok(!regression.up.some(s=>s.startsWith("UPDATE")));
+  assert.equal(regression.afterChecks.find(c=>c.id==="missing-currency").expected,0);
+  assert.throws(()=>compileSqlServerFixturePlan({...plan,sql:"DROP DATABASE master"}));
+  assert.throws(()=>compileSqlServerFixturePlan({...plan,license:"production"}));
+});
+test("SQL Server only uses locally installed Microsoft image and stdin credential transport",()=>{
+  const digest="sha256:"+"a".repeat(64),image="sha256:"+"b".repeat(64),id="c".repeat(64);
+  const p=sqlServerRuntimePolicy(plan.version,digest);
+  const args=sqlServerCreateArgs(image,"d".repeat(32));
+  assert.equal(inspectSqlServerImage([{Id:image,Os:"linux",Architecture:"amd64",RepoDigests:[p.image],Config:{Volumes:{"/var/opt/mssql":{}}}}],p),image);
+  assert.ok(args.includes("never"));
+  assert.ok(args.includes("ACCEPT_EULA=Y"));
+  assert.ok(args.includes("MSSQL_PID=Developer"));
+  assert.ok(!args.some(a=>a.startsWith("MSSQL_SA_PASSWORD=")));
+  assert.ok(!args.includes("--publish"));
+  assert.equal(sqlServerClientArgs(id,"sa","master")[2],"-i");
+  assert.equal(sqlServerPasswordArgs(id)[2],"-i");
+  assert.throws(()=>sqlServerClientArgs(id,"sa","other"));
+  assert.throws(()=>sqlServerRuntimePolicy("16.0.1000.6","latest"));
+});
