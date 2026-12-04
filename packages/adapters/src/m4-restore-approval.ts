@@ -49,12 +49,15 @@ export async function approveIndependentRestore(
     throw Error("M4_RESTORE_APPROVAL_DENIED");
   await active();
   const approvedAt = Date.now();
-  if (approvedAt > expiresAt || hash(JSON.stringify(details)) !== digest)
+  if (approvedAt >= expiresAt || hash(JSON.stringify(details)) !== digest)
     throw Error("M4_RESTORE_APPROVAL_STALE");
-  return publishRuntimeArtifact(root, file(bound.runId), JSON.stringify({
+  const receipt = await publishRuntimeArtifact(root, file(bound.runId), JSON.stringify({
     schemaVersion: 1, kind: "m4-restore-approval", binding: bound,
     reviewSha256: digest, approvedAt, expiresAt,
   }) + "\n");
+  await active();
+  if (Date.now() >= expiresAt) throw Error("M4_RESTORE_APPROVAL_STALE");
+  return receipt;
 }
 export async function reviewIndependentRestore(
   root: string, id: string, artifactSha256: string,

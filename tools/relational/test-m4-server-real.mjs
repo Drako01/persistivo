@@ -96,6 +96,13 @@ try {
   });
   assert.equal(entered,true);assert.equal(midWait.signal.aborted,true);
   assert.notEqual(waiting.result,"PASS");assert.equal(waiting.cleanup,"CLEANED");
+  const destructive=structuredClone(p);
+  destructive.down=[{kind:"delete-equal",table:"orders",column:"id",value:1},{kind:"drop-column",table:"orders",column:"currency"}];
+  const lost=await run(destructive);
+  assert.equal(lost.result,"FAIL",JSON.stringify(lost));
+  assert.equal(lost.stages.at(-1).stage,"down");
+  assert.equal(lost.backupVerified,false);
+  assert.equal(lost.cleanup,"CLEANED");
   complete = true;
   console.log("M4_" + engine.toUpperCase() + "_REAL=PASS");
 } finally {

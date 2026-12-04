@@ -181,3 +181,17 @@ test("M4 SQLite loses a DML acknowledgement at an explicit synthetic timeout",as
     assert.equal(result.backupVerified,false);
   });
 });
+
+test("M4 SQLite rejects a destructive down that loses a baseline row",async()=>{
+  const p=plan();
+  p.down=[{kind:"delete-equal",table:"orders",column:"id",value:1},{kind:"drop-column",table:"orders",column:"currency"}];
+  await withPlan(p,async root=>{
+    const result=await run(root);
+    assert.equal(result.result,"FAIL",JSON.stringify(result));
+    assert.equal(result.stages.at(-1).stage,"down");
+    assert.equal(result.stages.at(-1).rollbackVerified,true);
+    assert.equal(result.backupVerified,false);
+    assert.equal(result.cleanup,"CLEANED");
+    assert.equal((await reviewRelationalJournal(root,result.runId)).resumeAllowed,false);
+  });
+});
