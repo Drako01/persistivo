@@ -1,13 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, rm, readdir } from "node:fs/promises";
+import { mkdtemp, writeFile, rm, readdir, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { verifyContractivoCompatibility } from "../dist/packages/adapters/src/m4-contractivo.js";
 const sha = (v) => createHash("sha256").update(v).digest("hex");
 test("M4 external consumer reports require exact files, both scopes and compatible results", async () => {
-  const root = await mkdtemp(join(tmpdir(), "persistivo-contractivo-"));
+  const root = await mkdtemp(
+    join(await realpath(tmpdir()), "persistivo-contractivo-"),
+  );
   try {
     const providerSha256 = "b".repeat(64);
     async function report(file, consumerSha256, check, outcome = "PASS") {
