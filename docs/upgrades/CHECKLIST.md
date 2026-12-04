@@ -182,6 +182,12 @@ Cada registro de evidencia: ID | estado | fecha UTC | SHA exacto | PR/issue | co
 - [ ] **RF-46.4** — UI/CLI/evidence/i18n y matriz real MongoDB con good/regressed, cancel/partial effects; preservar adapters relacionales, no afirmar ACID global ni recovery no probada. | Estado: EN_CURSO (CLI/UI y runners reales escritos; E2E y matriz NOT_RUN)
 - [ ] **M9.G** — Salida: ambos motores completos y calificados en la única entrega 1.0.0; conservar regresiones. | Estado: POR_RECONCILIAR
 
+- [ ] **RF-47** — Portfolio multimotor, políticas y evolución por proyecto. | Estado: EN_CURSO
+- [ ] **RF-48** — Comparación por entorno, regresiones, impacto y remediación revisable. | Estado: EN_CURSO
+- [ ] **RF-49** — Gates organizacionales, API y exportación consolidada. | Estado: EN_CURSO
+- [ ] **RF-50** — MCP local y Harness ArmoTuSitio IDE. | Estado: PENDIENTE
+- [ ] **M10.G** — Implementación integral y calificación independiente. | Estado: PENDIENTE
+
 ## Registro de evidencia
 
 | ID  | Estado          | UTC | SHA | PR  | Comando / prueba | Entorno y versión | Resultado / evidencia | Limitación / acción |
@@ -454,7 +460,7 @@ RF-16–23: subset implementado y sometido a calificación local integral Window
 
 ## Ampliación owner M6–M10 (2026-12-04)
 
-M9 RF-45/46 obligatorio en 1.0.0. M10 solicitado sin especificación previa en el roadmap; estado BLOCKED por definición funcional, no por pruebas. Ninguna casilla acreditada por este cambio.
+M9 RF-45/46 obligatorio en 1.0.0. M10 aprobado posteriormente: Enterprise Database Intelligence & Automation; RF-47–50. Ninguna casilla acreditada por este cambio.
 
 
 ### Checkpoint acumulativo M6–M10

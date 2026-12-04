@@ -1,0 +1,116 @@
+import { exactRecord, boundedInteger, sha256 } from "./rehearsal-contract.js";
+
+const families = ["postgresql", "mysql", "mariadb", "sqlite", "sqlserver", "mongodb"] as const;
+const environments = ["development", "staging", "production"] as const;
+const severities = ["critical", "high", "medium", "low", "info"] as const;
+function choose<T extends string>(value: unknown, options: readonly T[]): T {
+  if (typeof value !== "string" || !options.includes(value as T)) throw Error("ENTERPRISE_ENUM");
+  return value as T;
+}
+function array(value: unknown, max: number): unknown[] {
+  if (!Array.isArray(value) || value.length > max) throw Error("ENTERPRISE_LIMIT");
+  return value;
+}
+function unique<T>(values: T[], key: (v:T)=>string): T[] {
+  if (new Set(values.map(key)).size !== values.length) throw Error("ENTERPRISE_DUPLICATE");
+  return values.sort((a,b)=>key(a).localeCompare(key(b)));
+}
+function timestamp(value: unknown): string {
+  if(typeof value!=="string" || !Number.isFinite(Date.parse(value)) || new Date(value).toISOString()!==value)
+    throw Error("ENTERPRISE_TIME");
+  return value;
+}
+export function parseOrganizationPolicy(value: unknown) {
+  const p=exactRecord(value,["schemaVersion","kind","policySha256","maxCritical","maxHigh","maxDrift","requireComplete"]);
+  if(p.schemaVersion!==1||p.kind!=="persistivo-organization-policy"||typeof p.requireComplete!=="boolean")
+    throw Error("ENTERPRISE_POLICY");
+  return {schemaVersion:1 as const,kind:"persistivo-organization-policy" as const,
+    policySha256:sha256(p.policySha256),maxCritical:boundedInteger(p.maxCritical,0,10000),
+    maxHigh:boundedInteger(p.maxHigh,0,10000),maxDrift:boundedInteger(p.maxDrift,0,10000),requireComplete:p.requireComplete};
+}
+export function parseEnterpriseSnapshot(value:unknown){
+  const s=exactRecord(value,["schemaVersion","kind","projectSha256","scopeSha256","engine","version","environment","capturedAt","coverage","objects","findings"]);
+  if(s.schemaVersion!==1||s.kind!=="persistivo-enterprise-snapshot"||typeof s.version!=="string"||!/^\d{1,3}(?:\.\d{1,6}){0,3}$/.test(s.version))
+    throw Error("ENTERPRISE_SNAPSHOT");
+  return {schemaVersion:1 as const,kind:"persistivo-enterprise-snapshot" as const,
+    projectSha256:sha256(s.projectSha256),scopeSha256:sha256(s.scopeSha256),
+    engine:choose(s.engine,families),version:s.version,environment:choose(s.environment,environments),
+    capturedAt:timestamp(s.capturedAt),coverage:choose(s.coverage,["partial","declared-complete"] as const),
+    objects:unique(array(s.objects,1000).map(value=>{
+      const o=exactRecord(value,["identitySha256","definitionSha256","dependencies"]);
+      return {identitySha256:sha256(o.identitySha256),definitionSha256:sha256(o.definitionSha256),
+        dependencies:unique(array(o.dependencies,100).map(sha256),v=>v)};
+    }),v=>v.identitySha256),
+    findings:unique(array(s.findings,256).map(value=>{
+      const f=exactRecord(value,["identitySha256","severity"]);
+      return {identitySha256:sha256(f.identitySha256),severity:choose(f.severity,severities)};
+    }),v=>v.identitySha256)};
+}
+type Snapshot=ReturnType<typeof parseEnterpriseSnapshot>;
+export function compareEnterpriseSnapshots(before:unknown,after:unknown){
+  const a=parseEnterpriseSnapshot(before),b=parseEnterpriseSnapshot(after);
+  if(a.projectSha256!==b.projectSha256||a.scopeSha256!==b.scopeSha256||a.engine!==b.engine||a.version!==b.version)
+    throw Error("ENTERPRISE_SCOPE_MISMATCH");
+  if(a.environment===b.environment&&a.capturedAt>=b.capturedAt)throw Error("ENTERPRISE_TIME_ORDER");
+  const complete=a.coverage==="declared-complete"&&b.coverage==="declared-complete";
+  const left=new Map(a.objects.map(o=>[o.identitySha256,o])),right=new Map(b.objects.map(o=>[o.identitySha256,o]));
+  const changes=[...new Set([...left.keys(),...right.keys()])].sort().flatMap(id=>{
+    const x=left.get(id),y=right.get(id);
+    if(!x||!y)return [{identitySha256:id,kind:complete?(x?"removed":"added"):"unknown"}];
+    return x.definitionSha256!==y.definitionSha256||JSON.stringify(x.dependencies)!==JSON.stringify(y.dependencies)?
+      [{identitySha256:id,kind:"changed"}]:[];
+  });
+  const oldFindings=new Map(a.findings.map(f=>[f.identitySha256,f.severity]));
+  const regressions=b.findings.filter(f=>!oldFindings.has(f.identitySha256)||
+    severities.indexOf(f.severity)<severities.indexOf(oldFindings.get(f.identitySha256)!));
+  const impacted=new Set(changes.map(c=>c.identitySha256));
+  const reverse=new Map<string,string[]>();
+  for(const o of [...a.objects,...b.objects])for(const dependency of o.dependencies){
+    const links=reverse.get(dependency)??[];links.push(o.identitySha256);reverse.set(dependency,links);
+  }
+  const queue=[...impacted];
+  for(let i=0;i<queue.length;i++)for(const consumer of reverse.get(queue[i]!)??[]){
+    if(!impacted.has(consumer)){impacted.add(consumer);queue.push(consumer);}
+  }
+  return {complete,changes,regressions,impacted:[...impacted].sort(),
+    remediation:changes.map(c=>({identitySha256:c.identitySha256,
+      action:c.kind==="unknown"?"collect-metadata":c.kind==="removed"?"review-removal":"review-change",
+      requiresApproval:true})),provenance:"external-unverified",executable:false};
+}
+export function reviewEnterprisePortfolio(input:unknown,policyInput:unknown){
+  const p=parseOrganizationPolicy(policyInput);
+  const r=exactRecord(input,["schemaVersion","kind","snapshots"]);
+  if(r.schemaVersion!==1||r.kind!=="persistivo-enterprise-portfolio")throw Error("ENTERPRISE_PORTFOLIO");
+  const snapshots=unique(array(r.snapshots,40).map(parseEnterpriseSnapshot),s=>[s.projectSha256,s.scopeSha256,s.engine,s.version,s.environment,s.capturedAt].join(":"));
+  if(!snapshots.length)throw Error("ENTERPRISE_EMPTY");
+  const groups=new Map<string,Snapshot[]>();
+  for(const s of snapshots){
+    const key=[s.projectSha256,s.scopeSha256,s.engine,s.version,s.environment].join(":");
+    const group=groups.get(key)??[];group.push(s);groups.set(key,group);
+  }
+  const health=[...groups.values()].map(group=>{
+    group.sort((a,b)=>a.capturedAt.localeCompare(b.capturedAt));
+    const latest=group[group.length-1]!;
+    const history=group.slice(1).map((s,i)=>({at:s.capturedAt,...compareEnterpriseSnapshots(group[i],s)}));
+    const critical=latest.findings.filter(f=>f.severity==="critical").length;
+    const high=latest.findings.filter(f=>f.severity==="high").length;
+    const drift=history.at(-1)?.changes.filter(c=>c.kind!=="unknown").length??0;
+    const violations=[...(critical>p.maxCritical?["critical-limit"]:[]),...(high>p.maxHigh?["high-limit"]:[]),
+      ...(drift>p.maxDrift?["drift-limit"]:[]),...(p.requireComplete&&latest.coverage!=="declared-complete"?["coverage"]:[])];
+    return {projectSha256:latest.projectSha256,scopeSha256:latest.scopeSha256,engine:latest.engine,
+      version:latest.version,environment:latest.environment,capturedAt:latest.capturedAt,critical,high,drift,
+      coverage:latest.coverage,violations,history,verdict:violations.length?"BLOCKED":"INCONCLUSIVE"};
+  });
+  const latest=[...groups.values()].map(group=>group[group.length-1]!);
+  const comparisons=[];
+  for(const a of latest)for(const b of latest){
+    if(environments.indexOf(a.environment)>=environments.indexOf(b.environment)||a.projectSha256!==b.projectSha256||
+      a.scopeSha256!==b.scopeSha256||a.engine!==b.engine||a.version!==b.version)continue;
+    comparisons.push({projectSha256:a.projectSha256,scopeSha256:a.scopeSha256,engine:a.engine,
+      from:a.environment,to:b.environment,...compareEnterpriseSnapshots(a,b)});
+  }
+  return {schemaVersion:1,kind:"persistivo-enterprise-review",policySha256:p.policySha256,
+    projects:new Set(snapshots.map(s=>s.projectSha256)).size,snapshots:snapshots.length,health,comparisons,
+    verdict:health.some(h=>h.violations.length)||comparisons.some(c=>c.changes.filter(x=>x.kind!=="unknown").length>p.maxDrift)?"BLOCKED":"INCONCLUSIVE",
+    provenance:"external-unverified",release:"INCONCLUSIVE",executable:false};
+}
