@@ -1,0 +1,64 @@
+import { exactRecord } from "../../core/src/rehearsal-contract.js";
+import { normalizeCatalog } from "../../core/src/catalog.js";
+import { importCatalogCapture } from "../../core/src/catalog-capture.js";
+import { parseRelationalCatalog } from "../../core/src/relational-catalog.js";
+import { parseMongoMetadata } from "../../core/src/mongodb-metadata.js";
+import { parseSqlServerCatalog } from "../../core/src/sqlserver-catalog.js";
+import { parseEnterpriseSnapshot } from "../../core/src/enterprise-intelligence.js";
+import { rootGuard } from "./runtime-journal-store.js";
+import { readLocalJson } from "./local-file.js";
+import { hash } from "./runtime-preflight.js";
+
+const digest=(v:unknown)=>hash(JSON.stringify(v));
+export function projectEnterpriseCatalog(input:unknown,projectSha256:string,environment:string,capturedAt:string){
+  if(!input||typeof input!=="object"||Array.isArray(input))throw Error("ENTERPRISE_CATALOG");
+  const r=input as Record<string,unknown>;
+  let engine:string,version:string,scopeSha256:string,objects:{identitySha256:string;definitionSha256:string;dependencies:readonly string[]}[];
+  if(r.kind==="mongodb-metadata-projection"){
+    const s=parseMongoMetadata(input);engine="mongodb";version=s.version;scopeSha256=s.scopeSha256;
+    objects=s.collections.map(c=>({identitySha256:c.identitySha256,definitionSha256:digest([c.validatorSha256,c.optionsSha256,c.indexes]),dependencies:[]}));
+  }else if(r.kind==="sqlserver-metadata-projection"){
+    const s=parseSqlServerCatalog(input);engine="sqlserver";version=s.version;scopeSha256=s.scopeSha256;objects=s.objects;
+  }else if(["mysql","mariadb","sqlite"].includes(String(r.family))){
+    const s=parseRelationalCatalog(input);engine=s.family;version=s.version;scopeSha256=s.scopeSha256;
+    objects=s.objects.map(o=>({identitySha256:o.key,definitionSha256:digest([o.digest,o.components??null]),dependencies:o.dependencies}));
+  }else{
+    const s=r.kind==="postgresql-catalog-capture"?importCatalogCapture(input).snapshot:normalizeCatalog(input);
+    engine="postgresql";version=s.engine.version;scopeSha256=digest(s.scope);
+    objects=s.tables.map(t=>({identitySha256:digest([t.namespace,t.name]),definitionSha256:digest(t),
+      dependencies:[...new Set(t.constraints.flatMap(c=>c.references?[digest([c.references.namespace,c.references.table])]:[]))].sort()}));
+  }
+  // Imported catalogs are always incomplete and cannot establish absence or authenticity.
+  return parseEnterpriseSnapshot({schemaVersion:1,kind:"persistivo-enterprise-snapshot",projectSha256,scopeSha256,engine,version,environment,capturedAt,coverage:"partial",objects,findings:[]});
+}
+
+export async function prepareEnterprisePortfolio(root:string,selection:string){
+  const guard=await rootGuard(root);
+  const raw=await readLocalJson(guard.selected,selection,16384);
+  const config=exactRecord(raw.value,["schemaVersion","kind","sources"]);
+  if(config.schemaVersion!==1||config.kind!=="persistivo-enterprise-selection"||!Array.isArray(config.sources)||!config.sources.length||config.sources.length>40)throw Error("ENTERPRISE_SELECTION");
+  const sources=config.sources.map(s=>{
+    const row=exactRecord(s,["file","projectSha256","environment","capturedAt"]);
+    if(typeof row.file!=="string"||!(/^[a-zA-Z0-9_-]{1,80}\.json$/).test(row.file)||row.file===selection||
+    typeof row.projectSha256!=="string"||typeof row.environment!=="string"||typeof row.capturedAt!=="string")throw Error("ENTERPRISE_SELECTION_ROW");
+    return {file:row.file,projectSha256:row.projectSha256,environment:row.environment,capturedAt:row.capturedAt};
+  });
+  if(new Set(sources.map(s=>s.file)).size!==sources.length)throw Error("ENTERPRISE_SELECTION_DUPLICATE");
+  const inputs:{file:string;sha256:string}[]=[],snapshots=[];
+  let total=raw.bytes.length;
+  for(const source of sources){
+    const a=await readLocalJson(guard.selected,source.file,1024*1024);
+    total+=a.bytes.length;if(total>5*1024*1024)throw Error("ENTERPRISE_INPUT_LIMIT");
+    inputs.push({file:source.file,sha256:hash(a.bytes)});
+    snapshots.push(projectEnterpriseCatalog(a.value,source.projectSha256,source.environment,source.capturedAt));
+  }
+  const ids=snapshots.map(s=>JSON.stringify([s.projectSha256,s.scopeSha256,s.engine,s.version,s.environment,s.capturedAt]));
+  if(new Set(ids).size!==ids.length)throw Error("ENTERPRISE_DUPLICATE");
+  await guard.verify();
+  if(!(await readLocalJson(guard.selected,selection,16384)).bytes.equals(raw.bytes))throw Error("ENTERPRISE_INPUT_CHANGED");
+  for(const input of inputs)if(hash((await readLocalJson(guard.selected,input.file,1024*1024)).bytes)!==input.sha256)throw Error("ENTERPRISE_INPUT_CHANGED");
+  await guard.verify();
+  const portfolio={schemaVersion:1,kind:"persistivo-enterprise-portfolio",snapshots};
+  if(Buffer.byteLength(JSON.stringify(portfolio))>1024*1024)throw Error("ENTERPRISE_OUTPUT_LIMIT");
+  return portfolio;
+}

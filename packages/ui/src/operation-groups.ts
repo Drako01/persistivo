@@ -97,6 +97,7 @@ export const operationGroups: readonly {
       "m9Journal",
       "m9Source",
       "enterpriseReview",
+      "enterprisePortfolio",
       "nativeConsumerImport",
       "nativeConsumerExport",
       "m9Cleanup",

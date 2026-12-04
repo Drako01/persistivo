@@ -181,6 +181,15 @@ export async function relationalCommand(
       }
       return;
     }
+    if(action==="enterprisePortfolio"){
+      const selection=await ask(t.file,"enterprise-selection.json");
+      if(!selection||!current())return;
+      const result=await (await import("../../adapters/src/enterprise-snapshot.js")).prepareEnterprisePortfolio(root,selection);
+      if(!current())return;
+      const document=await vscode.workspace.openTextDocument({language:"json",content:JSON.stringify(result,null,2)+"\n"});
+      if(current())await vscode.window.showTextDocument(document,{viewColumn:vscode.ViewColumn.Beside,preview:true});
+      return;
+    }
     if (action === "enterpriseReview") {
       const portfolio=await ask(t.file,"enterprise-portfolio.json");
       if(!portfolio||!current())return;
