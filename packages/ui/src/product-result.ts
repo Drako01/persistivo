@@ -319,6 +319,7 @@ export function projectProductResult(
       metrics.push([m5.baseline,hash(outer.baselineSha256)],[t.digest,hash(outer.currentSha256)],[riskGuidanceCopy[locale].comparable,bounded(outer.comparable)]);
       table(m5.change,[t.digest,t.from,t.to,t.status],list(outer.rows),a=>[hash(a.identitySha256),allowed(a.before,m5Outcomes),allowed(a.after,m5Outcomes),allowed(a.change,changes)]);
       if(tables.length) tables[tables.length-1]!.rowFilters=list(outer.rows).slice(0,200).map(v=>{const change=record(v).change;return change==="introduced"||change==="new-finding"?"added":change==="resolved"?"removed":change==="changed-expectation"?"changed":change==="unknown"?"unknown":"stable";});
+      table(t.observed,[t.digest,m5.metric,t.from,t.to,t.status],list(outer.observationChanges),o=>[hash(o.identitySha256),allowed(o.metric,["schema-digest","data-digest"]),hash(o.before),hash(o.after),allowed(o.change,["stable","changed","unknown"])]);
       table(t.findings,[t.digest,t.source,t.rule,t.status],list(outer.findingChanges),f=>[hash(f.identitySha256),hash(f.sourceSha256),allowed(f.rule,["DDL-001","DDL-002","DDL-003","DDL-004","DDL-005","DML-001","DML-002","SQL-UNKNOWN"]),allowed(f.change,changes)]);
     } else if(outer.kind==="m5-gate") {
       metrics.push([m5.claimed,allowed(outer.claimedVerdict,m5Outcomes)],[t.result,allowed(outer.verdict,m5Outcomes)],[riskGuidanceCopy[locale].mode,allowed(outer.mode,["strict","regression-only"])]);
@@ -326,7 +327,7 @@ export function projectProductResult(
       metrics.push([m5.partial,bounded(outer.partial)],[t.bytes,bounded(outer.totalBytes)]);
       table(t.history,[t.id,t.engine,t.digest,t.status,t.result],list(outer.rows),a=>[typeof a.runId==="string"&&/^[a-f0-9]{32}$/.test(a.runId)?a.runId:"—",allowed(a.engine,engines),hash(a.digest),allowed(a.status,["VALID","CORRUPT"]),allowed(a.outcome,m5Outcomes)]);
     }
-    const reasonCodes=["CONFIG_UNKNOWN","FIXTURE_UNKNOWN","SCOPE_UNKNOWN","POLICY_UNKNOWN","TIME_UNKNOWN","SOURCE_UNKNOWN","PLAN_UNKNOWN","PARTIAL_RUN","JOURNAL_UNBOUND","LEGACY_VERSION","STATIC_FINDINGS_OMITTED","OBSERVATIONS_OMITTED","REQUIRED_EVIDENCE_MISSING","BASELINE_REQUIRED","BASELINE_NOT_COMPARABLE","RUN_NOT_CONCLUSIVE","UNAUTHENTICATED_EVIDENCE","STATIC_RISK_REVIEW_REQUIRED","MISSING_BINDING","projectSha256","engine","version","fixtureSha256","scopeSha256","policySha256","adapterVersion","targetKind"];
+    const reasonCodes=["CONFIG_UNKNOWN","FIXTURE_UNKNOWN","SCOPE_UNKNOWN","POLICY_UNKNOWN","TIME_UNKNOWN","SOURCE_UNKNOWN","PLAN_UNKNOWN","PARTIAL_RUN","JOURNAL_UNBOUND","LEGACY_VERSION","STATIC_FINDINGS_OMITTED","OBSERVATIONS_OMITTED","REQUIRED_EVIDENCE_MISSING","BASELINE_REQUIRED","BASELINE_NOT_COMPARABLE","RUN_NOT_CONCLUSIVE","UNAUTHENTICATED_EVIDENCE","STATIC_RISK_REVIEW_REQUIRED","MISSING_BINDING","CLEANUP_UNVERIFIED","projectSha256","engine","version","fixtureSha256","scopeSha256","policySha256","adapterVersion","targetKind"];
     table(m5.reason,[t.status],list(r.omissions??outer.reasons).map(reason=>({reason})),a=>[allowed(a.reason,reasonCodes)]);
     return {locale,action,tables,metrics};
   }

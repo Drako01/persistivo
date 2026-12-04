@@ -1,9 +1,10 @@
-import { lstat, mkdir, opendir, rmdir } from "node:fs/promises";
+import { lstat, mkdir, opendir, rmdir, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { rootGuard, publishRuntimeArtifact } from "./runtime-journal-store.js";
 import { readLocalJson } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
 import { evidenceDigest, importM5Report } from "../../core/src/m5-evidence.js";
+import { reviewM5RelationalRun } from "./m5-evidence-review.js";
 import { sha256 } from "../../core/src/rehearsal-contract.js";
 
 const maxFiles = 100, maxBytes = 16 * 1024 * 1024, reportLimit = 262144;
@@ -54,34 +55,63 @@ export async function previewM5Archive(root: string, input: unknown) {
   return {...details,approvalSha256:evidenceDigest(details),saved:false as const};
 }
 
-// A crash leaves the lock and all original evidence intact. No stale-lock auto removal.
-export async function storeM5Archive(root: string, input: unknown, approval: string, current:()=>boolean=()=>true) {
-  const guard = await rootGuard(root), e = importM5Report(input);
-  const preview = await previewM5Archive(guard.selected,input);
-  if (preview.approvalSha256 !== sha256(approval) || !current()) throw Error("M5_ARCHIVE_APPROVAL_REQUIRED");
-  const lock = join(guard.selected,".persistivo-m5-archive-lock");
+// Share the same lock across writers and explicitly approved removal.
+async function withArchiveLock<T>(root:string, action:(guard:Awaited<ReturnType<typeof rootGuard>>,verifyLock:()=>Promise<void>)=>Promise<T>) {
+  const guard=await rootGuard(root);
+  const lock=join(guard.selected,".persistivo-m5-archive-lock");
   await guard.verify();
   await mkdir(lock,{mode:0o700});
-  const identity = await lstat(lock,{bigint:true});
-  const verifyLock = async()=>{
+  const identity=await lstat(lock,{bigint:true});
+  const verifyLock=async()=>{
     await guard.verify();
-    const s = await lstat(lock,{bigint:true});
-    if (!s.isDirectory() || s.isSymbolicLink() || s.dev !== identity.dev || s.ino !== identity.ino || s.ino === 0n) throw Error("M5_ARCHIVE_LOCK_CHANGED");
+    const s=await lstat(lock,{bigint:true});
+    if(!s.isDirectory()||s.isSymbolicLink()||s.dev!==identity.dev||s.ino!==identity.ino||s.ino===0n) throw Error("M5_ARCHIVE_LOCK_CHANGED");
   };
-  try {
+  try {await verifyLock();return await action(guard,verifyLock);}
+  finally {await verifyLock();await rmdir(lock);await guard.verify();}
+}
+export async function storeM5Archive(root:string,input:unknown,approval:string,current:()=>boolean=()=>true) {
+  const e=importM5Report(input),preview=await previewM5Archive(root,input);
+  if(preview.approvalSha256!==sha256(approval)||!current()) throw Error("M5_ARCHIVE_APPROVAL_REQUIRED");
+  return withArchiveLock(root,async(guard,verifyLock)=>{
+    const history=await m5History(guard.selected);
+    if(history.partial||history.count>=maxFiles||history.totalBytes+preview.bytes>maxBytes) throw Error("M5_ARCHIVE_RETENTION_BLOCKED");
     await verifyLock();
-    const history = await m5History(guard.selected);
-    if (history.partial || history.count >= maxFiles || history.totalBytes + preview.bytes > maxBytes) throw Error("M5_ARCHIVE_RETENTION_BLOCKED");
-    if (!current()) throw Error("M5_ARCHIVE_CANCELLED");
-    await verifyLock();
-    const bytes = JSON.stringify({report:e.report,sha256:e.sha256}) + "\n";
-    if (!current()) throw Error("M5_ARCHIVE_CANCELLED");
-    const archiveSha256 = await publishRuntimeArtifact(guard.selected,preview.filename,bytes);
+    if(!current()) throw Error("M5_ARCHIVE_CANCELLED");
+    const bytes=JSON.stringify({report:e.report,sha256:e.sha256})+"\n";
+    const archiveSha256=await publishRuntimeArtifact(guard.selected,preview.filename,bytes);
     await verifyLock();
     return {...preview,saved:true as const,archiveSha256};
-  } finally {
+  });
+}
+async function prepareRemoval(root:string,runId:string) {
+  const guard=await rootGuard(root);
+  const e=await reviewM5RelationalRun(guard.selected,runId);
+  if(e.report.executionStatus!=="COMPLETED"||e.report.cleanup!=="CLEANED"||e.report.recovery!=="VERIFIED") throw Error("M5_ARCHIVE_PROTECTED");
+  const filename=archiveName(e.sha256),path=join(guard.selected,filename);
+  const stat=await lstat(path,{bigint:true});
+  if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1n||stat.ino===0n) throw Error("M5_ARCHIVE_UNSAFE");
+  const raw=await readLocalJson(guard.selected,filename,reportLimit);
+  if(!raw.bytes.equals(Buffer.from(JSON.stringify(e)+"\n"))) throw Error("M5_ARCHIVE_CHANGED");
+  const details={kind:"m5-remove-redacted-archive",projectSha256:e.report.projectSha256,reportSha256:e.sha256,archiveSha256:hash(raw.bytes),filename,bytes:raw.bytes.length};
+  await guard.verify();
+  return {guard,path,stat,details,approvalSha256:evidenceDigest(details)};
+}
+export async function previewM5ArchiveRemoval(root:string,runId:string) {
+  const p=await prepareRemoval(root,runId);
+  return {...p.details,approvalSha256:p.approvalSha256,deleted:false,originalPreserved:true,automaticDeletion:false};
+}
+export async function removeM5Archive(root:string,runId:string,approved:string,current:()=>boolean=()=>true) {
+  sha256(approved);
+  if(!current()) throw Error("M5_ARCHIVE_CANCELLED");
+  return withArchiveLock(root,async(_,verifyLock)=>{
+    const a=await prepareRemoval(root,runId),b=await prepareRemoval(root,runId);
+    if(a.approvalSha256!==approved||b.approvalSha256!==approved||a.stat.dev!==b.stat.dev||a.stat.ino!==b.stat.ino||a.stat.ctimeNs!==b.stat.ctimeNs) throw Error("M5_ARCHIVE_APPROVAL");
     await verifyLock();
-    await rmdir(lock);
-    await guard.verify();
-  }
+    const last=await lstat(a.path,{bigint:true});
+    if(!last.isFile()||last.isSymbolicLink()||last.nlink!==1n||last.dev!==a.stat.dev||last.ino!==a.stat.ino||last.ctimeNs!==a.stat.ctimeNs||last.size!==a.stat.size||!current()) throw Error("M5_ARCHIVE_CHANGED");
+    await unlink(a.path);
+    await a.guard.verify();
+    return {...a.details,approvalSha256:approved,deleted:true,originalPreserved:true,automaticDeletion:false};
+  });
 }
