@@ -1,5 +1,6 @@
 import { opendir } from "node:fs/promises";
-import { rootGuard } from "./runtime-journal-store.js";
+import { readIndependentJournal } from "./independent-journal-store.js";
+import { readRuntimeJournal, rootGuard } from "./runtime-journal-store.js";
 import { hash } from "./runtime-preflight.js";
 import { reviewM5RelationalRun } from "./m5-evidence-review.js";
 
@@ -32,6 +33,13 @@ export async function m5RunHistory(root:string,prefix?:string){
       try{
         const review=await reviewM5RelationalRun(guard.selected,runId);
         digest=review.sha256;outcome=review.report.outcome;cleanup=review.report.cleanup;status="REVIEWED";
+      }catch{status="CORRUPT";partial=true;}
+    }
+    else if(family==="runtime"||family==="independent"){
+      try{
+        const j=family==="runtime"?await readRuntimeJournal(guard.selected,runId):await readIndependentJournal(guard.selected,runId);
+        digest=j.chainSha256;outcome=j.claimedResult;
+        cleanup="claimedCleanup" in j?j.claimedCleanup:(!j.interrupted&&!j.originResidual&&!j.destinationResidual?"CLEANED":"UNKNOWN");
       }catch{status="CORRUPT";partial=true;}
     }
     rows.push({family,runId,status,digest,outcome,cleanup});

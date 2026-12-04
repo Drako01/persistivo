@@ -240,6 +240,36 @@ exports.run = async () => {
   const { reviewM5RelationalRun } = await installed("adapters/src/m5-evidence-review.js");
   const { formatM5Report, importM5Report, compareM5Reports, evaluateM5Gate } = await installed("core/src/m5-evidence.js");
   const m5=await reviewM5RelationalRun(workspace,result.runId);
+  const { reviewM5StaticProject } = await installed("adapters/src/m5-evidence-review.js");
+  const { previewM5Archive, storeM5Archive, m5History } = await installed("adapters/src/m5-history.js");
+  const { previewM5Export, storeM5Export } = await installed("adapters/src/m5-export.js");
+  const marker = "persistivo_secret_canary_05";
+  const clipboardBefore = await vscode.env.clipboard.readText();
+  fs.mkdirSync(join(workspace,"m5canary"),{recursive:true});
+  fs.writeFileSync(join(workspace,"m5canary","001_drop.sql"),"DROP TABLE "+marker+";");
+  const canary = await reviewM5StaticProject(workspace,"sqlite",sqliteVersion,"m5canary");
+  assert.ok(canary.report.findings.length>0);
+  for(const locale of ["en","es-AR","pt-BR"]){
+    const projected=projectProductResult(locale,"m5Review",canary);
+    for(const format of ["json","markdown","junit"]){
+      assert.ok(!exportProductResult(projected,locale,format).content.includes(marker));
+      assert.ok(!formatM5Report(canary,format).includes(marker));
+    }
+  }
+  const archivePreview=await previewM5Archive(workspace,canary);
+  await assert.rejects(storeM5Archive(workspace,canary,archivePreview.approvalSha256,()=>false));
+  assert.equal(fs.existsSync(join(workspace,archivePreview.filename)),false);
+  await storeM5Archive(workspace,canary,archivePreview.approvalSha256);
+  assert.ok(!fs.readFileSync(join(workspace,archivePreview.filename),"utf8").includes(marker));
+  for(const format of ["markdown","junit"]){
+    const preview=await previewM5Export(workspace,canary,format);
+    await storeM5Export(workspace,canary,format,preview.approvalSha256);
+    assert.ok(!fs.readFileSync(join(workspace,preview.filename),"utf8").includes(marker));
+  }
+  assert.ok(!JSON.stringify(await m5History(workspace)).includes(marker));
+  // Review and export are explicit preview operations; they must not write the clipboard.
+  assert.equal((await vscode.env.clipboard.readText())===clipboardBefore,true);
+
   assert.equal(m5.report.engine,"sqlite");
   assert.ok(m5.report.startedAt && m5.report.finishedAt);
   assert.equal(importM5Report(m5).sha256,m5.sha256);

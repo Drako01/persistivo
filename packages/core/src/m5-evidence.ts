@@ -171,7 +171,22 @@ export function summarizeM5Report(input:unknown) {
 export function formatM5Report(input: unknown, format: "json" | "markdown" | "junit") {
   const e = importM5Report(input), r = e.report;
   if (format === "json") return JSON.stringify({report:r,sha256:e.sha256},null,2) + "\n";
-  if (format === "markdown") return ["# Persistivo — run evidence", "", "Release: INCONCLUSIVE (unverified claims)", "", "Digest: " + e.sha256, "Run: " + r.runId, "Engine: " + r.engine + " " + (r.version ?? "unknown"), "Outcome: " + r.outcome, "Cleanup: " + r.cleanup, "", "| Assertion digest | Claimed verdict |", "| --- | --- |", ...r.assertions.map(a => "| " + a.identitySha256 + " | " + a.verdict + " |"), "", "Static findings: " + r.findings.length, ...r.findings.map(f=>f.id+" / "+f.severity+" / "+f.sourceSha256+":"+f.line+":"+f.column), "Observed metrics: " + r.observations.length, ...r.observations.map(o=>o.metric+": "+o.value), "Omissions: " + (r.omissions.join(", ") || "none"), ""].join("\n");
+  if(format==="markdown"){
+    const entries=[
+      ["Run",r.runId],["Project digest",r.projectSha256],["Engine",r.engine+" "+(r.version??"unknown")],
+      ["Target",r.targetKind],["Execution",r.executionStatus],["Outcome",r.outcome],["Cleanup",r.cleanup],["Recovery",r.recovery],
+      ["Started",r.startedAt??"unknown"],["Finished",r.finishedAt??"unknown"],
+      ["Config",r.configSha256??"unknown"],["Source",r.sourceSha256??"unknown"],["Fixture",r.fixtureSha256??"unknown"],
+      ["Plan",r.planSha256??"unknown"],["Scope",r.scopeSha256??"unknown"],["Policy",r.policySha256??"unknown"],["Journal",r.journalSha256??"unknown"]
+    ];
+    return ["# Persistivo — run evidence","","Release: INCONCLUSIVE (unverified claims)","","Digest: "+e.sha256,"","| Field | Value |","| --- | --- |",
+      ...entries.map(([k,v])=>"| "+k+" | "+v+" |"),"",
+      "## Assertions ("+r.summary.assertions+")","| Assertion digest | Expected | Actual | Claimed verdict |","| --- | --- | --- | --- |",
+      ...r.assertions.map(a=>"| "+a.identitySha256+" | "+(a.expected??"unknown")+" | "+(a.actual??"unknown")+" | "+a.verdict+" |"),"",
+      "## Static findings ("+r.summary.findings+")",...r.findings.map(f=>f.id+" / "+f.severity+" / "+f.sourceSha256+":"+f.line+":"+f.column),"",
+      "## Observed metrics ("+r.summary.observations+")",...r.observations.map(o=>o.metric+" / "+o.identitySha256+": "+o.value),"",
+      "Omissions: "+(r.omissions.join(", ")||"none"),""].join("\n");
+  }
   if (format !== "junit") throw Error("M5_INVALID_FORMAT");
   const failures = r.assertions.filter(a => a.verdict === "FAIL").length;
   const skipped = r.assertions.length - failures;
