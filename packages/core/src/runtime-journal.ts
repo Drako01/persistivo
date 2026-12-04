@@ -45,6 +45,7 @@ export type RuntimeCheckpoint = {
   targetSha256: string | null;
   result: RuntimeResult | null;
   cleanup: RuntimeCleanup | null;
+  cancelled?: true;
 };
 export const runtimeJournalLimit = 64;
 function invalid(): never {
@@ -83,6 +84,7 @@ export function parseRuntimeCheckpoint(value: unknown): RuntimeCheckpoint {
     "targetSha256",
     "result",
     "cleanup",
+    ...(value && typeof value==="object" && Object.hasOwn(value,"cancelled")?["cancelled"]:[]),
   ]);
   const phase = choose(r.phase, runtimePhases);
   const result = r.result === null ? null : choose(r.result, results),
@@ -93,8 +95,10 @@ export function parseRuntimeCheckpoint(value: unknown): RuntimeCheckpoint {
       : result !== null || cleanup !== null
   )
     return invalid();
+  if(Object.hasOwn(r,"cancelled")&&(r.cancelled!==true||phase!=="terminal"||result==="PASS"))return invalid();
   return {
     phase,
+    ...(r.cancelled===true?{cancelled:true as const}:{}),
     at: utc(r.at),
     configSha256: sha256(r.configSha256),
     planSha256: nullableHash(r.planSha256),
@@ -223,6 +227,7 @@ export function inspectRuntimeJournal(
     cleanupStarted,
     residual,
     claimedResult: last.result ?? "INCONCLUSIVE",
+    ...(last.cancelled ? { cancelled: true as const } : {}),
     claimedCleanup: last.cleanup ?? "UNKNOWN",
     recovery: residual
       ? "MANUAL_OWNERSHIP_REVIEW"

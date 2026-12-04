@@ -69,6 +69,7 @@ export type RelationalEvent = {
   statementSha256: string | null;
   result: "OK" | "FAIL" | "UNKNOWN" | "BLOCKED" | null;
   failure?: OperationFailure;
+  cancelled?: true;
   sqlState?: string;
   sourceRef?: RelationalSourceRef;
   planArtifactSha256?: string;
@@ -143,6 +144,7 @@ function validate(raw: unknown): Entry {
             "recoveryApprovalSha256",
             "backupTransfer",
             "at",
+            "cancelled",
           ].includes(k)
         ),
     ) ||
@@ -180,6 +182,7 @@ function validate(raw: unknown): Entry {
       !["OK", "FAIL", "UNKNOWN", "BLOCKED"].includes(String(r.result)))
   )
     throw Error("RELATIONAL_JOURNAL_INVALID");
+  if (Object.hasOwn(r,"cancelled") && (r.cancelled!==true || r.phase!=="terminal" || r.result==="OK")) throw Error("RELATIONAL_JOURNAL_CANCELLED");
   if (Object.hasOwn(r, "at") && (typeof r.at !== "string" || !Number.isFinite(Date.parse(r.at)) || new Date(r.at).toISOString() !== r.at)) throw Error("RELATIONAL_JOURNAL_TIME");
   if (
     Object.hasOwn(r, "failure") &&
@@ -708,6 +711,7 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
     provisionUnknown,
     terminal,
     terminalResult,
+    ...(records.at(-1)?.entry.cancelled || failures.CANCELLED ? { cancelled: true as const } : {}),
     cleanup,
     residual,
     lifecycle,

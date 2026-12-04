@@ -1,6 +1,7 @@
 import { relationalObjectObservations, boundM5Observations } from "../../core/src/m5-catalog.js";
 import { lstat, realpath } from "node:fs/promises";
 import { join } from "node:path";
+import { classifyM5Execution } from "../../core/src/m5-execution.js";
 import { runtimeRunId } from "../../core/src/runtime-journal.js";
 import { pathOk, type FindingTarget } from "./finding-targets.js";
 import { readRelationalEvidence } from "./relational-evidence.js";
@@ -43,18 +44,16 @@ export async function reviewM5RelationalRun(root: string, runId: string) {
       }
     }
   }
-  const executionStatus = e.result === "PASS" || e.result === "FAIL" ? (assertions.length && assertions.every(a => a.verdict === "PASS" || a.verdict === "FAIL") ? "COMPLETED" : "PARTIAL") : "PARTIAL";
-  const outcome: M5Outcome = e.result === "NOT RUN" ? "NOT_RUN" : e.result;
-  // A legacy successful runtime claim does not prove the M5 assertion scope.
-  const result = outcome === "PASS" && executionStatus !== "COMPLETED" ? "INCONCLUSIVE" : outcome;
+  const outcome: M5Outcome=e.result==="NOT RUN"?"NOT_RUN":e.result;
+  const {executionStatus,outcome:result}=classifyM5Execution({outcome,terminal:journal.terminal,assertionsComplete:assertions.length>0&&assertions.every(a=>a.verdict==="PASS"||a.verdict==="FAIL"),cancelled:journal.cancelled===true,cleaned:e.cleanup==="CLEANED"});
   const observationSet=boundM5Observations([
     ...e.stages.flatMap(stage=>[...(stage.schemaSha256?[{kind:"OBSERVED",identitySha256:evidenceDigest([stage.stage,"schema"]),metric:"schema-digest",value:stage.schemaSha256}]:[]),...(stage.dataSha256?[{kind:"OBSERVED",identitySha256:evidenceDigest([stage.stage,"data"]),metric:"data-digest",value:stage.dataSha256}]:[])]),
     ...reviewed.rehearsalSnapshots.flatMap(s=>[...(s.before?relationalObjectObservations(s.before.catalog,s.stage,"before"):[]),...(s.after?relationalObjectObservations(s.after.catalog,s.stage,"after"):[])]),
     ...e.stages.map(s=>({kind:"OBSERVED",identitySha256:evidenceDigest([s.stage,"elapsed"]),metric:"elapsed-ms",value:s.elapsedMs}))
   ]);
-  const envelope = sealM5Report({schemaVersion:2,kind:"persistivo-run-evidence",runId:e.runId,projectSha256:hash(guard.selected),engine:e.engine,version:e.version,configSha256:e.sourceSha256,sourceSha256:e.sourceSha256,fixtureSha256,planSha256:e.planSha256,scopeSha256,policySha256,adapterVersion:"m5-v1",targetKind:"owned-disposable",startedAt:journal.startedAt??null,finishedAt:journal.terminal?journal.lastAt??null:null,journalSha256:e.chainSha256,executionStatus,outcome:result,cleanup:e.cleanup,recovery:e.backupVerified?"VERIFIED":"UNVERIFIED",assertions,findings:[],observations:observationSet.rows,omissions:[...(journal.startedAt&&journal.terminal&&journal.lastAt?[]:["TIME_UNKNOWN"]),"STATIC_FINDINGS_OMITTED",...(observationSet.omitted||reviewed.rehearsalSnapshots.some(s=>s.completeness!=="SUPPORTED_SUBSET")?["OBSERVATIONS_OMITTED"]:[]),...(fixtureSha256?[]:["FIXTURE_UNKNOWN"]),...(policySha256?[]:["POLICY_UNKNOWN"]),...(scopeSha256?[]:["SCOPE_UNKNOWN"]),...(executionStatus==="COMPLETED"?[]:["PARTIAL_RUN"])]});
+  const envelope = sealM5Report({schemaVersion:2,kind:"persistivo-run-evidence",runId:e.runId,projectSha256:hash(guard.selected),engine:e.engine,version:e.version,configSha256:e.sourceSha256,sourceSha256:e.sourceSha256,fixtureSha256,planSha256:e.planSha256,scopeSha256,policySha256,adapterVersion:"m5-v1",targetKind:e.targetSha256?"owned-disposable":"none",startedAt:journal.startedAt??null,finishedAt:journal.terminal?journal.lastAt??null:null,journalSha256:e.chainSha256,executionStatus,outcome:result,cleanup:e.cleanup,recovery:e.backupVerified?"VERIFIED":"UNVERIFIED",assertions,findings:[],observations:observationSet.rows,omissions:[...(journal.startedAt&&journal.terminal&&journal.lastAt?[]:["TIME_UNKNOWN"]),"STATIC_FINDINGS_OMITTED",...(observationSet.omitted||reviewed.rehearsalSnapshots.some(s=>s.completeness!=="SUPPORTED_SUBSET")?["OBSERVATIONS_OMITTED"]:[]),...(fixtureSha256?[]:["FIXTURE_UNKNOWN"]),...(policySha256?[]:["POLICY_UNKNOWN"]),...(scopeSha256?[]:["SCOPE_UNKNOWN"]),...(executionStatus==="COMPLETED"?[]:["PARTIAL_RUN"])]});
   const latest = await readRelationalEvidence(guard.selected,runId);
-  if (evidenceDigest(latest.evidence)!==evidenceDigest(e)) throw Error("M5_JOURNAL_CHANGED");
+  if (evidenceDigest(latest)!==evidenceDigest(reviewed)) throw Error("M5_JOURNAL_CHANGED");
   await guard.verify();
   return envelope;
 }
@@ -71,12 +70,12 @@ export async function reviewM5RuntimeRun(root:string,runId:string,draft:string) 
   const {config,configSha256}=await loadRuntimeConfig(guard.selected,draft);
   const e=await readRuntimeEvidence(guard.selected,runId);
   if(e.configSha256!==configSha256) throw Error("M5_CONFIG_CHANGED");
-  const executionStatus=e.cancelled?"CANCELLED":e.checks.length===checkIds.length && (e.result==="PASS"||e.result==="FAIL")?"COMPLETED":"PARTIAL";
+  const {executionStatus,outcome}=classifyM5Execution({outcome:e.result,terminal:true,assertionsComplete:e.checks.length===checkIds.length,cancelled:e.cancelled,cleaned:e.cleanup==="CLEANED"});
   const assertions=checkIds.map(id=>{
     const observed=e.checks.find(c=>c.id===id);
     return {identitySha256:evidenceDigest(id),semanticSha256:evidenceDigest([e.policyVersion,id]),sourceSha256:null,expected:1,actual:observed?observed.result==="PASS"?1:0:null,verdict:observed?.result??"NOT_RUN"};
   });
-  const envelope=sealM5Report({schemaVersion:2,kind:"persistivo-run-evidence",runId,projectSha256:hash(guard.selected),engine:"postgresql",version:config.engine.version,configSha256,sourceSha256:null,fixtureSha256:evidenceDigest([config.fixture,config.commerceFixture??null]),planSha256:e.planSha256,scopeSha256:evidenceDigest([config,e.backupScope]),policySha256:evidenceDigest(e.policyVersion),adapterVersion:"m5-v1",targetKind:"owned-disposable",startedAt:e.startedAt,finishedAt:e.lastAt,journalSha256:e.chainSha256,executionStatus,outcome:e.cancelled?"CANCELLED":e.result,cleanup:e.cleanup,recovery:"UNVERIFIED",assertions,findings:[],observations:[{kind:"OBSERVED",identitySha256:evidenceDigest("elapsed"),metric:"elapsed-ms",value:e.elapsedMs}],omissions:["SOURCE_UNKNOWN","STATIC_FINDINGS_OMITTED",...(e.planSha256?[]:["PLAN_UNKNOWN"]),...(executionStatus==="COMPLETED"?[]:["PARTIAL_RUN"])]});
+  const envelope=sealM5Report({schemaVersion:2,kind:"persistivo-run-evidence",runId,projectSha256:hash(guard.selected),engine:"postgresql",version:config.engine.version,configSha256,sourceSha256:null,fixtureSha256:evidenceDigest([config.fixture,config.commerceFixture??null]),planSha256:e.planSha256,scopeSha256:evidenceDigest([config,e.backupScope]),policySha256:evidenceDigest(e.policyVersion),adapterVersion:"m5-v1",targetKind:"owned-disposable",startedAt:e.startedAt,finishedAt:e.lastAt,journalSha256:e.chainSha256,executionStatus,outcome,cleanup:e.cleanup,recovery:"UNVERIFIED",assertions,findings:[],observations:[{kind:"OBSERVED",identitySha256:evidenceDigest("elapsed"),metric:"elapsed-ms",value:e.elapsedMs}],omissions:["SOURCE_UNKNOWN","STATIC_FINDINGS_OMITTED",...(e.planSha256?[]:["PLAN_UNKNOWN"]),...(executionStatus==="COMPLETED"?[]:["PARTIAL_RUN"])]});
   const latest=await readRuntimeEvidence(guard.selected,runId);
   if(latest.evidenceSha256!==e.evidenceSha256 || (await loadRuntimeConfig(guard.selected,draft)).configSha256!==configSha256) throw Error("M5_EVIDENCE_CHANGED");
   await guard.verify();
@@ -138,8 +137,8 @@ export async function reviewM5PartialRelationalRun(root:string,runId:string) {
   if(!journal.engine||!journal.chainSha256||!journal.planSha256)throw Error("M5_JOURNAL_UNBOUND");
   const sourceSha256=journal.sourceTrace[0]?.sourceRef.sourceSha256??null;
   const assertions=journal.checkTrace.map(c=>({identitySha256:evidenceDigest([c.stage,c.id]),semanticSha256:c.statementSha256,sourceSha256,expected:c.expected,actual:c.actual,verdict:c.actual===null?"INCONCLUSIVE":c.actual===c.expected?"PASS":"FAIL"}));
-  const result=journal.failed||journal.terminalResult==="FAIL"?"FAIL":journal.terminalResult==="BLOCKED"?"BLOCKED":"INCONCLUSIVE";
-  const e=sealM5Report({schemaVersion:2,kind:"persistivo-run-evidence",runId,projectSha256:hash(guard.selected),engine:journal.engine,version:null,configSha256:null,sourceSha256,fixtureSha256:null,planSha256:journal.planSha256,scopeSha256:null,policySha256:null,adapterVersion:"m5-v1",targetKind:journal.targetSha256?"owned-disposable":"none",startedAt:journal.startedAt??null,finishedAt:journal.lastAt??null,journalSha256:journal.chainSha256,executionStatus:"PARTIAL",outcome:result,cleanup:journal.cleanup??"UNKNOWN",recovery:"UNVERIFIED",assertions:assertions.slice(0,256),findings:[],observations:[],omissions:["CONFIG_UNKNOWN","VERSION_UNKNOWN","FIXTURE_UNKNOWN","SCOPE_UNKNOWN","POLICY_UNKNOWN","PARTIAL_RUN","TERMINAL_EVIDENCE_MISSING","STATIC_FINDINGS_OMITTED","OBSERVATIONS_OMITTED",...(sourceSha256?[]:["SOURCE_UNKNOWN"]),...(journal.startedAt&&journal.terminal&&journal.lastAt?[]:["TIME_UNKNOWN"])]});
+  const result=journal.cancelled?"CANCELLED":journal.failed||journal.terminalResult==="FAIL"?"FAIL":journal.terminalResult==="BLOCKED"?"BLOCKED":"INCONCLUSIVE";
+  const e=sealM5Report({schemaVersion:2,kind:"persistivo-run-evidence",runId,projectSha256:hash(guard.selected),engine:journal.engine,version:null,configSha256:null,sourceSha256,fixtureSha256:null,planSha256:journal.planSha256,scopeSha256:null,policySha256:null,adapterVersion:"m5-v1",targetKind:journal.targetSha256?"owned-disposable":"none",startedAt:journal.startedAt??null,finishedAt:journal.terminal?journal.lastAt??null:null,journalSha256:journal.chainSha256,executionStatus:journal.cancelled?"CANCELLED":"PARTIAL",outcome:result,cleanup:journal.cleanup??"UNKNOWN",recovery:"UNVERIFIED",assertions:assertions.slice(0,256),findings:[],observations:[],omissions:["CONFIG_UNKNOWN","VERSION_UNKNOWN","FIXTURE_UNKNOWN","SCOPE_UNKNOWN","POLICY_UNKNOWN","PARTIAL_RUN","TERMINAL_EVIDENCE_MISSING","STATIC_FINDINGS_OMITTED","OBSERVATIONS_OMITTED",...(sourceSha256?[]:["SOURCE_UNKNOWN"]),...(journal.startedAt&&journal.terminal&&journal.lastAt?[]:["TIME_UNKNOWN"])]});
   if((await reviewRelationalJournal(guard.selected,runId)).chainSha256!==journal.chainSha256)throw Error("M5_JOURNAL_CHANGED");
   if(await lstat(join(guard.selected,"relational-evidence-"+runId+".json")).then(()=>true,error=>{if(error&&typeof error==="object"&&"code" in error&&error.code==="ENOENT")return false;throw error;}))throw Error("M5_EVIDENCE_CHANGED");
   await guard.verify();

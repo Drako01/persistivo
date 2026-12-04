@@ -156,6 +156,7 @@ export async function qualifyRuntime(
         targetSha256: target ? hash(target.id) : null,
         result: terminal ? (result as RuntimeResult) : null,
         cleanup: terminal ? cleanup : null,
+        ...(terminal && result!=="PASS" && guard.cancelled()?{cancelled:true as const}:{}),
       });
     } catch {
       journalPersisted = false;
