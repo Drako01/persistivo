@@ -1,5 +1,6 @@
 import { recordRelationalPlan } from "./relational-plan-evidence.js";
 import { projectionMetric } from "./integrity-projection.js";
+import { checkpointRunner } from "./m4-checkpoint-runner.js";
 import {
   ownedDisposable,
   useOwned,
@@ -336,7 +337,18 @@ async function rehearseSqliteInternal(
     try {
       await statement(stageName, "BEGIN IMMEDIATE;");
       transaction = true;
-      for (const [index, s] of steps.entries())
+      const checkpoint = checkpointRunner({
+        policy: plan.m4,
+        stage: stageName,
+        targetSha256: targetSha256!,
+        active,
+        append,
+        observations,
+        metric: (check) => metric(db!, check).actual,
+        snapshot: () => digest(snapshotDigest(capture(db!))),
+      });
+      await checkpoint(0);
+      for (const [index, s] of steps.entries()) {
         await statement(
           stageName,
           s.sql,
@@ -350,6 +362,8 @@ async function rehearseSqliteInternal(
               : 0,
           ),
         );
+        await checkpoint(index + 1);
+      }
       await active();
       if (stageName === "setup")
         for (const probe of plan.rejectionProbes ?? []) {
@@ -419,7 +433,7 @@ async function rehearseSqliteInternal(
       after = committed;
       stageResult = "PASS";
     } catch (e) {
-      if ((e as Error).message === "SQLITE_STATEMENT_FAILED")
+      if (["SQLITE_STATEMENT_FAILED", "M4_CHECKPOINT_FAILED"].includes((e as Error).message))
         stageResult = "FAIL";
       try {
         // Rollback on the existing handle only; no automatic replay or reconnection.

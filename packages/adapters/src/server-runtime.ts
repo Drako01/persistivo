@@ -23,6 +23,8 @@ import {
 } from "./relational-ownership.js";
 import { createHash, randomBytes } from "node:crypto";
 import { serverCheckMetric } from "./integrity-projection.js";
+import { checkpointRunner } from "./m4-checkpoint-runner.js";
+import { checkpointsAt } from "../../core/src/m4-policy.js";
 import {
   compileRelationalPlan,
   type CompiledCheck,
@@ -571,6 +573,17 @@ async function rehearseServerInternal(
             .split("; ")
             .map((v) => v.replace(/;$/, ""));
           try {
+            const checkpoint = checkpointRunner({
+              policy: plan.m4,
+              stage: name,
+              targetSha256: targetSha256!,
+              active,
+              append,
+              observations,
+              metric: async (check) => serverCheckMetric(check, await query(check.sql)),
+              snapshot: async () => digest(snapshotDigest(await capture())),
+            });
+            await checkpoint(0);
             for (let i = 0; i < steps.length; ) {
               await sample();
               const step = steps[i]!;
@@ -586,13 +599,15 @@ async function rehearseServerInternal(
                 acknowledged++;
                 implicitCommits++;
                 i++;
+                await checkpoint(i);
                 continue;
               }
               const groupStart = i;
               const group: CompiledStatement[] = [];
               while (
                 i < steps.length &&
-                steps[i]!.durability === "transactional"
+                steps[i]!.durability === "transactional" &&
+                (i === groupStart || checkpointsAt(plan.m4, name, i).length === 0)
               )
                 group.push(steps[i++]!);
               const groupBefore = await capture();
@@ -673,6 +688,7 @@ async function rehearseServerInternal(
               }
               if (!closed || !committed)
                 throw Error("SERVER_SESSION_UNCERTAIN");
+              await checkpoint(i);
             }
             if (name === "setup")
               for (const probe of plan.rejectionProbes ?? []) {
@@ -759,7 +775,7 @@ async function rehearseServerInternal(
               stageResult !== "PASS" &&
               snapshotDigest(snapshot) !== snapshotDigest(prior);
           } catch (e) {
-            if ((e as Error).message === "SERVER_STATEMENT_FAILED")
+            if (["SERVER_STATEMENT_FAILED", "M4_CHECKPOINT_FAILED"].includes((e as Error).message))
               stageResult = "FAIL";
             try {
               snapshot = await capture();

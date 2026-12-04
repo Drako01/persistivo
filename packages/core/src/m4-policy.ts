@@ -1,0 +1,232 @@
+import type { CompiledCheck, CompiledStatement } from "./relational-plan.js";
+
+export const integrityStages = ["setup", "up", "down", "forward"] as const;
+export type IntegrityStage = (typeof integrityStages)[number];
+type Checkpoint = {
+  id: string;
+  stage: IntegrityStage;
+  after: number;
+  checks: CompiledCheck[];
+  comparison?: { id: string; baseline: string; expected: 0 };
+};
+type Stages = Record<IntegrityStage, CompiledStatement[]>;
+function record(value: unknown, required: string[], optional: string[] = []) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  )
+    throw Error("M4_INVALID_POLICY");
+  const r = value as Record<string, unknown>;
+  if (
+    required.some((k) => !Object.hasOwn(r, k)) ||
+    Object.keys(r).some((k) => !required.includes(k) && !optional.includes(k))
+  )
+    throw Error("M4_INVALID_POLICY_FIELDS");
+  return r;
+}
+function identifier(value: unknown) {
+  if (typeof value !== "string" || !/^[a-z][a-z0-9_]{0,23}$/.test(value))
+    throw Error("M4_CHECKPOINT_ID");
+  return value;
+}
+function integer(value: unknown, min: number, max: number) {
+  if (
+    typeof value !== "number" ||
+    !Number.isSafeInteger(value) ||
+    value < min ||
+    value > max
+  )
+    throw Error("M4_CHECKPOINT_LIMIT");
+  return value;
+}
+function ids(value: unknown) {
+  if (!Array.isArray(value) || !value.length || value.length > 8)
+    throw Error("M4_CONSUMER_CHECKS");
+  const result = value.map(identifier);
+  if (new Set(result).size !== result.length) throw Error("M4_CONSUMER_CHECKS");
+  return result;
+}
+export function compileM4Policy(
+  value: unknown,
+  stages: Stages,
+  compileCheck: (input: unknown) => CompiledCheck,
+  final: { before: CompiledCheck[]; after: CompiledCheck[] },
+) {
+  const r = record(
+    value,
+    ["schemaVersion", "checkpoints", "independentRestore"],
+    ["idempotence", "expandContract"],
+  );
+  if (
+    r.schemaVersion !== 1 ||
+    r.independentRestore !== true ||
+    !Array.isArray(r.checkpoints) ||
+    !r.checkpoints.length ||
+    r.checkpoints.length > 16
+  )
+    throw Error("M4_INVALID_POLICY");
+  const checkpoints: Checkpoint[] = r.checkpoints.map((item) => {
+    const p = record(item, ["id", "stage", "after", "checks"]);
+    const stage = integrityStages.find((s) => s === p.stage);
+    if (
+      !stage ||
+      !stages[stage].length ||
+      !Array.isArray(p.checks) ||
+      !p.checks.length ||
+      p.checks.length > 16
+    )
+      throw Error("M4_CHECKPOINT_SHAPE");
+    return {
+      id: identifier(p.id),
+      stage,
+      after: integer(p.after, 0, stages[stage].length),
+      checks: p.checks.map(compileCheck),
+    };
+  });
+  checkpoints.sort(
+    (a, b) =>
+      integrityStages.indexOf(a.stage) - integrityStages.indexOf(b.stage) ||
+      a.after - b.after,
+  );
+  if (
+    new Set(checkpoints.map((p) => p.id)).size !== checkpoints.length ||
+    new Set(checkpoints.map((p) => p.stage + ":" + p.after)).size !== checkpoints.length
+  )
+    throw Error("M4_DUPLICATE_CHECKPOINT");
+  const at = (value: unknown) => {
+    const found = checkpoints.find((p) => p.id === identifier(value));
+    if (!found) throw Error("M4_CHECKPOINT_MISSING");
+    return found;
+  };
+  let idempotence: { first: string; second: string } | undefined;
+  if (r.idempotence !== undefined) {
+    const spec = record(r.idempotence, ["first", "second"]);
+    const first = at(spec.first),
+      second = at(spec.second);
+    const count = second.after - first.after;
+    const firstPass = stages.up.slice(first.after - count, first.after);
+    const secondPass = stages.up.slice(first.after, second.after);
+    if (
+      first.stage !== "up" ||
+      second.stage !== "up" ||
+      count < 1 ||
+      first.after < count ||
+      firstPass.length !== count ||
+      secondPass.length !== count ||
+      firstPass.some((step) => step.operation !== "backfill-null") ||
+      JSON.stringify(firstPass) !== JSON.stringify(secondPass)
+    )
+      throw Error("M4_IDEMPOTENCE_NOT_EXPLICIT");
+    second.comparison = {
+      id: "m4_idempotence_" + second.id,
+      baseline: first.id,
+      expected: 0,
+    };
+    idempotence = { first: first.id, second: second.id };
+  }
+  let expandContract:
+    | {
+        expand: string;
+        coexist: string;
+        backfill: string;
+        contract: string;
+        legacy: string[];
+        modern: string[];
+        windowSeconds: number;
+        externalContractivoSha256: string | null;
+      }
+    | undefined;
+  if (r.expandContract !== undefined) {
+    const spec = record(
+      r.expandContract,
+      ["expand", "coexist", "backfill", "contract", "legacy", "modern", "windowSeconds", "retireLegacy"],
+      ["externalContractivoSha256"],
+    );
+    const expand = at(spec.expand),
+      coexist = at(spec.coexist),
+      backfill = at(spec.backfill),
+      contract = at(spec.contract);
+    const legacy = ids(spec.legacy),
+      modern = ids(spec.modern);
+    const consumerCheck = (p: Checkpoint, id: string) =>
+      p.checks.some((check) => check.id === id && !!check.projection);
+    const destructive = (step: CompiledStatement) =>
+      /^(drop-|rename-|truncate)/.test(step.operation);
+    if (
+      [expand, coexist, backfill, contract].some((p) => p.stage !== "up") ||
+      !(expand.after < coexist.after &&
+        coexist.after < backfill.after &&
+        backfill.after < contract.after) ||
+      contract.after >= stages.up.length ||
+      spec.retireLegacy !== true ||
+      legacy.some((id) => modern.includes(id)) ||
+      [...legacy, ...modern].some((id) => !consumerCheck(contract, id)) ||
+      stages.up.slice(0, contract.after).some(destructive) ||
+      !stages.up.slice(contract.after).some(destructive)
+    )
+      throw Error("M4_CONTRACT_GATE_BLOCKED");
+    const external = spec.externalContractivoSha256;
+    if (
+      external !== undefined &&
+      (typeof external !== "string" || !/^[a-f0-9]{64}$/.test(external))
+    )
+      throw Error("M4_CONTRACTIVO_DIGEST");
+    expandContract = {
+      expand: expand.id,
+      coexist: coexist.id,
+      backfill: backfill.id,
+      contract: contract.id,
+      legacy,
+      modern,
+      windowSeconds: integer(spec.windowSeconds, 1, 31536000),
+      externalContractivoSha256: external ?? null,
+    };
+  }
+  for (const stage of integrityStages) {
+    const checks = checkpoints
+      .filter((p) => p.stage === stage)
+      .flatMap((p) => [...p.checks, ...(p.comparison ? [p.comparison] : [])]);
+    const all = [
+      ...checks,
+      ...(stage === "setup" || stage === "down" ? final.before : final.after),
+    ];
+    if (all.length > 32 || new Set(all.map((c) => c.id)).size !== all.length)
+      throw Error("M4_STAGE_CHECK_LIMIT");
+  }
+  return {
+    schemaVersion: 1 as const,
+    independentRestore: true as const,
+    checkpoints,
+    ...(idempotence ? { idempotence } : {}),
+    ...(expandContract ? { expandContract } : {}),
+  };
+}
+export type M4Policy = ReturnType<typeof compileM4Policy>;
+export function checkpointsAt(policy: M4Policy | undefined, stage: IntegrityStage, after: number) {
+  return policy?.checkpoints.filter((p) => p.stage === stage && p.after === after) ?? [];
+}
+export function plannedStageChecks(
+  policy: M4Policy | undefined,
+  stage: IntegrityStage,
+  checks: readonly CompiledCheck[],
+) {
+  return [
+    ...(policy?.checkpoints.filter((p) => p.stage === stage).flatMap((p) => [
+      ...p.checks.map((check) => ({
+        ...check,
+        checkpoint: { id: p.id, after: p.after },
+      })),
+      ...(p.comparison
+        ? [{
+            id: p.comparison.id,
+            expected: 0,
+            sql: "m4-idempotence-snapshot-comparison",
+            checkpoint: { id: p.id, after: p.after, baseline: p.comparison.baseline },
+          }]
+        : []),
+    ]) ?? []),
+    ...checks,
+  ];
+}

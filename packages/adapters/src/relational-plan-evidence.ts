@@ -1,4 +1,5 @@
 import type { RelationalPlan } from "../../core/src/relational-plan.js";
+import { plannedStageChecks } from "../../core/src/m4-policy.js";
 import {
   exactRecord,
   sha256,
@@ -30,13 +31,14 @@ const makeStage = (plan: RelationalPlan, binding: Binding, stage: Stage) => ({
     ),
     durability: s.durability,
   })),
-  checks: (stage === "setup" || stage === "down"
-    ? plan.beforeChecks
-    : plan.afterChecks
+  checks: plannedStageChecks(
+    plan.m4,
+    stage,
+    stage === "setup" || stage === "down" ? plan.beforeChecks : plan.afterChecks,
   ).map((c) => ({
     id: c.id,
     expected: c.expected,
-    statementSha256: hash(c.projection ? JSON.stringify(c) : c.sql),
+    statementSha256: hash("checkpoint" in c || ("projection" in c && c.projection) ? JSON.stringify(c) : c.sql),
   })),
 });
 export async function recordRelationalPlan(

@@ -1,4 +1,5 @@
 import type { EngineFamily } from "./engine-registry.js";
+import { compileM4Policy } from "./m4-policy.js";
 import { relationalCommerceFixture } from "./relational-commerce-fixture.js";
 import { compileProjection, type ProjectionScope } from "./integrity-projection.js";
 
@@ -767,7 +768,7 @@ export function compileRelationalPlan(input: unknown) {
       "beforeChecks",
       "afterChecks",
     ],
-    ["journalMode", "fixture"],
+    ["journalMode", "fixture", "m4"],
   );
   if (
     r.schemaVersion !== 1 ||
@@ -816,10 +817,19 @@ export function compileRelationalPlan(input: unknown) {
     setup.length + up.length + down.length + forward.length > 128
   )
     throw Error("RELATIONAL_STATEMENT_LIMIT");
+  const beforeChecks = checks(r.beforeChecks),
+    afterChecks = checks(r.afterChecks);
+  const m4 = r.m4 === undefined ? undefined : compileM4Policy(
+    r.m4,
+    { setup, up, down, forward },
+    (value) => compileCheck(value, d),
+    { before: beforeChecks, after: afterChecks },
+  );
   return {
     schemaVersion: 1 as const,
     engine,
     version: r.version,
+    ...(m4 ? { m4 } : {}),
     journalMode,
     ...(fixture
       ? {
@@ -831,8 +841,8 @@ export function compileRelationalPlan(input: unknown) {
     up,
     down,
     forward,
-    beforeChecks: checks(r.beforeChecks),
-    afterChecks: checks(r.afterChecks),
+    beforeChecks,
+    afterChecks,
     risks: [
       ...new Set(
         [...setup, ...up, ...down, ...forward].flatMap((step) => [

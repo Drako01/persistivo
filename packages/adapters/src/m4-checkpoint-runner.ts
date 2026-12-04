@@ -1,0 +1,93 @@
+import { createHash } from "node:crypto";
+import { checkpointsAt, type IntegrityStage, type M4Policy } from "../../core/src/m4-policy.js";
+import type { CompiledCheck } from "../../core/src/relational-plan.js";
+import type { RelationalEvent } from "./relational-journal.js";
+
+type CheckResult = {
+  id: string;
+  expected: number;
+  actual: number | null;
+  result: "PASS" | "FAIL" | "INCONCLUSIVE";
+};
+const digest = (value: unknown) =>
+  createHash("sha256").update(JSON.stringify(value)).digest("hex");
+
+export function checkpointRunner(options: {
+  policy: M4Policy | undefined;
+  stage: IntegrityStage;
+  targetSha256: string;
+  active: () => Promise<void>;
+  append: (event: RelationalEvent) => Promise<void>;
+  metric: (check: CompiledCheck) => number | null | Promise<number | null>;
+  snapshot: () => string | Promise<string>;
+  observations: CheckResult[];
+}) {
+  const snapshots = new Map<string, string>();
+  const visited = new Set<string>();
+  async function observe(id: string, expected: number, binding: unknown, run: () => number | null | Promise<number | null>) {
+    const base = {
+      stage: options.stage,
+      targetSha256: options.targetSha256,
+      statementSha256: digest(binding),
+    };
+    await options.active();
+    await options.append({ ...base, phase: "intent", result: null });
+    let actual: number | null = null;
+    try {
+      await options.active();
+      actual = await run();
+      if (actual !== null && !Number.isSafeInteger(actual)) actual = null;
+    } catch {
+      actual = null;
+    }
+    const result =
+      actual === null ? "INCONCLUSIVE" : actual === expected ? "PASS" : "FAIL";
+    options.observations.push({ id, expected, actual, result });
+    await options.append({
+      ...base,
+      phase: "observed",
+      result: result === "PASS" ? "OK" : result === "FAIL" ? "FAIL" : "UNKNOWN",
+    });
+    if (result !== "PASS")
+      throw Error(result === "FAIL" ? "M4_CHECKPOINT_FAILED" : "M4_CHECKPOINT_UNKNOWN");
+  }
+  return async (after: number) => {
+    for (const p of checkpointsAt(options.policy, options.stage, after)) {
+      if (visited.has(p.id)) throw Error("M4_CHECKPOINT_REPLAY");
+      visited.add(p.id);
+      for (const check of p.checks)
+        await observe(
+          check.id,
+          check.expected,
+          { ...check, checkpoint: { id: p.id, after: p.after } },
+          () => options.metric(check),
+        );
+      const isBaseline = options.policy?.checkpoints.some(
+        (candidate) => candidate.comparison?.baseline === p.id,
+      );
+      if (isBaseline || p.comparison) {
+        await options.active();
+        const current = await options.snapshot();
+        snapshots.set(p.id, current);
+        if (p.comparison) {
+          const baseline = snapshots.get(p.comparison.baseline);
+          await observe(
+            p.comparison.id,
+            0,
+            {
+              id: p.comparison.id,
+              expected: 0,
+              sql: "m4-idempotence-snapshot-comparison",
+              checkpoint: {
+                id: p.id,
+                after: p.after,
+                baseline: p.comparison.baseline,
+              },
+            },
+            () => baseline === undefined ? null : baseline === current ? 0 : 1,
+          );
+        }
+      }
+    }
+  };
+}
