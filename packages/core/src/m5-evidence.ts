@@ -105,7 +105,13 @@ export function compareM5Reports(beforeInput: unknown, afterInput: unknown, base
     } else if (!reasons.length && !old && current?.verdict === "FAIL") change = "new-finding";
     return {identitySha256, before: old?.verdict ?? "NOT_RUN", after: current?.verdict ?? "NOT_RUN", change};
   });
-  return { kind: "m5-comparison" as const, baselineSha256: before.sha256, currentSha256: after.sha256, comparable: reasons.length === 0, reasons, rows, release: "INCONCLUSIVE" as const, provenance: "external-unverified" as const, causalAttribution: false as const };
+  const staticComparable=a.projectSha256===b.projectSha256 && a.engine===b.engine && a.version===b.version && !!a.scopeSha256 && a.scopeSha256===b.scopeSha256 && !!a.policySha256 && a.policySha256===b.policySha256 && !!a.sourceSha256 && !!b.sourceSha256 && !a.omissions.includes("STATIC_FINDINGS_OMITTED") && !b.omissions.includes("STATIC_FINDINGS_OMITTED") && !a.omissions.includes("LEGACY_VERSION") && !b.omissions.includes("LEGACY_VERSION");
+  const oldFindings=new Map(a.findings.map(f=>[f.identitySha256,f])),newFindings=new Map(b.findings.map(f=>[f.identitySha256,f]));
+  const findingChanges=[...new Set([...oldFindings.keys(),...newFindings.keys()])].sort().map(identitySha256=>{
+    const before=oldFindings.get(identitySha256),after=newFindings.get(identitySha256);
+    return {identitySha256,sourceSha256:after?.sourceSha256??before?.sourceSha256,rule:after?.id??before?.id,change:!staticComparable?"unknown":before&&after?"existing":after?"new-finding":"unknown"};
+  });
+  return { kind: "m5-comparison" as const, staticComparable, findingChanges, baselineSha256: before.sha256, currentSha256: after.sha256, comparable: reasons.length === 0, reasons, rows, release: "INCONCLUSIVE" as const, provenance: "external-unverified" as const, causalAttribution: false as const };
 }
 export function evaluateM5Gate(current: unknown, mode: "strict" | "regression-only", baseline?: unknown, baselineSha256?: string) {
   const e = importM5Report(current), r = e.report;
@@ -117,7 +123,7 @@ export function evaluateM5Gate(current: unknown, mode: "strict" | "regression-on
     if (baseline === undefined || baselineSha256 === undefined) reasons.push("BASELINE_REQUIRED");
     else {
       const comparison = compareM5Reports(baseline, current, baselineSha256);
-      if (!comparison.comparable || comparison.rows.some(x => x.change === "unknown" || x.change === "changed-expectation")) reasons.push("BASELINE_NOT_COMPARABLE");
+      if (importM5Report(baseline).report.omissions.length || !comparison.comparable || comparison.rows.some(x => x.change === "unknown" || x.change === "changed-expectation")) reasons.push("BASELINE_NOT_COMPARABLE");
       failed = comparison.rows.some(x => x.change === "introduced" || x.change === "new-finding") || (r.outcome === "FAIL" && !r.assertions.some(a => a.verdict === "FAIL"));
     }
   }

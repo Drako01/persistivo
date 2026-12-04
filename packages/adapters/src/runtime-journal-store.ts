@@ -8,7 +8,7 @@ import {
   runtimeRunId,
   type RuntimeCheckpoint,
 } from "../../core/src/runtime-journal.js";
-import { readLocalJson } from "./local-file.js";
+import { readBounded, readLocalJson } from "./local-file.js";
 
 const hash = (value: string | Buffer) =>
   createHash("sha256").update(value).digest("hex");
@@ -125,11 +125,13 @@ export async function publishRuntimeArtifact(
     ) || /^workspace-snapshot-[a-f0-9]{32}-(?:before|after)\.json$/.test(file);
   const plan = /^relational-plan-[a-f0-9]{32}\.json$/.test(file);
   const report = /^m5-report-[a-f0-9]{64}\.json$/.test(file);
-  const maxBytes = snapshot ? 1048576 : plan || report ? 262144 : 65536;
+  const rendered = /^m5-export-[a-f0-9]{64}\.(md|xml)$/.test(file);
+  const maxBytes = snapshot ? 1048576 : plan || report || rendered ? 262144 : 65536;
   if (
     (!snapshot &&
       !plan &&
       !report &&
+      !rendered &&
       !/^(?:cleanup-[a-f0-9]{32}-[a-f0-9]{32}-\d{2}|relational-cleanup-[a-f0-9]{32}|m4-workspace-check-[a-f0-9]{32}-[a-z0-9_]{1,64}-(?:intent|observed)|m4-restore-approval-[a-f0-9]{32}|relational-evidence-[a-f0-9]{32}|relational-[a-f0-9]{32}-\d{3}|runtime-[a-f0-9]{32}-\d{3}|runtime-evidence-[a-f0-9]{32}|independent-[a-f0-9]{32}-\d{3}|typed-[a-f0-9]{32}-\d{3}|statement-[a-f0-9]{32}-\d{3}|statement-binding-[a-f0-9]{32}|workspace-[a-f0-9]{32}-\d{3}|workspace-binding-[a-f0-9]{32}|workspace-evidence-[a-f0-9]{32}|workspace-independent-binding-[a-f0-9]{32}|workspace-independent-evidence-[a-f0-9]{32}|workspace-cleanup-[a-f0-9]{32}-(?:runtime|origin|destination))\.json$/.test(
         file,
       )) ||
@@ -181,8 +183,8 @@ export async function publishRuntimeArtifact(
     }
     await verifyTemp(Buffer.byteLength(bytes));
     await link(temp, out); // immutable publish: never overwrite
-    const actual = await readLocalJson(selected, file, maxBytes);
-    if (hash(actual.bytes) !== digest) throw Error("JOURNAL_PUBLISH_CHANGED");
+    const actual = rendered ? await readBounded(out,maxBytes) : (await readLocalJson(selected,file,maxBytes)).bytes;
+    if (hash(actual) !== digest) throw Error("JOURNAL_PUBLISH_CHANGED");
     await syncDirectory(selected);
     await verify();
     return digest;
