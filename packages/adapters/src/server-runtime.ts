@@ -1,3 +1,4 @@
+import { approveIndependentRestore } from "./m4-restore-approval.js";
 import { provisionOwnedTarget } from "./provision-owned-target.js";
 import { recordRelationalPlan } from "./relational-plan-evidence.js";
 import {
@@ -827,10 +828,16 @@ async function rehearseServerInternal(
           await stage("down", plan.down, plan.beforeChecks, baseline);
           await stage("forward", plan.forward, plan.afterChecks, up);
         }
-        const statementSha256 = hash(
-            "owned-server-independent-logical-restore-v1",
-          ),
-          base = { stage: "backup" as const, targetSha256, statementSha256 };
+        const recoveryBinding = plan.m4 ? {
+          recoveryApprovalSha256: await approveIndependentRestore(guard.selected, {
+            runId: journal.runId, planSha256, sourceSha256,
+            targetSha256: targetSha256!, parentExecutionSha256: executionSha256!,
+            baselineSha256: snapshotDigest(up),
+            originSha256: hash(origin.id), destinationSha256: hash(destination.id),
+          }, approve, active),
+        } : {};
+        const statementSha256 = hash("owned-server-independent-logical-restore-v1"),
+          base = { stage: "backup" as const, targetSha256, statementSha256, ...recoveryBinding };
         await append({ ...base, phase: "intent", result: null });
         try {
           await verify(origin);
@@ -859,6 +866,8 @@ async function rehearseServerInternal(
             throw Error("SERVER_BACKUP_LIMIT");
           backupSha256 = hash(dump);
           await verify(destination);
+          const empty = await sql(destination, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()");
+          if (empty.trim() !== "0") throw Error("M4_RESTORE_TARGET_NOT_EMPTY");
           await call(
             serverClientArgs(p, destination.id, "root", true),
             30000,

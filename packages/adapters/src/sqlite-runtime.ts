@@ -1,3 +1,4 @@
+import { approveIndependentRestore } from "./m4-restore-approval.js";
 import { recordRelationalPlan } from "./relational-plan-evidence.js";
 import { projectionMetric } from "./integrity-projection.js";
 import { checkpointRunner } from "./m4-checkpoint-runner.js";
@@ -643,17 +644,29 @@ async function rehearseSqliteInternal(
         throw Error("SQLITE_CHECKPOINT_BLOCKED");
       checkpointVerified = true;
     }
+    const recoveryBinding = plan.m4 ? {
+      recoveryApprovalSha256: await approveIndependentRestore(guard.selected, {
+        runId: journal.runId, planSha256, sourceSha256,
+        targetSha256: targetSha256!, parentExecutionSha256: executionSha256!,
+        baselineSha256: snapshotDigest(up),
+        originSha256: digest({ path: origin.path, dev: String(origin.dev), ino: String(origin.ino) }),
+        destinationSha256: digest({ path: destination.path, dev: String(destination.dev), ino: String(destination.ino) }),
+      }, approve, active),
+    } : {};
     const backupSha = hash("sqlite-native-backup-v1");
     await append({
       stage: "backup",
       phase: "intent",
       targetSha256,
       statementSha256: backupSha,
+      ...recoveryBinding,
       result: null,
     });
     try {
       if (typeof nativeBackup !== "function")
         throw Error("SQLITE_BACKUP_UNSUPPORTED");
+      await verifyFile(destination);
+      if ((await lstat(destination.path)).size !== 0) throw Error("M4_RESTORE_TARGET_NOT_EMPTY");
       await nativeBackup(db, destination.path);
       await active();
       // The native backup can preserve WAL in the restored file header. Open only the
@@ -708,6 +721,7 @@ async function rehearseSqliteInternal(
         phase: "observed",
         targetSha256,
         statementSha256: backupSha,
+        ...recoveryBinding,
         result: backupVerified ? "OK" : "FAIL",
       });
       result = backupVerified ? "PASS" : "FAIL";
@@ -719,6 +733,7 @@ async function rehearseSqliteInternal(
           phase: "observed",
           targetSha256,
           statementSha256: backupSha,
+          ...recoveryBinding,
           result: "UNKNOWN",
         });
       } catch {}

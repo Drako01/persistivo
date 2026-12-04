@@ -1,3 +1,4 @@
+import { reviewIndependentRestore } from "./m4-restore-approval.js";
 import type { RelationalPlan } from "../../core/src/relational-plan.js";
 import { plannedStageChecks } from "../../core/src/m4-policy.js";
 import {
@@ -69,6 +70,7 @@ export async function recordRelationalPlan(
           })),
         }
       : {}),
+    ...(plan.m4 ? { m4PolicySha256: hash(JSON.stringify(plan.m4)) } : {}),
     stages: stages
       .filter((s) => plan[s].length)
       .map((s) => makeStage(plan, binding, s)),
@@ -99,6 +101,8 @@ type Evidence = {
   planSha256: string;
   sourceSha256: string;
   result: string;
+  targetSha256: string | null;
+  executionSha256: string | null;
   stages: readonly StageEvidence[];
 };
 export async function reconcileRelationalPlan(
@@ -119,6 +123,7 @@ export async function reconcileRelationalPlan(
     !!raw.value &&
     typeof raw.value === "object" &&
     Object.hasOwn(raw.value, "rejectionProbes");
+  const hasM4 = !!raw.value && typeof raw.value === "object" && Object.hasOwn(raw.value, "m4PolicySha256");
   const r = exactRecord(raw.value, [
     "schemaVersion",
     "kind",
@@ -132,6 +137,7 @@ export async function reconcileRelationalPlan(
     "fixtureSha256",
     "stages",
     ...(hasProbes ? ["rejectionProbes"] : []),
+    ...(hasM4 ? ["m4PolicySha256"] : []),
   ]);
   if (
     r.schemaVersion !== 1 ||
@@ -150,6 +156,15 @@ export async function reconcileRelationalPlan(
   if (sha256(r.projectSha256) !== hash(guard.selected))
     throw Error("RELATIONAL_PLAN_PROJECT_MISMATCH");
   if (r.fixtureSha256 !== null) sha256(r.fixtureSha256);
+  if (hasM4) {
+    sha256(r.m4PolicySha256);
+    if (evidence.result === "PASS" && !journal.recoveryApprovalSha256)
+      throw Error("M4_RESTORE_RECEIPT_MISSING");
+  }
+  if (journal.recoveryApprovalSha256) {
+    if (!hasM4) throw Error("M4_RESTORE_RECEIPT_UNEXPECTED");
+    await reviewIndependentRestore(root, evidence.runId, journal.recoveryApprovalSha256, evidence);
+  }
   const probes = hasProbes ? r.rejectionProbes : [];
   if (
     !Array.isArray(probes) ||
@@ -204,7 +219,8 @@ export async function reconcileRelationalPlan(
       s.checks.length > 32
     )
       throw Error("RELATIONAL_PLAN_EVIDENCE_SHAPE");
-    statements += s.statements.length;
+    const statementCount = s.statements.length;
+    statements += statementCount;
     const pointers = new Set<string>();
     const steps = s.statements.map((value) => {
       const step = exactRecord(value, [
@@ -241,7 +257,7 @@ export async function reconcileRelationalPlan(
       )
         throw Error("RELATIONAL_PLAN_EVIDENCE_SHAPE");
       const statementSha256 = sha256(c.statementSha256);
-      const after = hasAfter ? boundedInteger(c.after, 0, s.statements.length) : null;
+      const after = hasAfter ? boundedInteger(c.after, 0, statementCount) : null;
       return { id: c.id, expected: c.expected, statementSha256, after };
     });
     if (new Set(checks.map((c) => c.id)).size !== checks.length)

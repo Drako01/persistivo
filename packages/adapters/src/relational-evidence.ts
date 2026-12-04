@@ -310,6 +310,8 @@ export async function readRelationalEvidence(root: string, id: string) {
     cleanupAttempts: recovery.cleanupAttempts,
     cleanupReviewStatus: recovery.cleanupReviewStatus,
     sourceTrace: journal.sourceTrace,
+    checkTrace: journal.checkTrace,
+    recoveryApprovalSha256: journal.recoveryApprovalSha256,
     rejectionProbes: journal.rejectionProbes,
     sha256: hash(evidence),
     provenance: "local-unverified" as const,
