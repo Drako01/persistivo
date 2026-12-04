@@ -16,7 +16,7 @@ export async function reviewM5Workspace(root:string, project:string, draft:strin
   const raw=await readLocalJson(guard.selected,filename,8192);
   const binding=exactRecord(raw.value,["schemaVersion","kind","runId","parentRunId","planSha256","targetSha256","executionSha256","configSha256"]);
   const parentId=runtimeRunId(binding.parentRunId);
-  if(binding.schemaVersion!==1 || binding.kind!==(independent?"workspace-independent-binding":"workspace-binding") || binding.runId!==runId || binding.planSha256!==plan.planSha256 || binding.configSha256!==configSha256 || config.engine.version!==plan.manifest.version) throw Error("M5_WORKSPACE_BINDING");
+  if(binding.schemaVersion!==1 || binding.kind!==(independent?"workspace-independent-binding":"workspace-runtime-binding") || binding.runId!==runId || binding.planSha256!==plan.planSha256 || binding.configSha256!==configSha256 || config.engine.version!==plan.manifest.version) throw Error("M5_WORKSPACE_BINDING");
   const run=independent?await reviewIndependentWorkspace(guard.selected,project,runId):await reviewBoundWorkspace(guard.selected,plan,runId);
   const parent=independent?await readIndependentJournal(guard.selected,parentId):await readRuntimeJournal(guard.selected,parentId);
   if(!run.parentMatched || run.parentChainSha256!==parent.chainSha256 || parent.configSha256!==configSha256) throw Error("M5_WORKSPACE_PARENT");

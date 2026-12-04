@@ -1,10 +1,10 @@
 ## M5 — desarrollo acumulativo (2026-12-04 ART)
 
-Base verificada: PR #38 mergeado y GitHub Release v0.4.0 publicado. Main base `fa0d8ce82ea8859b866a46a66afb5598c3928445`. Rama `feat/m5-evidence-quality-gates-050`; checkpoint de código `d9bb46b2db6c0f39464415d54e047fee4aaebf8e`. Sin PR, sin merge, sin inicio de M6.
+Base verificada: PR #38 mergeado y GitHub Release v0.4.0 publicado. Main base `fa0d8ce82ea8859b866a46a66afb5598c3928445`. Rama `feat/m5-evidence-quality-gates-050`; checkpoint de código `539ba5b3a27e7a3f0a61f5e4b0f8f906acfd1a6c`. Sin PR, sin merge, sin inicio de M6.
 
 Implementación incorporada: esquema versionado y sellado, proyección de fuentes reales, separación de hallazgos y observaciones, comparación con baseline explícito, gates de evidencia no autenticada, archivo acotado inmutable, CLI y Control Center en tres idiomas. Las capacidades anteriores y gates de publicación se mantienen.
 
-Estado: M5_CODE_COMPLETE=NO. M5_WINDOWS=NOT_RUN; M5_WSL=NOT_RUN; M5_CI=NOT_RUN; M5_QUALIFICATION_GO=NO. No confundir los cambios incorporados con cumplimiento integral de RF-33–38. Falta cerrar migración de esquema histórico, cobertura de workspace/restore independiente, comparación y trazabilidad de hallazgos, revisión de fuentes y archivos, retiro seguro, exportación atómica de formatos y pruebas E2E/canary. El formato TypeScript todavía requiere normalización y compilación. Consultar [M5_EVIDENCE_QUALITY.md](M5_EVIDENCE_QUALITY.md).
+Estado: M5_CODE_COMPLETE=NO. M5_WINDOWS=NOT_RUN; M5_WSL=NOT_RUN; M5_CI=NOT_RUN; M5_QUALIFICATION_GO=NO. No confundir los cambios incorporados con cumplimiento integral de RF-33–38. Se incorporaron también migración offline v1, proyección workspace/restore independiente, exportación atómica MD/JUnit con retiro reproducible, comparación de hallazgos estáticos, navegación local y drilldown. Falta completar timestamps y paridad de objetos, política local completa, retiro JSON protegido, integración restante y pruebas golden/E2E/canary/crash/race/permisos. Manifest y aceptación permanecen en v0.4.0: los scripts M5 se niegan a calificar este checkpoint incompleto. El formato TypeScript todavía requiere normalización y compilación. Consultar [M5_EVIDENCE_QUALITY.md](M5_EVIDENCE_QUALITY.md).
 
 ## M4 — aceptación local acumulativa y candidato de release 0.4.0 (2026-12-04 ART)
 
