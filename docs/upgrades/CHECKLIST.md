@@ -128,22 +128,22 @@ Cada registro de evidencia: ID | estado | fecha UTC | SHA exacto | PR/issue | co
 - [ ] **RF-39.3** — Paridad UI/CLI sobre fixture y reports golden; probar help, invalid input, denied approval, unsupported y output parcial. | Estado: POR_RECONCILIAR
 - [ ] **RF-40.1** — Ejemplos offline y sandbox opt-in para GitHub Actions; presupuesto, artifacts redacted, policy gates y least privilege; ningún secreto productivo. | Estado: POR_RECONCILIAR
 - [ ] **RF-40.2** — Mantener Quality de Ubuntu/Windows/macOS e Installed VSIX E2E; inspeccionar nombres exactos del ruleset antes de merge. Reutilizar artifacts, cache y ejecutar pruebas locales primero. | Estado: POR_RECONCILIAR
-- [ ] **RF-40.3** — Pruebas reales por motor en runners elegibles, salida fail-closed, workflow pinned SHA y recovery sin reintentar mutaciones. No neutralizar checks para ahorrar minutos. | Estado: POR_RECONCILIAR
+- [ ] **RF-40.3** — Pruebas reales por motor en runners elegibles, salida fail-closed, workflow pinned SHA y recovery sin reintentar mutaciones. No neutralizar checks para ahorrar minutos. | Estado: EN_CURSO (runners M9 y scripts acumulativos escritos; CI real pendiente)
 - [ ] **RF-41.1** — Flyway y Liquibase: discovery explícito, orden/repeatables y ledger metadata; cambiosets XML/YAML solo subset seguro, no includes remotos ni ejecución native implícita. | Estado: POR_RECONCILIAR
 - [ ] **RF-41.2** — Prisma, TypeORM, Alembic, golang-migrate y goose: SQL exportado/manifest y native metadata; up/down separados, heads/dirty/IDs y checksums solo si existen. | Estado: POR_RECONCILIAR
 - [ ] **RF-41.3** — Fixtures por formato: gaps, duplicate, version ambiguity, source changes y unsupported scripts. No ejecutar Python, TypeScript, ORM hooks o scripts importados. | Estado: POR_RECONCILIAR
-- [ ] **RF-41.4** — UI onboarding por framework, mapeo de archivos/ledger y source spans, CLI parity; documentar alcance real por adapter y casos no soportados. | Estado: POR_RECONCILIAR
-- [ ] **RF-42.1** — Envelope versionado producer/version/digest/scope/provenance/limitations; imports external-unverified, validar schema y tamper, sin permisos por evidencia. | Estado: POR_RECONCILIAR
-- [ ] **RF-42.2** — Integrar opt-in: Noditrivo impacto, Probato PR review, Orquestivo CI, Vinculivo contexto (schema real), Contractivo consumidores, Vivativo entorno; cada adapter con contrato y tests contra consumidor real antes de afirmar integración. | Estado: POR_RECONCILIAR
+- [ ] **RF-41.4** — UI onboarding por framework, mapeo de archivos/ledger y source spans, CLI parity; documentar alcance real por adapter y casos no soportados. | Estado: EN_CURSO (manifiesto create-only, CLI/UI; paridad completa pendiente)
+- [ ] **RF-42.1** — Envelope versionado producer/version/digest/scope/provenance/limitations; imports external-unverified, validar schema y tamper, sin permisos por evidencia. | Estado: EN_CURSO (envelope scoped; pruebas NOT_RUN)
+- [ ] **RF-42.2** — Integrar opt-in: Noditrivo impacto, Probato PR review, Orquestivo CI, Vinculivo contexto (schema real), Contractivo consumidores, Vivativo entorno; cada adapter con contrato y tests contra consumidor real antes de afirmar integración. | Estado: EN_CURSO (Vinculivo y Probato candidatos; otros consumidores y verificación real pendientes)
 - [ ] **RF-42.3** — Intercambio por archivos primero, APIs públicas solo si se justifican. Sin dependencia obligatoria, secretos, DB de terceros ni mutaciones en sus repositorios; distinguir producer-only de E2E. | Estado: POR_RECONCILIAR
 - [ ] **RF-43.1** — EN/es-AR/pt-BR completos para comandos, errores, dialogs, settings, nueve vistas, documentación y ayuda; catálogo de keys, placeholders/plural/long strings. | Estado: POR_RECONCILIAR
-- [ ] **RF-43.2** — Wizard por engine/proyecto/framework, configuración create-only revisada, manejo de credenciales, demo sintética y setup checks offline; acción siguiente clara. | Estado: POR_RECONCILIAR
+- [ ] **RF-43.2** — Wizard por engine/proyecto/framework, configuración create-only revisada, manejo de credenciales, demo sintética y setup checks offline; acción siguiente clara. | Estado: EN_CURSO (flujos M9 y manifiesto; onboarding integral pendiente)
 - [ ] **RF-43.3** — Validar flujo completo de instalación normal con datos sintéticos, capturas reales EN/ES/PT cuando proceda, enlaces públicos inmutables y troubleshooting; no mockups presentados como real. | Estado: POR_RECONCILIAR
 - [ ] **RF-44.1** — PostgreSQL 16.16: conservar parser/runtime, metadata TLS, roles, typed DDL/DML, concurrent indexes, transaction groups, journal, backup independiente y recovery. | Estado: POR_RECONCILIAR
 - [ ] **RF-44.2** — MySQL 8.4.4: adapter propio InnoDB, SQL mode/collation, TLS metadata y catálogo, DDL implicit commit, DML savepoints, native dump/restore y cleanup exacto. | Estado: POR_RECONCILIAR
 - [ ] **RF-44.3** — MariaDB 11.4.5: adapter independiente, metadata y sintaxis propia, InnoDB, native mariadb-dump, rollback/restore y partial DDL; no asumir equivalencia con MySQL. | Estado: POR_RECONCILIAR
 - [ ] **RF-44.4** — SQLite: runtime exacto registrado, read-only source, WAL/sidecar policy fail-closed, owned native files, FK/PRAGMA, table rebuild, transactions, checkpoint y native backup; límites reales y cancel entre statements. | Estado: POR_RECONCILIAR
-- [ ] **RF-44.5** — Matriz por engine/version/platform/capability con scope, commands, fixture, CI/host evidence y unsupported; Linux trusted Docker para servers, no anunciar Windows Docker ni remote sin calificación independiente. | Estado: POR_RECONCILIAR
+- [ ] **RF-44.5** — Matriz por engine/version/platform/capability con scope, commands, fixture, CI/host evidence y unsupported; Linux trusted Docker para servers, no anunciar Windows Docker ni remote sin calificación independiente. | Estado: EN_CURSO (scripts acumulativos, calificación NOT_RUN)
 - [ ] **RF-44.6** — E2E por cada motor: onboarding, analysis, plan approvals, rehearsal good/regressed, invariants, rollback/forward/restore, failure/cancel/cleanup, reports y CLI; preservar todos los escenarios PostgreSQL anteriores. | Estado: POR_RECONCILIAR
 - [ ] **M6.G** — Salida: cuatro motores relacionales con contrato y pruebas independientes, CLI/UI parity, adapters honestos, i18n y onboarding completos. | Estado: POR_RECONCILIAR
 - [ ] **RNF-01.1** — Probar source read-only y aislamiento end-to-end: ningún SQL mutante a origen; role, identity, network y cleanup fail-closed; test adversarial de resource swap. | Estado: POR_RECONCILIAR
@@ -173,13 +173,13 @@ Cada registro de evidencia: ID | estado | fecha UTC | SHA exacto | PR/issue | co
 - [ ] **M8.07** — Registrar release dossier, PR, checks, registry receipts, limitaciones, rollback/recovery permitido y decisión del owner. Mantener docs/CONTINUITY_STATE actualizado. | Estado: POR_RECONCILIAR
 - [ ] **M8.G** — Salida: PRODUCTION_GO=YES únicamente si todos los gates de alcance estable y aceptación son verificables y el owner aprobó. Significa producto apto para su alcance declarado, no garantía de seguridad de bases productivas. | Estado: POR_RECONCILIAR
 - [ ] **RF-45.1** — ADR/RFC de alcance, versiones soportadas, licencia de imagen, driver, TLS, metadata catalog y política de sandbox; fixture y capacidades independientes. | Estado: POR_RECONCILIAR
-- [ ] **RF-45.2** — Parser T-SQL/batches GO, identifiers, tipos, constraints/indexes, transacciones/DDL, dependencias y ledger; unknown fail-closed, sin ejecución de procedimientos arbitrarios. | Estado: EN_CURSO (segmentación T-SQL; parser semántico pendiente)
-- [ ] **RF-45.3** — Own-only runtime con roles mínimos, identity/approval/journal, fixtures, invariants, rollback/forward/independent backup restore, cancellation/cleanup y evidencia por statement. | Estado: POR_RECONCILIAR
-- [ ] **RF-45.4** — Integrar registry, CLI y nueve vistas con onboarding/i18n; matrix real de SQL Server y regresiones de cuatro motores existentes. Publicar solo capacidades verificadas. | Estado: POR_RECONCILIAR
-- [ ] **RF-46.1** — RFC separado para colecciones, validators, indexes, document schema y transformaciones; no simular SQL ni asumir equivalencia relacional. | Estado: POR_RECONCILIAR
+- [ ] **RF-45.2** — Parser T-SQL/batches GO, identifiers, tipos, constraints/indexes, transacciones/DDL, dependencias y ledger; unknown fail-closed, sin ejecución de procedimientos arbitrarios. | Estado: EN_CURSO (batches GO y lexical hints; semántica completa pendiente)
+- [ ] **RF-45.3** — Own-only runtime con roles mínimos, identity/approval/journal, fixtures, invariants, rollback/forward/independent backup restore, cancellation/cleanup y evidencia por statement. | Estado: EN_CURSO (runtime sintético, journal, cleanup, backup/restore nativos; matriz NOT_RUN)
+- [ ] **RF-45.4** — Integrar registry, CLI y nueve vistas con onboarding/i18n; matrix real de SQL Server y regresiones de cuatro motores existentes. Publicar solo capacidades verificadas. | Estado: EN_CURSO (CLI y Control Center tres idiomas; registry/onboarding y VSIX E2E pendientes)
+- [ ] **RF-46.1** — RFC separado para colecciones, validators, indexes, document schema y transformaciones; no simular SQL ni asumir equivalencia relacional. | Estado: EN_CURSO (modelo sintético independiente standalone; RFC integral pendiente)
 - [ ] **RF-46.2** — Captura metadata-only con credencial mínima, normalización de documentos/validators, drift, index/dependency policy y cambios tipados; no ejecutar JavaScript/arbitrary scripts. | Estado: EN_CURSO (comparación de proyecciones declaradas; captura real pendiente)
-- [ ] **RF-46.3** — Own-only disposable MongoDB con versión/digest, approvals, synthetic documents, invariants, transactions según topology, recovery/backup restore independiente y safe cleanup. | Estado: POR_RECONCILIAR
-- [ ] **RF-46.4** — UI/CLI/evidence/i18n y matriz real MongoDB con good/regressed, cancel/partial effects; preservar adapters relacionales, no afirmar ACID global ni recovery no probada. | Estado: POR_RECONCILIAR
+- [ ] **RF-46.3** — Own-only disposable MongoDB con versión/digest, approvals, synthetic documents, invariants, transactions según topology, recovery/backup restore independiente y safe cleanup. | Estado: EN_CURSO (runtime sintético, journal, cleanup, backup/restore nativos; matriz NOT_RUN)
+- [ ] **RF-46.4** — UI/CLI/evidence/i18n y matriz real MongoDB con good/regressed, cancel/partial effects; preservar adapters relacionales, no afirmar ACID global ni recovery no probada. | Estado: EN_CURSO (CLI/UI y runners reales escritos; E2E y matriz NOT_RUN)
 - [ ] **M9.G** — Salida: ambos motores completos y calificados en la única entrega 1.0.0; conservar regresiones. | Estado: POR_RECONCILIAR
 
 ## Registro de evidencia
@@ -455,3 +455,8 @@ RF-16–23: subset implementado y sometido a calificación local integral Window
 ## Ampliación owner M6–M10 (2026-12-04)
 
 M9 RF-45/46 obligatorio en 1.0.0. M10 solicitado sin especificación previa en el roadmap; estado BLOCKED por definición funcional, no por pruebas. Ninguna casilla acreditada por este cambio.
+
+
+### Checkpoint acumulativo M6–M10
+
+Código: `acdd6e912fabc524892b7a0d6748b22196821065`. Ver [continuidad](../CONTINUITY_STATE.md) para pendientes exactos. Ninguna casilla nueva aprobada. NOT_RUN; aceptación pendiente.

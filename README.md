@@ -10,6 +10,10 @@ Control Center in VS Code. PostgreSQL, MySQL, MariaDB and SQLite have independen
 
 ![The installed Persistivo Control Center](https://raw.githubusercontent.com/Drako01/persistivo/5cbeff068ea596a799399b6149a9dcb894e8bd83/assets/screenshots/overview-en.jpg)
 
+## Development candidate 1.0.0 — not released
+
+SQL Server Developer and MongoDB standalone synthetic rehearsal, journal review, cleanup and independent native restore are being implemented on the cumulative branch. The new runtimes have not been qualified. External source metadata capture, full semantic coverage and integrated qualification remain pending. The published four-engine version is unchanged.
+
 ## Evidence and quality gates — M5 (0.5.0 candidate)
 
 The cumulative development branch adds sealed redacted evidence, explicit baseline regression reviews, bounded archives and fail-closed gates. Local and imported evidence cannot authorize publication. The 0.5.0 candidate includes explicit native cancellation, archived baseline selection by SHA-256 and redacted review diagnostics. Local Windows and WSL qualification passed; official release requires exact-head CI and artifact verification. The branch includes journal timestamps, catalog comparisons, scoped policies, run history, and consent-bound exports. See [M5 implementation traceability](https://github.com/Drako01/persistivo/blob/main/docs/M5_EVIDENCE_QUALITY.md).

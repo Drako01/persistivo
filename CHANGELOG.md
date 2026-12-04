@@ -6,6 +6,8 @@
 - Add bounded SQL Server batch review and declared MongoDB metadata comparison; these commands are offline, nonexecutable and unverified.
 - Add scoped ecosystem exchange and reviewed framework manifest creation, native Vinculivo and opt-in Probato SARIF export.
 - Strengthen release asset integrity verification and installed extension lifecycle checks.
+- Add candidate SQL Server Developer and MongoDB standalone owned synthetic rehearsal, journal review, cancellation, independently approved cleanup, and native backup/restore across distinct disposable targets.
+- Add localized Control Center and CLI entry points and cumulative Windows/WSL qualification runners; all new engine qualification remains NOT_RUN.
 - The candidate is incomplete. Acceptance remains pending; this entry does not authorize publication or claim new engine runtime support.
 
 ## [0.5.0] — 2026-12-04

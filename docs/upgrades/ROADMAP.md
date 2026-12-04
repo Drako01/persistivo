@@ -592,3 +592,8 @@ Checkpoint de código `8d8f4a3b895be494f211cf628f72fe62226b07d9`, rama `feat/m3-
 ## M3 — calificación local aceptada (0.3.0)
 
 RF-16–23: subset implementado y sometido a calificación local integral Windows/WSL más revalidación TLS/VSIX. M3.G local PASS. Referencia del candidato funcional y evidencias: [../CONTINUITY_STATE.md](../CONTINUITY_STATE.md). Las entradas anteriores NOT_RUN y pendientes son históricas. Se autoriza PR con AutoMerge condicionado a CI obligatorio; publicación todavía pendiente. Los límites funcionales del subset y el bloqueo de cleanup Windows interrumpido permanecen vigentes. No se declara producción general ni soporte ilimitado de SQL.
+
+
+## Continuidad de implementación
+
+La rama acumulativa incorpora código M9 de fixtures, runtime, journal, cleanup, backup/restore nativos y operaciones CLI/UI. Ver [continuidad](../CONTINUITY_STATE.md) y [checklist](CHECKLIST.md) para trazabilidad y límites. No equivale a cierre de M9 ni M6–M10; aceptación pendiente, sin release intermedia.

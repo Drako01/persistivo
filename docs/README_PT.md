@@ -9,6 +9,10 @@ principal do VS Code. PostgreSQL, MySQL, MariaDB e SQLite têm capacidades indep
 
 ![Central de controle instalada com dados sintéticos](https://raw.githubusercontent.com/Drako01/persistivo/5cbeff068ea596a799399b6149a9dcb894e8bd83/assets/screenshots/overview-en.jpg)
 
+## Candidato de desenvolvimento 1.0.0 — não publicado
+
+O ramo acumulativo incorpora ensaios sintéticos SQL Server Developer e MongoDB standalone, revisão de journal, limpeza e restauração nativa independente. Os novos runtimes ainda não foram qualificados. Captura metadata-only das fontes, semântica completa e qualificação integrada continuam pendentes. A versão publicada de quatro motores permanece inalterada.
+
 ## Evidência e quality gates — M5 (candidato 0.5.0)
 
 O ramo cumulativo incorpora evidência redigida e selada, comparação com baseline explícito, arquivos limitados e gates fail-closed. Evidência local ou importada não autoriza publicação. O candidato 0.5.0 inclui cancelamento nativo explícito, seleção de baseline histórico por SHA-256 e diagnósticos redigidos. Qualificação local Windows e WSL aprovada; a publicação oficial exige CI do HEAD exato e verificação do artefato. Inclui timestamps dos journals, comparação de catálogos, políticas locais por escopo, histórico e exportações com consentimento. Consulte [rastreabilidade M5](https://github.com/Drako01/persistivo/blob/main/docs/M5_EVIDENCE_QUALITY.md).
