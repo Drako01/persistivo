@@ -104,10 +104,42 @@ const invalid = (): CliResult => ({
   code: 2,
   stdout: "",
   stderr:
-    "Usage: persistivo m5-compare-archive ROOT SELECTION BASELINE_SHA256 | m5-remove-selection-preview ROOT SELECTION json|markdown|junit | m5-remove-selection ROOT SELECTION json|markdown|junit APPROVAL_SHA256 | m5-run-history ROOT all [RUN_PREFIX] | m5-review ROOT SELECTION [json|markdown|junit] | m5-local-policy ROOT POLICY | m5-archive-remove-preview ROOT RUNID | m5-archive-remove ROOT RUNID APPROVAL_SHA256 | m5-export-preview ROOT REPORT markdown|junit | m5-export-store ROOT REPORT markdown|junit APPROVAL_SHA256 | m5-export-remove-preview ROOT RUNID markdown|junit | m5-export-remove ROOT RUNID markdown|junit APPROVAL_SHA256 | m5-migrate ROOT FILE SHA256 | m5-workspace-report ROOT PROJECT DRAFT RUNID bound|independent | m5-static-report ROOT ENGINE VERSION DIRECTORY [json|markdown|junit] | m5-runtime-report ROOT RUNID DRAFT [json|markdown|junit] | m5-history ROOT all [DIGEST_PREFIX] | m5-archive-preview ROOT REPORT | m5-archive-store ROOT REPORT APPROVAL_SHA256 | m5-relational-report ROOT RUNID [json|markdown|junit] | m5-compare ROOT BEFORE AFTER BASELINE_SHA256 | m5-gate ROOT REPORT strict|regression-only [BASELINE BASELINE_SHA256] | engine-capabilities ENGINE VERSION | engine-analyze ROOT ENGINE VERSION DIRECTORY | sqlite-catalog ROOT FILE | sqlite-snapshot ROOT FILE | relational-catalog ROOT FILE | relational-drift ROOT BEFORE AFTER | engine-ledger ROOT ENGINE VERSION DIRECTORY LEDGER | relational-evidence ROOT RUNID [json|markdown|junit] | relational-compare ROOT LEFT_RUN RIGHT_RUN | relational-history ROOT all | relational-gate ROOT RUNID | relational-source ROOT PROFILE CLIENT | relational-cleanup ROOT PLAN RUNID [--approval-stdin] | cleanup-review ROOT RUNID [ATTEMPTID] | engine-project ROOT CONFIG | engine-policy ROOT CONFIG WAIVERS | engine-static-gate ROOT CONFIG [POLICY] | engine-framework ROOT MANIFEST [LEDGER] | engine-framework-gate ROOT MANIFEST | relational-plan ROOT FILE | relational-journal ROOT RUNID | relational-rehearse ROOT FILE [IMAGE_DIGEST] [--approval-stdin] | validate ROOT CONFIG | analyze ROOT CONFIG | report ROOT CONFIG json|markdown|junit | gate ROOT CONFIG | policy-review ROOT CONFIG WAIVERS | catalog ROOT FILE | compare ROOT BEFORE AFTER | ledger ROOT CONFIG FILE | evidence ROOT FILE [SHA256] | baseline ROOT BEFORE AFTER | capture ROOT FILE [SHA256] | plan ROOT CONFIG DRAFT | journal ROOT FILE [SHA256] | journal-archive ROOT FILE | archive-removal-preview ROOT FILE | integrity ROOT FILE [SHA256] | recovery ROOT FILE [SHA256] | runtime-preflight ROOT DRAFT | execution-manifest ROOT CONFIG DRAFT | workspace-rehearse ROOT CONFIG DRAFT [SELECTION] [--approval-stdin] | workspace-rehearse-independent ROOT CONFIG DRAFT [--approval-stdin] | workspace-cleanup ROOT DRAFT RUNID runtime|origin|destination [--approval-stdin] | workspace-plan ROOT CONFIG | workspace-recovery-plan ROOT CONFIG SELECTION | workspace-recovery-review ROOT CONFIG SELECTION RUNID | workspace-independent-review ROOT CONFIG RUNID | workspace-review ROOT CONFIG RUNID | workspace-bound-review ROOT CONFIG RUNID | runtime-journal ROOT RUNID | runtime-evidence ROOT RUNID [json|markdown|junit] | runtime-compare ROOT BEFORE AFTER | runtime-history ROOT all | independent-plan ROOT DRAFT | independent-review ROOT RUNID | typed-migration ROOT FILE | typed-review ROOT RUNID | release-prepare ROOT SELECTION | release-review ROOT DOSSIER [json|markdown|junit] | qualification-history ROOT all | statement-compare ROOT BEFORE AFTER | statement-review ROOT RUNID [json|markdown|junit] | bound-statement-review ROOT RUNID | qualification-suite-review ROOT FILE | framework-analyze ROOT MANIFEST | framework-ledger ROOT MANIFEST LEDGER | exchange-export ROOT MANIFEST CONSUMER | exchange-import ROOT FILE [SHA256] | exchange-compare ROOT BEFORE AFTER | exchange-bundle ROOT MANIFEST TARGETS | exchange-bundle-review ROOT FILE | liquibase-manifest ROOT CHANGELOG VERSION | native-manifest ROOT SELECTION | native-compare ROOT BEFORE AFTER | native-ledger ROOT MANIFEST PROJECTION | native-state ROOT MANIFEST PROJECTION | goose-review ROOT SELECTION | project-portfolio ROOT INDEX | project-review ROOT INDEX ID | project-compare ROOT INDEX BEFORE:AFTER | retention ROOT POLICY\n",
+    "Usage: persistivo exchange-scoped-export ROOT MANIFEST CONSUMER | exchange-scoped-import ROOT FILE [SHA256] | m5-compare-archive ROOT SELECTION BASELINE_SHA256 | m5-remove-selection-preview ROOT SELECTION json|markdown|junit | m5-remove-selection ROOT SELECTION json|markdown|junit APPROVAL_SHA256 | m5-run-history ROOT all [RUN_PREFIX] | m5-review ROOT SELECTION [json|markdown|junit] | m5-local-policy ROOT POLICY | m5-archive-remove-preview ROOT RUNID | m5-archive-remove ROOT RUNID APPROVAL_SHA256 | m5-export-preview ROOT REPORT markdown|junit | m5-export-store ROOT REPORT markdown|junit APPROVAL_SHA256 | m5-export-remove-preview ROOT RUNID markdown|junit | m5-export-remove ROOT RUNID markdown|junit APPROVAL_SHA256 | m5-migrate ROOT FILE SHA256 | m5-workspace-report ROOT PROJECT DRAFT RUNID bound|independent | m5-static-report ROOT ENGINE VERSION DIRECTORY [json|markdown|junit] | m5-runtime-report ROOT RUNID DRAFT [json|markdown|junit] | m5-history ROOT all [DIGEST_PREFIX] | m5-archive-preview ROOT REPORT | m5-archive-store ROOT REPORT APPROVAL_SHA256 | m5-relational-report ROOT RUNID [json|markdown|junit] | m5-compare ROOT BEFORE AFTER BASELINE_SHA256 | m5-gate ROOT REPORT strict|regression-only [BASELINE BASELINE_SHA256] | engine-capabilities ENGINE VERSION | engine-analyze ROOT ENGINE VERSION DIRECTORY | sqlite-catalog ROOT FILE | sqlite-snapshot ROOT FILE | relational-catalog ROOT FILE | relational-drift ROOT BEFORE AFTER | engine-ledger ROOT ENGINE VERSION DIRECTORY LEDGER | relational-evidence ROOT RUNID [json|markdown|junit] | relational-compare ROOT LEFT_RUN RIGHT_RUN | relational-history ROOT all | relational-gate ROOT RUNID | relational-source ROOT PROFILE CLIENT | relational-cleanup ROOT PLAN RUNID [--approval-stdin] | cleanup-review ROOT RUNID [ATTEMPTID] | engine-project ROOT CONFIG | engine-policy ROOT CONFIG WAIVERS | engine-static-gate ROOT CONFIG [POLICY] | engine-framework ROOT MANIFEST [LEDGER] | engine-framework-gate ROOT MANIFEST | relational-plan ROOT FILE | relational-journal ROOT RUNID | relational-rehearse ROOT FILE [IMAGE_DIGEST] [--approval-stdin] | validate ROOT CONFIG | analyze ROOT CONFIG | report ROOT CONFIG json|markdown|junit | gate ROOT CONFIG | policy-review ROOT CONFIG WAIVERS | catalog ROOT FILE | compare ROOT BEFORE AFTER | ledger ROOT CONFIG FILE | evidence ROOT FILE [SHA256] | baseline ROOT BEFORE AFTER | capture ROOT FILE [SHA256] | plan ROOT CONFIG DRAFT | journal ROOT FILE [SHA256] | journal-archive ROOT FILE | archive-removal-preview ROOT FILE | integrity ROOT FILE [SHA256] | recovery ROOT FILE [SHA256] | runtime-preflight ROOT DRAFT | execution-manifest ROOT CONFIG DRAFT | workspace-rehearse ROOT CONFIG DRAFT [SELECTION] [--approval-stdin] | workspace-rehearse-independent ROOT CONFIG DRAFT [--approval-stdin] | workspace-cleanup ROOT DRAFT RUNID runtime|origin|destination [--approval-stdin] | workspace-plan ROOT CONFIG | workspace-recovery-plan ROOT CONFIG SELECTION | workspace-recovery-review ROOT CONFIG SELECTION RUNID | workspace-independent-review ROOT CONFIG RUNID | workspace-review ROOT CONFIG RUNID | workspace-bound-review ROOT CONFIG RUNID | runtime-journal ROOT RUNID | runtime-evidence ROOT RUNID [json|markdown|junit] | runtime-compare ROOT BEFORE AFTER | runtime-history ROOT all | independent-plan ROOT DRAFT | independent-review ROOT RUNID | typed-migration ROOT FILE | typed-review ROOT RUNID | release-prepare ROOT SELECTION | release-review ROOT DOSSIER [json|markdown|junit] | qualification-history ROOT all | statement-compare ROOT BEFORE AFTER | statement-review ROOT RUNID [json|markdown|junit] | bound-statement-review ROOT RUNID | qualification-suite-review ROOT FILE | framework-analyze ROOT MANIFEST | framework-ledger ROOT MANIFEST LEDGER | exchange-export ROOT MANIFEST CONSUMER | exchange-import ROOT FILE [SHA256] | exchange-compare ROOT BEFORE AFTER | exchange-bundle ROOT MANIFEST TARGETS | exchange-bundle-review ROOT FILE | liquibase-manifest ROOT CHANGELOG VERSION | native-manifest ROOT SELECTION | native-compare ROOT BEFORE AFTER | native-ledger ROOT MANIFEST PROJECTION | native-state ROOT MANIFEST PROJECTION | goose-review ROOT SELECTION | project-portfolio ROOT INDEX | project-review ROOT INDEX ID | project-compare ROOT INDEX BEFORE:AFTER | retention ROOT POLICY\n",
 });
 export async function dispatch(args: readonly string[]): Promise<CliResult> {
   const [command, root, file, extra, runId] = args;
+  if (args.length === 1 && (command === "--help" || command === "-h"))
+    return success(invalid().stderr, 0);
+  if (
+    command === "exchange-scoped-export" ||
+    command === "exchange-scoped-import"
+  ) {
+    if (
+      !root ||
+      !file ||
+      (command === "exchange-scoped-export"
+        ? args.length !== 4 || !extra
+        : args.length < 3 ||
+          args.length > 4 ||
+          (extra !== undefined && !/^[a-f0-9]{64}$/.test(extra)))
+    )
+      return invalid();
+    try {
+      const { exportScopedExchange, importScopedExchange } = await import(
+        "../../adapters/src/m6-exchange.js"
+      );
+      return success(
+        json(
+          command === "exchange-scoped-export"
+            ? await exportScopedExchange(root, file, extra!)
+            : await importScopedExchange(root, file, extra),
+        ),
+        4,
+      );
+    } catch {
+      return { code: 4, stdout: "", stderr: "EXCHANGE_BLOCKED\n" };
+    }
+  }
   if (command === "m5-compare-archive") {
     if (!root || !file || !extra || args.length !== 4) return invalid();
     try {
@@ -778,7 +810,7 @@ export async function dispatch(args: readonly string[]): Promise<CliResult> {
       "plan",
       "execution-manifest",
     ].includes(command)
-      ? !extra
+      ? !extra || args.length !== 4
       : args.length !== 3
   )
     return invalid();
