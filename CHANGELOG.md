@@ -6,7 +6,9 @@
 - Bind relational phase checks, explicit idempotence and compensation to owned-run evidence.
 - Add separately approved restore and compare post-restore invariants.
 - Extend PostgreSQL workspace checks and add bounded real lock contention probes across supported engines.
-- Add M4 fixture tests and Windows/WSL qualification scripts; qualification and remaining parity work are pending.
+- Add M4 fixture tests and Windows/WSL qualification scripts; local qualification is pending.
+- Add durable transfer evidence, negative restore scenarios, deterministic interruption and cancellable contention tests.
+- Add external Contractivo report import and localized invariant/transfer details.
 - Run Quality only before merge and reuse the qualified VSIX for publication.
 
 ## [0.3.0] — 2026-12-03
