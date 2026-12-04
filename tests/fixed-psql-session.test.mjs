@@ -61,7 +61,7 @@ test("timeout kills owned child, no retry or concurrent execution", async () => 
 });
 
 for (const mode of ["disconnect", "timeout"])
-  test("guarded Docker session preserves the explicit fault: " + mode, async () => {
+  test("guarded Docker session preserves fault: " + mode, async () => {
     const session = fake("ok");
     let guards = 0;
     const execute = guardedSessionExecution(session, async () => {
