@@ -726,7 +726,7 @@ async function rehearseSqliteInternal(
           integrity(restored) &&
           snapshotDigest(capture(restored)) === snapshotDigest(up) &&
           plan.afterChecks.every((c) => metric(restored, c).result === "PASS");
-        if(fault && backupVerified)throw Error("M4_FAULT_NOT_OBSERVED");
+        if(fault && backupVerified){backupVerified=false;throw Error("M4_FAULT_NOT_OBSERVED");}
       } finally {
         restored.close();
       }

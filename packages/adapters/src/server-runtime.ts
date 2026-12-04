@@ -928,7 +928,7 @@ async function rehearseServerInternal(
               throw Error("SERVER_RESTORE_INVARIANT_UNKNOWN");
             if (actual !== check.expected) backupVerified = false;
           }
-          if(fault && backupVerified)throw Error("M4_FAULT_NOT_OBSERVED");
+          if(fault && backupVerified){backupVerified=false;throw Error("M4_FAULT_NOT_OBSERVED");}
           await append({
             ...base,
             phase: "observed",

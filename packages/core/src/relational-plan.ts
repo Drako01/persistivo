@@ -552,13 +552,26 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
       } else if (r.object === "primary-key" && d.family === "sqlite") {
         exact(["object"]);
         sql = "SELECT CASE WHEN COUNT(*)>0 THEN 1 ELSE 0 END AS metric FROM pragma_table_info(" + t + ") WHERE pk>0";
+      } else if(r.object==="foreign-key" && d.family==="sqlite") {
+        exact(["object","columns","targetTable","targetColumns"]);
+        const cols=names(r.columns,8),targetCols=names(r.targetColumns,8);
+        if(cols.length!==targetCols.length)throw Error("INVALID_TUPLE_CHECK");
+        const target=literal(name(r.targetTable));
+        const matches=cols.map((col,i)=>"(seq="+i+' AND "from"='+literal(col)+' AND "to"='+literal(targetCols[i]!)+")");
+        sql="SELECT CASE WHEN EXISTS(SELECT id FROM pragma_foreign_key_list("+t+") GROUP BY id HAVING COUNT(*)="+cols.length+' AND SUM(CASE WHEN "table"='+target+" AND ("+matches.join(" OR ")+") THEN 1 ELSE 0 END)="+cols.length+") THEN 1 ELSE 0 END AS metric";
+      } else if(r.object==="unique-index" && d.family==="postgresql") {
+        exact(["object","constraint"]);
+        sql="SELECT COUNT(*) AS metric FROM pg_catalog.pg_index i JOIN pg_catalog.pg_class t ON t.oid=i.indrelid JOIN pg_catalog.pg_class x ON x.oid=i.indexrelid JOIN pg_catalog.pg_namespace n ON n.oid=t.relnamespace WHERE n.nspname="+scope+" AND t.relname="+t+" AND x.relname="+literal(name(r.constraint))+" AND i.indisunique AND i.indisvalid AND i.indpred IS NULL";
+      } else if(r.object==="unique-index") {
+        exact(["object","constraint"]);
+        sql="SELECT CASE WHEN EXISTS(SELECT 1 FROM information_schema.statistics WHERE table_schema="+scope+" AND table_name="+t+" AND index_name="+literal(name(r.constraint))+" AND non_unique=0) THEN 1 ELSE 0 END AS metric";
       } else {
-        if (d.family === "sqlite" || r.object === "unique-index")
+        if (d.family === "sqlite")
           throw Error("UNSUPPORTED_REQUIRED_OBJECT");
         const type = r.object === "primary-key" ? "PRIMARY KEY" : r.object === "foreign-key" ? "FOREIGN KEY" : "CHECK";
         exact(["object", "constraint"]);
         sql = "SELECT COUNT(*) AS metric FROM information_schema.table_constraints WHERE table_schema=" + scope +
-          " AND table_name=" + t + " AND constraint_type=" + literal(type) + " AND constraint_name=" + literal(name(r.constraint));
+          " AND table_name=" + t + " AND constraint_type=" + literal(type) + " AND constraint_name=" + literal(r.object==="primary-key" && (d.family==="mysql"||d.family==="mariadb") && r.constraint==="PRIMARY" ? "PRIMARY" : name(r.constraint));
       }
     } else throw Error("INVALID_REQUIRED_OBJECT");
     if (expected !== 0 && expected !== 1)

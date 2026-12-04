@@ -84,6 +84,7 @@ export const runtimeDetailCopy = {
     schema: "Schema matched",
     data: "Data matched",
     checks: "Observed invariant comparisons",
+    plannedChecks:"Planned invariants (not executed)",
     expected: "Expected",
     actual: "Observed",
     check: "Check ID",
@@ -152,6 +153,7 @@ export const runtimeDetailCopy = {
     schema: "Esquema coincide",
     data: "Datos coinciden",
     checks: "Comparaciones observadas de invariantes",
+    plannedChecks:"Invariantes planificadas (no ejecutadas)",
     expected: "Esperado",
     actual: "Observado",
     check: "ID de verificación",
@@ -220,6 +222,7 @@ export const runtimeDetailCopy = {
     schema: "Esquema coincide",
     data: "Dados coincidem",
     checks: "Comparações observadas de invariantes",
+    plannedChecks:"Invariantes planejadas (não executadas)",
     expected: "Esperado",
     actual: "Observado",
     check: "ID da verificação",
@@ -578,6 +581,14 @@ export function runtimeProductDetails(locale: Locale, input: unknown) {
   );
   const observedStages = arr(r.stages).slice(0, 8);
   const checkId = (value: unknown, fallback: number) => typeof value === "string" && /^[a-z][a-z0-9_]{0,63}$/.test(value) ? value : fallback;
+  const preview=obj(outer.plan ?? r.plan);
+  const plannedRows:Cell[][]=[];
+  const planned=(stageName:unknown,values:unknown)=>{for(const [i,value] of arr(values).slice(0,32).entries()){const c=obj(value);plannedRows.push([stage(stageName),checkId(c.id,i+1),num(c.expected),"NOT RUN"]);}};
+  if(outer.executable===false||r.kind==="workspace-plan-review"){
+    planned("setup",preview.beforeChecks);planned("up",preview.afterChecks);planned("up",r.invariants);
+    for(const point of arr(obj(preview.m4).checkpoints ?? r.checkpoints).slice(0,16)){const q=obj(point);planned(q.stage??"up",q.checks);}
+  }
+  table(t.plannedChecks,[t.stage,t.check,t.expected,t.result],plannedRows);
   table(
     t.checks,
     [t.stage, t.check, t.expected, t.actual, t.result],

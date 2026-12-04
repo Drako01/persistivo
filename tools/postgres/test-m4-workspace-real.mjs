@@ -149,6 +149,13 @@ try {
     assert.equal(failedRestore.report.cleanup.origin,"CLEANED");
     assert.equal(failedRestore.report.cleanup.destination,"CLEANED");
   }
+  let cancelled=false;
+  const interrupted=await executeOwnedWorkspace({...phaseOptions,cancelled:()=>cancelled,observer:event=>{
+    if(event.checkpoint==="m4:up:intent:contended")cancelled=true;
+  }});
+  assert.equal(cancelled,true);
+  assert.notEqual(interrupted.report.result,"PASS");
+  assert.equal(interrupted.report.cleanup,"CLEANED");
   complete=true;
   console.log("M4_POSTGRESQL_WORKSPACE_REAL=PASS");
 }finally{

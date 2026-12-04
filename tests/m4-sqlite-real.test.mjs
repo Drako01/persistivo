@@ -122,7 +122,7 @@ test("M4 SQLite cancellation after durable checkpoint intent does not replay",as
   await withPlan(plan(),async(root)=>{
     const controller=new AbortController();
     const result=await rehearseRelational(root,"plan.json",undefined,async()=>true,controller.signal,event=>{
-      if(event==="up:intent:contended" || event?.phase==="up:intent:contended")controller.abort();
+      if(event.checkpoint==="up:intent:contended")controller.abort();
     });
     assert.equal(controller.signal.aborted,true);
     assert.notEqual(result.result,"PASS");

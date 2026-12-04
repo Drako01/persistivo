@@ -73,6 +73,15 @@ try {
     assert.equal(report.cleanup,"CLEANED");
     assert.equal(report.evidencePersisted,true);
   }
+  const controller=new AbortController();
+  await writeFile(file,JSON.stringify(p));
+  const cancelled=await rehearseRelational(root,"plan.json",image,async()=>true,controller.signal,event=>{
+    if(event.checkpoint==="up:intent:contended")controller.abort();
+  });
+  assert.equal(controller.signal.aborted,true);
+  assert.notEqual(cancelled.result,"PASS");
+  assert.equal(cancelled.cleanup,"CLEANED");
+  assert.equal(cancelled.backupVerified,false);
   complete = true;
   console.log("M4_" + engine.toUpperCase() + "_REAL=PASS");
 } finally {
