@@ -1,3 +1,5 @@
+import { compilePostgresInvariantChecks, type CompiledCheck } from "./relational-plan.js";
+import { exactRecord } from "./rehearsal-contract.js";
 import { declaredPostgres } from "./migrations.js";
 export type ProjectConfig = {
   schemaVersion: 1;
@@ -5,6 +7,7 @@ export type ProjectConfig = {
   version: string;
   directory: string;
   mode: "offline";
+  integrity?: { up: CompiledCheck[]; down?: CompiledCheck[]; forward?: CompiledCheck[] };
 };
 export function parseProjectConfig(input: unknown): ProjectConfig {
   if (
@@ -15,7 +18,7 @@ export function parseProjectConfig(input: unknown): ProjectConfig {
   )
     throw new Error("INVALID_CONFIG");
   const row = input as Record<string, unknown>;
-  const keys = ["schemaVersion", "engine", "version", "directory", "mode"];
+  const keys = ["schemaVersion", "engine", "version", "directory", "mode", ...(Object.hasOwn(row, "integrity") ? ["integrity"] : [])];
   if (
     Object.keys(row).length !== keys.length ||
     keys.some((k) => !Object.hasOwn(row, k))
@@ -31,11 +34,23 @@ export function parseProjectConfig(input: unknown): ProjectConfig {
   )
     throw new Error("INVALID_CONFIG");
   declaredPostgres(row.version);
+  let integrity: ProjectConfig["integrity"];
+  if (row.integrity !== undefined) {
+    if (!row.integrity || typeof row.integrity !== "object") throw Error("INVALID_POSTGRES_INTEGRITY");
+    const recovery = Object.hasOwn(row.integrity, "down") || Object.hasOwn(row.integrity, "forward");
+    const spec = exactRecord(row.integrity, ["schemaVersion", "up", ...(recovery ? ["down", "forward"] : [])]);
+    if (spec.schemaVersion !== 1) throw Error("INVALID_POSTGRES_INTEGRITY");
+    integrity = {
+      up: compilePostgresInvariantChecks(spec.up),
+      ...(recovery ? { down: compilePostgresInvariantChecks(spec.down), forward: compilePostgresInvariantChecks(spec.forward) } : {}),
+    };
+  }
   return {
     schemaVersion: 1,
     engine: "postgresql",
     version: row.version,
     directory: row.directory,
     mode: "offline",
+    ...(integrity ? { integrity } : {}),
   };
 }

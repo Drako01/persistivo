@@ -31,6 +31,7 @@ type Field = {
 };
 type Dialect = {
   family: EngineFamily;
+  schema?: "persistivo_workspace";
   quote: (name: string) => string;
   type: (field: Field) => string;
   tableSuffix: string;
@@ -414,8 +415,10 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
       "expectedSha256",
     ],
   );
+  const tableName = (v: unknown) => (d.schema ? d.quote(d.schema) + "." : "") + d.quote(name(v));
+  const scope = d.schema ? literal(d.schema) : d.family === "postgresql" ? "current_schema()" : "DATABASE()";
   const id = name(r.id),
-    table = d.quote(name(r.table)),
+    table = tableName(r.table),
     expected = number(r.expected, -1000000000, 1000000000);
   const exact = (optional: string[]) =>
     record(value, ["id", "kind", "table", "expected", ...optional]);
@@ -430,6 +433,7 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
       r.fields,
       r.expectedSha256,
       d.quote,
+      d.schema,
     );
     return { id, expected, ...compiled };
   } else if (r.kind === "count") {
@@ -479,7 +483,7 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
     exact(["columns", "targetTable", "targetColumns"]);
     const cols = names(r.columns, 8).map(d.quote),
       targetCols = names(r.targetColumns, 8).map(d.quote),
-      target = d.quote(name(r.targetTable));
+      target = tableName(r.targetTable);
     if (cols.length < 2 || cols.length !== targetCols.length)
       throw Error("INVALID_TUPLE_CHECK");
     // MATCH SIMPLE: a child key with any NULL component is not an orphan.
@@ -506,7 +510,7 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
           ? "SELECT COUNT(*) AS metric FROM sqlite_schema WHERE type='table' AND name=" +
             t
           : "SELECT COUNT(*) AS metric FROM information_schema.tables WHERE table_schema=" +
-            (d.family === "postgresql" ? "current_schema()" : "DATABASE()") +
+            scope +
             " AND table_type='BASE TABLE' AND table_name=" +
             t;
     } else if (r.object === "column") {
@@ -520,7 +524,7 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
             ") WHERE name=" +
             col
           : "SELECT COUNT(*) AS metric FROM information_schema.columns WHERE table_schema=" +
-            (d.family === "postgresql" ? "current_schema()" : "DATABASE()") +
+            scope +
             " AND table_name=" +
             t +
             " AND column_name=" +
@@ -557,8 +561,7 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
     // string coercion is accepted. NULL/empty/truncated observations stay unknown.
     const t = literal(name(r.table)),
       c = literal(name(r.column)),
-      schema =
-        d.family === "postgresql" ? "current_schema()" : "DATABASE()";
+      schema = scope;
     const typeGuard =
       d.family === "sqlite"
         ? "COUNT(*) FILTER (WHERE v IS NOT NULL AND typeof(v)<>'integer')=0"
@@ -612,7 +615,7 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
   } else if (r.kind === "orphan-count") {
     exact(["column", "targetTable", "targetColumn"]);
     const col = d.quote(name(r.column)),
-      target = d.quote(name(r.targetTable)),
+      target = tableName(r.targetTable),
       targetCol = d.quote(name(r.targetColumn));
     sql =
       "SELECT COUNT(*) AS metric FROM " +
@@ -630,6 +633,24 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
   if (r.kind !== "sum" && expected < 0)
     throw Error("INVALID_CHECK_EXPECTATION");
   return { id, sql, expected };
+}
+
+// The workspace role has pg_catalog-only search_path. All user table names
+// therefore resolve exclusively inside the fixed owned rehearsal schema.
+export function compilePostgresInvariantChecks(input: unknown): CompiledCheck[] {
+  const pg: Dialect = {
+    family: "postgresql",
+    schema: "persistivo_workspace",
+    quote: sqliteQuote,
+    type: mysqlType,
+    tableSuffix: "",
+    ddl: "transactional",
+    dropIndex: (_table, index) => "DROP INDEX " + sqliteQuote(index),
+  };
+  const checks = list(input, 32, 1).map((v) => compileCheck(v, pg));
+  if (new Set(checks.map((c) => c.id)).size !== checks.length)
+    throw Error("DUPLICATE_CHECK_ID");
+  return checks;
 }
 function nativeCommerce(
   fixture: ReturnType<typeof relationalCommerceFixture>,

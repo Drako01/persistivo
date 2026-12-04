@@ -560,6 +560,22 @@ export async function qualifyIndependentRecovery(
         )
       : parseFixtureSnapshot(await sql("origin", independentProgram.snapshot));
     checks.push("origin-snapshot");
+    if (workspace?.plan.invariants) {
+      const details = {
+        operation: "independent-restore",
+        planSha256, parentExecutionSha256: executionSha256,
+        baselineSha256: originSnapshot.sha256,
+        originSha256: hash(targets.origin!.id),
+        destinationSha256: hash(targets.destination!.id),
+        expiresAt: deadline,
+      };
+      const digest = hash(JSON.stringify(details));
+      await current();
+      if (!(await approve({ phase: "execute", digest, details, expiresAt: deadline })) ||
+          digest !== hash(JSON.stringify(details)) || remaining() < 1)
+        throw Error("M4_RESTORE_APPROVAL_DENIED");
+      await current();
+    }
     await mark("dump");
     if (
       (

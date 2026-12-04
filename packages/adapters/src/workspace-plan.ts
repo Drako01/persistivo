@@ -1,6 +1,7 @@
+import type { CompiledCheck } from "../../core/src/relational-plan.js";
 import { join } from "node:path";
 import { realpath } from "node:fs/promises";
-import { analyzeProject } from "./metadata-analysis.js";
+import { analyzeProject, loadProject } from "./metadata-analysis.js";
 import { exactRecord } from "../../core/src/rehearsal-contract.js";
 import { readLocalJson, readBounded } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
@@ -38,6 +39,7 @@ function stagePlan(
   stage: "up" | "down" | "forward",
   parentPlanSha256: string | null,
   operations: WorkspaceOperation[],
+  invariants?: CompiledCheck[],
 ) {
   if (!steps.length || steps.length > workspaceLimits.statements - 2)
     throw Error("WORKSPACE_STATEMENT_LIMIT");
@@ -85,6 +87,7 @@ function stagePlan(
     baselineSha256: hash(JSON.stringify(baseline)),
     modelSha256: hash(JSON.stringify(state.schema)),
     dataSha256: hash(JSON.stringify(state.data)),
+    ...(invariants ? { invariantsSha256: hash(JSON.stringify(invariants)) } : {}),
   };
   return {
     manifest,
@@ -94,6 +97,7 @@ function stagePlan(
     data: state.data,
     baseline,
     operations,
+    ...(invariants ? { invariants } : {}),
   };
 }
 export async function buildWorkspacePlan(root: string, projectFile: string) {
@@ -169,6 +173,7 @@ export async function buildWorkspacePlan(root: string, projectFile: string) {
     "up",
     null,
     operations,
+    project.config.integrity?.up,
   );
 }
 export async function workspacePlanSummary(root: string, projectFile: string) {
@@ -182,6 +187,7 @@ export async function workspacePlanSummary(root: string, projectFile: string) {
     statements: p.steps.length,
     tables: p.model.tables.length,
     indexes: p.model.indexes.length,
+    ...(p.invariants ? { invariants: p.invariants.map(({ id, expected }) => ({ id, expected })) } : {}),
     verdict: "BLOCKED" as const,
     release: "INCONCLUSIVE" as const,
     executable: false as const,
@@ -249,6 +255,8 @@ export async function buildWorkspaceRecovery(
     r.down === r.forward
   )
     throw Error("WORKSPACE_RECOVERY_SELECTION_INVALID");
+  const project = await loadProject(selected, projectFile);
+  if (project.configSha256 !== up.manifest.projectSha256 || (project.config.integrity && !project.config.integrity.down)) throw Error("WORKSPACE_RECOVERY_INVARIANTS_REQUIRED");
   const down = await readRecoveryScript(selected, r.down, 1),
     forward = await readRecoveryScript(selected, r.forward, 1);
   const last = up.manifest.sources.at(-1)!.ordinal,
@@ -282,6 +290,7 @@ export async function buildWorkspaceRecovery(
     "down",
     up.planSha256,
     down.operations,
+    project.config.integrity?.down,
   );
   const v = stagePlan(
     up.manifest.version,
@@ -293,6 +302,7 @@ export async function buildWorkspaceRecovery(
     "forward",
     d.planSha256,
     forward.operations,
+    project.config.integrity?.forward,
   );
   await verify();
   const current = await buildWorkspacePlan(selected, projectFile);

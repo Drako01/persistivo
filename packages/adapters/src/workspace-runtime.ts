@@ -1,3 +1,4 @@
+import { observePostgresInvariants } from "./postgres-invariants.js";
 import {
   workspaceCatalogQuery,
   type persistWorkspaceRehearsalSnapshot,
@@ -64,6 +65,7 @@ export function workspaceReviewProgram(
     digest(plan.model) !== plan.manifest.modelSha256 ||
     digest(plan.data) !== plan.manifest.dataSha256 ||
     digest(plan.baseline) !== plan.manifest.baselineSha256 ||
+    (plan.invariants ? digest(plan.invariants) : undefined) !== plan.manifest.invariantsSha256 ||
     !plan.steps.length ||
     plan.steps.length !== plan.manifest.steps.length
   )
@@ -102,6 +104,7 @@ export function workspaceReviewProgram(
     catalogSnapshot: workspaceCatalogQuery,
     baselineDataQueries: plan.baseline.data.map(workspaceDataQuery),
     dataQueries: plan.data.map(workspaceDataQuery),
+    ...(plan.invariants ? { invariants: plan.invariants } : {}),
     lockProbe: workspaceLockQuery,
     recovery:
       "atomic groups plus explicitly supported standalone concurrent index DDL; verify baseline on failure; no automatic retry",
@@ -309,6 +312,7 @@ export async function executeWorkspaceRuntime(
           .snapshot(snapshotBinding, "after", query)
           .catch(() => null)
       : null;
+    const invariants = execution.result === "PASS" && plan.invariants ? await observePostgresInvariants(plan.invariants, query) : null;
     const evidenceComplete =
       !options.snapshot || !!(ownedBefore?.complete && ownedAfter?.complete);
     const observedEffect =
@@ -322,11 +326,11 @@ export async function executeWorkspaceRuntime(
       execution.result === "PASS" &&
       after?.matched &&
       data?.matched &&
-      evidenceComplete
+      evidenceComplete && (!plan.invariants || invariants?.result === "PASS")
         ? ("PASS" as const)
         : execution.result === "FAIL" ||
             (execution.result === "PASS" &&
-              ((after && !after.matched) || (data && !data.matched)))
+              ((after && !after.matched) || (data && !data.matched) || invariants?.result === "FAIL"))
           ? ("FAIL" as const)
           : ("INCONCLUSIVE" as const);
     return {
@@ -337,6 +341,7 @@ export async function executeWorkspaceRuntime(
       baselineData,
       after,
       data,
+      ...(plan.invariants ? { invariants } : {}),
       locks,
       lockObservationIncomplete,
       rollbackVerified,

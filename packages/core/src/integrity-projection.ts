@@ -31,6 +31,7 @@ export function compileProjection(
   fields: unknown,
   expectedSha256: unknown,
   quote: (v: string) => string,
+  schema?: "persistivo_workspace",
 ) {
   identifier(table);
   if (
@@ -95,7 +96,7 @@ export function compileProjection(
       engine === "sqlite"
         ? "typeof(" + col + ")='" + f.type + "'"
         : "EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=" +
-          (engine === "postgresql" ? "current_schema()" : "DATABASE()") +
+          (schema ? "'" + schema + "'" : engine === "postgresql" ? "current_schema()" : "DATABASE()") +
           " AND table_name='" +
           table +
           "' AND column_name='" +
@@ -126,7 +127,7 @@ export function compileProjection(
   });
   return {
     projection,
-    sql: "SELECT " + expressions.join(", ") + " FROM " + quote(table) + " LIMIT 1025",
+    sql: "SELECT " + expressions.join(", ") + " FROM " + (schema ? quote(schema) + "." : "") + quote(table) + " LIMIT 1025",
   };
 }
 
