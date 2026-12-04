@@ -1,21 +1,28 @@
 # M5 — evidencia y quality gates
 
-Estado de desarrollo: parcial, no calificado. No sustituye el checklist maestro.
+Estado de desarrollo: implementación acumulativa extensa, aún no calificada. No sustituye el checklist maestro. No solicitar al owner que ejecute las validaciones mientras queden pendientes de implementación.
 
-| Requisito | Código incorporado | Pendiente de cierre |
+| Requisito | Código incorporado | Evidencia pendiente |
 |---|---|---|
-| RF-33.1–3 | core/m5-evidence, adapters/m5-evidence-review, separación STATIC_RISK/OBSERVED, digest y formatos | Migración offline v1 y workspace/restore incorporados; faltan golden cross-engine y timestamps completos |
-| RF-34.1–3 | compareM5Reports, digest explícito, criterios de compatibilidad y clasificación | Comparación estática exacta y navegación local incorporadas; faltan paridad completa de objetos y escenarios adicionales |
-| RF-35.1–3 | m5-history, lock, cuotas, escritura append-only, filtro, corrupción | Drill-down y retiro reproducible MD/JUnit incorporados; falta retiro JSON y pruebas crash/race/permisos |
-| RF-36.1–3 | evaluateM5Gate, strict/regression-only, salida fail-closed; publicación no autorizada | Política local completa y prueba integrada del dossier |
-| RF-37.1–3 | Esquema allowlist, sin SQL/credenciales/rutas; vista previa y aprobación SHA para archivo JSON | Exportación atómica MD/JUnit incorporada; faltan canary E2E, clipboard/logs |
-| RF-38.1–2 | Control Center, tablas de evidencia, comparación, motivos y archivo | Navegación estática local incorporada; faltan integración de todos los flujos y E2E |
+| RF-33.1–3 | Esquema v2, importación estricta, totales reconciliados, timestamps del journal, proyección por motor, migración v1, golden digests | Compilación, ejecución de golden y matriz real; reconciliación de cancelación explícita en todos los adaptadores |
+| RF-34.1–3 | Baseline SHA, comparación de aserciones, objetos y componentes, identidad/semántica de hallazgos, enlace verificado | Integración E2E completa de enlaces y flujo de baseline histórico |
+| RF-35.1–3 | Historial de archivos/journals, límites, detección de corrupción, escritura inmutable, retiro reproducible JSON/MD/JUnit, pruebas de carrera/crash/permisos | Ejecución de pruebas y verificación multiplataforma |
+| RF-36.1–3 | Política local v2 scoped, strict/regression-only, revisión separada de dossier, SHA y códigos de salida | Ejecución de pruebas y revisión de política para baseline histórico |
+| RF-37.1–3 | Allowlist sin SQL/secretos/rutas, aprobación exacta, exports acotados, canary en proyecciones/artefactos/clipboard y CLI | Ejecución de smoke instalado y cobertura completa de diagnósticos/logs nativos |
+| RF-38.1–2 | Operación M5 del Control Center en tres idiomas, selección unificada, comparación, navegación a hallazgos, export y stale detection | Verificación integral de acciones de la interfaz y compatibilidad de los flujos existentes |
 | M5.G | Pendiente | Windows + WSL + Quality + VSIX; no aceptación sin evidencia |
+
+No se afirma PASS de ninguna prueba que no se haya ejecutado. Los archivos de journal históricos sin timestamp conservan la omisión; no se inventan fechas. Las observaciones se limitan al alcance soportado y no prueban compatibilidad universal de motores. El gate local no concede autoridad de ejecución ni publicación. La evidencia importada no autentica un baseline.
 
 ## CLI
 
 Después de compilar con pnpm build, los comandos acumulados son:
 
+- pnpm persistivo m5-review ROOT SELECTION [json|markdown|junit]
+- pnpm persistivo m5-local-policy ROOT POLICY
+- pnpm persistivo m5-run-history ROOT all [RUN_PREFIX]
+- pnpm persistivo m5-remove-selection-preview ROOT SELECTION json|markdown|junit
+- pnpm persistivo m5-remove-selection ROOT SELECTION json|markdown|junit APPROVAL_SHA256
 - pnpm persistivo m5-relational-report ROOT RUNID json
 - pnpm persistivo m5-runtime-report ROOT RUNID DRAFT json
 - pnpm persistivo m5-static-report ROOT ENGINE VERSION DIRECTORY json

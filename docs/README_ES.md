@@ -11,7 +11,7 @@ Control Center central en VS Code. PostgreSQL, MySQL, MariaDB y SQLite tienen ca
 
 ## Evidencia y quality gates — M5 (en desarrollo)
 
-La rama acumulativa incorpora evidencia redactada y sellada, comparación contra baseline explícito, archivos acotados y gates fail-closed. La evidencia local o importada no autoriza publicación. Implementación y calificación incompletas; v0.4.0 sigue siendo la versión publicada.
+La rama acumulativa incorpora evidencia redactada y sellada, comparación contra baseline explícito, archivos acotados y gates fail-closed. La evidencia local o importada no autoriza publicación. Implementación y calificación incompletas; v0.4.0 sigue siendo la versión publicada. Incluye timestamps de journals, comparación de catálogos, políticas locales por alcance, historial y exportaciones con consentimiento. Ver [trazabilidad M5](M5_EVIDENCE_QUALITY.md).
 
 ## Integridad y recuperación — M4 (0.4.0)
 

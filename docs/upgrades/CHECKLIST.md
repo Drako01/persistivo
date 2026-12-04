@@ -1,6 +1,6 @@
 # Persistivo — Checklist integral de implementación y aceptación
 
-**Actualización M5 (2026-12-04):** M4 mergeado y publicado; M5 en desarrollo sobre `feat/m5-evidence-quality-gates-050`. Los criterios RF-33–38 se conservan abiertos: implementación parcial, pruebas NOT_RUN. [Trazabilidad de código y pendientes](../M5_EVIDENCE_QUALITY.md). Sin PR ni avance a M6.
+**Actualización M5 (2026-12-04):** M4 mergeado y publicado; M5 en desarrollo sobre `feat/m5-evidence-quality-gates-050`. Los criterios RF-33–38 se conservan abiertos: implementación acumulativa ampliada, cierre de código y pruebas pendientes; NOT_RUN. [Trazabilidad de código y pendientes](../M5_EVIDENCE_QUALITY.md). Sin PR ni avance a M6.
 
 **Revisión:** 2026-12-03 | **Roadmap:** [ROADMAP.md](ROADMAP.md) | **Mandato:** [PROMPT_MAESTRO.md](PROMPT_MAESTRO.md).
 

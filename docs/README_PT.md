@@ -11,7 +11,7 @@ principal do VS Code. PostgreSQL, MySQL, MariaDB e SQLite têm capacidades indep
 
 ## Evidência e quality gates — M5 (em desenvolvimento)
 
-O ramo cumulativo incorpora evidência redigida e selada, comparação com baseline explícito, arquivos limitados e gates fail-closed. Evidência local ou importada não autoriza publicação. Implementação e qualificação incompletas; v0.4.0 continua sendo a versão publicada.
+O ramo cumulativo incorpora evidência redigida e selada, comparação com baseline explícito, arquivos limitados e gates fail-closed. Evidência local ou importada não autoriza publicação. Implementação e qualificação incompletas; v0.4.0 continua sendo a versão publicada. Inclui timestamps dos journals, comparação de catálogos, políticas locais por escopo, histórico e exportações com consentimento. Consulte [rastreabilidade M5](M5_EVIDENCE_QUALITY.md).
 
 ## Integridade e recuperação — M4 (0.4.0)
 

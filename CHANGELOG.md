@@ -4,6 +4,9 @@
 
 - Add canonical redacted evidence, explicit baseline comparison, conservative gates and bounded archives.
 - Add M5 CLI review commands and Control Center views in three locales.
+- Add journal timestamps, catalog component comparisons, semantic finding identities and a unified evidence selection workflow.
+- Add scoped local quality policy, independent release dossier review, reproducible export removal and bounded run history.
+- Add cross-engine golden digests, real-engine matrix assertions, archive concurrency and privacy canary tests.
 - Prepare local qualification scripts preserving M3/M4 regressions; qualification NOT_RUN.
 
 ## [0.4.0] — 2026-12-04
