@@ -1,3 +1,4 @@
+import { sqliteNamedCheck } from "../../core/src/sqlite-check-constraint.js";
 import type { DatabaseSync } from "node:sqlite";
 import type { CompiledCheck } from "../../core/src/relational-plan.js";
 
@@ -20,6 +21,14 @@ function binding(check: CompiledCheck) {
   return b;
 }
 export function sqliteInvariantMetric(db: DatabaseSync, check: CompiledCheck) {
+  if(check.sqliteCheckConstraint){
+    const {table,name}=check.sqliteCheckConstraint;
+    if(!/^[a-z][a-z0-9_]{0,47}$/.test(table))return null;
+    const row=db.prepare("SELECT sql FROM main.sqlite_schema WHERE type='table' AND name=?").get(table);
+    if(!row)return 0;
+    if(typeof row.sql!=="string")return null;
+    return sqliteNamedCheck(row.sql,name);
+  }
   const b = binding(check);
   if (!b) return db.prepare(check.sql).get()?.metric;
   const parameters = b.parameters.map((p) => {

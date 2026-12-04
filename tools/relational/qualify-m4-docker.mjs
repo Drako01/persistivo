@@ -25,4 +25,5 @@ run("tools/relational/qualify-m3-docker.mjs",postgres,mysql,mariadb);
 run("tools/postgres/test-m4-workspace-real.mjs","16.16",postgres);
 run("tools/relational/test-m4-server-real.mjs","mysql","8.4.4",mysql);
 run("tools/relational/test-m4-server-real.mjs","mariadb","11.4.5",mariadb);
+for(const [engine,version,digest] of [["sqlite","native",""],["postgresql","16.16",postgres],["mysql","8.4.4",mysql],["mariadb","11.4.5",mariadb]])run("tools/relational/test-m4-abrupt-checkpoint.mjs",engine,version,digest);
 console.log("M4_DOCKER_MATRIX=PASS SOURCE_SHA="+sha);

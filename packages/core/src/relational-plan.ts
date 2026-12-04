@@ -23,6 +23,7 @@ export type CompiledCheck = {
   projection?: ProjectionScope;
   bound?: { sql: string; parameters: { type: "integer" | "decimal" | "text"; value: string }[] };
   lockProbe?: { sql: string; holdSql: string; timeoutMs: number };
+  sqliteCheckConstraint?: { table: string; name: string };
 };
 type Field = {
   name: string;
@@ -552,6 +553,10 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
       } else if (r.object === "primary-key" && d.family === "sqlite") {
         exact(["object"]);
         sql = "SELECT CASE WHEN COUNT(*)>0 THEN 1 ELSE 0 END AS metric FROM pragma_table_info(" + t + ") WHERE pk>0";
+      } else if(r.object==="check-constraint" && d.family==="sqlite") {
+        exact(["object","constraint"]);
+        if(expected!==0&&expected!==1)throw Error("INVALID_CHECK_EXPECTATION");
+        return {id,expected,sql:"SELECT sql FROM main.sqlite_schema WHERE type='table' AND name=?",sqliteCheckConstraint:{table:name(r.table),name:name(r.constraint)}};
       } else if(r.object==="foreign-key" && d.family==="sqlite") {
         exact(["object","columns","targetTable","targetColumns"]);
         const cols=names(r.columns,8),targetCols=names(r.targetColumns,8);

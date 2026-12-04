@@ -1,3 +1,5 @@
+import { sqliteInvariantMetric } from "../dist/packages/adapters/src/m4-bound-query.js";
+import { sqliteNamedCheck } from "../dist/packages/core/src/sqlite-check-constraint.js";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
@@ -24,4 +26,20 @@ test("native unique-index requirements use engine catalogs and exact identifiers
     p.afterChecks.at(-1).constraint="bad;drop";
     assert.throws(()=>compileRelationalPlan(p));
   }
+});
+
+test("SQLite named CHECK uses native catalog and token-aware declaration inspection",()=>{
+  const db=new DatabaseSync(":memory:");
+  try{
+    db.exec("CREATE TABLE orders(id INTEGER PRIMARY KEY, amount INTEGER CONSTRAINT nonnegative CHECK(amount>=0), note TEXT DEFAULT 'CONSTRAINT fake CHECK(1)')");
+    const p=m4Plan("sqlite","3.49.1");
+    p.afterChecks.push({id:"named",kind:"required-object",object:"check-constraint",table:"orders",constraint:"nonnegative",expected:1});
+    assert.equal(sqliteInvariantMetric(db,compileRelationalPlan(p).afterChecks.at(-1)),1);
+    p.afterChecks.at(-1).constraint="fake";
+    assert.equal(sqliteInvariantMetric(db,compileRelationalPlan(p).afterChecks.at(-1)),0);
+    assert.equal(sqliteNamedCheck("CREATE TABLE x (a INT /* CONSTRAINT fake CHECK(1) */, CONSTRAINT \"real\" CHECK((a>0)))","real"),1);
+    assert.equal(sqliteNamedCheck("CREATE TABLE x (a INT /* CONSTRAINT fake CHECK(1) */, CONSTRAINT \"real\" CHECK((a>0)))","fake"),0);
+    assert.equal(sqliteNamedCheck("CREATE TABLE x(a INT CONSTRAINT same CHECK(a>0), CONSTRAINT same CHECK(a<10))","same"),null);
+    assert.equal(sqliteNamedCheck("CREATE TABLE x(a INT CONSTRAINT real CHECK(","real"),null);
+  }finally{db.close();}
 });
