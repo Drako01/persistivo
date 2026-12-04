@@ -332,7 +332,15 @@ export function projectProductResult(
     metrics.push([t.kind,allowed(r.consumer,["noditrivo","contractivo"])],[t.digest,hash(r.nativeDigest)],[t.release,"INCONCLUSIVE"]);
     const counters=record(r.metrics);
     const keys=["findings","breaking","potential","PASS","FAIL","INCONCLUSIVE","BLOCKED","SKIP","CANCELLED","UNSUPPORTED"];
-    table(t.evidence,[t.kind,t.count],keys.filter(k=>Object.hasOwn(counters,k)),k=>[allowed(k,keys),bounded(counters[String(k)])]);
+    table(t.evidence,[t.kind,t.count],keys.filter(k=>Object.hasOwn(counters,k)).map(k=>({key:k,count:counters[k]})),v=>[allowed(v.key,keys),bounded(v.count)]);
+    return {locale,action,metrics,tables};
+  }
+  if(r.kind==="m9-source-capture"){
+    metrics.push([t.engine,allowed(r.engine,engines)],[t.release,"INCONCLUSIVE"],[t.digest,hash(r.profileSha256)]);
+    const s=record(r.snapshot);
+    const objects=list(s.objects??s.collections);
+    metric(t.count,objects.length);
+    table(t.catalog,[t.digest,t.component],objects,v=>[hash(v.identitySha256),hash(v.definitionSha256??v.optionsSha256)]);
     return {locale,action,metrics,tables};
   }
   if(r.kind==="persistivo-enterprise-review"){

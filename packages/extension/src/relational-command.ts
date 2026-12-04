@@ -539,13 +539,13 @@ export async function relationalCommand(
       }
       return;
     }
-    if (action === "relationalSource") {
-      const profileFile = await ask(t.profile, "server-source.json"),
+    if (action === "relationalSource" || action === "m9Source") {
+      const profileFile = await ask(t.profile, action === "m9Source" ? "m9-source.json" : "server-source.json"),
         client = profileFile ? await ask(t.client) : undefined;
       if (!profileFile || !client || !current()) return;
-      const { captureServerSource } = await import(
-        "../../adapters/src/server-source.js"
-      );
+      const captureServerSource = action === "m9Source"
+        ? (await import("../../adapters/src/m9-source.js")).captureM9Source
+        : (await import("../../adapters/src/server-source.js")).captureServerSource;
       const report = await vscode.window.withProgress(
         {
           location: vscode.ProgressLocation.Notification,
@@ -620,7 +620,7 @@ export async function relationalCommand(
           }
         },
       );
-      await show(report.snapshot);
+      await show(action === "m9Source" ? report : report.snapshot);
       return;
     }
     if (action === "relationalJournal") {

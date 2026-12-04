@@ -60,9 +60,12 @@ export async function onboard(
   const t = copy[locale];
   if (!current()) return;
   const selected = await vscode.window.showQuickPick(
-    Object.keys(defaultVersions),
+    [...Object.keys(defaultVersions), "sqlserver", "mongodb"],
     { placeHolder: t.engine },
   );
+  if (selected === "sqlserver" || selected === "mongodb") {
+    return onboardM9(vscode, locale, root, current, selected);
+  }
   const engine =
     selected && Object.hasOwn(defaultVersions, selected)
       ? (selected as EngineFamily)
@@ -107,4 +110,34 @@ export async function onboard(
     if (current()) return { ...report, configSha256: saved.sha256 };
   }
   if (current()) return report;
+}
+
+export async function onboardM9(vscode: typeof VSCode, locale: Locale, root: string, current: () => boolean, engine: "sqlserver"|"mongodb") {
+  const t=copy[locale];
+  const words={
+    en:{rows:"Synthetic fixture rows (8–100)",seed:"Deterministic seed (0–4294967295)",save:"Create this new synthetic fixture plan? No connection or execution."},
+    "es-AR":{rows:"Filas sintéticas (8–100)",seed:"Semilla determinista (0–4294967295)",save:"¿Crear este plan sintético nuevo? No conecta ni ejecuta."},
+    "pt-BR":{rows:"Linhas sintéticas (8–100)",seed:"Semente determinística (0–4294967295)",save:"Criar este novo plano sintético? Sem conexão ou execução."},
+  }[locale];
+  const ask=async(prompt:string,value:string)=>current()?vscode.window.showInputBox({prompt,value,ignoreFocusOut:true}):undefined;
+  const version=await ask(t.version,engine==="mongodb"?"8.0.0":"16.0.1000.6");
+  if(!version||!current())return;
+  const rows=await ask(words.rows,"16"),seed=await ask(words.seed,"42");
+  if(rows===undefined||seed===undefined||!current())return;
+  if(!/^\d+$/.test(rows)||!/^\d+$/.test(seed))throw Error("M9_PLAN_INVALID");
+  const base={schemaVersion:1,version,rows:Number(rows),seed:Number(seed),variant:"safe"};
+  const plan=engine==="mongodb"?(await import("../../core/src/mongodb-plan.js")).parseMongoFixturePlan({...base,kind:"mongodb-synthetic-plan"}):
+    (await import("../../core/src/sqlserver-fixture-plan.js")).parseSqlServerFixturePlan({...base,kind:"sqlserver-synthetic-plan",license:"developer-nonproduction"});
+  const file=engine==="mongodb"?"mongo-plan.json":"sqlserver-plan.json";
+  const doc=await vscode.workspace.openTextDocument({language:"json",content:JSON.stringify(plan,null,2)+"\n"});
+  if(!current())return;
+  await vscode.window.showTextDocument(doc,{viewColumn:vscode.ViewColumn.Beside,preview:true});
+  if(!current())return;
+  const answer=await vscode.window.showInformationMessage(words.save+" "+file,{modal:true},t.create);
+  if(answer!==t.create||!current())return;
+  const saved=await (await import("../../adapters/src/engine-config-publication.js")).saveNewReviewedConfiguration(root,file,plan,current);
+  if(!current())return;
+  const report=engine==="mongodb"?await (await import("../../adapters/src/m9-mongo-plan.js")).inspectMongoFixturePlan(root,file):
+    await (await import("../../adapters/src/m9-sqlserver-plan.js")).inspectSqlServerFixturePlan(root,file);
+  if(current())return {...report,configSha256:saved.sha256};
 }

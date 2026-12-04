@@ -16,9 +16,10 @@ export async function configureSource(
 ) {
   const t = sourceProfileCopy[locale];
   const engine = await vscode.window.showQuickPick(
-    ["postgresql", "mysql", "mariadb"],
+    ["postgresql", "mysql", "mariadb", "sqlserver", "mongodb"],
     { placeHolder: t.engine },
   );
+  if(engine==="sqlserver"||engine==="mongodb")return configureM9Source(vscode,locale,root,current,engine);
   if (
     !current() ||
     (engine !== "postgresql" && engine !== "mysql" && engine !== "mariadb")
@@ -87,4 +88,44 @@ export async function configureSource(
   if (answer !== t.create) return { engine, version, digest, created: false };
   const saved = await publishSourceProfile(root, draft, digest, current);
   return { engine, version, digest: saved.sha256, created: true };
+}
+
+async function configureM9Source(vscode:typeof VSCode,locale:Locale,root:string,current:()=>boolean,engine:"sqlserver"|"mongodb"){
+  const t=sourceProfileCopy[locale];
+  const copy={
+    en:{database:"Database",scope:"SQL Server schema",certificate:"PEM certificate filename (MongoDB CA; SQL Server exact server certificate)"},
+    "es-AR":{database:"Base de datos",scope:"Esquema SQL Server",certificate:"Archivo PEM (CA MongoDB; certificado exacto del servidor SQL Server)"},
+    "pt-BR":{database:"Banco de dados",scope:"Esquema SQL Server",certificate:"Arquivo PEM (CA MongoDB; certificado exato do servidor SQL Server)"},
+  }[locale];
+  const ask=async(prompt:string,value="")=>{
+    if(!current())return;
+    const answer=await vscode.window.showInputBox({prompt,value,ignoreFocusOut:true});
+    return current()&&answer?.trim()?answer.trim():undefined;
+  };
+  const version=await ask(t.version,engine==="mongodb"?"8.0.0":"16.0.1000.6"),ip=await ask(t.ip),port=await ask(t.port,engine==="mongodb"?"27017":"1433");
+  const database=await ask(copy.database),scope=engine==="mongodb"?database:await ask(copy.scope,"dbo"),role=await ask(t.role);
+  const certificateFile=await ask(copy.certificate,"root.pem"),clientSha256=await ask(t.client);
+  if(!version||!ip||!port||!database||!scope||!role||!certificateFile||!clientSha256||!current())return;
+  if(!/^\d{1,5}$/.test(port)||!/^[A-Za-z0-9_-]{1,80}\.pem$/.test(certificateFile))throw Error("M9_SOURCE_PROFILE");
+  const {rootGuard}=await import("../../adapters/src/runtime-journal-store.js");
+  const {readBounded}=await import("../../adapters/src/local-file.js");
+  const {join}=await import("node:path");
+  const guard=await rootGuard(root),certificatePath=join(guard.selected,certificateFile);
+  const bytes=await readBounded(certificatePath,65536);
+  const profile=(await import("../../core/src/m9-source-contract.js")).parseM9Source({schemaVersion:1,kind:"persistivo-m9-metadata-source",engine,version,ip,port:Number(port),database,scope,role,certificateFile,certificateSha256:createHash("sha256").update(bytes).digest("hex"),clientSha256});
+  (await import("../../adapters/src/postgres-source.js")).sourceIp(ip);
+  (await import("../../adapters/src/m9-source.js")).validateM9Certificate(bytes,profile);
+  const content=JSON.stringify(profile,null,2)+"\n",digest=createHash("sha256").update(content).digest("hex");
+  if(!current())return;
+  const doc=await vscode.workspace.openTextDocument({language:"json",content});
+  if(!current())return;
+  await vscode.window.showTextDocument(doc,{viewColumn:vscode.ViewColumn.Beside,preview:true});
+  if(!current())return;
+  const answer=await vscode.window.showInformationMessage(t.confirm+" m9-source.json · SHA-256 "+digest,{modal:true},t.create);
+  if(!current())return;
+  if(answer!==t.create)return {engine,version,digest,created:false};
+  await guard.verify();
+  if(createHash("sha256").update(await readBounded(certificatePath,65536)).digest("hex")!==profile.certificateSha256)throw Error("M9_SOURCE_CERTIFICATE_CHANGED");
+  const saved=await (await import("../../adapters/src/engine-config-publication.js")).saveNewReviewedConfiguration(root,"m9-source.json",profile,current);
+  return {engine,version,digest:saved.sha256,created:true};
 }
