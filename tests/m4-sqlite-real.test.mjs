@@ -8,7 +8,7 @@ import { compileRelationalPlan } from "../dist/packages/core/src/relational-plan
 import { rehearseRelational } from "../dist/packages/adapters/src/relational-service.js";
 import { readRelationalEvidence } from "../dist/packages/adapters/src/relational-evidence.js";
 import { reviewRelationalJournal } from "../dist/packages/adapters/src/relational-journal.js";
-import { m4Plan, expandContractPlan, backupFaults } from "./m4-real-fixture.mjs";
+import { m4Plan, expandContractPlan, backupFaults, projection, baseFields } from "./m4-real-fixture.mjs";
 
 const db = new DatabaseSync(":memory:");
 const version = db.prepare("SELECT sqlite_version() AS version").get().version;
@@ -129,5 +129,32 @@ test("M4 SQLite cancellation after durable checkpoint intent does not replay",as
     assert.equal(result.backupVerified,false);
     assert.equal(result.cleanup,"CLEANED");
     assert.equal((await reviewRelationalJournal(root,result.runId)).resumeAllowed,false);
+  });
+});
+
+test("M4 SQLite failed down preserves durable up and explicit compensation is independent",async()=>{
+  const original=plan();
+  original.down=[{kind:"update-equal",table:"orders",column:"amount",value:99,whereColumn:"id",whereValue:1}];
+  await withPlan(original,async(root)=>{
+    const failed=await run(root);
+    assert.equal(failed.result,"FAIL",JSON.stringify(failed));
+    assert.equal(failed.stages.at(-1).stage,"down");
+    assert.equal(failed.stages.at(-1).rollbackVerified,true);
+    const predecessor=await readRelationalEvidence(root,failed.runId);
+    const last=predecessor.evidence.stages.at(-1);
+    const compensation=plan();
+    compensation.setup.push(...compensation.up.slice(0,2));
+    compensation.up=[{kind:"update-equal",table:"orders",column:"amount",value:20,whereColumn:"id",whereValue:1}];
+    compensation.down=[];compensation.forward=[];
+    compensation.beforeChecks=[projection("prior",baseFields,[[1,10]])];
+    compensation.afterChecks=[projection("corrected",baseFields,[[1,20]])];
+    compensation.m4.checkpoints=[{id:"pre",stage:"up",after:0,checks:[{id:"count",kind:"count",table:"orders",expected:1}]}];
+    delete compensation.m4.idempotence;
+    compensation.m4.compensation={runId:failed.runId,sourceSha256:predecessor.evidence.sourceSha256,planSha256:predecessor.evidence.planSha256,evidenceSha256:predecessor.sha256,stage:"down",schemaSha256:last.schemaSha256,dataSha256:last.dataSha256};
+    await writeFile(join(root,"plan.json"),JSON.stringify(compensation));
+    const fixed=await run(root);
+    assert.equal(fixed.result,"PASS",JSON.stringify(fixed));
+    assert.notEqual(fixed.runId,failed.runId);
+    assert.equal(fixed.cleanup,"CLEANED");
   });
 });
