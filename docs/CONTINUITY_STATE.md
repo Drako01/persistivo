@@ -1,3 +1,13 @@
+## M4 — candidato para validación local (2026-12-03 ART)
+
+Rama `feat/m4-integrity-rollback-040`, base M3 publicada. HEAD funcional `9a484c9094d1435453913873159724fd7b3715a2`. Implementación candidata RF-24–32, checkpoints PostgreSQL, compensación, restore independiente, fallos deterministas, contención cancelable, evidencia durable y UI. Ver [M4_INTEGRITY_RECOVERY.md](M4_INTEGRITY_RECOVERY.md).
+
+Checkout local bloqueado por DNS; cambios publicados mediante conector GitHub. Formato, typecheck, build, suite y calificación NOT_RUN. Entrega al owner para calificar Windows y WSL con SHA final idéntico. No se certifica completitud sin evidencia ni se abre PR, publica o inicia M5.
+
+M4_IMPLEMENTATION_CANDIDATE=READY_FOR_LOCAL_VALIDATION | M4_CODE_COMPLETE=NOT_VERIFIED | M4_QUALIFICATION_GO=NO | M4_PR_CREATED=NO | M5_STARTED=NO
+
+---
+
 ## M4 — checkpoint acumulativo de implementación (2026-12-03 ART)
 
 Rama `feat/m4-integrity-rollback-040`, base `a9f89dfb0a489d43273156acf93ad33159fdb4f2`. M3 v0.3.0 publicado. HEAD de código de referencia `3a6754dd59e13ff55fa35f30da4557468c030430`; esta actualización documental es posterior. Sin PR, sin cambios en main, sin inicio M5.
