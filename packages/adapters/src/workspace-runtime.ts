@@ -257,7 +257,7 @@ export async function executeWorkspaceRuntime(
             throw Error("WORKSPACE_ROLE_BLOCKED");
           const session = await options.session(ctx.id, allowed);
           return {
-            execute: async (sql, ms) => {
+            execute: async (sql, ms, fault) => {
               locks.push(parseWorkspaceLocks(await query(workspaceLockQuery)));
               if (ctx.cancelled() || ctx.remaining() < 1)
                 return { kind: "unknown" };
@@ -286,7 +286,7 @@ export async function executeWorkspaceRuntime(
               }, 250);
               try {
                 return await useOwned(authority, binding, () =>
-                  session.execute(sql, Math.min(ms, ctx.remaining())),
+                  session.execute(sql, Math.min(ms, ctx.remaining()),fault),
                 );
               } finally {
                 done = true;

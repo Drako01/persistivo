@@ -1,3 +1,4 @@
+import { executionFaultAt } from "../../core/src/m4-policy.js";
 import {
   OperationError,
   type OperationFailure,
@@ -94,7 +95,10 @@ export async function runWorkspaceStatements(
       if(!transport.boundary)throw Error("M4_PG_CHECKPOINT_SINK_MISSING");
       await transport.boundary(0);
     }
+    let sourceIndex=0;
     for (const s of steps) {
+      if(s.sourceOrdinal!==0)sourceIndex++;
+      const fault=s.sourceOrdinal!==0?executionFaultAt(plan.m4,plan.manifest.stage,sourceIndex):undefined;
       if (!session) session = await transport.open(steps.map((s) => s.sql));
       if (!(await current())) {
         result = attempted ? "INCONCLUSIVE" : "BLOCKED";
@@ -123,7 +127,7 @@ export async function runWorkspaceStatements(
             }
           }, 50);
           try {
-            const r = await active.execute(s.sql, timeout);
+            const r = await active.execute(s.sql, timeout, fault);
             if (r.kind === "success") outcome = "OK";
             else if (r.kind === "sql-error") {
               outcome = "FAIL";

@@ -903,6 +903,7 @@ export function compileRelationalPlan(input: unknown) {
     (value) => compileCheck(value, d),
     { before: beforeChecks, after: afterChecks },
   );
+  if(engine==="sqlite"&&m4?.executionFault?.mode==="disconnect")throw Error("M4_SQLITE_EMBEDDED_NO_NETWORK_DISCONNECT");
   return {
     schemaVersion: 1 as const,
     engine,

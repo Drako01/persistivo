@@ -1,3 +1,5 @@
+import { executionFaultAt, type M4ExecutionFaultMode } from "../../core/src/m4-policy.js";
+import { OperationError } from "../../core/src/operation-failure.js";
 import type { BackupTransferEvidence } from "../../core/src/m4-backup-fault.js";
 import { checkBackupTransfer, observeBackupTransfer, checkRestoreTarget, corruptArchive, truncateArchive, injectIncompleteRestore, knownBackupFault } from "./m4-backup-fault.js";
 import { sqliteInvariantMetric } from "./m4-bound-query.js";
@@ -257,6 +259,7 @@ async function rehearseSqliteInternal(
     sql: string,
     requireActive = true,
     sourceRef?: RelationalSourceRef,
+    fault?: M4ExecutionFaultMode,
   ) => {
     const statementSha256 = hash(sql),
       base = {
@@ -283,6 +286,12 @@ async function rehearseSqliteInternal(
       )
         throw Error("SQLITE_TARGET_PROFILE");
       await useOwned(authority, targetSha256, async () => db!.exec(sql));
+      if(fault){
+        // Embedded SQLite has no network: deliberately lose the local acknowledgement.
+        // The active transaction is still rolled back using the existing handle.
+        if(fault==="timeout")await new Promise<void>(resolve=>setTimeout(resolve,100));
+        throw new OperationError(fault==="timeout"?"TIMEOUT":"DISCONNECTED");
+      }
       outcome = "OK";
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === "ERR_SQLITE_ERROR") {
@@ -293,7 +302,7 @@ async function rehearseSqliteInternal(
           ? "CANCELLED"
           : Date.now() >= deadline
             ? "TIMEOUT"
-            : "UNKNOWN";
+            : e instanceof OperationError?e.failure:"UNKNOWN";
     }
     await append({
       ...base,
@@ -385,6 +394,7 @@ async function rehearseSqliteInternal(
               ? plan.fixture.materializedRows + 3
               : 0,
           ),
+          executionFaultAt(plan.m4,stageName,index+1),
         );
         await checkpoint(index + 1);
       }

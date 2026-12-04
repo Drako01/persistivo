@@ -541,9 +541,9 @@ export async function qualifyIndependentRecovery(
             if (!(await role())) throw Error("WORKSPACE_ROLE_BLOCKED");
             const session = await workspace.session(target, allowed);
             return {
-              execute: (sql, ms) =>
+              execute: (sql, ms, fault) =>
                 useOwned(authority, binding.targetSha256, () =>
-                  session.execute(sql, ms),
+                  session.execute(sql, ms,fault),
                 ),
               abort: () => session.abort?.(),
               close: () => session.close(),

@@ -1,3 +1,4 @@
+import { executionFaultAt, type M4ExecutionFaultMode } from "../../core/src/m4-policy.js";
 import type { BackupTransferEvidence } from "../../core/src/m4-backup-fault.js";
 import { checkBackupTransfer, observeBackupTransfer, checkRestoreTarget, corruptArchive, truncateArchive, injectIncompleteRestore, knownBackupFault } from "./m4-backup-fault.js";
 import { boundServerInvariant } from "./m4-bound-query.js";
@@ -666,7 +667,7 @@ async function rehearseServerInternal(
               );
               let closed = false,
                 committed = false;
-              const runStatement = async (statement: string) => {
+              const runStatement = async (statement: string, fault?:M4ExecutionFaultMode) => {
                 await verify(origin);
                 await active();
                 const abort = () => handle.abort?.();
@@ -677,6 +678,7 @@ async function rehearseServerInternal(
                     handle.execute(
                       statement,
                       Math.max(1, Math.min(15000, deadline - Date.now())),
+                      fault,
                     ),
                   );
                   if (r.kind === "sql-error")
@@ -701,7 +703,7 @@ async function rehearseServerInternal(
                   await execute(
                     name,
                     item.sql,
-                    () => runStatement(item.sql),
+                    () => runStatement(item.sql,executionFaultAt(plan.m4,name,groupStart+offset+1)),
                     trace(groupStart + offset),
                   );
                   acknowledged++;

@@ -60,7 +60,7 @@ export function compileM4Policy(
   const r = record(
     value,
     ["schemaVersion", "checkpoints", "independentRestore"],
-    ["idempotence", "expandContract", "compensation", "backupFault"],
+    ["idempotence", "expandContract", "compensation", "backupFault", "executionFault"],
   );
   if (
     r.schemaVersion !== 1 ||
@@ -210,6 +210,15 @@ export function compileM4Policy(
       stage: spec.stage, schemaSha256: sha256(spec.schemaSha256), dataSha256: sha256(spec.dataSha256),
     };
   }
+  let executionFault:{stage:"up"|"down"|"forward";ordinal:number;mode:"disconnect"|"timeout"}|undefined;
+  if(r.executionFault!==undefined){
+    const f=record(r.executionFault,["stage","ordinal","mode"]);
+    if((f.stage!=="up"&&f.stage!=="down"&&f.stage!=="forward")||(f.mode!=="disconnect"&&f.mode!=="timeout"))throw Error("M4_EXECUTION_FAULT_SHAPE");
+    const ordinal=integer(f.ordinal,1,stages[f.stage].length);
+    const step=stages[f.stage][ordinal-1]!;
+    if(step.durability!=="transactional"||!/^(insert|update|delete|backfill)/.test(step.operation))throw Error("M4_EXECUTION_FAULT_REQUIRES_DML");
+    executionFault={stage:f.stage,ordinal,mode:f.mode};
+  }
   for (const stage of integrityStages) {
     const checks = checkpoints
       .filter((p) => p.stage === stage)
@@ -229,6 +238,7 @@ export function compileM4Policy(
     ...(expandContract ? { expandContract } : {}),
     ...(compensation ? { compensation } : {}),
     ...(r.backupFault !== undefined ? {backupFault:parseBackupFault(r.backupFault)} : {}),
+    ...(executionFault?{executionFault}:{}),
   };
 }
 export type M4Policy = ReturnType<typeof compileM4Policy>;
@@ -262,4 +272,10 @@ export function plannedStageChecks(
         : check,
     ),
   ];
+}
+
+export type M4ExecutionFaultMode=NonNullable<M4Policy["executionFault"]>["mode"];
+export function executionFaultAt(policy:M4Policy|undefined,stage:IntegrityStage,ordinal:number):M4ExecutionFaultMode|undefined{
+  const f=policy?.executionFault;
+  return f?.stage===stage&&f.ordinal===ordinal?f.mode:undefined;
 }
