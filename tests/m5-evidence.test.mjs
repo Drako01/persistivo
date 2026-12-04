@@ -83,3 +83,24 @@ test("object observations compare stable, changed, missing and incomplete",()=>{
  const partial=sealM5Report(make({observations:[object("4","a")],omissions:["OBSERVATIONS_OMITTED"]}));
  assert.ok(compareM5Reports(a,partial,a.sha256).observationChanges.every(x=>x.change==="unknown"));
 });
+
+test("fixed canonical v2 golden digests for all four engines",()=>{
+ const goldens=[
+  ["postgresql","16.16","4f5e53fc7103d02c418fdec14258fe87a265ae4addeb77da57b33ec6e3f11d7f"],
+  ["mysql","8.4.4","6c4fceb825c5eaae26cff3117751a62ff81cde1b6ec5925135677045078add3f"],
+  ["mariadb","11.4.5","273ff4a4ddb944efd64b61d832fa83e7a151c8d64832fd75611702152cfa1dde"],
+  ["sqlite","3.49.1","a9b6c5e203e9b303434023181ef88643691347fc1014a0c3818d85aea9f9d16c"]
+ ];
+ for(const [engine,version,digest] of goldens){
+   const sealed=sealM5Report(make({engine,version}));
+   assert.equal(sealed.sha256,digest);
+   assert.equal(importM5Report(JSON.parse(formatM5Report(sealed,"json"))).sha256,digest);
+ }
+});
+test("interrupted run does not invent a finish time",()=>{
+ const e=sealM5Report(make({finishedAt:null,executionStatus:"PARTIAL",outcome:"INCONCLUSIVE",omissions:["TIME_UNKNOWN","PARTIAL_RUN"]}));
+ assert.equal(e.report.finishedAt,null);
+ assert.equal(e.report.startedAt,"2026-12-04T10:00:00.000Z");
+ assert.throws(()=>sealM5Report(make({startedAt:null})),/TIME/);
+ assert.throws(()=>sealM5Report(make({finishedAt:null})),/OMISSION/);
+});

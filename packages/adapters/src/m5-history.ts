@@ -109,7 +109,7 @@ export async function removeM5Archive(root:string,runId:string,approved:string,c
   sha256(approved);
   if(!current()) throw Error("M5_ARCHIVE_CANCELLED");
   return withArchiveLock(root,async(_,verifyLock)=>{
-    const a=await prepareRemoval(root,runId),b=await prepareRemoval(root,runId);
+    const a=await prepareRemoval(root,runId,selection),b=await prepareRemoval(root,runId,selection);
     if(a.approvalSha256!==approved||b.approvalSha256!==approved||a.stat.dev!==b.stat.dev||a.stat.ino!==b.stat.ino||a.stat.ctimeNs!==b.stat.ctimeNs) throw Error("M5_ARCHIVE_APPROVAL");
     await verifyLock();
     const last=await lstat(a.path,{bigint:true});

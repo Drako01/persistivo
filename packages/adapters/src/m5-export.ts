@@ -83,7 +83,7 @@ export async function removeM5Export(root:string,runId:string,format:Format,appr
   sha256(approved);
   if(!current()) throw Error("M5_EXPORT_CANCELLED");
   return withExportLock(root,async()=>{
-    const a=await prepareRemoval(root,runId,format),b=await prepareRemoval(root,runId,format);
+    const a=await prepareRemoval(root,runId,format,selection),b=await prepareRemoval(root,runId,format,selection);
     if(a.approvalSha256!==approved||b.approvalSha256!==approved||a.stat.dev!==b.stat.dev||a.stat.ino!==b.stat.ino||a.stat.ctimeNs!==b.stat.ctimeNs) throw Error("M5_EXPORT_APPROVAL");
     await a.guard.verify();
     const last=await lstat(a.path,{bigint:true});
