@@ -28,3 +28,43 @@ test("bounded MCP framing rejects oversized and incomplete requests without reta
  for await(const value of mcpFrames(chunks()))frames.push(value===null?null:value.toString());
  assert.deepEqual(frames,["abcdef",null,"valid",null]);
 });
+
+test("stdio integration executes the compiled read-only server with a real local portfolio",async()=>{
+ const {spawn}=await import("node:child_process");
+ const {mkdtemp,realpath,writeFile,rm}=await import("node:fs/promises");
+ const {tmpdir}=await import("node:os");
+ const {join}=await import("node:path");
+ const {createHash}=await import("node:crypto");
+ const {previewHarnessMcpConfig}=await import("../dist/packages/adapters/src/mcp-harness-config.js");
+ const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-mcp-")));
+ try{
+  const d=c=>c.repeat(64);
+  const policy={schemaVersion:1,kind:"persistivo-organization-policy",maxCritical:0,maxHigh:0,maxDrift:0,requireComplete:true};
+  await writeFile(join(root,"policy.json"),JSON.stringify({...policy,policySha256:createHash("sha256").update(JSON.stringify(policy)).digest("hex")}));
+  await writeFile(join(root,"portfolio.json"),JSON.stringify({schemaVersion:1,kind:"persistivo-enterprise-portfolio",snapshots:[{schemaVersion:1,kind:"persistivo-enterprise-snapshot",projectSha256:d("a"),scopeSha256:d("b"),engine:"sqlite",version:"3.49.1",environment:"development",capturedAt:"2026-12-04T00:00:00.000Z",coverage:"partial",objects:[],findings:[]}]}));
+  const {config}=await previewHarnessMcpConfig(root);
+  const server=config.mcpServers.persistivo;
+  assert.equal(server.type,"stdio");
+  const child=spawn(server.command,server.args,{stdio:["pipe","pipe","pipe"],shell:false,windowsHide:true});
+  let stdout="",stderr="";
+  child.stdout.on("data",c=>{stdout+=c;});
+  child.stderr.on("data",c=>{stderr+=c;});
+  const frames=[
+   {jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:"2025-03-26",capabilities:{},clientInfo:{name:"persistivo-test",version:"1"}}},
+   {jsonrpc:"2.0",method:"notifications/initialized"},
+   {jsonrpc:"2.0",id:2,method:"tools/list"},
+   {jsonrpc:"2.0",id:3,method:"tools/call",params:{name:"persistivo_enterprise_review",arguments:{portfolio:"portfolio.json",policy:"policy.json"}}},
+  ];
+  const exited=new Promise((resolve,reject)=>{child.once("error",reject);child.once("close",resolve);});
+  const timer=setTimeout(()=>child.kill(),15000);
+  try{
+   child.stdin.end(frames.map(v=>JSON.stringify(v)).join("\n")+"\n");
+   assert.equal(await exited,0);assert.equal(stderr,"");
+   const responses=stdout.trim().split("\n").map(s=>JSON.parse(s));
+   assert.equal(responses.length,3);
+   assert.equal(responses[2].result.isError,false);
+   const review=JSON.parse(responses[2].result.content[0].text);
+   assert.equal(review.verdict,"BLOCKED");assert.equal(review.release,"INCONCLUSIVE");
+  }finally{clearTimeout(timer);child.kill();}
+ }finally{await rm(root,{recursive:true,force:true});}
+});

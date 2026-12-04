@@ -7,3 +7,9 @@ CLI: `pnpm persistivo enterprise-review ROOT PORTFOLIO POLICY [json|markdown]`. 
 MCP stdio: `node dist/packages/cli/src/main.js mcp-stdio ROOT`. An explicitly configured root is required; one tool, no server network listener, mutations, credential reads, shell, arbitrary SQL or document execution. Harness clients use the standard initialize/notifications/initialized/tools/list/tools/call flow. Input is two project-relative JSON files. No native Harness acceptance has yet been run.
 
 The input schema is defined in enterprise-intelligence.ts; policySha256 is SHA-256 of the normalized policy object excluding policySha256. Tests use synthetic documents only. Native snapshot producers and actual Harness integration remain pending.
+
+## Portfolio and Harness integration
+
+`enterprise-portfolio ROOT SELECTION` prepares an imported, redacted portfolio using all six native catalog formats. The selection is a bounded JSON object with schemaVersion 1, kind persistivo-enterprise-selection and sources (file, projectSha256, environment, capturedAt). Each source is a project-root JSON file. It is always classified partial; it does not authenticate a production snapshot.
+
+`mcp-harness-config ROOT` previews a stdio configuration for the installed CLI, compatible with the mcpServers layout. It does not change the IDE, start a process or connect to any database. Review the exact path and command before adding its config object to the trusted Harness configuration. The tests exercise the actual compiled server as a subprocess; the IDE itself still needs native host acceptance.
