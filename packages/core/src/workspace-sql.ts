@@ -108,10 +108,14 @@ class Parser {
   private type() {
     const t = this.t[this.i++] ?? "";
     if (baseTypes.has(t)) return t;
-    if(t==="numeric"){
-      this.need("(");const precision=this.number(14);this.need(",");this.need("2");this.need(")");
-      if(precision<3)return fail();
-      return "numeric("+precision+",2)";
+    if (t === "numeric") {
+      this.need("(");
+      const precision = this.number(14);
+      this.need(",");
+      this.need("2");
+      this.need(")");
+      if (precision < 3) return fail();
+      return "numeric(" + precision + ",2)";
     }
     if (t === "varchar") {
       this.need("(");
@@ -137,7 +141,8 @@ class Parser {
     if (this.take("false")) return false;
     const negative = this.take("-"),
       raw = this.t[this.i++] ?? "";
-    if(/^(?:0|[1-9]\d{0,11})\.\d{2}$/.test(raw))return {decimal:(negative&&raw!=="0.00"?"-":"")+raw};
+    if (/^(?:0|[1-9]\d{0,11})\.\d{2}$/.test(raw))
+      return { decimal: (negative && raw !== "0.00" ? "-" : "") + raw };
     if (!/^(0|[1-9]\d{0,8})$/.test(raw)) return fail();
     return Number(raw) * (negative ? -1 : 1) || 0;
   }
@@ -288,17 +293,30 @@ export function parseWorkspaceStatement(raw: string) {
     raw[lexical.spans[0]!.end - 1] !== ";"
   )
     return fail();
-  const t = raw.toLowerCase().match(/[a-z][a-z0-9_]*|\d+(?:\.\d{2})?|[(),;=\-]/g);
+  const t = raw
+    .toLowerCase()
+    .match(/[a-z][a-z0-9_]*|\d+(?:\.\d{2})?|[(),;=\-]/g);
   if (!t || t.join("") !== raw.toLowerCase().replace(/\s/g, "")) return fail();
   return new Parser(t).parse();
 }
-export function isWorkspaceDecimal(value:unknown):value is WorkspaceDecimal {
-  return !!value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).length===1&&Object.hasOwn(value,"decimal")&&typeof (value as WorkspaceDecimal).decimal==="string"&&/^-?(?:0|[1-9]\d{0,11})\.\d{2}$/.test((value as WorkspaceDecimal).decimal)&&(value as WorkspaceDecimal).decimal!=="-0.00";
+export function isWorkspaceDecimal(value: unknown): value is WorkspaceDecimal {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.keys(value).length === 1 &&
+    Object.hasOwn(value, "decimal") &&
+    typeof (value as WorkspaceDecimal).decimal === "string" &&
+    /^-?(?:0|[1-9]\d{0,11})\.\d{2}$/.test(
+      (value as WorkspaceDecimal).decimal,
+    ) &&
+    (value as WorkspaceDecimal).decimal !== "-0.00"
+  );
 }
 function valueSql(value: WorkspaceValue): string {
   if (value === null) return "NULL";
   if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
-  if(isWorkspaceDecimal(value))return value.decimal;
+  if (isWorkspaceDecimal(value)) return value.decimal;
   if (
     typeof value === "number" &&
     Number.isSafeInteger(value) &&
@@ -461,7 +479,12 @@ export function validateWorkspaceState(
   function valid(c: Column, v: WorkspaceValue) {
     if (v === null) return !c.notNull;
     if (c.type === "boolean") return typeof v === "boolean";
-    if(c.type.startsWith("numeric("))return isWorkspaceDecimal(v)&&v.decimal.replace(/^-/,"").replace(".","").length<=Number(c.type.slice(8,-3));
+    if (c.type.startsWith("numeric("))
+      return (
+        isWorkspaceDecimal(v) &&
+        v.decimal.replace(/^-/, "").replace(".", "").length <=
+          Number(c.type.slice(8, -3))
+      );
     return (
       typeof v === "number" &&
       Number.isSafeInteger(v) &&
@@ -648,7 +671,13 @@ export function validateWorkspaceState(
   const dataModel = model.map((t) => ({
     table: t.table,
     columns: t.columns.map((c) => c.name),
-    ...(t.columns.some(c=>c.type.startsWith("numeric("))?{decimalColumns:t.columns.filter(c=>c.type.startsWith("numeric(")).map(c=>c.name)}:{}),
+    ...(t.columns.some((c) => c.type.startsWith("numeric("))
+      ? {
+          decimalColumns: t.columns
+            .filter((c) => c.type.startsWith("numeric("))
+            .map((c) => c.name),
+        }
+      : {}),
     rows: data
       .get(t.table)!
       .map((row) => t.columns.map((c) => row.get(c.name)!))
@@ -680,7 +709,17 @@ export function workspaceDataQuery(table: WorkspaceDataModel[number]) {
   // No unbounded result; detect overflow as a mismatch rather than truncate silently.
   return (
     "SELECT COALESCE(json_agg(r), '[]'::json) FROM (SELECT json_build_array(" +
-    table.columns.map(c=>table.decimalColumns?.includes(c)?"CASE WHEN "+quote(c)+" IS NULL THEN NULL ELSE json_build_object(\x27decimal\x27, "+quote(c)+"::text) END":quote(c)).join(", ") +
+    table.columns
+      .map((c) =>
+        table.decimalColumns?.includes(c)
+          ? "CASE WHEN " +
+            quote(c) +
+            " IS NULL THEN NULL ELSE json_build_object(\x27decimal\x27, " +
+            quote(c) +
+            "::text) END"
+          : quote(c),
+      )
+      .join(", ") +
     ") AS r FROM " +
     scoped(table.table) +
     " LIMIT " +
@@ -727,7 +766,9 @@ export function workspaceSchedule(statements: readonly string[]) {
   }
   if (open || !mutations || statements.length > workspaceLimits.statements)
     fail();
-  return standalone || groups > 1 ? ("segmented" as const) : ("atomic" as const);
+  return standalone || groups > 1
+    ? ("segmented" as const)
+    : ("atomic" as const);
 }
 export function workspaceDurability(
   statements: readonly string[],

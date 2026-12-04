@@ -17,11 +17,16 @@ export function projectionMetric(
   return digest === scope.expectedSha256 ? 0 : 1;
 }
 
-export function serverCheckMetric(check: CompiledCheck, raw: string, delimiter = "\t") {
+export function serverCheckMetric(
+  check: CompiledCheck,
+  raw: string,
+  delimiter = "\t",
+) {
   if (check.projection) {
     if (Buffer.byteLength(raw) > check.projection.maxBytes) return null;
     const body = raw.replace(/\r?\n$/, "");
-    const rows = body === "" ? [] : body.split("\n").map((r) => r.split(delimiter));
+    const rows =
+      body === "" ? [] : body.split("\n").map((r) => r.split(delimiter));
     return projectionMetric(check.projection, rows);
   }
   const value = raw.trim();

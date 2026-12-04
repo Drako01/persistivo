@@ -17,7 +17,10 @@ test("publication downloads the qualified PR artifact without running Quality ag
   const workflow = readFileSync(".github/workflows/publish.yml", "utf8");
   assert.match(workflow, /\n  push:\r?\n    branches: \[main\]/);
   assert.match(workflow, /name: persistivo-verified-vsix/);
-  assert.match(workflow, /run-id: \$\{\{ needs\.authorize\.outputs\.run_id \}\}/);
+  assert.match(
+    workflow,
+    /run-id: \$\{\{ needs\.authorize\.outputs\.run_id \}\}/,
+  );
   assert.doesNotMatch(
     workflow,
     /pnpm (?:test(?::\S+)?|package:candidate|format:check)\b/,

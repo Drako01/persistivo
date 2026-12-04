@@ -96,7 +96,11 @@ export function compileProjection(
       engine === "sqlite"
         ? "typeof(" + col + ")='" + f.type + "'"
         : "EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=" +
-          (schema ? "'" + schema + "'" : engine === "postgresql" ? "current_schema()" : "DATABASE()") +
+          (schema
+            ? "'" + schema + "'"
+            : engine === "postgresql"
+              ? "current_schema()"
+              : "DATABASE()") +
           " AND table_name='" +
           table +
           "' AND column_name='" +
@@ -107,9 +111,13 @@ export function compileProjection(
     const encoded =
       engine === "postgresql"
         ? "encode(convert_to(CAST(" + col + " AS text),'UTF8'),'hex')"
-        : "HEX(CAST(" + col + " AS " +
-          (engine === "sqlite" ? "TEXT" : "CHAR") + "))";
-    const prefix = f.type === "integer" ? "I" : f.type === "decimal-2" ? "D" : "T";
+        : "HEX(CAST(" +
+          col +
+          " AS " +
+          (engine === "sqlite" ? "TEXT" : "CHAR") +
+          "))";
+    const prefix =
+      f.type === "integer" ? "I" : f.type === "decimal-2" ? "D" : "T";
     const tagged =
       engine === "mysql" || engine === "mariadb"
         ? "CONCAT('" + prefix + "'," + encoded + ")"
@@ -127,7 +135,13 @@ export function compileProjection(
   });
   return {
     projection,
-    sql: "SELECT " + expressions.join(", ") + " FROM " + (schema ? quote(schema) + "." : "") + quote(table) + " LIMIT 1025",
+    sql:
+      "SELECT " +
+      expressions.join(", ") +
+      " FROM " +
+      (schema ? quote(schema) + "." : "") +
+      quote(table) +
+      " LIMIT 1025",
   };
 }
 
@@ -136,7 +150,9 @@ export function compileProjection(
 export function canonicalProjection(
   scope: ProjectionScope,
   rows: readonly (readonly unknown[])[],
-): { result: "OBSERVED"; canonical: string } | { result: "FAIL" | "INCONCLUSIVE" } {
+):
+  | { result: "OBSERVED"; canonical: string }
+  | { result: "FAIL" | "INCONCLUSIVE" } {
   if (rows.length > scope.maxRows) return { result: "INCONCLUSIVE" };
   const keyIndexes = scope.keys.map((key) =>
     scope.fields.findIndex((f) => f.name === key),
@@ -157,14 +173,18 @@ export function canonicalProjection(
         continue;
       }
       const type = scope.fields[i]!.type;
-      const prefix = type === "integer" ? "I" : type === "decimal-2" ? "D" : "T";
+      const prefix =
+        type === "integer" ? "I" : type === "decimal-2" ? "D" : "T";
       const hex = cell.slice(1);
       if (cell[0] !== prefix || !/^(?:[0-9a-fA-F]{2})*$/.test(hex))
         return { result: "INCONCLUSIVE" };
       const raw = Buffer.from(hex, "hex");
       let value: string;
       try {
-        value = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(raw);
+        value = new TextDecoder("utf-8", {
+          fatal: true,
+          ignoreBOM: true,
+        }).decode(raw);
       } catch {
         return { result: "INCONCLUSIVE" };
       }
@@ -173,10 +193,16 @@ export function canonicalProjection(
         (type === "decimal-2" && !/^-?(?:0|[1-9]\d{0,11})\.\d{2}$/.test(value))
       )
         return { result: "INCONCLUSIVE" };
-      cells.push(prefix + (value === "-0.00" && type === "decimal-2" ? "302e3030" : hex.toLowerCase()));
+      cells.push(
+        prefix +
+          (value === "-0.00" && type === "decimal-2"
+            ? "302e3030"
+            : hex.toLowerCase()),
+      );
     }
     const key = keyIndexes.map((i) => cells[i]);
-    if (key.some((v) => v === "N" || v === undefined)) return { result: "FAIL" };
+    if (key.some((v) => v === "N" || v === undefined))
+      return { result: "FAIL" };
     const serialized = JSON.stringify(key);
     if (seen.has(serialized)) return { result: "FAIL" };
     seen.add(serialized);

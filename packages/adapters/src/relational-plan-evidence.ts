@@ -1,5 +1,8 @@
 import { reviewIndependentRestore } from "./m4-restore-approval.js";
-import { reviewRehearsalSnapshots, snapshotDigest } from "./rehearsal-snapshot.js";
+import {
+  reviewRehearsalSnapshots,
+  snapshotDigest,
+} from "./rehearsal-snapshot.js";
 import type { RelationalPlan } from "../../core/src/relational-plan.js";
 import { plannedStageChecks } from "../../core/src/m4-policy.js";
 import {
@@ -36,12 +39,21 @@ const makeStage = (plan: RelationalPlan, binding: Binding, stage: Stage) => ({
   checks: plannedStageChecks(
     plan.m4,
     stage,
-    stage === "setup" || stage === "down" ? plan.beforeChecks : plan.afterChecks,
+    stage === "setup" || stage === "down"
+      ? plan.beforeChecks
+      : plan.afterChecks,
     plan[stage].length,
   ).map((c) => ({
     id: c.id,
     expected: c.expected,
-    statementSha256: hash("checkpoint" in c || ("projection" in c && c.projection) || ("bound" in c && c.bound) || ("sqliteCheckConstraint" in c && c.sqliteCheckConstraint) ? JSON.stringify(c) : c.sql),
+    statementSha256: hash(
+      "checkpoint" in c ||
+        ("projection" in c && c.projection) ||
+        ("bound" in c && c.bound) ||
+        ("sqliteCheckConstraint" in c && c.sqliteCheckConstraint)
+        ? JSON.stringify(c)
+        : c.sql,
+    ),
     ...("checkpoint" in c ? { after: c.checkpoint.after } : {}),
   })),
 });
@@ -125,8 +137,14 @@ export async function reconcileRelationalPlan(
     !!raw.value &&
     typeof raw.value === "object" &&
     Object.hasOwn(raw.value, "rejectionProbes");
-  const hasM4 = !!raw.value && typeof raw.value === "object" && Object.hasOwn(raw.value, "m4PolicySha256");
-  const hasCompensation = !!raw.value && typeof raw.value === "object" && Object.hasOwn(raw.value, "compensation");
+  const hasM4 =
+    !!raw.value &&
+    typeof raw.value === "object" &&
+    Object.hasOwn(raw.value, "m4PolicySha256");
+  const hasCompensation =
+    !!raw.value &&
+    typeof raw.value === "object" &&
+    Object.hasOwn(raw.value, "compensation");
   const r = exactRecord(raw.value, [
     "schemaVersion",
     "kind",
@@ -167,17 +185,42 @@ export async function reconcileRelationalPlan(
   }
   if (journal.recoveryApprovalSha256) {
     if (!hasM4) throw Error("M4_RESTORE_RECEIPT_UNEXPECTED");
-    const binding = await reviewIndependentRestore(root, evidence.runId, journal.recoveryApprovalSha256, evidence);
-    const up = (await reviewRehearsalSnapshots(root, journal)).find((stage) => stage.stage === "up")?.after;
+    const binding = await reviewIndependentRestore(
+      root,
+      evidence.runId,
+      journal.recoveryApprovalSha256,
+      evidence,
+    );
+    const up = (await reviewRehearsalSnapshots(root, journal)).find(
+      (stage) => stage.stage === "up",
+    )?.after;
     if (!up || binding.baselineSha256 !== snapshotDigest(up))
       throw Error("M4_RESTORE_BASELINE_UNBOUND");
   }
   if (hasCompensation) {
-    const c = exactRecord(r.compensation, ["runId", "sourceSha256", "planSha256", "evidenceSha256", "stage", "schemaSha256", "dataSha256"]);
-    if (!hasM4 || runtimeRunId(c.runId) === evidence.runId ||
-        sha256(c.sourceSha256) === evidence.sourceSha256 || !["up", "down", "forward"].includes(String(c.stage)))
+    const c = exactRecord(r.compensation, [
+      "runId",
+      "sourceSha256",
+      "planSha256",
+      "evidenceSha256",
+      "stage",
+      "schemaSha256",
+      "dataSha256",
+    ]);
+    if (
+      !hasM4 ||
+      runtimeRunId(c.runId) === evidence.runId ||
+      sha256(c.sourceSha256) === evidence.sourceSha256 ||
+      !["up", "down", "forward"].includes(String(c.stage))
+    )
       throw Error("M4_COMPENSATION_BINDING");
-    for (const key of ["planSha256", "evidenceSha256", "schemaSha256", "dataSha256"]) sha256(c[key]);
+    for (const key of [
+      "planSha256",
+      "evidenceSha256",
+      "schemaSha256",
+      "dataSha256",
+    ])
+      sha256(c[key]);
   }
   const probes = hasProbes ? r.rejectionProbes : [];
   if (
@@ -261,8 +304,14 @@ export async function reconcileRelationalPlan(
       };
     });
     const checks = s.checks.map((value) => {
-      const hasAfter = !!value && typeof value === "object" && Object.hasOwn(value, "after");
-      const c = exactRecord(value, ["id", "expected", "statementSha256", ...(hasAfter ? ["after"] : [])]);
+      const hasAfter =
+        !!value && typeof value === "object" && Object.hasOwn(value, "after");
+      const c = exactRecord(value, [
+        "id",
+        "expected",
+        "statementSha256",
+        ...(hasAfter ? ["after"] : []),
+      ]);
       if (
         typeof c.id !== "string" ||
         !/^[a-zA-Z0-9_-]{1,64}$/.test(c.id) ||
@@ -271,7 +320,9 @@ export async function reconcileRelationalPlan(
       )
         throw Error("RELATIONAL_PLAN_EVIDENCE_SHAPE");
       const statementSha256 = sha256(c.statementSha256);
-      const after = hasAfter ? boundedInteger(c.after, 0, statementCount) : null;
+      const after = hasAfter
+        ? boundedInteger(c.after, 0, statementCount)
+        : null;
       return { id: c.id, expected: c.expected, statementSha256, after };
     });
     if (new Set(checks.map((c) => c.id)).size !== checks.length)
@@ -300,11 +351,22 @@ export async function reconcileRelationalPlan(
     const traces = journal.sourceTrace.filter((t) => t.stage === p.stage);
     const checks = journal.checkTrace.filter((t) => t.stage === p.stage);
     const plannedChecks = p.checks.filter((c) => c.after !== null);
-    if (checks.length > plannedChecks.length || checks.some((c, j) => {
-      const expected = plannedChecks[j]!;
-      const actual = observed.checks.find((x) => x.id === c.id);
-      return c.id !== expected.id || c.after !== expected.after || c.expected !== expected.expected || c.statementSha256 !== expected.statementSha256 || !actual || actual.actual !== c.actual;
-    }) || (observed.result === "PASS" && checks.length !== plannedChecks.length))
+    if (
+      checks.length > plannedChecks.length ||
+      checks.some((c, j) => {
+        const expected = plannedChecks[j]!;
+        const actual = observed.checks.find((x) => x.id === c.id);
+        return (
+          c.id !== expected.id ||
+          c.after !== expected.after ||
+          c.expected !== expected.expected ||
+          c.statementSha256 !== expected.statementSha256 ||
+          !actual ||
+          actual.actual !== c.actual
+        );
+      }) ||
+      (observed.result === "PASS" && checks.length !== plannedChecks.length)
+    )
       throw Error("RELATIONAL_CHECK_BINDING");
     if (
       observed.stage !== p.stage ||

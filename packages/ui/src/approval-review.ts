@@ -1,6 +1,13 @@
 import type { Locale } from "./i18n.js";
 import { controlCopy } from "./product-controls.js";
-const phases = ["provision", "execute", "dns", "connect", "cleanup", "restore"] as const;
+const phases = [
+  "provision",
+  "execute",
+  "dns",
+  "connect",
+  "cleanup",
+  "restore",
+] as const;
 type Phase = (typeof phases)[number];
 export type ApprovalView = {
   phase: Phase;
@@ -49,7 +56,12 @@ export function projectApproval(
   override?: Phase,
 ): ApprovalView | undefined {
   const r = record(value),
-    phase = override ?? (r.phase === "execute" && record(r.details).operation === "independent-restore" ? "restore" : phases.find((p) => p === r.phase));
+    phase =
+      override ??
+      (r.phase === "execute" &&
+      record(r.details).operation === "independent-restore"
+        ? "restore"
+        : phases.find((p) => p === r.phase));
   if (
     !phase ||
     !sha(r.digest) ||

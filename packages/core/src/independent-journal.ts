@@ -1,4 +1,7 @@
-import { parseBackupTransfer, type BackupTransferEvidence } from "./m4-backup-fault.js";
+import {
+  parseBackupTransfer,
+  type BackupTransferEvidence,
+} from "./m4-backup-fault.js";
 import { exactRecord, sha256, boundedInteger } from "./rehearsal-contract.js";
 import { runtimeRunId } from "./runtime-journal.js";
 import {
@@ -79,8 +82,16 @@ export function parseIndependentEntry(v: unknown) {
     "result",
     "originCleanup",
     "destinationCleanup",
-    ...(r.checkpoint && typeof r.checkpoint === "object" && Object.hasOwn(r.checkpoint,"restoreApprovalSha256") ? ["restoreApprovalSha256"] : []),
-    ...(r.checkpoint && typeof r.checkpoint === "object" && Object.hasOwn(r.checkpoint,"backupTransfer") ? ["backupTransfer"] : []),
+    ...(r.checkpoint &&
+    typeof r.checkpoint === "object" &&
+    Object.hasOwn(r.checkpoint, "restoreApprovalSha256")
+      ? ["restoreApprovalSha256"]
+      : []),
+    ...(r.checkpoint &&
+    typeof r.checkpoint === "object" &&
+    Object.hasOwn(r.checkpoint, "backupTransfer")
+      ? ["backupTransfer"]
+      : []),
   ]);
   const phase = choice(c.phase, phases),
     outcome = result(c.result),
@@ -101,8 +112,12 @@ export function parseIndependentEntry(v: unknown) {
     originSha256: nullableHash(c.originSha256),
     destinationSha256: nullableHash(c.destinationSha256),
     archiveSha256: nullableHash(c.archiveSha256),
-    ...(Object.hasOwn(c,"restoreApprovalSha256") ? {restoreApprovalSha256:sha256(c.restoreApprovalSha256)} : {}),
-    ...(Object.hasOwn(c,"backupTransfer")?{backupTransfer:parseBackupTransfer(c.backupTransfer)}:{}),
+    ...(Object.hasOwn(c, "restoreApprovalSha256")
+      ? { restoreApprovalSha256: sha256(c.restoreApprovalSha256) }
+      : {}),
+    ...(Object.hasOwn(c, "backupTransfer")
+      ? { backupTransfer: parseBackupTransfer(c.backupTransfer) }
+      : {}),
     originSnapshotSha256: nullableHash(c.originSnapshotSha256),
     destinationSnapshotSha256: nullableHash(c.destinationSnapshotSha256),
     result: outcome,
@@ -136,8 +151,34 @@ export function inspectIndependentJournal(
       digest = sha256(row.sha256);
     if (e.seq !== visited.length + 1 || e.previousSha256 !== previous)
       return invalid();
-    if (c.restoreApprovalSha256 && (!c.originSnapshotSha256 || !c.originSha256 || !c.destinationSha256 || !c.executionSha256 || !["dump","read-archive","write-archive","verify-archive","restore-role","restore","destination-snapshot","compare","completed","cleanup","terminal"].includes(c.phase))) return invalid();
-    if(c.backupTransfer&&(!c.restoreApprovalSha256||c.archiveSha256!==c.backupTransfer.expectedSha256||(c.result==="PASS"&&c.backupTransfer.result!=="PASS")))return invalid();
+    if (
+      c.restoreApprovalSha256 &&
+      (!c.originSnapshotSha256 ||
+        !c.originSha256 ||
+        !c.destinationSha256 ||
+        !c.executionSha256 ||
+        ![
+          "dump",
+          "read-archive",
+          "write-archive",
+          "verify-archive",
+          "restore-role",
+          "restore",
+          "destination-snapshot",
+          "compare",
+          "completed",
+          "cleanup",
+          "terminal",
+        ].includes(c.phase))
+    )
+      return invalid();
+    if (
+      c.backupTransfer &&
+      (!c.restoreApprovalSha256 ||
+        c.archiveSha256 !== c.backupTransfer.expectedSha256 ||
+        (c.result === "PASS" && c.backupTransfer.result !== "PASS"))
+    )
+      return invalid();
     if (!prior) {
       if (
         c.phase !== "preflight" ||
@@ -159,7 +200,10 @@ export function inspectIndependentJournal(
         c.at < p.at ||
         e.runId !== prior.runId ||
         c.configSha256 !== p.configSha256 ||
-        (p.restoreApprovalSha256 !== undefined && p.restoreApprovalSha256 !== c.restoreApprovalSha256) || (p.backupTransfer!==undefined&&JSON.stringify(p.backupTransfer)!==JSON.stringify(c.backupTransfer))
+        (p.restoreApprovalSha256 !== undefined &&
+          p.restoreApprovalSha256 !== c.restoreApprovalSha256) ||
+        (p.backupTransfer !== undefined &&
+          JSON.stringify(p.backupTransfer) !== JSON.stringify(c.backupTransfer))
       )
         return invalid();
       for (const k of [
@@ -263,8 +307,10 @@ export function inspectIndependentJournal(
     destinationResidual,
     claimedResult: c.result ?? "INCONCLUSIVE",
     archiveSha256: c.archiveSha256,
-    ...(c.restoreApprovalSha256 ? {restoreApprovalSha256:c.restoreApprovalSha256} : {}),
-    ...(c.backupTransfer?{backupTransfer:c.backupTransfer}:{}),
+    ...(c.restoreApprovalSha256
+      ? { restoreApprovalSha256: c.restoreApprovalSha256 }
+      : {}),
+    ...(c.backupTransfer ? { backupTransfer: c.backupTransfer } : {}),
     snapshotsMatch:
       c.originSnapshotSha256 !== null &&
       c.originSnapshotSha256 === c.destinationSnapshotSha256,

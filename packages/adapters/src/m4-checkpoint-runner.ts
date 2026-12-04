@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
-import { checkpointsAt, type IntegrityStage, type M4Policy } from "../../core/src/m4-policy.js";
+import {
+  checkpointsAt,
+  type IntegrityStage,
+  type M4Policy,
+} from "../../core/src/m4-policy.js";
 import type { CompiledCheck } from "../../core/src/relational-plan.js";
 import type { RelationalEvent } from "./relational-journal.js";
 
@@ -27,7 +31,13 @@ export function checkpointRunner(options: {
 }) {
   const snapshots = new Map<string, string>();
   const visited = new Set<string>();
-  async function observe(id: string, expected: number, after: number, binding: unknown, run: () => number | null | Promise<number | null>) {
+  async function observe(
+    id: string,
+    expected: number,
+    after: number,
+    binding: unknown,
+    run: () => number | null | Promise<number | null>,
+  ) {
     const base = {
       stage: options.stage,
       targetSha256: options.targetSha256,
@@ -37,7 +47,8 @@ export function checkpointRunner(options: {
     await options.active();
     await options.append({ ...base, phase: "intent", result: null });
     let actual: number | null = null;
-    const observedAt = new Date().toISOString(), started = performance.now();
+    const observedAt = new Date().toISOString(),
+      started = performance.now();
     try {
       await options.active();
       actual = await run();
@@ -48,8 +59,14 @@ export function checkpointRunner(options: {
     }
     const result =
       actual === null ? "INCONCLUSIVE" : actual === expected ? "PASS" : "FAIL";
-    const elapsedMs=Math.max(0,Math.round(performance.now()-started));
-    options.observations.push({ id, expected, actual, result, ...(options.includeTiming?{observedAt,elapsedMs}:{}) });
+    const elapsedMs = Math.max(0, Math.round(performance.now() - started));
+    options.observations.push({
+      id,
+      expected,
+      actual,
+      result,
+      ...(options.includeTiming ? { observedAt, elapsedMs } : {}),
+    });
     await options.append({
       ...base,
       phase: "observed",
@@ -57,7 +74,9 @@ export function checkpointRunner(options: {
       result: result === "PASS" ? "OK" : result === "FAIL" ? "FAIL" : "UNKNOWN",
     });
     if (result !== "PASS")
-      throw Error(result === "FAIL" ? "M4_CHECKPOINT_FAILED" : "M4_CHECKPOINT_UNKNOWN");
+      throw Error(
+        result === "FAIL" ? "M4_CHECKPOINT_FAILED" : "M4_CHECKPOINT_UNKNOWN",
+      );
   }
   const checkpoint = async (after: number) => {
     for (const p of checkpointsAt(options.policy, options.stage, after)) {
@@ -94,7 +113,8 @@ export function checkpointRunner(options: {
                 baseline: p.comparison.baseline,
               },
             },
-            () => baseline === undefined ? null : baseline === current ? 0 : 1,
+            () =>
+              baseline === undefined ? null : baseline === current ? 0 : 1,
           );
         }
       }

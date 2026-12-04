@@ -1,10 +1,24 @@
 import { sqliteLockProbe } from "./sqlite-lock-probe.js";
-import { executionFaultAt, type M4ExecutionFaultMode } from "../../core/src/m4-policy.js";
+import {
+  executionFaultAt,
+  type M4ExecutionFaultMode,
+} from "../../core/src/m4-policy.js";
 import { OperationError } from "../../core/src/operation-failure.js";
 import type { BackupTransferEvidence } from "../../core/src/m4-backup-fault.js";
-import { checkBackupTransfer, observeBackupTransfer, checkRestoreTarget, corruptArchive, truncateArchive, injectIncompleteRestore, knownBackupFault } from "./m4-backup-fault.js";
+import {
+  checkBackupTransfer,
+  observeBackupTransfer,
+  checkRestoreTarget,
+  corruptArchive,
+  truncateArchive,
+  injectIncompleteRestore,
+  knownBackupFault,
+} from "./m4-backup-fault.js";
 import { sqliteInvariantMetric } from "./m4-bound-query.js";
-import { verifyM4Dependencies, verifyCompensationBaseline } from "./m4-dependencies.js";
+import {
+  verifyM4Dependencies,
+  verifyCompensationBaseline,
+} from "./m4-dependencies.js";
 import { approveIndependentRestore } from "./m4-restore-approval.js";
 import { recordRelationalPlan } from "./relational-plan-evidence.js";
 import { projectionMetric } from "./integrity-projection.js";
@@ -107,7 +121,10 @@ function metric(db: DatabaseSync, check: CompiledCheck) {
   const raw = check.projection
     ? projectionMetric(
         check.projection,
-        db.prepare(check.sql).all().map((row) => Object.values(row)),
+        db
+          .prepare(check.sql)
+          .all()
+          .map((row) => Object.values(row)),
       )
     : sqliteInvariantMetric(db, check);
   const actual =
@@ -142,16 +159,30 @@ function snapshot(db: DatabaseSync, identity?: string) {
     if (pk.length !== 1) throw Error("SQLITE_TARGET_PRIMARY");
     const quote = (v: string) => '"' + v + '"';
     const read = db.prepare(
-        "SELECT " +
-          t.columns.map((c) => quote(c.name)).join(",") +
-          " FROM " +
-          quote(t.name) +
-          " ORDER BY " +
-          quote(pk[0]!.name) +
-          " LIMIT 1025",
-      );
+      "SELECT " +
+        t.columns.map((c) => quote(c.name)).join(",") +
+        " FROM " +
+        quote(t.name) +
+        " ORDER BY " +
+        quote(pk[0]!.name) +
+        " LIMIT 1025",
+    );
     read.setReadBigInts(true);
-    const data = read.all().map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, typeof value === "bigint" ? (value >= BigInt(Number.MIN_SAFE_INTEGER) && value <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(value) : { integer: String(value) }) : value])));
+    const data = read
+      .all()
+      .map((row) =>
+        Object.fromEntries(
+          Object.entries(row).map(([key, value]) => [
+            key,
+            typeof value === "bigint"
+              ? value >= BigInt(Number.MIN_SAFE_INTEGER) &&
+                value <= BigInt(Number.MAX_SAFE_INTEGER)
+                ? Number(value)
+                : { integer: String(value) }
+              : value,
+          ]),
+        ),
+      );
     totalRows += data.length;
     totalBytes += Buffer.byteLength(JSON.stringify(data));
     if (totalRows > 1024 || totalBytes > 1048576)
@@ -233,7 +264,12 @@ async function rehearseSqliteInternal(
   const append = async (event: RelationalEvent) => {
     try {
       await journal.append(event);
-      notify(event.stage + ":" + event.phase + (event.check ? ":" + event.check.id : ""));
+      notify(
+        event.stage +
+          ":" +
+          event.phase +
+          (event.check ? ":" + event.check.id : ""),
+      );
     } catch (e) {
       persisted = false;
       throw e;
@@ -287,11 +323,14 @@ async function rehearseSqliteInternal(
       )
         throw Error("SQLITE_TARGET_PROFILE");
       await useOwned(authority, targetSha256, async () => db!.exec(sql));
-      if(fault){
+      if (fault) {
         // Embedded SQLite has no network: deliberately lose the local acknowledgement.
         // The active transaction is still rolled back using the existing handle.
-        if(fault==="timeout")await new Promise<void>(resolve=>setTimeout(resolve,100));
-        throw new OperationError(fault==="timeout"?"TIMEOUT":"DISCONNECTED");
+        if (fault === "timeout")
+          await new Promise<void>((resolve) => setTimeout(resolve, 100));
+        throw new OperationError(
+          fault === "timeout" ? "TIMEOUT" : "DISCONNECTED",
+        );
       }
       outcome = "OK";
     } catch (e) {
@@ -303,7 +342,9 @@ async function rehearseSqliteInternal(
           ? "CANCELLED"
           : Date.now() >= deadline
             ? "TIMEOUT"
-            : e instanceof OperationError?e.failure:"UNKNOWN";
+            : e instanceof OperationError
+              ? e.failure
+              : "UNKNOWN";
     }
     await append({
       ...base,
@@ -366,7 +407,13 @@ async function rehearseSqliteInternal(
           await active();
           const file = owned[0]!;
           await verifyFile(file);
-          const observed=await sqliteLockProbe(file,check.lockProbe.timeoutMs,signal,()=>notify("lock:waiting:"+check.id),active);
+          const observed = await sqliteLockProbe(
+            file,
+            check.lockProbe.timeoutMs,
+            signal,
+            () => notify("lock:waiting:" + check.id),
+            active,
+          );
           await verifyFile(file);
           return observed;
         },
@@ -386,7 +433,7 @@ async function rehearseSqliteInternal(
               ? plan.fixture.materializedRows + 3
               : 0,
           ),
-          executionFaultAt(plan.m4,stageName,index+1),
+          executionFaultAt(plan.m4, stageName, index + 1),
         );
         await checkpoint(index + 1);
       }
@@ -460,7 +507,11 @@ async function rehearseSqliteInternal(
       after = committed;
       stageResult = "PASS";
     } catch (e) {
-      if (["SQLITE_STATEMENT_FAILED", "M4_CHECKPOINT_FAILED"].includes((e as Error).message))
+      if (
+        ["SQLITE_STATEMENT_FAILED", "M4_CHECKPOINT_FAILED"].includes(
+          (e as Error).message,
+        )
+      )
         stageResult = "FAIL";
       try {
         // Rollback on the existing handle only; no automatic replay or reconnection.
@@ -671,16 +722,35 @@ async function rehearseSqliteInternal(
         throw Error("SQLITE_CHECKPOINT_BLOCKED");
       checkpointVerified = true;
     }
-    const recoveryBinding = plan.m4 ? {
-      recoveryApprovalSha256: await approveIndependentRestore(guard.selected, {
-        runId: journal.runId, planSha256, sourceSha256,
-        targetSha256: targetSha256!, parentExecutionSha256: executionSha256!,
-        baselineSha256: snapshotDigest(up),
-        originSha256: digest({ path: origin.path, dev: String(origin.dev), ino: String(origin.ino) }),
-        destinationSha256: digest({ path: destination.path, dev: String(destination.dev), ino: String(destination.ino) }),
-      }, approve, active, deadline),
-    } : {};
-    let backupTransfer:BackupTransferEvidence|undefined;
+    const recoveryBinding = plan.m4
+      ? {
+          recoveryApprovalSha256: await approveIndependentRestore(
+            guard.selected,
+            {
+              runId: journal.runId,
+              planSha256,
+              sourceSha256,
+              targetSha256: targetSha256!,
+              parentExecutionSha256: executionSha256!,
+              baselineSha256: snapshotDigest(up),
+              originSha256: digest({
+                path: origin.path,
+                dev: String(origin.dev),
+                ino: String(origin.ino),
+              }),
+              destinationSha256: digest({
+                path: destination.path,
+                dev: String(destination.dev),
+                ino: String(destination.ino),
+              }),
+            },
+            approve,
+            active,
+            deadline,
+          ),
+        }
+      : {};
+    let backupTransfer: BackupTransferEvidence | undefined;
     const backupSha = hash("sqlite-native-backup-v1");
     await append({
       stage: "backup",
@@ -694,29 +764,56 @@ async function rehearseSqliteInternal(
       if (typeof nativeBackup !== "function")
         throw Error("SQLITE_BACKUP_UNSUPPORTED");
       await verifyFile(destination);
-      if ((await lstat(destination.path)).size !== 0) throw Error("M4_RESTORE_TARGET_NOT_EMPTY");
-      const fault=plan.m4?.backupFault;
-      const identity=digest({path:destination.path,dev:String(destination.dev),ino:String(destination.ino)});
-      checkRestoreTarget(identity,identity,fault);
+      if ((await lstat(destination.path)).size !== 0)
+        throw Error("M4_RESTORE_TARGET_NOT_EMPTY");
+      const fault = plan.m4?.backupFault;
+      const identity = digest({
+        path: destination.path,
+        dev: String(destination.dev),
+        ino: String(destination.ino),
+      });
+      checkRestoreTarget(identity, identity, fault);
       await nativeBackup(db, destination.path);
       await active();
-      if(plan.m4) {
-        const h=await open(destination.path,"r+");
+      if (plan.m4) {
+        const h = await open(destination.path, "r+");
         try {
-          const stat=await h.stat({bigint:true});
-          if(stat.dev!==destination.dev||stat.ino!==destination.ino||stat.nlink!==1n||stat.size>67108864n)throw Error("SQLITE_TARGET_CHANGED");
-          const bytes=await h.readFile(),expected=hash(bytes);
-          backupSha256=expected;
-          const transferred=fault?.kind==="archive-corruption"?corruptArchive(bytes):fault?.kind==="archive-truncation"?truncateArchive(bytes):bytes;
-          if(fault?.kind==="archive-corruption"||fault?.kind==="archive-truncation") {
-            await h.write(transferred,0,transferred.length,0);
+          const stat = await h.stat({ bigint: true });
+          if (
+            stat.dev !== destination.dev ||
+            stat.ino !== destination.ino ||
+            stat.nlink !== 1n ||
+            stat.size > 67108864n
+          )
+            throw Error("SQLITE_TARGET_CHANGED");
+          const bytes = await h.readFile(),
+            expected = hash(bytes);
+          backupSha256 = expected;
+          const transferred =
+            fault?.kind === "archive-corruption"
+              ? corruptArchive(bytes)
+              : fault?.kind === "archive-truncation"
+                ? truncateArchive(bytes)
+                : bytes;
+          if (
+            fault?.kind === "archive-corruption" ||
+            fault?.kind === "archive-truncation"
+          ) {
+            await h.write(transferred, 0, transferred.length, 0);
             await h.truncate(transferred.length);
             await h.sync();
           }
-          const limit=fault?.kind==="storage-budget"?1:67108864;
-          backupTransfer=observeBackupTransfer(transferred,expected,limit,bytes.length);
-          checkBackupTransfer(transferred,expected,limit,bytes.length);
-        } finally {await h.close();}
+          const limit = fault?.kind === "storage-budget" ? 1 : 67108864;
+          backupTransfer = observeBackupTransfer(
+            transferred,
+            expected,
+            limit,
+            bytes.length,
+          );
+          checkBackupTransfer(transferred, expected, limit, bytes.length);
+        } finally {
+          await h.close();
+        }
       }
       // The native backup can preserve WAL in the restored file header. Open only the
       // verified owned destination, normalize its journal mode, then verify read-only.
@@ -731,13 +828,28 @@ async function rehearseSqliteInternal(
           "delete"
         )
           throw Error("SQLITE_RESTORE_JOURNAL");
-        await injectIncompleteRestore(fault,"sqlite",async(q)=>{if(q.startsWith("SELECT"))return String(Object.values(restored.prepare(q).get()??{})[0]??"");restored.exec(q);return "";},active);
+        await injectIncompleteRestore(
+          fault,
+          "sqlite",
+          async (q) => {
+            if (q.startsWith("SELECT"))
+              return String(
+                Object.values(restored.prepare(q).get() ?? {})[0] ?? "",
+              );
+            restored.exec(q);
+            return "";
+          },
+          active,
+        );
         restored.exec("PRAGMA query_only=ON;");
         backupVerified =
           integrity(restored) &&
           snapshotDigest(capture(restored)) === snapshotDigest(up) &&
           plan.afterChecks.every((c) => metric(restored, c).result === "PASS");
-        if(fault && backupVerified){backupVerified=false;throw Error("M4_FAULT_NOT_OBSERVED");}
+        if (fault && backupVerified) {
+          backupVerified = false;
+          throw Error("M4_FAULT_NOT_OBSERVED");
+        }
       } finally {
         restored.close();
       }
@@ -762,7 +874,7 @@ async function rehearseSqliteInternal(
           after.ctimeNs !== before.ctimeNs
         )
           throw Error("SQLITE_BACKUP_CHANGED");
-        if(!plan.m4)backupSha256 = hash(bytes);
+        if (!plan.m4) backupSha256 = hash(bytes);
       } finally {
         await backupHandle.close();
       }
@@ -773,7 +885,7 @@ async function rehearseSqliteInternal(
         targetSha256,
         statementSha256: backupSha,
         ...recoveryBinding,
-        ...(backupTransfer?{backupTransfer}:{}),
+        ...(backupTransfer ? { backupTransfer } : {}),
         result: backupVerified ? "OK" : "FAIL",
       });
       result = backupVerified ? "PASS" : "FAIL";
@@ -786,8 +898,8 @@ async function rehearseSqliteInternal(
           targetSha256,
           statementSha256: backupSha,
           ...recoveryBinding,
-          ...(backupTransfer?{backupTransfer}:{}),
-          result: result==="FAIL"?"FAIL":"UNKNOWN",
+          ...(backupTransfer ? { backupTransfer } : {}),
+          result: result === "FAIL" ? "FAIL" : "UNKNOWN",
         });
       } catch {}
     }

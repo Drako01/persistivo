@@ -4,7 +4,11 @@ import { randomBytes } from "node:crypto";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import type { CommandOutcome } from "../../core/src/typed-migration-outcome.js";
 export type BoundedPsqlSession = {
-  execute: (sql: string, timeoutMs: number, fault?: M4ExecutionFaultMode) => Promise<CommandOutcome>;
+  execute: (
+    sql: string,
+    timeoutMs: number,
+    fault?: M4ExecutionFaultMode,
+  ) => Promise<CommandOutcome>;
   close: () => Promise<boolean>;
   abort?: () => void;
   failureReason?: () => OperationFailure | undefined;
@@ -70,7 +74,7 @@ export function fixedPsqlSession(
       return;
     }
     if (pending && stdout.split(/\r?\n/).includes(pending.marker)) {
-      if(pending.fault)return; // Explicit fixture: lose acknowledgement, never report success.
+      if (pending.fault) return; // Explicit fixture: lose acknowledgement, never report success.
       const lines = stdout.split(/\r?\n/).filter(Boolean);
       if (lines.length === 1 && stderr === "") {
         stdout = "";
@@ -139,11 +143,18 @@ export function fixedPsqlSession(
         pending = {
           marker,
           resolve,
-          ...(fault?{fault}:{}),
-          timer: setTimeout(() => invalidate(fault==="disconnect"?"DISCONNECTED":"TIMEOUT"), fault?Math.min(timeoutMs,100):timeoutMs),
+          ...(fault ? { fault } : {}),
+          timer: setTimeout(
+            () =>
+              invalidate(fault === "disconnect" ? "DISCONNECTED" : "TIMEOUT"),
+            fault ? Math.min(timeoutMs, 100) : timeoutMs,
+          ),
         };
         try {
-          child.stdin.write(sql + ";\n\\echo " + marker + "\n", (error)=>{if(pending?.marker===marker&&fault==="disconnect"&&!error)invalidate("DISCONNECTED");});
+          child.stdin.write(sql + ";\n\\echo " + marker + "\n", (error) => {
+            if (pending?.marker === marker && fault === "disconnect" && !error)
+              invalidate("DISCONNECTED");
+          });
         } catch {
           invalidate();
         }

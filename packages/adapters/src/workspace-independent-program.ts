@@ -85,12 +85,25 @@ export async function independentWorkspaceSnapshot(
     data = await observeWorkspaceData(plan.data, query);
   if (!schema.matched || !data.matched)
     throw Error("WORKSPACE_BACKUP_SNAPSHOT_MISMATCH");
-  const invariants = plan.invariants ? await observePostgresInvariants(plan.invariants.filter((check) => !check.lockProbe), query) : null;
+  const invariants = plan.invariants
+    ? await observePostgresInvariants(
+        plan.invariants.filter((check) => !check.lockProbe),
+        query,
+      )
+    : null;
   if (invariants && invariants.result !== "PASS")
-    throw Error(invariants.result === "FAIL" ? "WORKSPACE_BACKUP_INVARIANT_MISMATCH" : "WORKSPACE_BACKUP_INVARIANT_UNKNOWN");
+    throw Error(
+      invariants.result === "FAIL"
+        ? "WORKSPACE_BACKUP_INVARIANT_MISMATCH"
+        : "WORKSPACE_BACKUP_INVARIANT_UNKNOWN",
+    );
   return {
     sha256: hash(
-      JSON.stringify({ schema: schema.sha256, data: data.observations, ...(invariants ? { invariants } : {}) }),
+      JSON.stringify({
+        schema: schema.sha256,
+        data: data.observations,
+        ...(invariants ? { invariants } : {}),
+      }),
     ),
     rows: data.observations.reduce((n, x) => n + x.observedRows, 0),
     columns: plan.model.tables.reduce((n, t) => n + t.columns.length, 0),

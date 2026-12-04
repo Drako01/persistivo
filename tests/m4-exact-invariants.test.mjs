@@ -1,4 +1,7 @@
-import { sqliteInvariantMetric, boundServerInvariant } from "../dist/packages/adapters/src/m4-bound-query.js";
+import {
+  sqliteInvariantMetric,
+  boundServerInvariant,
+} from "../dist/packages/adapters/src/m4-bound-query.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
@@ -21,7 +24,14 @@ const base = {
       columns: [field("id", true), field("amount")],
     },
   ],
-  up: [{ kind: "insert", table: "orders", columns: ["id", "amount"], values: [1, 1] }],
+  up: [
+    {
+      kind: "insert",
+      table: "orders",
+      columns: ["id", "amount"],
+      values: [1, 1],
+    },
+  ],
   down: [],
   forward: [],
   beforeChecks: [{ id: "count", kind: "count", table: "orders", expected: 0 }],
@@ -45,7 +55,8 @@ const required = {
   expected: 1,
 };
 const compile = (check, patch = {}) =>
-  compileRelationalPlan({ ...base, ...patch, afterChecks: [check] }).afterChecks[0];
+  compileRelationalPlan({ ...base, ...patch, afterChecks: [check] })
+    .afterChecks[0];
 
 test("exact integer aggregates distinguish absent, NULL, type mismatch and changed value", () => {
   const db = new DatabaseSync(":memory:");
@@ -61,10 +72,15 @@ test("exact integer aggregates distinguish absent, NULL, type mismatch and chang
     assert.equal(run({ ...aggregate, value: "900719925474098" }), 1);
     assert.equal(run({ ...aggregate, nulls: "reject" }), null);
     assert.equal(run({ ...aggregate, aggregate: "min", value: "1" }), 0);
-    assert.equal(run({ ...aggregate, aggregate: "max", value: "900719925474098" }), 0);
+    assert.equal(
+      run({ ...aggregate, aggregate: "max", value: "900719925474098" }),
+      0,
+    );
     db.exec("INSERT INTO orders VALUES('1')");
     assert.equal(run(aggregate), null);
-    db.exec("DELETE FROM orders; WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<1025) INSERT INTO orders SELECT i FROM n");
+    db.exec(
+      "DELETE FROM orders; WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<1025) INSERT INTO orders SELECT i FROM n",
+    );
     assert.equal(run(aggregate), null);
   } finally {
     db.close();
@@ -85,17 +101,29 @@ test("exact aggregate syntax is allowlisted and native decimals do not use binar
     { sql: "SELECT 0" },
   ])
     assert.throws(() => compile({ ...aggregate, ...patch }));
-  for (const [engine, version] of [["mysql", "8.4.4"], ["mariadb", "11.4.5"]]) {
+  for (const [engine, version] of [
+    ["mysql", "8.4.4"],
+    ["mariadb", "11.4.5"],
+  ]) {
     const check = compile(
       { ...aggregate, precision: "decimal-2", value: "-123456789.01" },
       { engine, version },
     );
     assert.match(check.sql, /SUM\(v\)=-123456789\.01/);
     assert.match(check.sql, /numeric_scale=2/);
-    assert.match(boundServerInvariant(check), /EXECUTE persistivo_m4_check USING @persistivo_m4_0/);
-    assert.match(boundServerInvariant(check, true), /PREPARE persistivo_m4_check \(numeric\)/);
+    assert.match(
+      boundServerInvariant(check),
+      /EXECUTE persistivo_m4_check USING @persistivo_m4_0/,
+    );
+    assert.match(
+      boundServerInvariant(check, true),
+      /PREPARE persistivo_m4_check \(numeric\)/,
+    );
     assert.match(check.sql, /LIMIT 1025/);
-    assert.match(compile(required, { engine, version }).sql, /table_schema=DATABASE\(\)/);
+    assert.match(
+      compile(required, { engine, version }).sql,
+      /table_schema=DATABASE\(\)/,
+    );
   }
   assert.throws(() => compile({ ...required, object: "function" }));
   assert.throws(() => compile({ ...required, expected: 2 }));

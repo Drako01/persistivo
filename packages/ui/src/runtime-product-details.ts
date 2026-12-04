@@ -84,8 +84,15 @@ export const runtimeDetailCopy = {
     schema: "Schema matched",
     data: "Data matched",
     checks: "Observed invariant comparisons",
-    plannedChecks:"Planned invariants (not executed)",
-    transfer: "Backup transfer evidence", expectedBytes: "Expected bytes", observedBytes: "Observed bytes", budgetBytes: "Byte limit", observedAt: "Observed at (UTC)", elapsedMs: "Elapsed (ms)", timing: "Measured invariant timing", notRun: "NOT RUN",
+    plannedChecks: "Planned invariants (not executed)",
+    transfer: "Backup transfer evidence",
+    expectedBytes: "Expected bytes",
+    observedBytes: "Observed bytes",
+    budgetBytes: "Byte limit",
+    observedAt: "Observed at (UTC)",
+    elapsedMs: "Elapsed (ms)",
+    timing: "Measured invariant timing",
+    notRun: "NOT RUN",
     expected: "Expected",
     actual: "Observed",
     check: "Check ID",
@@ -154,8 +161,15 @@ export const runtimeDetailCopy = {
     schema: "Esquema coincide",
     data: "Datos coinciden",
     checks: "Comparaciones observadas de invariantes",
-    plannedChecks:"Invariantes planificadas (no ejecutadas)",
-    transfer: "Evidencia de transferencia del backup", expectedBytes: "Bytes esperados", observedBytes: "Bytes observados", budgetBytes: "Límite de bytes", observedAt: "Observado (UTC)", elapsedMs: "Duración (ms)", timing: "Tiempo medido de invariantes", notRun: "NO EJECUTADO",
+    plannedChecks: "Invariantes planificadas (no ejecutadas)",
+    transfer: "Evidencia de transferencia del backup",
+    expectedBytes: "Bytes esperados",
+    observedBytes: "Bytes observados",
+    budgetBytes: "Límite de bytes",
+    observedAt: "Observado (UTC)",
+    elapsedMs: "Duración (ms)",
+    timing: "Tiempo medido de invariantes",
+    notRun: "NO EJECUTADO",
     expected: "Esperado",
     actual: "Observado",
     check: "ID de verificación",
@@ -224,8 +238,15 @@ export const runtimeDetailCopy = {
     schema: "Esquema coincide",
     data: "Dados coincidem",
     checks: "Comparações observadas de invariantes",
-    plannedChecks:"Invariantes planejadas (não executadas)",
-    transfer: "Evidência de transferência do backup", expectedBytes: "Bytes esperados", observedBytes: "Bytes observados", budgetBytes: "Limite de bytes", observedAt: "Observado (UTC)", elapsedMs: "Duração (ms)", timing: "Tempo medido de invariantes", notRun: "NÃO EXECUTADO",
+    plannedChecks: "Invariantes planejadas (não executadas)",
+    transfer: "Evidência de transferência do backup",
+    expectedBytes: "Bytes esperados",
+    observedBytes: "Bytes observados",
+    budgetBytes: "Limite de bytes",
+    observedAt: "Observado (UTC)",
+    elapsedMs: "Duração (ms)",
+    timing: "Tempo medido de invariantes",
+    notRun: "NÃO EXECUTADO",
     expected: "Esperado",
     actual: "Observado",
     check: "ID da verificação",
@@ -484,7 +505,7 @@ export function runtimeProductDetails(locale: Locale, input: unknown) {
             {
               stage: "up",
               execution: r.workspaceExecution,
-              checks:r.workspaceChecks,
+              checks: r.workspaceChecks,
               ownedBefore: r.ownedBefore,
               ownedAfter: r.ownedAfter,
             },
@@ -583,28 +604,104 @@ export function runtimeProductDetails(locale: Locale, input: unknown) {
     pgRows,
   );
   const observedStages = arr(r.stages).slice(0, 8);
-  const checkId = (value: unknown, fallback: number) => typeof value === "string" && /^[a-z][a-z0-9_]{0,63}$/.test(value) ? value : fallback;
-  const preview=obj(outer.plan ?? r.plan);
-  const plannedRows:Cell[][]=[];
-  const planned=(stageName:unknown,values:unknown)=>{for(const [i,value] of arr(values).slice(0,32).entries()){const c=obj(value);plannedRows.push([stage(stageName),checkId(c.id,i+1),num(c.expected),t.notRun]);}};
-  if(outer.executable===false||r.kind==="workspace-plan-review"){
-    planned("setup",preview.beforeChecks);planned("up",preview.afterChecks);planned("up",r.invariants);
-    for(const point of arr(obj(preview.m4).checkpoints ?? r.checkpoints).slice(0,16)){const q=obj(point);planned(q.stage??"up",q.checks);}
+  const checkId = (value: unknown, fallback: number) =>
+    typeof value === "string" && /^[a-z][a-z0-9_]{0,63}$/.test(value)
+      ? value
+      : fallback;
+  const preview = obj(outer.plan ?? r.plan);
+  const plannedRows: Cell[][] = [];
+  const planned = (stageName: unknown, values: unknown) => {
+    for (const [i, value] of arr(values).slice(0, 32).entries()) {
+      const c = obj(value);
+      plannedRows.push([
+        stage(stageName),
+        checkId(c.id, i + 1),
+        num(c.expected),
+        t.notRun,
+      ]);
+    }
+  };
+  if (outer.executable === false || r.kind === "workspace-plan-review") {
+    planned("setup", preview.beforeChecks);
+    planned("up", preview.afterChecks);
+    planned("up", r.invariants);
+    for (const point of arr(obj(preview.m4).checkpoints ?? r.checkpoints).slice(
+      0,
+      16,
+    )) {
+      const q = obj(point);
+      planned(q.stage ?? "up", q.checks);
+    }
   }
-  table(t.plannedChecks,[t.stage,t.check,t.expected,t.result],plannedRows);
-  const transfer = obj(outer.backupTransfer ?? r.backupTransfer ?? obj(outer.parentReview).backupTransfer);
+  table(t.plannedChecks, [t.stage, t.check, t.expected, t.result], plannedRows);
+  const transfer = obj(
+    outer.backupTransfer ??
+      r.backupTransfer ??
+      obj(outer.parentReview).backupTransfer,
+  );
   if (Object.keys(transfer).length)
-    table(t.transfer,[t.expected,t.actual,t.expectedBytes,t.observedBytes,t.budgetBytes,t.result],[[digest(transfer.expectedSha256),digest(transfer.observedSha256),count(transfer.expectedBytes),count(transfer.observedBytes),count(transfer.limitBytes),outcome(transfer.result)]]);
+    table(
+      t.transfer,
+      [
+        t.expected,
+        t.actual,
+        t.expectedBytes,
+        t.observedBytes,
+        t.budgetBytes,
+        t.result,
+      ],
+      [
+        [
+          digest(transfer.expectedSha256),
+          digest(transfer.observedSha256),
+          count(transfer.expectedBytes),
+          count(transfer.observedBytes),
+          count(transfer.limitBytes),
+          outcome(transfer.result),
+        ],
+      ],
+    );
   const trace = arr(outer.checkTrace ?? r.checkTrace ?? r.workspaceChecks);
-  const timed = trace.length ? trace : executionStages.flatMap(raw=>arr(obj(raw).checks ?? obj(obj(raw).invariants).observations).map(check=>({...obj(check),stage:obj(raw).stage})));
-  table(t.timing,[t.stage,t.check,t.observedAt,t.elapsedMs],timed.filter(raw=>typeof obj(raw).observedAt==="string" && typeof obj(raw).elapsedMs==="number").map((raw,i)=>{
-    const c=obj(raw);
-    return [stage(c.stage),checkId(c.id,i+1),typeof c.observedAt==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(c.observedAt)?c.observedAt:"—",count(c.elapsedMs)];
-  }));
+  const timed = trace.length
+    ? trace
+    : executionStages.flatMap((raw) =>
+        arr(obj(raw).checks ?? obj(obj(raw).invariants).observations).map(
+          (check) => ({ ...obj(check), stage: obj(raw).stage }),
+        ),
+      );
+  table(
+    t.timing,
+    [t.stage, t.check, t.observedAt, t.elapsedMs],
+    timed
+      .filter(
+        (raw) =>
+          typeof obj(raw).observedAt === "string" &&
+          typeof obj(raw).elapsedMs === "number",
+      )
+      .map((raw, i) => {
+        const c = obj(raw);
+        return [
+          stage(c.stage),
+          checkId(c.id, i + 1),
+          typeof c.observedAt === "string" &&
+          /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(c.observedAt)
+            ? c.observedAt
+            : "—",
+          count(c.elapsedMs),
+        ];
+      }),
+  );
   table(
     t.checks,
     [t.stage, t.check, t.expected, t.actual, t.result],
-    [...observedStages, ...executionStages.filter((raw) => Array.isArray(obj(raw).checks)||Array.isArray(obj(obj(raw).invariants).observations))].flatMap((raw) => {
+    [
+      ...observedStages,
+      ...executionStages.filter(
+        (raw) =>
+          Array.isArray(obj(raw).checks) ||
+          Array.isArray(obj(obj(raw).invariants).observations),
+      ),
+    ].flatMap((raw) => {
       const s = obj(raw);
       return arr(s.checks ?? obj(s.invariants).observations)
         .slice(0, 32)

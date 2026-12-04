@@ -127,11 +127,14 @@ export async function captureWorkspaceRehearsal(
   parseCapture(capture, binding);
   return capture;
 }
-export function comparableWorkspaceSnapshot(capture:unknown,binding:Binding) {
-  const value=parseCapture(capture,binding);
-  if(!value.complete)throw Error("M4_PG_COMPENSATION_SNAPSHOT_INCOMPLETE");
-  const {sourceSha256:_source,...schema}=value.snapshot;
-  return digest({schema,data:value.data});
+export function comparableWorkspaceSnapshot(
+  capture: unknown,
+  binding: Binding,
+) {
+  const value = parseCapture(capture, binding);
+  if (!value.complete) throw Error("M4_PG_COMPENSATION_SNAPSHOT_INCOMPLETE");
+  const { sourceSha256: _source, ...schema } = value.snapshot;
+  return digest({ schema, data: value.data });
 }
 export async function persistWorkspaceRehearsalSnapshot(
   root: string,
@@ -249,7 +252,13 @@ export async function reviewWorkspaceRehearsalSnapshots(
             complete: false,
           }
         : parseCapture(r.capture, binding);
-    return { ...summary, artifactSha256: hash(raw.bytes), comparableSha256: summary.complete ? comparableWorkspaceSnapshot(r.capture,binding) : null };
+    return {
+      ...summary,
+      artifactSha256: hash(raw.bytes),
+      comparableSha256: summary.complete
+        ? comparableWorkspaceSnapshot(r.capture, binding)
+        : null,
+    };
   };
   const before = await read("before");
   const after = await read("after", before.artifactSha256);

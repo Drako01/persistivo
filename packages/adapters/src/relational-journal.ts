@@ -1,4 +1,7 @@
-import { parseBackupTransfer, type BackupTransferEvidence } from "../../core/src/m4-backup-fault.js";
+import {
+  parseBackupTransfer,
+  type BackupTransferEvidence,
+} from "../../core/src/m4-backup-fault.js";
 import {
   operationFailures,
   type OperationFailure,
@@ -73,7 +76,14 @@ export type RelationalEvent = {
   observedRejection?: string;
   expectedEngineCode?: string;
   observedEngineCode?: string;
-  check?: { id: string; expected: number; after: number; actual?: number | null; observedAt?: string; elapsedMs?: number };
+  check?: {
+    id: string;
+    expected: number;
+    after: number;
+    actual?: number | null;
+    observedAt?: string;
+    elapsedMs?: number;
+  };
   recoveryApprovalSha256?: string;
   backupTransfer?: BackupTransferEvidence;
 };
@@ -264,7 +274,8 @@ function validate(raw: unknown): Entry {
       !check ||
       typeof check !== "object" ||
       Array.isArray(check) ||
-      Object.keys(check).length !== (isObservation ? (Object.hasOwn(check, "observedAt") ? 6 : 4) : 3) ||
+      Object.keys(check).length !==
+        (isObservation ? (Object.hasOwn(check, "observedAt") ? 6 : 4) : 3) ||
       !["id", "expected", "after"].every((key) => Object.hasOwn(check, key)) ||
       typeof check.id !== "string" ||
       !/^[a-z][a-z0-9_]{0,63}$/.test(check.id) ||
@@ -280,10 +291,25 @@ function validate(raw: unknown): Entry {
       r.expectedRejection !== undefined ||
       (isObservation
         ? !Object.hasOwn(check, "actual") ||
-          (Object.hasOwn(check, "observedAt") && (typeof check.observedAt !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(check.observedAt) || !Number.isFinite(Date.parse(check.observedAt)) || typeof check.elapsedMs !== "number" || !Number.isSafeInteger(check.elapsedMs) || check.elapsedMs < 0 || check.elapsedMs > 180000)) ||
+          (Object.hasOwn(check, "observedAt") &&
+            (typeof check.observedAt !== "string" ||
+              !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(
+                check.observedAt,
+              ) ||
+              !Number.isFinite(Date.parse(check.observedAt)) ||
+              typeof check.elapsedMs !== "number" ||
+              !Number.isSafeInteger(check.elapsedMs) ||
+              check.elapsedMs < 0 ||
+              check.elapsedMs > 180000)) ||
           (check.actual !== null &&
-            (typeof check.actual !== "number" || !Number.isSafeInteger(check.actual))) ||
-          r.result !== (check.actual === null ? "UNKNOWN" : check.actual === check.expected ? "OK" : "FAIL")
+            (typeof check.actual !== "number" ||
+              !Number.isSafeInteger(check.actual))) ||
+          r.result !==
+            (check.actual === null
+              ? "UNKNOWN"
+              : check.actual === check.expected
+                ? "OK"
+                : "FAIL")
         : Object.hasOwn(check, "actual"))
     )
       throw Error("RELATIONAL_CHECK_BINDING");
@@ -295,9 +321,15 @@ function validate(raw: unknown): Entry {
       !hex(r.recoveryApprovalSha256))
   )
     throw Error("RELATIONAL_RECOVERY_APPROVAL_BINDING");
-  if(Object.hasOwn(r,"backupTransfer")){
-    const t=parseBackupTransfer(r.backupTransfer);
-    if(r.stage!=="backup"||r.phase!=="observed"||!r.recoveryApprovalSha256||(r.result==="OK"&&t.result!=="PASS"))throw Error("M4_BACKUP_EVIDENCE_CONTRADICTION");
+  if (Object.hasOwn(r, "backupTransfer")) {
+    const t = parseBackupTransfer(r.backupTransfer);
+    if (
+      r.stage !== "backup" ||
+      r.phase !== "observed" ||
+      !r.recoveryApprovalSha256 ||
+      (r.result === "OK" && t.result !== "PASS")
+    )
+      throw Error("M4_BACKUP_EVIDENCE_CONTRADICTION");
   }
   return raw as Entry;
 }
@@ -345,7 +377,7 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
   }[] = [];
   const checkIds = new Set<string>();
   let recoveryApprovalSha256: string | null = null;
-  let backupTransfer:BackupTransferEvidence|null=null;
+  let backupTransfer: BackupTransferEvidence | null = null;
   const pointers = new Set<string>();
   let sourceSha256: string | undefined;
   const failures: Partial<Record<OperationFailure, number>> = {};
@@ -505,12 +537,14 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
         const key = e.stage + ":" + e.check.id;
         if (
           checkIds.has(key) ||
-          sourceTrace.filter((t) => t.stage === e.stage).length !== e.check.after
+          sourceTrace.filter((t) => t.stage === e.stage).length !==
+            e.check.after
         )
           throw Error("RELATIONAL_CHECK_BINDING");
         checkIds.add(key);
       }
-      if (e.recoveryApprovalSha256) recoveryApprovalSha256 = e.recoveryApprovalSha256;
+      if (e.recoveryApprovalSha256)
+        recoveryApprovalSha256 = e.recoveryApprovalSha256;
       pending = e;
     } else if (e.phase === "observed") {
       if (
@@ -550,7 +584,7 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
           sourceRef: e.sourceRef,
           result: e.result,
         });
-      if(e.backupTransfer)backupTransfer=e.backupTransfer;
+      if (e.backupTransfer) backupTransfer = e.backupTransfer;
       if (e.check)
         checkTrace.push({
           stage: e.stage,
@@ -559,7 +593,9 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
           expected: e.check.expected,
           after: e.check.after,
           actual: e.check.actual ?? null,
-          ...(e.check.observedAt !== undefined ? { observedAt: e.check.observedAt, elapsedMs: e.check.elapsedMs! } : {}),
+          ...(e.check.observedAt !== undefined
+            ? { observedAt: e.check.observedAt, elapsedMs: e.check.elapsedMs! }
+            : {}),
         });
       stageObservations[e.stage] = (stageObservations[e.stage] ?? 0) + 1;
       if (e.failure) failures[e.failure] = (failures[e.failure] ?? 0) + 1;

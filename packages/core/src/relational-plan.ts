@@ -1,7 +1,10 @@
 import type { EngineFamily } from "./engine-registry.js";
 import { compileM4Policy } from "./m4-policy.js";
 import { relationalCommerceFixture } from "./relational-commerce-fixture.js";
-import { compileProjection, type ProjectionScope } from "./integrity-projection.js";
+import {
+  compileProjection,
+  type ProjectionScope,
+} from "./integrity-projection.js";
 
 export type RelationalFamily = Exclude<EngineFamily, "postgresql">;
 export type Scalar = number | string | null;
@@ -21,7 +24,10 @@ export type CompiledCheck = {
   sql: string;
   expected: number;
   projection?: ProjectionScope;
-  bound?: { sql: string; parameters: { type: "integer" | "decimal" | "text"; value: string }[] };
+  bound?: {
+    sql: string;
+    parameters: { type: "integer" | "decimal" | "text"; value: string }[];
+  };
   lockProbe?: { sql: string; holdSql: string; timeoutMs: number };
   sqliteCheckConstraint?: { table: string; name: string };
 };
@@ -420,8 +426,13 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
       "timeoutMs",
     ],
   );
-  const tableName = (v: unknown) => (d.schema ? d.quote(d.schema) + "." : "") + d.quote(name(v));
-  const scope = d.schema ? literal(d.schema) : d.family === "postgresql" ? "current_schema()" : "DATABASE()";
+  const tableName = (v: unknown) =>
+    (d.schema ? d.quote(d.schema) + "." : "") + d.quote(name(v));
+  const scope = d.schema
+    ? literal(d.schema)
+    : d.family === "postgresql"
+      ? "current_schema()"
+      : "DATABASE()";
   const id = name(r.id),
     table = tableName(r.table),
     expected = number(r.expected, -1000000000, 1000000000);
@@ -431,13 +442,37 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
   let bound: CompiledCheck["bound"];
   if (r.kind === "lock-contention") {
     exact(["column", "value", "timeoutMs"]);
-    const col = d.quote(name(r.column)), key = number(r.value);
+    const col = d.quote(name(r.column)),
+      key = number(r.value);
     const timeoutMs = number(r.timeoutMs, 100, 2000);
     if (expected !== 1 || (d.family !== "sqlite" && timeoutMs !== 1000))
       throw Error("INVALID_LOCK_PROBE");
     const where = table + " WHERE " + col + "=" + key;
-    return { id, expected, sql: "SELECT COUNT(*) AS metric FROM " + where,
-      lockProbe: { sql: d.family === "sqlite" ? "BEGIN IMMEDIATE;" : "SELECT " + col + " FROM " + where + " FOR UPDATE", holdSql: d.family === "sqlite" ? "BEGIN IMMEDIATE;" : "UPDATE " + table + " SET " + col + "=" + col + " WHERE " + col + "=" + key, timeoutMs } };
+    return {
+      id,
+      expected,
+      sql: "SELECT COUNT(*) AS metric FROM " + where,
+      lockProbe: {
+        sql:
+          d.family === "sqlite"
+            ? "BEGIN IMMEDIATE;"
+            : "SELECT " + col + " FROM " + where + " FOR UPDATE",
+        holdSql:
+          d.family === "sqlite"
+            ? "BEGIN IMMEDIATE;"
+            : "UPDATE " +
+              table +
+              " SET " +
+              col +
+              "=" +
+              col +
+              " WHERE " +
+              col +
+              "=" +
+              key,
+        timeoutMs,
+      },
+    };
   } else if (r.kind === "projection-digest") {
     exact(["keys", "fields", "expectedSha256"]);
     if (expected !== 0) throw Error("INVALID_CHECK_EXPECTATION");
@@ -544,45 +579,125 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
             t +
             " AND column_name=" +
             col;
-    } else if (r.object === "unique-index" || r.object === "primary-key" || r.object === "foreign-key" || r.object === "check-constraint") {
+    } else if (
+      r.object === "unique-index" ||
+      r.object === "primary-key" ||
+      r.object === "foreign-key" ||
+      r.object === "check-constraint"
+    ) {
       const t = literal(name(r.table));
       if (r.object === "unique-index" && d.family === "sqlite") {
         exact(["object", "constraint"]);
-        sql = "SELECT COUNT(*) AS metric FROM pragma_index_list(" + t + ") WHERE name=" +
-          literal(name(r.constraint)) + ' AND "unique"=1 AND partial=0';
+        sql =
+          "SELECT COUNT(*) AS metric FROM pragma_index_list(" +
+          t +
+          ") WHERE name=" +
+          literal(name(r.constraint)) +
+          ' AND "unique"=1 AND partial=0';
       } else if (r.object === "primary-key" && d.family === "sqlite") {
         exact(["object"]);
-        sql = "SELECT CASE WHEN COUNT(*)>0 THEN 1 ELSE 0 END AS metric FROM pragma_table_info(" + t + ") WHERE pk>0";
-      } else if(r.object==="check-constraint" && d.family==="sqlite") {
-        exact(["object","constraint"]);
-        if(expected!==0&&expected!==1)throw Error("INVALID_CHECK_EXPECTATION");
-        return {id,expected,sql:"SELECT sql FROM main.sqlite_schema WHERE type='table' AND name=?",sqliteCheckConstraint:{table:name(r.table),name:name(r.constraint)}};
-      } else if(r.object==="foreign-key" && d.family==="sqlite") {
-        exact(["object","columns","targetTable","targetColumns"]);
-        const cols=names(r.columns,8),targetCols=names(r.targetColumns,8);
-        if(cols.length!==targetCols.length)throw Error("INVALID_TUPLE_CHECK");
-        const target=literal(name(r.targetTable));
-        const matches=cols.map((col,i)=>"(seq="+i+' AND "from"='+literal(col)+' AND "to"='+literal(targetCols[i]!)+")");
-        sql="SELECT CASE WHEN EXISTS(SELECT id FROM pragma_foreign_key_list("+t+") GROUP BY id HAVING COUNT(*)="+cols.length+' AND SUM(CASE WHEN "table"='+target+" AND ("+matches.join(" OR ")+") THEN 1 ELSE 0 END)="+cols.length+") THEN 1 ELSE 0 END AS metric";
-      } else if(r.object==="unique-index" && d.family==="postgresql") {
-        exact(["object","constraint"]);
-        sql="SELECT COUNT(*) AS metric FROM pg_catalog.pg_index i JOIN pg_catalog.pg_class t ON t.oid=i.indrelid JOIN pg_catalog.pg_class x ON x.oid=i.indexrelid JOIN pg_catalog.pg_namespace n ON n.oid=t.relnamespace WHERE n.nspname="+scope+" AND t.relname="+t+" AND x.relname="+literal(name(r.constraint))+" AND i.indisunique AND i.indisvalid AND i.indpred IS NULL";
-      } else if(r.object==="unique-index") {
-        exact(["object","constraint"]);
-        sql="SELECT CASE WHEN EXISTS(SELECT 1 FROM information_schema.statistics WHERE table_schema="+scope+" AND table_name="+t+" AND index_name="+literal(name(r.constraint))+" AND non_unique=0) THEN 1 ELSE 0 END AS metric";
-      } else {
-        if (d.family === "sqlite")
-          throw Error("UNSUPPORTED_REQUIRED_OBJECT");
-        const type = r.object === "primary-key" ? "PRIMARY KEY" : r.object === "foreign-key" ? "FOREIGN KEY" : "CHECK";
+        sql =
+          "SELECT CASE WHEN COUNT(*)>0 THEN 1 ELSE 0 END AS metric FROM pragma_table_info(" +
+          t +
+          ") WHERE pk>0";
+      } else if (r.object === "check-constraint" && d.family === "sqlite") {
         exact(["object", "constraint"]);
-        sql = "SELECT COUNT(*) AS metric FROM information_schema.table_constraints WHERE table_schema=" + scope +
-          " AND table_name=" + t + " AND constraint_type=" + literal(type) + " AND constraint_name=" + literal(r.object==="primary-key" && (d.family==="mysql"||d.family==="mariadb") && r.constraint==="PRIMARY" ? "PRIMARY" : name(r.constraint));
+        if (expected !== 0 && expected !== 1)
+          throw Error("INVALID_CHECK_EXPECTATION");
+        return {
+          id,
+          expected,
+          sql: "SELECT sql FROM main.sqlite_schema WHERE type='table' AND name=?",
+          sqliteCheckConstraint: {
+            table: name(r.table),
+            name: name(r.constraint),
+          },
+        };
+      } else if (r.object === "foreign-key" && d.family === "sqlite") {
+        exact(["object", "columns", "targetTable", "targetColumns"]);
+        const cols = names(r.columns, 8),
+          targetCols = names(r.targetColumns, 8);
+        if (cols.length !== targetCols.length)
+          throw Error("INVALID_TUPLE_CHECK");
+        const target = literal(name(r.targetTable));
+        const matches = cols.map(
+          (col, i) =>
+            "(seq=" +
+            i +
+            ' AND "from"=' +
+            literal(col) +
+            ' AND "to"=' +
+            literal(targetCols[i]!) +
+            ")",
+        );
+        sql =
+          "SELECT CASE WHEN EXISTS(SELECT id FROM pragma_foreign_key_list(" +
+          t +
+          ") GROUP BY id HAVING COUNT(*)=" +
+          cols.length +
+          ' AND SUM(CASE WHEN "table"=' +
+          target +
+          " AND (" +
+          matches.join(" OR ") +
+          ") THEN 1 ELSE 0 END)=" +
+          cols.length +
+          ") THEN 1 ELSE 0 END AS metric";
+      } else if (r.object === "unique-index" && d.family === "postgresql") {
+        exact(["object", "constraint"]);
+        sql =
+          "SELECT COUNT(*) AS metric FROM pg_catalog.pg_index i JOIN pg_catalog.pg_class t ON t.oid=i.indrelid JOIN pg_catalog.pg_class x ON x.oid=i.indexrelid JOIN pg_catalog.pg_namespace n ON n.oid=t.relnamespace WHERE n.nspname=" +
+          scope +
+          " AND t.relname=" +
+          t +
+          " AND x.relname=" +
+          literal(name(r.constraint)) +
+          " AND i.indisunique AND i.indisvalid AND i.indpred IS NULL";
+      } else if (r.object === "unique-index") {
+        exact(["object", "constraint"]);
+        sql =
+          "SELECT CASE WHEN EXISTS(SELECT 1 FROM information_schema.statistics WHERE table_schema=" +
+          scope +
+          " AND table_name=" +
+          t +
+          " AND index_name=" +
+          literal(name(r.constraint)) +
+          " AND non_unique=0) THEN 1 ELSE 0 END AS metric";
+      } else {
+        if (d.family === "sqlite") throw Error("UNSUPPORTED_REQUIRED_OBJECT");
+        const type =
+          r.object === "primary-key"
+            ? "PRIMARY KEY"
+            : r.object === "foreign-key"
+              ? "FOREIGN KEY"
+              : "CHECK";
+        exact(["object", "constraint"]);
+        sql =
+          "SELECT COUNT(*) AS metric FROM information_schema.table_constraints WHERE table_schema=" +
+          scope +
+          " AND table_name=" +
+          t +
+          " AND constraint_type=" +
+          literal(type) +
+          " AND constraint_name=" +
+          literal(
+            r.object === "primary-key" &&
+              (d.family === "mysql" || d.family === "mariadb") &&
+              r.constraint === "PRIMARY"
+              ? "PRIMARY"
+              : name(r.constraint),
+          );
       }
     } else throw Error("INVALID_REQUIRED_OBJECT");
     if (expected !== 0 && expected !== 1)
       throw Error("INVALID_CHECK_EXPECTATION");
     const parameters: NonNullable<CompiledCheck["bound"]>["parameters"] = [];
-    const template = sql.replace(/\x27([a-z][a-z0-9_]{0,47})\x27/g, (_match, value: string) => { parameters.push({ type: "text", value }); return "?"; });
+    const template = sql.replace(
+      /\x27([a-z][a-z0-9_]{0,47})\x27/g,
+      (_match, value: string) => {
+        parameters.push({ type: "text", value });
+        return "?";
+      },
+    );
     if (parameters.length) bound = { sql: template, parameters };
   } else if (r.kind === "exact-aggregate") {
     exact(["column", "aggregate", "precision", "value", "nulls"]);
@@ -604,9 +719,9 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
     const value = r.value;
     if (
       typeof value !== "string" ||
-      !(native ? /^-?(?:0|[1-9]\d{0,11})\.\d{2}$/ : /^-?(?:0|[1-9]\d{0,14})$/).test(
-        value,
-      )
+      !(
+        native ? /^-?(?:0|[1-9]\d{0,11})\.\d{2}$/ : /^-?(?:0|[1-9]\d{0,14})$/
+      ).test(value)
     )
       throw Error("INVALID_EXACT_AGGREGATE_VALUE");
     // Compare inside the database using exact native arithmetic. No float or
@@ -642,7 +757,10 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
       " LIMIT 1025) AS bounded";
     const template = sql.replace("(" + "v)=" + value + " THEN", "(v)=? THEN");
     if (template === sql) throw Error("M4_PARAMETER_TEMPLATE");
-    bound = { sql: template, parameters: [{ type: native ? "decimal" : "integer", value }] };
+    bound = {
+      sql: template,
+      parameters: [{ type: native ? "decimal" : "integer", value }],
+    };
   } else if (r.kind === "out-of-range") {
     exact(["column", "min", "max"]);
     const col = d.quote(name(r.column)),
@@ -660,7 +778,20 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
       col +
       ">" +
       hi;
-    bound = { sql: "SELECT COUNT(*) AS metric FROM " + table + " WHERE " + col + "<? OR " + col + ">?", parameters: [{ type: "integer", value: String(lo) }, { type: "integer", value: String(hi) }] };
+    bound = {
+      sql:
+        "SELECT COUNT(*) AS metric FROM " +
+        table +
+        " WHERE " +
+        col +
+        "<? OR " +
+        col +
+        ">?",
+      parameters: [
+        { type: "integer", value: String(lo) },
+        { type: "integer", value: String(hi) },
+      ],
+    };
   } else if (r.kind === "sum") {
     exact(["column"]);
     sql =
@@ -693,7 +824,9 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
 
 // The workspace role has pg_catalog-only search_path. All user table names
 // therefore resolve exclusively inside the fixed owned rehearsal schema.
-export function compilePostgresInvariantChecks(input: unknown): CompiledCheck[] {
+export function compilePostgresInvariantChecks(
+  input: unknown,
+): CompiledCheck[] {
   const pg: Dialect = {
     family: "postgresql",
     schema: "persistivo_workspace",
@@ -876,7 +1009,8 @@ export function compileRelationalPlan(input: unknown) {
       ...list(v, 32, fixture ? 0 : 1).map((x) => compileCheck(x, d)),
     ];
     if (!c.length || c.length > 32) throw Error("RELATIONAL_LIST_LIMIT");
-    if (c.some((check) => check.lockProbe)) throw Error("LOCK_PROBE_REQUIRES_CHECKPOINT");
+    if (c.some((check) => check.lockProbe))
+      throw Error("LOCK_PROBE_REQUIRES_CHECKPOINT");
     if (new Set(c.map((x) => x.id)).size !== c.length)
       throw Error("DUPLICATE_CHECK_ID");
     return c;
@@ -897,13 +1031,17 @@ export function compileRelationalPlan(input: unknown) {
     throw Error("RELATIONAL_STATEMENT_LIMIT");
   const beforeChecks = checks(r.beforeChecks),
     afterChecks = checks(r.afterChecks);
-  const m4 = r.m4 === undefined ? undefined : compileM4Policy(
-    r.m4,
-    { setup, up, down, forward },
-    (value) => compileCheck(value, d),
-    { before: beforeChecks, after: afterChecks },
-  );
-  if(engine==="sqlite"&&m4?.executionFault?.mode==="disconnect")throw Error("M4_SQLITE_EMBEDDED_NO_NETWORK_DISCONNECT");
+  const m4 =
+    r.m4 === undefined
+      ? undefined
+      : compileM4Policy(
+          r.m4,
+          { setup, up, down, forward },
+          (value) => compileCheck(value, d),
+          { before: beforeChecks, after: afterChecks },
+        );
+  if (engine === "sqlite" && m4?.executionFault?.mode === "disconnect")
+    throw Error("M4_SQLITE_EMBEDDED_NO_NETWORK_DISCONNECT");
   return {
     schemaVersion: 1 as const,
     engine,

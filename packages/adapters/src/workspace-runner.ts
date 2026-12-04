@@ -91,14 +91,17 @@ export async function runWorkspaceStatements(
         ),
         release: "INCONCLUSIVE" as const,
       };
-    if (plan.checkpointOrdinals?.some((x)=>x.ordinal===0)) {
-      if(!transport.boundary)throw Error("M4_PG_CHECKPOINT_SINK_MISSING");
+    if (plan.checkpointOrdinals?.some((x) => x.ordinal === 0)) {
+      if (!transport.boundary) throw Error("M4_PG_CHECKPOINT_SINK_MISSING");
       await transport.boundary(0);
     }
-    let sourceIndex=0;
+    let sourceIndex = 0;
     for (const s of steps) {
-      if(s.sourceOrdinal!==0)sourceIndex++;
-      const fault=s.sourceOrdinal!==0?executionFaultAt(plan.m4,plan.manifest.stage,sourceIndex):undefined;
+      if (s.sourceOrdinal !== 0) sourceIndex++;
+      const fault =
+        s.sourceOrdinal !== 0
+          ? executionFaultAt(plan.m4, plan.manifest.stage, sourceIndex)
+          : undefined;
       if (!session) session = await transport.open(steps.map((s) => s.sql));
       if (!(await current())) {
         result = attempted ? "INCONCLUSIVE" : "BLOCKED";
@@ -164,7 +167,9 @@ export async function runWorkspaceStatements(
         break;
       }
       completed++;
-      const checkpoint = plan.checkpointOrdinals?.find((x)=>x.ordinal===completed);
+      const checkpoint = plan.checkpointOrdinals?.find(
+        (x) => x.ordinal === completed,
+      );
       if (checkpoint) {
         if (!transport.boundary) throw Error("M4_PG_CHECKPOINT_SINK_MISSING");
         sessionClosed = await session.close();
@@ -175,7 +180,10 @@ export async function runWorkspaceStatements(
     }
     if (completed === steps.length && (await current())) result = "PASS";
   } catch (error) {
-    result = error instanceof Error && error.message === "M4_CHECKPOINT_FAILED" ? "FAIL" : "INCONCLUSIVE";
+    result =
+      error instanceof Error && error.message === "M4_CHECKPOINT_FAILED"
+        ? "FAIL"
+        : "INCONCLUSIVE";
   } finally {
     if (session) {
       try {

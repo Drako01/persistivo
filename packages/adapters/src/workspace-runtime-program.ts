@@ -42,7 +42,8 @@ export function restrictedWorkspaceArgs(id: string, query: string) {
   const args = psqlArguments(id, query);
   const at = args.indexOf("-U");
   args[at + 1] = workspaceRole;
-  if(query.startsWith("SET lock_timeout="))args.splice(args.length-2,0,"-v","VERBOSITY=verbose");
+  if (query.startsWith("SET lock_timeout="))
+    args.splice(args.length - 2, 0, "-v", "VERBOSITY=verbose");
   return args;
 }
 export const workspaceSnapshotQuery = `

@@ -66,7 +66,7 @@ export function fixedServerSession(
       return;
     }
     if (pending && stdout.split(/\r?\n/).includes(pending.marker)) {
-      if(pending.fault)return; // Explicit fixture: lose acknowledgement, never report success.
+      if (pending.fault) return; // Explicit fixture: lose acknowledgement, never report success.
       const lines = stdout.split(/\r?\n/).filter(Boolean);
       if (lines.length === 1 && stderr === "") {
         stdout = "";
@@ -136,11 +136,18 @@ export function fixedServerSession(
         pending = {
           marker,
           resolve,
-          ...(fault?{fault}:{}),
-          timer: setTimeout(() => invalidate(fault==="disconnect"?"DISCONNECTED":"TIMEOUT"), fault?Math.min(timeoutMs,100):timeoutMs),
+          ...(fault ? { fault } : {}),
+          timer: setTimeout(
+            () =>
+              invalidate(fault === "disconnect" ? "DISCONNECTED" : "TIMEOUT"),
+            fault ? Math.min(timeoutMs, 100) : timeoutMs,
+          ),
         };
         try {
-          child.stdin.write(sql + ";\nSELECT '" + marker + "';\n", (error)=>{if(pending?.marker===marker&&fault==="disconnect"&&!error)invalidate("DISCONNECTED");});
+          child.stdin.write(sql + ";\nSELECT '" + marker + "';\n", (error) => {
+            if (pending?.marker === marker && fault === "disconnect" && !error)
+              invalidate("DISCONNECTED");
+          });
         } catch {
           invalidate();
         }

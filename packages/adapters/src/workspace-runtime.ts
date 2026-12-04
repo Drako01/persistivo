@@ -1,5 +1,8 @@
 import { checkpointRunner, type CheckResult } from "./m4-checkpoint-runner.js";
-import { captureWorkspaceRehearsal, comparableWorkspaceSnapshot } from "./workspace-rehearsal-snapshot.js";
+import {
+  captureWorkspaceRehearsal,
+  comparableWorkspaceSnapshot,
+} from "./workspace-rehearsal-snapshot.js";
 import type { RelationalEvent } from "./relational-journal.js";
 import { observePostgresInvariants } from "./postgres-invariants.js";
 import {
@@ -47,8 +50,11 @@ export type WorkspaceRuntimeOptions = {
     query: (sql: string) => Promise<string>,
   ) => ReturnType<typeof persistWorkspaceRehearsalSnapshot>;
   session: DockerWorkspaceOpen;
-  lockWaiting?: (id:string)=>void;
-  checkpoint?: (binding: { runId: string; planSha256: string; targetSha256: string }, event: RelationalEvent) => Promise<void>;
+  lockWaiting?: (id: string) => void;
+  checkpoint?: (
+    binding: { runId: string; planSha256: string; targetSha256: string },
+    event: RelationalEvent,
+  ) => Promise<void>;
   current: () => Promise<boolean>;
   open: (
     binding: {
@@ -71,8 +77,15 @@ export function workspaceReviewProgram(
     digest(plan.model) !== plan.manifest.modelSha256 ||
     digest(plan.data) !== plan.manifest.dataSha256 ||
     digest(plan.baseline) !== plan.manifest.baselineSha256 ||
-    (plan.invariants ? digest(plan.invariants) : undefined) !== plan.manifest.invariantsSha256 ||
-    (plan.m4 ? digest({m4:plan.m4,checkpointOrdinals:plan.checkpointOrdinals,...(plan.compensation?{compensation:plan.compensation}:{})}) : undefined) !== plan.manifest.m4Sha256 ||
+    (plan.invariants ? digest(plan.invariants) : undefined) !==
+      plan.manifest.invariantsSha256 ||
+    (plan.m4
+      ? digest({
+          m4: plan.m4,
+          checkpointOrdinals: plan.checkpointOrdinals,
+          ...(plan.compensation ? { compensation: plan.compensation } : {}),
+        })
+      : undefined) !== plan.manifest.m4Sha256 ||
     !plan.steps.length ||
     plan.steps.length !== plan.manifest.steps.length
   )
@@ -112,7 +125,9 @@ export function workspaceReviewProgram(
     baselineDataQueries: plan.baseline.data.map(workspaceDataQuery),
     dataQueries: plan.data.map(workspaceDataQuery),
     ...(plan.invariants ? { invariants: plan.invariants } : {}),
-    ...(plan.m4 ? {m4:plan.m4, checkpointOrdinals:plan.checkpointOrdinals} : {}),
+    ...(plan.m4
+      ? { m4: plan.m4, checkpointOrdinals: plan.checkpointOrdinals }
+      : {}),
     lockProbe: workspaceLockQuery,
     recovery:
       "atomic groups plus explicitly supported standalone concurrent index DDL; verify baseline on failure; no automatic retry",
@@ -239,16 +254,43 @@ export async function executeWorkspaceRuntime(
     let lockObservationIncomplete = false,
       extraSamples = 0;
     const checkpointObservations: CheckResult[] = [];
-    const active=async()=>{if(!(await current())||!(await role()))throw Error("WORKSPACE_RUNTIME_STALE");};
-    const lockProbe=(check:Parameters<typeof postgresLockProbe>[0])=>postgresLockProbe(check,{query,open:(allowed)=>useOwned(authority,binding,()=>options.session(ctx.id,allowed)),active,remaining:ctx.remaining,cancelled:ctx.cancelled,waiting:()=>options.lockWaiting?.(check.id)});
+    const active = async () => {
+      if (!(await current()) || !(await role()))
+        throw Error("WORKSPACE_RUNTIME_STALE");
+    };
+    const lockProbe = (check: Parameters<typeof postgresLockProbe>[0]) =>
+      postgresLockProbe(check, {
+        query,
+        open: (allowed) =>
+          useOwned(authority, binding, () => options.session(ctx.id, allowed)),
+        active,
+        remaining: ctx.remaining,
+        cancelled: ctx.cancelled,
+        waiting: () => options.lockWaiting?.(check.id),
+      });
     const runner = checkpointRunner({
-      policy: plan.m4, stage:plan.manifest.stage, targetSha256:binding,
+      policy: plan.m4,
+      stage: plan.manifest.stage,
+      targetSha256: binding,
       active,
-      includeTiming:true,
-      append:async(event)=>{ if (!options.checkpoint) throw Error("M4_PG_CHECKPOINT_SINK_MISSING"); await options.checkpoint(snapshotBinding,event); },
-      metric:async(check)=> check.sql==="m4-compensation-baseline" && plan.compensation ? (comparableWorkspaceSnapshot(await captureWorkspaceRehearsal(snapshotBinding,query),snapshotBinding)===plan.compensation.snapshotSha256?0:1) : (await observePostgresInvariants([check],query,lockProbe)).observations[0]!.actual,
-      snapshot:async()=>digest(await captureWorkspaceRehearsal(snapshotBinding,query)),
-      observations:checkpointObservations,
+      includeTiming: true,
+      append: async (event) => {
+        if (!options.checkpoint) throw Error("M4_PG_CHECKPOINT_SINK_MISSING");
+        await options.checkpoint(snapshotBinding, event);
+      },
+      metric: async (check) =>
+        check.sql === "m4-compensation-baseline" && plan.compensation
+          ? comparableWorkspaceSnapshot(
+              await captureWorkspaceRehearsal(snapshotBinding, query),
+              snapshotBinding,
+            ) === plan.compensation.snapshotSha256
+            ? 0
+            : 1
+          : (await observePostgresInvariants([check], query, lockProbe))
+              .observations[0]!.actual,
+      snapshot: async () =>
+        digest(await captureWorkspaceRehearsal(snapshotBinding, query)),
+      observations: checkpointObservations,
     });
     const execution = await runWorkspaceStatements(
       plan,
@@ -287,7 +329,7 @@ export async function executeWorkspaceRuntime(
               }, 250);
               try {
                 return await useOwned(authority, binding, () =>
-                  session.execute(sql, Math.min(ms, ctx.remaining()),fault),
+                  session.execute(sql, Math.min(ms, ctx.remaining()), fault),
                 );
               } finally {
                 done = true;
@@ -333,13 +375,25 @@ export async function executeWorkspaceRuntime(
           .snapshot(snapshotBinding, "after", query)
           .catch(() => null)
       : null;
-    let invariants:{observations:CheckResult[];result:"PASS"|"FAIL"|"INCONCLUSIVE"}|null=null;
-    if(execution.result==="PASS"&&plan.invariants){
-      const start=checkpointObservations.length;
-      let outcome:"PASS"|"FAIL"|"INCONCLUSIVE"="PASS";
-      try{await runner.finish(plan.invariants,plan.operations.length);}
-      catch(error){outcome=error instanceof Error&&error.message==="M4_CHECKPOINT_FAILED"?"FAIL":"INCONCLUSIVE";}
-      invariants={observations:checkpointObservations.slice(start),result:outcome};
+    let invariants: {
+      observations: CheckResult[];
+      result: "PASS" | "FAIL" | "INCONCLUSIVE";
+    } | null = null;
+    if (execution.result === "PASS" && plan.invariants) {
+      const start = checkpointObservations.length;
+      let outcome: "PASS" | "FAIL" | "INCONCLUSIVE" = "PASS";
+      try {
+        await runner.finish(plan.invariants, plan.operations.length);
+      } catch (error) {
+        outcome =
+          error instanceof Error && error.message === "M4_CHECKPOINT_FAILED"
+            ? "FAIL"
+            : "INCONCLUSIVE";
+      }
+      invariants = {
+        observations: checkpointObservations.slice(start),
+        result: outcome,
+      };
     }
     const evidenceComplete =
       !options.snapshot || !!(ownedBefore?.complete && ownedAfter?.complete);
@@ -354,11 +408,14 @@ export async function executeWorkspaceRuntime(
       execution.result === "PASS" &&
       after?.matched &&
       data?.matched &&
-      evidenceComplete && (!plan.invariants || invariants?.result === "PASS")
+      evidenceComplete &&
+      (!plan.invariants || invariants?.result === "PASS")
         ? ("PASS" as const)
         : execution.result === "FAIL" ||
             (execution.result === "PASS" &&
-              ((after && !after.matched) || (data && !data.matched) || invariants?.result === "FAIL"))
+              ((after && !after.matched) ||
+                (data && !data.matched) ||
+                invariants?.result === "FAIL"))
           ? ("FAIL" as const)
           : ("INCONCLUSIVE" as const);
     return {
@@ -370,7 +427,7 @@ export async function executeWorkspaceRuntime(
       after,
       data,
       ...(plan.invariants ? { invariants } : {}),
-      ...(plan.m4 || plan.invariants ? { checks:checkpointObservations } : {}),
+      ...(plan.m4 || plan.invariants ? { checks: checkpointObservations } : {}),
       locks,
       lockObservationIncomplete,
       rollbackVerified,

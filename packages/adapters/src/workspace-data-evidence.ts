@@ -33,10 +33,13 @@ export async function observeWorkspaceData(
           !Array.isArray(r) ||
           r.length !== t.columns.length ||
           r.some(
-            (v,i) =>
+            (v, i) =>
               v !== null &&
               typeof v !== "boolean" &&
-              !(t.decimalColumns?.includes(t.columns[i]!)&&isWorkspaceDecimal(v)) &&
+              !(
+                t.decimalColumns?.includes(t.columns[i]!) &&
+                isWorkspaceDecimal(v)
+              ) &&
               !(
                 typeof v === "number" &&
                 Number.isSafeInteger(v) &&

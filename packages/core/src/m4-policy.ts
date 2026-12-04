@@ -60,7 +60,13 @@ export function compileM4Policy(
   const r = record(
     value,
     ["schemaVersion", "checkpoints", "independentRestore"],
-    ["idempotence", "expandContract", "compensation", "backupFault", "executionFault"],
+    [
+      "idempotence",
+      "expandContract",
+      "compensation",
+      "backupFault",
+      "executionFault",
+    ],
   );
   if (
     r.schemaVersion !== 1 ||
@@ -95,7 +101,8 @@ export function compileM4Policy(
   );
   if (
     new Set(checkpoints.map((p) => p.id)).size !== checkpoints.length ||
-    new Set(checkpoints.map((p) => p.stage + ":" + p.after)).size !== checkpoints.length
+    new Set(checkpoints.map((p) => p.stage + ":" + p.after)).size !==
+      checkpoints.length
   )
     throw Error("M4_DUPLICATE_CHECKPOINT");
   const at = (value: unknown) => {
@@ -145,7 +152,16 @@ export function compileM4Policy(
   if (r.expandContract !== undefined) {
     const spec = record(
       r.expandContract,
-      ["expand", "coexist", "backfill", "contract", "legacy", "modern", "windowSeconds", "retireLegacy"],
+      [
+        "expand",
+        "coexist",
+        "backfill",
+        "contract",
+        "legacy",
+        "modern",
+        "windowSeconds",
+        "retireLegacy",
+      ],
       ["externalContractivoSha256", "externalContractivoFile"],
     );
     const expand = at(spec.expand),
@@ -160,9 +176,11 @@ export function compileM4Policy(
       /^(drop-|rename-|truncate)/.test(step.operation);
     if (
       [expand, coexist, backfill, contract].some((p) => p.stage !== "up") ||
-      !(expand.after < coexist.after &&
+      !(
+        expand.after < coexist.after &&
         coexist.after < backfill.after &&
-        backfill.after < contract.after) ||
+        backfill.after < contract.after
+      ) ||
       contract.after >= stages.up.length ||
       spec.retireLegacy !== true ||
       legacy.some((id) => modern.includes(id)) ||
@@ -178,8 +196,12 @@ export function compileM4Policy(
     )
       throw Error("M4_CONTRACTIVO_DIGEST");
     const externalFile = spec.externalContractivoFile;
-    if ((external === undefined) !== (externalFile === undefined) ||
-        (externalFile !== undefined && (typeof externalFile !== "string" || !/^[a-zA-Z0-9_-]{1,80}\.json$/.test(externalFile))))
+    if (
+      (external === undefined) !== (externalFile === undefined) ||
+      (externalFile !== undefined &&
+        (typeof externalFile !== "string" ||
+          !/^[a-zA-Z0-9_-]{1,80}\.json$/.test(externalFile)))
+    )
       throw Error("M4_CONTRACTIVO_FILE");
     expandContract = {
       expand: expand.id,
@@ -193,31 +215,71 @@ export function compileM4Policy(
       externalContractivoFile: (externalFile as string | undefined) ?? null,
     };
   }
-  let compensation: {
-    runId: string; sourceSha256: string; planSha256: string; evidenceSha256: string;
-    stage: "up" | "down" | "forward"; schemaSha256: string; dataSha256: string;
-  } | undefined;
+  let compensation:
+    | {
+        runId: string;
+        sourceSha256: string;
+        planSha256: string;
+        evidenceSha256: string;
+        stage: "up" | "down" | "forward";
+        schemaSha256: string;
+        dataSha256: string;
+      }
+    | undefined;
   if (r.compensation !== undefined) {
-    const spec = record(r.compensation, ["runId", "sourceSha256", "planSha256", "evidenceSha256", "stage", "schemaSha256", "dataSha256"]);
-    if (spec.stage !== "up" && spec.stage !== "down" && spec.stage !== "forward")
+    const spec = record(r.compensation, [
+      "runId",
+      "sourceSha256",
+      "planSha256",
+      "evidenceSha256",
+      "stage",
+      "schemaSha256",
+      "dataSha256",
+    ]);
+    if (
+      spec.stage !== "up" &&
+      spec.stage !== "down" &&
+      spec.stage !== "forward"
+    )
       throw Error("M4_COMPENSATION_STAGE");
-    if (!checkpoints.some((p) => p.stage === "up" && p.after === 0) ||
-        !final.before.some((c) => c.projection) || !final.after.some((c) => c.projection))
+    if (
+      !checkpoints.some((p) => p.stage === "up" && p.after === 0) ||
+      !final.before.some((c) => c.projection) ||
+      !final.after.some((c) => c.projection)
+    )
       throw Error("M4_COMPENSATION_INVARIANTS_REQUIRED");
     compensation = {
-      runId: runtimeRunId(spec.runId), sourceSha256: sha256(spec.sourceSha256),
-      planSha256: sha256(spec.planSha256), evidenceSha256: sha256(spec.evidenceSha256),
-      stage: spec.stage, schemaSha256: sha256(spec.schemaSha256), dataSha256: sha256(spec.dataSha256),
+      runId: runtimeRunId(spec.runId),
+      sourceSha256: sha256(spec.sourceSha256),
+      planSha256: sha256(spec.planSha256),
+      evidenceSha256: sha256(spec.evidenceSha256),
+      stage: spec.stage,
+      schemaSha256: sha256(spec.schemaSha256),
+      dataSha256: sha256(spec.dataSha256),
     };
   }
-  let executionFault:{stage:"up"|"down"|"forward";ordinal:number;mode:"disconnect"|"timeout"}|undefined;
-  if(r.executionFault!==undefined){
-    const f=record(r.executionFault,["stage","ordinal","mode"]);
-    if((f.stage!=="up"&&f.stage!=="down"&&f.stage!=="forward")||(f.mode!=="disconnect"&&f.mode!=="timeout"))throw Error("M4_EXECUTION_FAULT_SHAPE");
-    const ordinal=integer(f.ordinal,1,stages[f.stage].length);
-    const step=stages[f.stage][ordinal-1]!;
-    if(step.durability!=="transactional"||!/^(insert|update|delete|backfill)/.test(step.operation))throw Error("M4_EXECUTION_FAULT_REQUIRES_DML");
-    executionFault={stage:f.stage,ordinal,mode:f.mode};
+  let executionFault:
+    | {
+        stage: "up" | "down" | "forward";
+        ordinal: number;
+        mode: "disconnect" | "timeout";
+      }
+    | undefined;
+  if (r.executionFault !== undefined) {
+    const f = record(r.executionFault, ["stage", "ordinal", "mode"]);
+    if (
+      (f.stage !== "up" && f.stage !== "down" && f.stage !== "forward") ||
+      (f.mode !== "disconnect" && f.mode !== "timeout")
+    )
+      throw Error("M4_EXECUTION_FAULT_SHAPE");
+    const ordinal = integer(f.ordinal, 1, stages[f.stage].length);
+    const step = stages[f.stage][ordinal - 1]!;
+    if (
+      step.durability !== "transactional" ||
+      !/^(insert|update|delete|backfill)/.test(step.operation)
+    )
+      throw Error("M4_EXECUTION_FAULT_REQUIRES_DML");
+    executionFault = { stage: f.stage, ordinal, mode: f.mode };
   }
   for (const stage of integrityStages) {
     const checks = checkpoints
@@ -237,13 +299,22 @@ export function compileM4Policy(
     ...(idempotence ? { idempotence } : {}),
     ...(expandContract ? { expandContract } : {}),
     ...(compensation ? { compensation } : {}),
-    ...(r.backupFault !== undefined ? {backupFault:parseBackupFault(r.backupFault)} : {}),
-    ...(executionFault?{executionFault}:{}),
+    ...(r.backupFault !== undefined
+      ? { backupFault: parseBackupFault(r.backupFault) }
+      : {}),
+    ...(executionFault ? { executionFault } : {}),
   };
 }
 export type M4Policy = ReturnType<typeof compileM4Policy>;
-export function checkpointsAt(policy: M4Policy | undefined, stage: IntegrityStage, after: number) {
-  return policy?.checkpoints.filter((p) => p.stage === stage && p.after === after) ?? [];
+export function checkpointsAt(
+  policy: M4Policy | undefined,
+  stage: IntegrityStage,
+  after: number,
+) {
+  return (
+    policy?.checkpoints.filter((p) => p.stage === stage && p.after === after) ??
+    []
+  );
 }
 export function plannedStageChecks(
   policy: M4Policy | undefined,
@@ -252,20 +323,28 @@ export function plannedStageChecks(
   statementCount: number,
 ) {
   return [
-    ...(policy?.checkpoints.filter((p) => p.stage === stage).flatMap((p) => [
-      ...p.checks.map((check) => ({
-        ...check,
-        checkpoint: { id: p.id, after: p.after },
-      })),
-      ...(p.comparison
-        ? [{
-            id: p.comparison.id,
-            expected: 0,
-            sql: "m4-idempotence-snapshot-comparison",
-            checkpoint: { id: p.id, after: p.after, baseline: p.comparison.baseline },
-          }]
-        : []),
-    ]) ?? []),
+    ...(policy?.checkpoints
+      .filter((p) => p.stage === stage)
+      .flatMap((p) => [
+        ...p.checks.map((check) => ({
+          ...check,
+          checkpoint: { id: p.id, after: p.after },
+        })),
+        ...(p.comparison
+          ? [
+              {
+                id: p.comparison.id,
+                expected: 0,
+                sql: "m4-idempotence-snapshot-comparison",
+                checkpoint: {
+                  id: p.id,
+                  after: p.after,
+                  baseline: p.comparison.baseline,
+                },
+              },
+            ]
+          : []),
+      ]) ?? []),
     ...checks.map((check) =>
       policy
         ? { ...check, checkpoint: { id: "final", after: statementCount } }
@@ -274,8 +353,14 @@ export function plannedStageChecks(
   ];
 }
 
-export type M4ExecutionFaultMode=NonNullable<M4Policy["executionFault"]>["mode"];
-export function executionFaultAt(policy:M4Policy|undefined,stage:IntegrityStage,ordinal:number):M4ExecutionFaultMode|undefined{
-  const f=policy?.executionFault;
-  return f?.stage===stage&&f.ordinal===ordinal?f.mode:undefined;
+export type M4ExecutionFaultMode = NonNullable<
+  M4Policy["executionFault"]
+>["mode"];
+export function executionFaultAt(
+  policy: M4Policy | undefined,
+  stage: IntegrityStage,
+  ordinal: number,
+): M4ExecutionFaultMode | undefined {
+  const f = policy?.executionFault;
+  return f?.stage === stage && f.ordinal === ordinal ? f.mode : undefined;
 }
