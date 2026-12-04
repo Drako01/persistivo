@@ -34,6 +34,8 @@ export async function readOwnedArchive(call: DockerCommand, id: string, family: 
   const path = archivePath(family);
   const before = await identity(call, id, family);
   const parts: Buffer[] = [];
+  let assembled: Buffer | undefined;
+  try {
   for (let offset=0; offset<before.bytes; offset+=chunkSize) {
     const n = offset/chunkSize;
     const encoded = await call(command(id,'dd if='+path+' bs='+chunkSize+' skip='+n+' count=1 status=none | base64 -w0'),10000);
@@ -42,12 +44,17 @@ export async function readOwnedArchive(call: DockerCommand, id: string, family: 
       throw Error("M9_ARCHIVE_TRANSPORT");
     parts.push(bytes);
   }
-  const bytes = Buffer.concat(parts);
+  const bytes = assembled = Buffer.concat(parts);
   const after = await identity(call,id,family);
   if (bytes.length !== before.bytes || digest(bytes)!==before.sha256 ||
       after.bytes!==before.bytes || after.sha256!==before.sha256)
     throw Error("M9_ARCHIVE_CHANGED");
+  assembled = undefined;
   return {bytes,sha256:before.sha256};
+  } finally {
+    for (const part of parts) part.fill(0);
+    assembled?.fill(0);
+  }
 }
 export async function writeOwnedArchive(call: DockerCommand, id: string, family: Family, archive: NativeArchive) {
   const path=archivePath(family);

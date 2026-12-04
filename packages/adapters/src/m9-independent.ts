@@ -41,10 +41,16 @@ export async function runIndependentM9<T extends Report>(
 ) {
   const deadline=Date.now()+300000;
   const captured: { value?: Captured } = {};
-  const origin=await run({kind:"origin",deadline,capture:(value)=>{
-    if(captured.value)throw Error("M9_ARCHIVE_REPLAY");
-    captured.value=value;
-  }});
+  let origin: T;
+  try {
+    origin=await run({kind:"origin",deadline,capture:(value)=>{
+      if(captured.value)throw Error("M9_ARCHIVE_REPLAY");
+      captured.value=value;
+    }});
+  } catch(error) {
+    captured.value?.archive.bytes.fill(0);
+    throw error;
+  }
   const value=captured.value;
   if(origin.result!=="PASS" || origin.cleanup!=="CLEANED" ||
     !origin.journalPersisted || !value || signal?.aborted || Date.now()>=deadline){
@@ -56,7 +62,8 @@ export async function runIndependentM9<T extends Report>(
     const destination=await run({kind:"destination",deadline,captured:value});
     const pass=destination.result==="PASS"&&destination.cleanup==="CLEANED"&&
       destination.journalPersisted&&destination.sourceSha256===origin.sourceSha256&&
-      destination.planSha256===origin.planSha256&&destination.runId!==origin.runId;
+      destination.planSha256===origin.planSha256&&destination.runId!==origin.runId&&
+      !signal?.aborted&&Date.now()<deadline;
     return {...origin,result:pass?"PASS" as const:"INCONCLUSIVE" as const,
       cleanup:destination.cleanup==="UNKNOWN"?"UNKNOWN" as const:origin.cleanup,
       journalPersisted:origin.journalPersisted&&destination.journalPersisted,
