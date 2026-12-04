@@ -337,7 +337,7 @@ async function rehearseSqliteInternal(
     try {
       await statement(stageName, "BEGIN IMMEDIATE;");
       transaction = true;
-      const checkpoint = checkpointRunner({
+      const { checkpoint, finish } = checkpointRunner({
         policy: plan.m4,
         stage: stageName,
         targetSha256: targetSha256!,
@@ -412,7 +412,8 @@ async function rehearseSqliteInternal(
           });
           if (result !== "OK") throw Error("SQLITE_STATEMENT_UNKNOWN");
         }
-      for (const c of checks) observations.push(metric(db!, c));
+      if (plan.m4) await finish(checks, steps.length);
+      else for (const c of checks) observations.push(metric(db!, c));
       after = capture(db!);
       if (
         observations.some((c) => c.result === "FAIL") ||

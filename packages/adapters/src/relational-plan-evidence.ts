@@ -35,10 +35,12 @@ const makeStage = (plan: RelationalPlan, binding: Binding, stage: Stage) => ({
     plan.m4,
     stage,
     stage === "setup" || stage === "down" ? plan.beforeChecks : plan.afterChecks,
+    plan[stage].length,
   ).map((c) => ({
     id: c.id,
     expected: c.expected,
     statementSha256: hash("checkpoint" in c || ("projection" in c && c.projection) ? JSON.stringify(c) : c.sql),
+    ...("checkpoint" in c ? { after: c.checkpoint.after } : {}),
   })),
 });
 export async function recordRelationalPlan(
@@ -229,7 +231,8 @@ export async function reconcileRelationalPlan(
       };
     });
     const checks = s.checks.map((value) => {
-      const c = exactRecord(value, ["id", "expected", "statementSha256"]);
+      const hasAfter = !!value && typeof value === "object" && Object.hasOwn(value, "after");
+      const c = exactRecord(value, ["id", "expected", "statementSha256", ...(hasAfter ? ["after"] : [])]);
       if (
         typeof c.id !== "string" ||
         !/^[a-zA-Z0-9_-]{1,64}$/.test(c.id) ||
@@ -237,8 +240,9 @@ export async function reconcileRelationalPlan(
         !Number.isSafeInteger(c.expected)
       )
         throw Error("RELATIONAL_PLAN_EVIDENCE_SHAPE");
-      sha256(c.statementSha256);
-      return { id: c.id, expected: c.expected };
+      const statementSha256 = sha256(c.statementSha256);
+      const after = hasAfter ? boundedInteger(c.after, 0, s.statements.length) : null;
+      return { id: c.id, expected: c.expected, statementSha256, after };
     });
     if (new Set(checks.map((c) => c.id)).size !== checks.length)
       throw Error("RELATIONAL_PLAN_EVIDENCE_SHAPE");
@@ -264,6 +268,14 @@ export async function reconcileRelationalPlan(
   for (const [i, observed] of evidence.stages.entries()) {
     const p = planned[i]!;
     const traces = journal.sourceTrace.filter((t) => t.stage === p.stage);
+    const checks = journal.checkTrace.filter((t) => t.stage === p.stage);
+    const plannedChecks = p.checks.filter((c) => c.after !== null);
+    if (checks.length > plannedChecks.length || checks.some((c, j) => {
+      const expected = plannedChecks[j]!;
+      const actual = observed.checks.find((x) => x.id === c.id);
+      return c.id !== expected.id || c.after !== expected.after || c.expected !== expected.expected || c.statementSha256 !== expected.statementSha256 || !actual || actual.actual !== c.actual;
+    }) || (observed.result === "PASS" && checks.length !== plannedChecks.length))
+      throw Error("RELATIONAL_CHECK_BINDING");
     if (
       observed.stage !== p.stage ||
       observed.checks.length > p.checks.length ||

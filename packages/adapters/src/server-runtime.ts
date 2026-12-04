@@ -573,7 +573,7 @@ async function rehearseServerInternal(
             .split("; ")
             .map((v) => v.replace(/;$/, ""));
           try {
-            const checkpoint = checkpointRunner({
+            const { checkpoint, finish } = checkpointRunner({
               policy: plan.m4,
               stage: name,
               targetSha256: targetSha256!,
@@ -746,7 +746,8 @@ async function rehearseServerInternal(
                 });
                 if (result !== "OK") throw Error("SERVER_STATEMENT_UNCERTAIN");
               }
-            for (const check of checks) {
+            if (plan.m4) await finish(checks, steps.length);
+            else for (const check of checks) {
               const actual = serverCheckMetric(check, await query(check.sql));
               const outcome =
                 actual === null

@@ -24,11 +24,12 @@ export function checkpointRunner(options: {
 }) {
   const snapshots = new Map<string, string>();
   const visited = new Set<string>();
-  async function observe(id: string, expected: number, binding: unknown, run: () => number | null | Promise<number | null>) {
+  async function observe(id: string, expected: number, after: number, binding: unknown, run: () => number | null | Promise<number | null>) {
     const base = {
       stage: options.stage,
       targetSha256: options.targetSha256,
       statementSha256: digest(binding),
+      check: { id, expected, after },
     };
     await options.active();
     await options.append({ ...base, phase: "intent", result: null });
@@ -46,12 +47,13 @@ export function checkpointRunner(options: {
     await options.append({
       ...base,
       phase: "observed",
+      check: { ...base.check, actual },
       result: result === "PASS" ? "OK" : result === "FAIL" ? "FAIL" : "UNKNOWN",
     });
     if (result !== "PASS")
       throw Error(result === "FAIL" ? "M4_CHECKPOINT_FAILED" : "M4_CHECKPOINT_UNKNOWN");
   }
-  return async (after: number) => {
+  const checkpoint = async (after: number) => {
     for (const p of checkpointsAt(options.policy, options.stage, after)) {
       if (visited.has(p.id)) throw Error("M4_CHECKPOINT_REPLAY");
       visited.add(p.id);
@@ -59,6 +61,7 @@ export function checkpointRunner(options: {
         await observe(
           check.id,
           check.expected,
+          p.after,
           { ...check, checkpoint: { id: p.id, after: p.after } },
           () => options.metric(check),
         );
@@ -74,6 +77,7 @@ export function checkpointRunner(options: {
           await observe(
             p.comparison.id,
             0,
+            p.after,
             {
               id: p.comparison.id,
               expected: 0,
@@ -90,4 +94,15 @@ export function checkpointRunner(options: {
       }
     }
   };
+  const finish = async (checks: readonly CompiledCheck[], after: number) => {
+    for (const check of checks)
+      await observe(
+        check.id,
+        check.expected,
+        after,
+        { ...check, checkpoint: { id: "final", after } },
+        () => options.metric(check),
+      );
+  };
+  return { checkpoint, finish };
 }

@@ -211,6 +211,7 @@ export function plannedStageChecks(
   policy: M4Policy | undefined,
   stage: IntegrityStage,
   checks: readonly CompiledCheck[],
+  statementCount: number,
 ) {
   return [
     ...(policy?.checkpoints.filter((p) => p.stage === stage).flatMap((p) => [
@@ -227,6 +228,10 @@ export function plannedStageChecks(
           }]
         : []),
     ]) ?? []),
-    ...checks,
+    ...checks.map((check) =>
+      policy
+        ? { ...check, checkpoint: { id: "final", after: statementCount } }
+        : check,
+    ),
   ];
 }
