@@ -57,6 +57,7 @@ export function expandContractPlan(engine, version) {
 
 export const backupFaults = [
   {kind:"archive-corruption"},
+  {kind:"archive-truncation"},
   {kind:"storage-budget"},
   {kind:"target-mismatch"},
   {kind:"restore-incomplete",table:"orders",key:"id",value:1},

@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {parseBackupFault,incompleteRestoreSql} from "../dist/packages/core/src/m4-backup-fault.js";
-import {checkBackupTransfer,checkRestoreTarget,corruptArchive,injectIncompleteRestore} from "../dist/packages/adapters/src/m4-backup-fault.js";
+import {checkBackupTransfer,checkRestoreTarget,corruptArchive,truncateArchive,injectIncompleteRestore} from "../dist/packages/adapters/src/m4-backup-fault.js";
 import {validateContractivoConsumerReport} from "../dist/packages/adapters/src/m4-contractivo.js";
 const sha=(v)=>createHash("sha256").update(v).digest("hex");
 test("native transfer guards reject changed archive, budget and identity without changing original bytes",()=>{
@@ -10,6 +10,7 @@ test("native transfer guards reject changed archive, budget and identity without
   const expected=sha(bytes);
   checkBackupTransfer(bytes,expected,1024);
   assert.throws(()=>checkBackupTransfer(corruptArchive(bytes),expected,1024),/DIGEST_MISMATCH/);
+  assert.throws(()=>checkBackupTransfer(truncateArchive(bytes),expected,1024,bytes.length),/BACKUP_TRUNCATED/);
   assert.equal(sha(bytes),expected);
   assert.throws(()=>checkBackupTransfer(bytes,expected,1),/STORAGE_BUDGET/);
   assert.throws(()=>checkRestoreTarget(expected,expected,{kind:"target-mismatch"}),/TARGET_MISMATCH/);

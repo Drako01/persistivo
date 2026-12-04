@@ -1,4 +1,4 @@
-import { checkBackupTransfer, checkRestoreTarget, corruptArchive, injectIncompleteRestore, knownBackupFault } from "./m4-backup-fault.js";
+import { checkBackupTransfer, checkRestoreTarget, corruptArchive, truncateArchive, injectIncompleteRestore, knownBackupFault } from "./m4-backup-fault.js";
 import { sqliteInvariantMetric } from "./m4-bound-query.js";
 import { verifyM4Dependencies, verifyCompensationBaseline } from "./m4-dependencies.js";
 import { approveIndependentRestore } from "./m4-restore-approval.js";
@@ -675,7 +675,7 @@ async function rehearseSqliteInternal(
         baselineSha256: snapshotDigest(up),
         originSha256: digest({ path: origin.path, dev: String(origin.dev), ino: String(origin.ino) }),
         destinationSha256: digest({ path: destination.path, dev: String(destination.dev), ino: String(destination.ino) }),
-      }, approve, active),
+      }, approve, active, deadline),
     } : {};
     const backupSha = hash("sqlite-native-backup-v1");
     await append({
@@ -696,15 +696,20 @@ async function rehearseSqliteInternal(
       checkRestoreTarget(identity,identity,fault);
       await nativeBackup(db, destination.path);
       await active();
-      if(fault?.kind==="archive-corruption"||fault?.kind==="storage-budget") {
+      if(fault?.kind==="archive-corruption"||fault?.kind==="archive-truncation"||fault?.kind==="storage-budget") {
         const h=await open(destination.path,"r+");
         try {
           const stat=await h.stat({bigint:true});
           if(stat.dev!==destination.dev||stat.ino!==destination.ino||stat.nlink!==1n||stat.size>67108864n)throw Error("SQLITE_TARGET_CHANGED");
           const bytes=await h.readFile(),expected=hash(bytes);
-          const transferred=fault.kind==="archive-corruption"?corruptArchive(bytes):bytes;
-          if(fault.kind==="archive-corruption") {await h.write(transferred,0,transferred.length,0);await h.sync();}
-          checkBackupTransfer(transferred,expected,fault.kind==="storage-budget"?1:67108864);
+          backupSha256=expected;
+          const transferred=fault.kind==="archive-corruption"?corruptArchive(bytes):fault.kind==="archive-truncation"?truncateArchive(bytes):bytes;
+          if(fault.kind==="archive-corruption"||fault.kind==="archive-truncation") {
+            await h.write(transferred,0,transferred.length,0);
+            await h.truncate(transferred.length);
+            await h.sync();
+          }
+          checkBackupTransfer(transferred,expected,fault.kind==="storage-budget"?1:67108864,bytes.length);
         } finally {await h.close();}
       }
       // The native backup can preserve WAL in the restored file header. Open only the

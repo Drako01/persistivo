@@ -1,4 +1,4 @@
-import { checkBackupTransfer, checkRestoreTarget, corruptArchive, injectIncompleteRestore, knownBackupFault } from "./m4-backup-fault.js";
+import { checkBackupTransfer, checkRestoreTarget, corruptArchive, truncateArchive, injectIncompleteRestore, knownBackupFault } from "./m4-backup-fault.js";
 import { boundServerInvariant } from "./m4-bound-query.js";
 import { verifyM4Dependencies, verifyCompensationBaseline } from "./m4-dependencies.js";
 import { approveIndependentRestore } from "./m4-restore-approval.js";
@@ -871,7 +871,7 @@ async function rehearseServerInternal(
             targetSha256: targetSha256!, parentExecutionSha256: executionSha256!,
             baselineSha256: snapshotDigest(up),
             originSha256: hash(origin.id), destinationSha256: hash(destination.id),
-          }, approve, active),
+          }, approve, active, deadline),
         } : {};
         const statementSha256 = hash("owned-server-independent-logical-restore-v1"),
           base = { stage: "backup" as const, targetSha256, statementSha256, ...recoveryBinding };
@@ -904,7 +904,7 @@ async function rehearseServerInternal(
           backupSha256 = hash(dump);
           const fault=plan.m4?.backupFault;
           const bytes=Buffer.from(dump);
-          checkBackupTransfer(fault?.kind==="archive-corruption"?corruptArchive(bytes):bytes,backupSha256,fault?.kind==="storage-budget"?1:524288);
+          checkBackupTransfer(fault?.kind==="archive-corruption"?corruptArchive(bytes):fault?.kind==="archive-truncation"?truncateArchive(bytes):bytes,backupSha256,fault?.kind==="storage-budget"?1:524288,bytes.length);
           await verify(destination);
           checkRestoreTarget(hash(destination.id),hash(destination.id),fault);
           if(snapshotDigest(await capture())!==snapshotDigest(up))throw Error("M4_BACKUP_SOURCE_CHANGED");

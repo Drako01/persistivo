@@ -1,7 +1,7 @@
 import { exactRecord } from "./rehearsal-contract.js";
 
 export type BackupFault =
-  | { kind: "archive-corruption" | "storage-budget" | "target-mismatch" }
+  | { kind: "archive-corruption" | "archive-truncation" | "storage-budget" | "target-mismatch" }
   | { kind: "restore-incomplete"; table: string; key: string; value: number };
 
 export function parseBackupFault(input: unknown): BackupFault {
@@ -14,7 +14,7 @@ export function parseBackupFault(input: unknown): BackupFault {
     return {kind,table:r.table,key:r.key,value:r.value};
   }
   exactRecord(input,["kind"]);
-  if(kind!=="archive-corruption"&&kind!=="storage-budget"&&kind!=="target-mismatch")throw Error("M4_BACKUP_FAULT_SHAPE");
+  if(kind!=="archive-corruption"&&kind!=="archive-truncation"&&kind!=="storage-budget"&&kind!=="target-mismatch")throw Error("M4_BACKUP_FAULT_SHAPE");
   return {kind};
 }
 

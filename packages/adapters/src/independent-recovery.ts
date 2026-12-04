@@ -1,4 +1,4 @@
-import { checkBackupTransfer, checkRestoreTarget, corruptArchive, injectIncompleteRestore, knownBackupFault } from "./m4-backup-fault.js";
+import { checkBackupTransfer, checkRestoreTarget, corruptArchive, truncateArchive, injectIncompleteRestore, knownBackupFault } from "./m4-backup-fault.js";
 import { postgresLockProbe } from "./m4-postgres-lock.js";
 import { checkpointRunner, type CheckResult } from "./m4-checkpoint-runner.js";
 import { captureWorkspaceRehearsal, comparableWorkspaceSnapshot } from "./workspace-rehearsal-snapshot.js";
@@ -618,7 +618,9 @@ export async function qualifyIndependentRecovery(
       archive = validateArchive(encoded);
       const fault=workspace?.plan.m4?.backupFault;
       const bytes=Buffer.from(encoded.trim(),"base64");
-      checkBackupTransfer(fault?.kind==="archive-corruption"?corruptArchive(bytes):bytes,archive.sha256,fault?.kind==="storage-budget"?1:384*1024);
+      try {
+        checkBackupTransfer(fault?.kind==="archive-corruption"?corruptArchive(bytes):fault?.kind==="archive-truncation"?truncateArchive(bytes):bytes,archive.sha256,fault?.kind==="storage-budget"?1:384*1024,archive.bytes);
+      } finally {bytes.fill(0);}
       if(fault) checkRestoreTarget(hash(targets.destination!.id),hash(targets.destination!.id),fault);
       if (
         !verifyArchiveDigest(
