@@ -182,7 +182,8 @@ export async function rehearseMongoFixture(
             'const build=await session.runCommand({buildInfo:1});'+
             print('{ok:1,version:build.version,users:result.authInfo.authenticatedUsers,roles:result.authInfo.authenticatedUserRoles}'));
           if (identity.ok!==1 || identity.version!==policy.version ||
-              digest(identity.users)!==digest([{user:role,db:database}]) ||
+              !Array.isArray(identity.users) || identity.users.length!==1 ||
+              record(identity.users[0]).user!==role || record(identity.users[0]).db!==database ||
               !Array.isArray(identity.roles) || identity.roles.length!==2 ||
               !identity.roles.every((raw)=>{
                 const value=record(raw);

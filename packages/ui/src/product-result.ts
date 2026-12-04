@@ -328,6 +328,27 @@ export function projectProductResult(
         truncated: items.length > 200,
       });
   };
+  if (r.kind === "mongodb-owned-rehearsal") {
+    metrics.push(
+      [t.engine, "MongoDB"],
+      [t.release, "INCONCLUSIVE"],
+      [t.result, allowed(r.result, outcomes)],
+      [t.cleanup, allowed(r.cleanup, outcomes)],
+      [t.digest, hash(r.planSha256)],
+    );
+    const stages = list(r.stages);
+    metric(t.stages, stages.length);
+    table(t.checks, [t.stage, t.id, t.observed, t.result],
+      stages.flatMap((stage) => {
+        const row = record(stage);
+        return list(row.checks).map((check) => ({ ...record(check), stage: row.name }));
+      }),
+      (v) => [allowed(v.stage, ["setup","up","down","forward"]),
+        allowed(v.id, ["row-count","missing-currency","amount-sum"]),
+        bounded(v.actual), allowed(v.result, outcomes)],
+    );
+    return { locale, action, metrics, tables };
+  }
   if (r.kind === "mongodb-fixture-plan-review") {
     metrics.push([t.engine, "MongoDB"], [t.release, "INCONCLUSIVE"], [t.digest, hash(r.planSha256)]);
     metric(t.records, r.rows);

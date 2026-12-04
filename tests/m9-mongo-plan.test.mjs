@@ -42,3 +42,12 @@ test("CLI and localized UI bind MongoDB fixture review without raw data", async 
     }
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+test("owned MongoDB report preserves negative invariants and inconclusive release", () => {
+  const result = projectProductResult("es-AR","mongoRehearse",{
+    kind:"mongodb-owned-rehearsal",result:"FAIL",cleanup:"CLEANED",
+    planSha256:"a".repeat(64),stages:[{name:"up",checks:[{id:"missing-currency",expected:0,actual:12,result:"FAIL"}]}],
+  });
+  assert.ok(result.metrics.some(row=>row[1]==="INCONCLUSIVE"));
+  assert.deepEqual(result.tables[0].rows[0],["up","missing-currency",12,"FAIL"]);
+});

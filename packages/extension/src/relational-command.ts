@@ -161,6 +161,41 @@ export async function relationalCommand(
       });
   };
   try {
+    if (action === "mongoRehearse") {
+      const file = await ask(t.file, "mongo-plan.json");
+      if (!file || !current()) return;
+      const digest = await ask(t.digest);
+      if (!digest || !current()) return;
+      const { rehearseMongoFixture } = await import("../../adapters/src/m9-mongo-runtime.js");
+      const result = await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: t.title, cancellable: true },
+        async (_progress, token) => {
+          const controller = new AbortController();
+          const sub = token.onCancellationRequested(() => controller.abort());
+          const timer = setInterval(() => {
+            if (!current() || token.isCancellationRequested) controller.abort();
+          }, 100);
+          try {
+            return await rehearseMongoFixture(root, file, digest, async (phase) => {
+              if (!current() || controller.signal.aborted || Date.now() >= phase.expiresAt)
+                return false;
+              progress?.(phase);
+              await show(phase, true);
+              const answer = await ask(t.approve);
+              const approved = current() && !controller.signal.aborted &&
+                Date.now() < phase.expiresAt && answer === phase.digest;
+              if (approved) progress?.("running");
+              return approved;
+            }, controller.signal);
+          } finally {
+            clearInterval(timer);
+            sub.dispose();
+          }
+        },
+      );
+      if (current()) await show(result);
+      return;
+    }
     if (action === "mongoFixturePlan") {
       const file = await ask(t.file, "mongo-plan.json");
       if (!file || !current()) return;
