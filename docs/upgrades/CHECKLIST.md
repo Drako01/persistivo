@@ -1,6 +1,6 @@
 # Persistivo — Checklist integral de implementación y aceptación
 
-**Actualización M5 (2026-12-04):** M4 mergeado y publicado; candidato M5/v0.5.0 preparado sobre `feat/m5-evidence-quality-gates-050`. Los criterios RF-33–38 se conservan abiertos hasta acreditar evidencia de compilación, pruebas y calificación; NOT_RUN. Los cuatro bloques pendientes identificados fueron incorporados. [Trazabilidad de código y pendientes](../M5_EVIDENCE_QUALITY.md). Sin PR ni avance a M6.
+**Actualización M5 (2026-12-04):** candidato 0.5.0 con Windows y WSL PASS sobre `8c191ba478ace5c97c0d8196cfb321a83068c40b`; M5.G local PASS para el alcance soportado. [Evidencia del owner](../CONTINUITY_STATE.md) y [trazabilidad](../M5_EVIDENCE_QUALITY.md). Quality exact-head y publicación pendientes. Se preservan los criterios RF individuales para reconciliación detallada; M6 no iniciado en esta rama.
 
 **Revisión:** 2026-12-03 | **Roadmap:** [ROADMAP.md](ROADMAP.md) | **Mandato:** [PROMPT_MAESTRO.md](PROMPT_MAESTRO.md).
 
@@ -122,7 +122,7 @@ Cada registro de evidencia: ID | estado | fecha UTC | SHA exacto | PR/issue | co
 - [ ] **RF-37.3** — Canary secrets en UI, clipboard, logs, stdout/stderr, reportes, history y artifacts; prueba de cancelación de export preserva revisión. | Estado: POR_RECONCILIAR
 - [ ] **RF-38.1** — Resumen accionable por file/line/digest, regla, severidad, riesgo estático, observación, sugerencia y limitaciones; navegación al editor. | Estado: POR_RECONCILIAR
 - [ ] **RF-38.2** — Comparar revisión con baseline, stale detection y export profesional; no editar SQL automáticamente ni publicar sin aprobación. | Estado: POR_RECONCILIAR
-- [ ] **M5.G** — Salida: cada veredicto y gate tiene evidencia verificable, datos sensibles protegidos y comparabilidad honesta. | Estado: POR_RECONCILIAR
+- [ ] **M5.G** — Salida: cada veredicto y gate tiene evidencia verificable, datos sensibles protegidos y comparabilidad honesta. | Estado: PASS local del alcance soportado; Quality y publicación pendientes. Ver evidencia exacta en CONTINUITY_STATE.md.
 - [ ] **RF-39.1** — Inventariar comandos reales del CLI y mapear validate/analyze/plan/rehearse/compare/report/gate a use cases compartidos; mantener nombres y compatibilidad existentes. | Estado: POR_RECONCILIAR
 - [ ] **RF-39.2** — Validar args/config, stdout machine-readable/stderr diagnóstico, exit codes y cancelación; no secreto en argv, network/owned sandbox opt-in separado. | Estado: POR_RECONCILIAR
 - [ ] **RF-39.3** — Paridad UI/CLI sobre fixture y reports golden; probar help, invalid input, denied approval, unsupported y output parcial. | Estado: POR_RECONCILIAR

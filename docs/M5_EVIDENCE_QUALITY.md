@@ -1,6 +1,6 @@
 # M5 — evidencia y quality gates
 
-Estado: candidato 0.5.0 preparado para calificación local. Se incorporaron los cuatro bloques de código pendientes identificados en el checkpoint anterior (cancelación, baseline histórico, UI/seguridad y metadata/scripts). No sustituye el checklist maestro. Compilación, pruebas y aceptación no verificadas: NOT_RUN. No se declara cumplimiento integral ni autorización de publicación.
+Estado: candidato 0.5.0 con calificación local integral PASS (Windows y WSL, mismo SHA `8c191ba478ace5c97c0d8196cfb321a83068c40b`). La tabla siguiente conserva el alcance de implementación y las verificaciones originalmente planificadas. Los resultados ejecutados están registrados en [CONTINUITY_STATE.md](CONTINUITY_STATE.md). M5.G local PASS para el alcance soportado; Quality y publicación oficial pendientes. No sustituye el checklist maestro ni amplía la autoridad de ejecución.
 
 | Requisito | Código incorporado | Evidencia pendiente |
 |---|---|---|
@@ -10,7 +10,7 @@ Estado: candidato 0.5.0 preparado para calificación local. Se incorporaron los 
 | RF-36.1–3 | Política local v2 scoped, strict/regression-only, revisión separada de dossier, SHA y códigos de salida | Ejecución de pruebas de política; baseline histórico no autenticado permanece INCONCLUSIVE |
 | RF-37.1–3 | Allowlist sin SQL/secretos/rutas, aprobación exacta, exports acotados, canary en proyecciones/artefactos/clipboard y CLI | Ejecución de smoke instalado y pruebas de diagnósticos redactados |
 | RF-38.1–2 | Operación M5 del Control Center en tres idiomas, selección unificada, comparación, navegación a hallazgos, export y stale detection | Verificación integral de acciones de la interfaz y compatibilidad de los flujos existentes |
-| M5.G | Pendiente | Windows + WSL + Quality + VSIX; no aceptación sin evidencia |
+| M5.G | PASS local | Windows + WSL + VSIX PASS; Quality y publicación pendientes |
 
 No se afirma PASS de ninguna prueba que no se haya ejecutado. Los archivos de journal históricos sin timestamp conservan la omisión; no se inventan fechas. Las observaciones se limitan al alcance soportado y no prueban compatibilidad universal de motores. El gate local no concede autoridad de ejecución ni publicación. La evidencia importada no autentica un baseline.
 
@@ -65,4 +65,4 @@ read -r -p "FINAL_SOURCE_SHA de Windows: " SHA_WINDOWS
 bash tools/validation/validate-m5-wsl.sh "$SHA_WINDOWS"
 ```
 
-Si faltan clientes o imágenes oficiales, se pueden autorizar `--install-clients` y `--pull-images` en WSL. La instalación secuencial de clientes MySQL/MariaDB puede reemplazar el cliente de la otra familia. Verificar que HEAD coincide con FINAL_SOURCE_SHA de Windows. Logs completos en $HOME/persistivo-m5-windows-*.log y $HOME/persistivo-m5-wsl-*.log. No abrir PR hasta cierre integral y revisión de logs. Los scripts aún no fueron ejecutados.
+Si faltan clientes o imágenes oficiales, se pueden autorizar `--install-clients` y `--pull-images` en WSL. La instalación secuencial de clientes MySQL/MariaDB puede reemplazar el cliente de la otra familia. Verificar que HEAD coincide con FINAL_SOURCE_SHA de Windows. Logs completos en $HOME/persistivo-m5-windows-*.log y $HOME/persistivo-m5-wsl-*.log. No abrir PR hasta cierre integral y revisión de logs. Los scripts se ejecutaron íntegramente sobre el SHA registrado; los comandos anteriores se conservan como reproducción histórica del candidato con acceptance pending.

@@ -12,7 +12,7 @@ Control Center in VS Code. PostgreSQL, MySQL, MariaDB and SQLite have independen
 
 ## Evidence and quality gates — M5 (0.5.0 candidate)
 
-The cumulative development branch adds sealed redacted evidence, explicit baseline regression reviews, bounded archives and fail-closed gates. Local and imported evidence cannot authorize publication. The 0.5.0 candidate includes explicit native cancellation, archived baseline selection by SHA-256 and redacted review diagnostics. Local and CI qualification remain pending; v0.4.0 remains the released baseline. The branch includes journal timestamps, catalog comparisons, scoped policies, run history, and consent-bound exports. See [M5 implementation traceability](https://github.com/Drako01/persistivo/blob/main/docs/M5_EVIDENCE_QUALITY.md).
+The cumulative development branch adds sealed redacted evidence, explicit baseline regression reviews, bounded archives and fail-closed gates. Local and imported evidence cannot authorize publication. The 0.5.0 candidate includes explicit native cancellation, archived baseline selection by SHA-256 and redacted review diagnostics. Local Windows and WSL qualification passed; official release requires exact-head CI and artifact verification. The branch includes journal timestamps, catalog comparisons, scoped policies, run history, and consent-bound exports. See [M5 implementation traceability](https://github.com/Drako01/persistivo/blob/main/docs/M5_EVIDENCE_QUALITY.md).
 
 ## Integrity and recovery — M4 (0.4.0)
 

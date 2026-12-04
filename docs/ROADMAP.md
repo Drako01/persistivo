@@ -1,8 +1,8 @@
 # Roadmap — Persistivo
 
-## M5 — candidato 0.5.0 para calificación local
+## M5 — calificación local integral 0.5.0
 
-M4 mergeado (#38) y v0.4.0 publicado. Rama M5 desde el último main, alcance RF-33–38. Código candidato con los bloques pendientes identificados incorporados, validaciones NOT_RUN. Aceptación pending; no PR ni candidato calificado. Ver [M5_EVIDENCE_QUALITY.md](M5_EVIDENCE_QUALITY.md) y [CONTINUITY_STATE.md](CONTINUITY_STATE.md).
+M4 mergeado (#38) y v0.4.0 publicado. Candidato M5 con calificación local integral PASS en Windows y WSL sobre `8c191ba478ace5c97c0d8196cfb321a83068c40b`. M5.G local PASS para el alcance soportado. Quality exact-head y publicación pendientes. Ver [M5_EVIDENCE_QUALITY.md](M5_EVIDENCE_QUALITY.md) y [CONTINUITY_STATE.md](CONTINUITY_STATE.md).
 
 ## M4 — candidato 0.4.0 calificado localmente
 

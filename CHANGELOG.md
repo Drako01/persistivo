@@ -10,7 +10,7 @@
 - Record native cancellation without reclassifying historical interrupted runs as cancelled.
 - Select archived baselines by exact digest, revalidate source and project bindings, and keep unauthenticated evidence fail-closed.
 - Exercise cancellation, localized Control Center workflows and redacted diagnostics, including stale approvals and archive identity checks.
-- Prepare the 0.5.0 candidate and Windows/WSL qualification scripts preserving M3/M4 regressions; qualification NOT_RUN and release acceptance pending.
+- Prepare the 0.5.0 candidate and Windows/WSL qualification scripts preserving M3/M4 regressions; Windows and WSL qualification passed on the same candidate SHA; official publication remains gated by exact-head CI.
 
 ## [0.4.0] — 2026-12-04
 
