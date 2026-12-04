@@ -5,6 +5,7 @@ import { readLocalJson } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
 import { evidenceDigest, importM5Report } from "../../core/src/m5-evidence.js";
 import { reviewM5RelationalRun } from "./m5-evidence-review.js";
+import { readM5RemovalSelection } from "./m5-selection.js";
 import { sha256 } from "../../core/src/rehearsal-contract.js";
 
 const maxFiles = 100, maxBytes = 16 * 1024 * 1024, reportLimit = 262144;
@@ -87,10 +88,10 @@ export async function storeM5Archive(root:string,input:unknown,approval:string,c
     return {...preview,saved:true as const,archiveSha256};
   });
 }
-async function prepareRemoval(root:string,runId:string) {
+async function prepareRemoval(root:string,runId:string,selection=false) {
   const guard=await rootGuard(root);
-  const e=await reviewM5RelationalRun(guard.selected,runId);
-  if(e.report.executionStatus!=="COMPLETED"||e.report.cleanup!=="CLEANED"||e.report.recovery!=="VERIFIED") throw Error("M5_ARCHIVE_PROTECTED");
+  const e=selection?await readM5RemovalSelection(guard.selected,runId):await reviewM5RelationalRun(guard.selected,runId);
+  if(!selection&&(e.report.executionStatus!=="COMPLETED"||e.report.cleanup!=="CLEANED"||e.report.recovery!=="VERIFIED")) throw Error("M5_ARCHIVE_PROTECTED");
   const filename=archiveName(e.sha256),path=join(guard.selected,filename);
   const stat=await lstat(path,{bigint:true});
   if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1n||stat.ino===0n) throw Error("M5_ARCHIVE_UNSAFE");
@@ -100,11 +101,11 @@ async function prepareRemoval(root:string,runId:string) {
   await guard.verify();
   return {guard,path,stat,details,approvalSha256:evidenceDigest(details)};
 }
-export async function previewM5ArchiveRemoval(root:string,runId:string) {
-  const p=await prepareRemoval(root,runId);
+export async function previewM5ArchiveRemoval(root:string,runId:string,selection=false) {
+  const p=await prepareRemoval(root,runId,selection);
   return {...p.details,approvalSha256:p.approvalSha256,deleted:false,originalPreserved:true,automaticDeletion:false};
 }
-export async function removeM5Archive(root:string,runId:string,approved:string,current:()=>boolean=()=>true) {
+export async function removeM5Archive(root:string,runId:string,approved:string,current:()=>boolean=()=>true,selection=false) {
   sha256(approved);
   if(!current()) throw Error("M5_ARCHIVE_CANCELLED");
   return withArchiveLock(root,async(_,verifyLock)=>{

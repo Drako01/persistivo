@@ -73,3 +73,18 @@ export async function readM5Selection(root:string,file:string,onTargets?:(target
  await guard.verify();
  return result;
 }
+
+/** Removal is allowed only when the report is reproducible from the selected original
+ * sources. Imported/legacy envelopes never grant deletion authority. */
+export async function readM5RemovalSelection(root:string,file:string){
+ const guard=await rootGuard(root),raw=await readLocalJson(guard.selected,filename(file),16384),s=parseM5Selection(raw.value);
+ if(s.kind==="import"||s.kind==="legacy")throw Error("M5_REMOVAL_PROVENANCE");
+ const result=await readM5Selection(guard.selected,file);
+ if(hash((await readLocalJson(guard.selected,file,16384)).bytes)!==hash(raw.bytes))throw Error("M5_SELECTION_CHANGED");
+ const r=result.report;
+ if(s.kind==="static"){
+   if(r.targetKind!=="none"||r.executionStatus!=="NOT_RUN"||r.omissions.includes("STATIC_SCOPE_INCOMPLETE")||r.omissions.includes("STATIC_FINDINGS_OMITTED"))throw Error("M5_REMOVAL_PROTECTED");
+ }else if(r.executionStatus!=="COMPLETED"||r.cleanup!=="CLEANED"||r.recovery!=="VERIFIED")throw Error("M5_REMOVAL_PROTECTED");
+ await guard.verify();
+ return result;
+}

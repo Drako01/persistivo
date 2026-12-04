@@ -57,15 +57,15 @@ export async function m5Command(vscode:typeof VSCode,locale:Locale,root:string,c
   return;
  }
  if(action===t.remove){
-  const id=await ask(t.run);
+  const id=await ask(t.selection,"m5-selection.json");
   if(!id||!current())return;
   const format=await choose(["json","markdown","junit"] as const,t.format);
   if(!format||!current())return;
-  const preview=format==="json"?await previewM5ArchiveRemoval(root,id):await previewM5ExportRemoval(root,id,format);
+  const preview=format==="json"?await previewM5ArchiveRemoval(root,id,true):await previewM5ExportRemoval(root,id,format,true);
   await showText(JSON.stringify(preview,null,2)+"\n");
   const approved=await ask(t.approval);
   if(approved!==preview.approvalSha256||!current())return;
-  const result=format==="json"?await removeM5Archive(root,id,approved,current):await removeM5Export(root,id,format,approved,current);
+  const result=format==="json"?await removeM5Archive(root,id,approved,current,true):await removeM5Export(root,id,format,approved,current,true);
   await showText(JSON.stringify(result,null,2)+"\n");
   return;
  }

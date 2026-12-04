@@ -6,6 +6,7 @@ import { rootGuard, publishRuntimeArtifact } from "./runtime-journal-store.js";
 import { evidenceDigest, formatM5Report, importM5Report } from "../../core/src/m5-evidence.js";
 import { sha256 } from "../../core/src/rehearsal-contract.js";
 import { reviewM5RelationalRun } from "./m5-evidence-review.js";
+import { readM5RemovalSelection } from "./m5-selection.js";
 
 type Format="markdown"|"junit";
 const pattern=/^m5-export-([a-f0-9]{64})\.(md|xml)$/;
@@ -62,9 +63,9 @@ export async function storeM5Export(root:string,input:unknown,format:Format,appr
   });
 }
 // Only reproducible redacted relational exports, never original journals or database resources.
-async function prepareRemoval(root:string,runId:string,format:Format) {
-  const report=await reviewM5RelationalRun(root,runId);
-  if(report.report.executionStatus!=="COMPLETED"||report.report.cleanup!=="CLEANED") throw Error("M5_EXPORT_PROTECTED");
+async function prepareRemoval(root:string,runId:string,format:Format,selection=false) {
+  const report=selection?await readM5RemovalSelection(root,runId):await reviewM5RelationalRun(root,runId);
+  if(!selection&&(report.report.executionStatus!=="COMPLETED"||report.report.cleanup!=="CLEANED"||report.report.recovery!=="VERIFIED")) throw Error("M5_EXPORT_PROTECTED");
   const p=await prepare(root,report,format),path=join(p.guard.selected,p.details.filename);
   const stat=await lstat(path,{bigint:true});
   if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1n||stat.ino===0n) throw Error("M5_EXPORT_UNSAFE");
@@ -74,11 +75,11 @@ async function prepareRemoval(root:string,runId:string,format:Format) {
   await p.guard.verify();
   return {guard:p.guard,path,stat,details,approvalSha256:evidenceDigest(details)};
 }
-export async function previewM5ExportRemoval(root:string,runId:string,format:Format) {
-  const p=await prepareRemoval(root,runId,format);
+export async function previewM5ExportRemoval(root:string,runId:string,format:Format,selection=false) {
+  const p=await prepareRemoval(root,runId,format,selection);
   return {...p.details,approvalSha256:p.approvalSha256,deleted:false,originalPreserved:true};
 }
-export async function removeM5Export(root:string,runId:string,format:Format,approved:string,current:()=>boolean=()=>true) {
+export async function removeM5Export(root:string,runId:string,format:Format,approved:string,current:()=>boolean=()=>true,selection=false) {
   sha256(approved);
   if(!current()) throw Error("M5_EXPORT_CANCELLED");
   return withExportLock(root,async()=>{

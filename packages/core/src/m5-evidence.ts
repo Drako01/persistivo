@@ -31,7 +31,7 @@ export function parseM5Report(input: unknown) {
   if (r.version !== null && (typeof r.version !== "string" || !/^\d{1,3}(?:\.\d{1,3}){0,2}$/.test(r.version))) throw Error("M5_INVALID_VERSION");
   if (r.adapterVersion !== "m5-v1") throw Error("M5_UNSUPPORTED_ADAPTER");
   const startedAt = iso(r.startedAt), finishedAt = iso(r.finishedAt);
-  if ((startedAt === null) !== (finishedAt === null) || (startedAt && finishedAt && startedAt > finishedAt)) throw Error("M5_INVALID_TIME");
+  if ((startedAt === null && finishedAt !== null) || (startedAt && finishedAt && startedAt > finishedAt)) throw Error("M5_INVALID_TIME");
   const executionStatus = choose(r.executionStatus, ["COMPLETED", "PARTIAL", "NOT_RUN", "CANCELLED"] as const);
   const outcome = choose(r.outcome, outcomes);
   const cleanup = choose(r.cleanup, ["CLEANED", "NOT_REQUIRED", "UNKNOWN"] as const);
@@ -66,7 +66,7 @@ export function parseM5Report(input: unknown) {
   const missing = r.omissions.map(v => choose(v, omissions)).sort();
   if (new Set(missing).size !== missing.length) throw Error("M5_DUPLICATE_OMISSION");
   const configSha256 = nullableHash(r.configSha256), sourceSha256 = nullableHash(r.sourceSha256), fixtureSha256 = nullableHash(r.fixtureSha256), planSha256 = nullableHash(r.planSha256), scopeSha256 = nullableHash(r.scopeSha256), policySha256 = nullableHash(r.policySha256), journalSha256 = nullableHash(r.journalSha256);
-  const required: [unknown, Omission][] = [[configSha256,"CONFIG_UNKNOWN"],[sourceSha256,"SOURCE_UNKNOWN"],[fixtureSha256,"FIXTURE_UNKNOWN"],[planSha256,"PLAN_UNKNOWN"],[scopeSha256,"SCOPE_UNKNOWN"],[policySha256,"POLICY_UNKNOWN"],[startedAt,"TIME_UNKNOWN"],[journalSha256,"JOURNAL_UNBOUND"],[r.version,"VERSION_UNKNOWN"]];
+  const required: [unknown, Omission][] = [[configSha256,"CONFIG_UNKNOWN"],[sourceSha256,"SOURCE_UNKNOWN"],[fixtureSha256,"FIXTURE_UNKNOWN"],[planSha256,"PLAN_UNKNOWN"],[scopeSha256,"SCOPE_UNKNOWN"],[policySha256,"POLICY_UNKNOWN"],[startedAt,"TIME_UNKNOWN"],[finishedAt,"TIME_UNKNOWN"],[journalSha256,"JOURNAL_UNBOUND"],[r.version,"VERSION_UNKNOWN"]];
   if (required.some(([v,code]) => v === null && !missing.includes(code)) || (executionStatus !== "COMPLETED" && !missing.includes("PARTIAL_RUN"))) throw Error("M5_UNDECLARED_OMISSION");
   if (outcome === "PASS" && (executionStatus !== "COMPLETED" || cleanup !== "CLEANED" || !assertions.length || assertions.some(a => a.verdict !== "PASS"))) throw Error("M5_FALSE_PASS");
   if ((executionStatus === "CANCELLED") !== (outcome === "CANCELLED")) throw Error("M5_CANCELLED_CONTRADICTION");

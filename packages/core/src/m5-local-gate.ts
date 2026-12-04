@@ -40,5 +40,5 @@ export function evaluateM5LocalClaims(current:unknown,scope:M5GateScope,mode:M5G
   else if(scope==="owned-rehearsal"&&["CANCELLED","SKIP","UNSUPPORTED","NOT_RUN"].includes(r.outcome))verdict=r.outcome;
   else if(reasons.length)verdict="BLOCKED";
   else verdict="PASS";
-  return {policyVersion:2,scope,mode,verdict,reasons:[...new Set(reasons)],exitCode:verdict==="PASS"?0:verdict==="FAIL"?1:verdict==="BLOCKED"||verdict==="CANCELLED"?4:3,release:"INCONCLUSIVE" as const,publicationAuthorized:false as const,executable:false as const};
+  return {policyVersion:2,scope,mode,verdict,executionStatus:r.executionStatus,executionOutcome:r.outcome,reasons:[...new Set(reasons)],exitCode:verdict==="PASS"?0:verdict==="FAIL"?1:verdict==="BLOCKED"||verdict==="CANCELLED"?4:3,release:"INCONCLUSIVE" as const,publicationAuthorized:false as const,executable:false as const};
 }
