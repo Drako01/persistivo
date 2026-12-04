@@ -1,0 +1,19 @@
+import { compileSqlServerFixturePlan } from "../../core/src/sqlserver-fixture-plan.js";
+import { rootGuard } from "./runtime-journal-store.js";
+import { readLocalJson } from "./local-file.js";
+import { hash } from "./runtime-preflight.js";
+export async function inspectSqlServerFixturePlan(root:string,file:string){
+  const guard=await rootGuard(root),raw=await readLocalJson(guard.selected,file,16384);
+  const plan=compileSqlServerFixturePlan(raw.value),sourceSha256=hash(raw.bytes);
+  await guard.verify();
+  if(hash((await readLocalJson(guard.selected,file,16384)).bytes)!==sourceSha256)
+    throw Error("SQLSERVER_PLAN_CHANGED");
+  await guard.verify();
+  return {kind:"sqlserver-fixture-plan-review",engine:"sqlserver",version:plan.plan.version,sourceSha256,
+    planSha256:hash(JSON.stringify(plan)),fixtureSha256:hash(JSON.stringify(plan.setup)),rows:plan.plan.rows,
+    license:plan.plan.license,phases:[
+      {name:"setup",commands:plan.setup.length},{name:"up",commands:plan.up.length},
+      {name:"down",commands:plan.down.length},{name:"forward",commands:plan.forward.length}],
+    checks:plan.afterChecks.map(({id,expected})=>({id,expected})),
+    execution:"NOT_RUN",verdict:"INCONCLUSIVE",executable:false};
+}
