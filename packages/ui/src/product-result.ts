@@ -300,7 +300,7 @@ export function projectProductResult(
   const m5=m5Copy[locale];
   const m5Outcomes=[...outcomes,"NOT_RUN","SKIP","CANCELLED"];
   const changes=["introduced","existing","resolved","stable","new-finding","changed-expectation","unknown"];
-  if(r.kind==="persistivo-run-evidence" || ["m5-comparison","m5-history","m5-gate"].includes(String(outer.kind))) {
+  if(r.kind==="persistivo-run-evidence" || ["m5-comparison","m5-history","m5-run-history","m5-gate"].includes(String(outer.kind))) {
     metrics.push([t.release,"INCONCLUSIVE"]);
     if(r.kind==="persistivo-run-evidence") {
       metrics.push([t.engine,allowed(r.engine,engines)],[m5.claimed,allowed(r.outcome,m5Outcomes)],[t.cleanup,allowed(r.cleanup,m5Outcomes)],[t.digest,hash(outer.sha256)]);
@@ -332,7 +332,7 @@ export function projectProductResult(
       table(t.release,[t.id,t.status],list(dossier.checks),v=>[allowed(v.id,["source","static-risk","waiver-policy","runtime-draft","docker-suite","statement-runtime","installed-vsix","extension-host","ux-accessibility","coverage","performance","engine-parity","signed-provenance","owner-release-approval"]),allowed(v.state,["MATCHED","BLOCKED","INCONSISTENT","NOT_RUN","UNVERIFIED"])]);
     } else {
       metrics.push([m5.partial,bounded(outer.partial)],[t.bytes,bounded(outer.totalBytes)]);
-      table(t.history,[t.id,t.engine,t.digest,t.status,t.result],list(outer.rows),a=>[typeof a.runId==="string"&&/^[a-f0-9]{32}$/.test(a.runId)?a.runId:"—",allowed(a.engine,engines),hash(a.digest),allowed(a.status,["VALID","CORRUPT"]),allowed(a.outcome,m5Outcomes)]);
+      table(t.history,[t.id,t.engine,t.digest,t.status,t.result],list(outer.rows),a=>[typeof a.runId==="string"&&/^[a-f0-9]{32}$/.test(a.runId)?a.runId:"—",allowed(a.engine??a.family,[...engines,"relational","runtime","independent","workspace"]),hash(a.digest),allowed(a.status,["VALID","CORRUPT","REVIEWED","SELECTION_REQUIRED"]),allowed(a.outcome,m5Outcomes)]);
     }
     const reasonCodes=["CONFIG_UNKNOWN","FIXTURE_UNKNOWN","SCOPE_UNKNOWN","POLICY_UNKNOWN","TIME_UNKNOWN","SOURCE_UNKNOWN","PLAN_UNKNOWN","PARTIAL_RUN","JOURNAL_UNBOUND","LEGACY_VERSION","STATIC_FINDINGS_OMITTED","OBSERVATIONS_OMITTED","REQUIRED_EVIDENCE_MISSING","BASELINE_REQUIRED","BASELINE_NOT_COMPARABLE","RUN_NOT_CONCLUSIVE","UNAUTHENTICATED_EVIDENCE","STATIC_RISK_REVIEW_REQUIRED","MISSING_BINDING","CLEANUP_UNVERIFIED","STATIC_SCOPE_INCOMPLETE","TERMINAL_EVIDENCE_MISSING","VERSION_UNKNOWN","projectSha256","engine","version","fixtureSha256","scopeSha256","policySha256","adapterVersion","targetKind"];
     table(m5.reason,[t.status],list(r.omissions??outer.reasons).map(reason=>({reason})),a=>[allowed(a.reason,reasonCodes)]);
