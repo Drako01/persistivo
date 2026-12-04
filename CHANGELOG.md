@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.0] — Unreleased candidate
+
+- Expand the owner-authorized scope to M6–M10 in one cumulative delivery; SQL Server and MongoDB require independent implementation and qualification.
+- Add bounded SQL Server batch review and declared MongoDB metadata comparison; these commands are offline, nonexecutable and unverified.
+- Add scoped ecosystem exchange and reviewed framework manifest creation, native Vinculivo and opt-in Probato SARIF export.
+- Strengthen release asset integrity verification and installed extension lifecycle checks.
+- The candidate is incomplete. Acceptance remains pending; this entry does not authorize publication or claim new engine runtime support.
+
 ## [0.5.0] — 2026-12-04
 
 - Add canonical redacted evidence, explicit baseline comparison, conservative gates and bounded archives.

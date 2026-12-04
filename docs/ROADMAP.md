@@ -105,7 +105,7 @@ Fuente de verdad: [PRODUCT_SCOPE](PRODUCT_SCOPE.md) y [ACCEPTANCE_CHECKLIST](ACC
 | M6   | 0.7.0-beta       | CLI, CI, adaptadores, MySQL/MariaDB/SQLite, UX completa | Paridad y matriz real independiente                                          |
 | M7   | 0.9.0-rc         | Hardening, benchmark, plataformas y packaging           | RNF, pruebas de seguridad, VSIX real                                         |
 | M8   | 1.0.0            | Release relacional estable                              | Aceptación, autorización y registros verificados                             |
-| M9   | 1.x              | SQL Server/MongoDB                                      | RFC y gates propios por motor                                                |
+| M9   | 1.0.0            | SQL Server/MongoDB                                      | RFC y gates propios por motor                                                |
 
 ## M1 — Discovery and foundation
 
@@ -169,7 +169,7 @@ Fuente de verdad: [PRODUCT_SCOPE](PRODUCT_SCOPE.md) y [ACCEPTANCE_CHECKLIST](ACC
 - [ ] RF-43 Localization and onboarding: Complete EN/es-AR/pt-BR, synthetic demo, actionable setup and real screenshots.
 - [ ] RF-44 Multi-engine parity: Qualify PostgreSQL, MySQL, MariaDB and SQLite separately with capability matrix and real fixtures.
 
-## M9 — Expansion after stable relational release
+## M9 — Expansion included in the 1.0.0 delivery
 
 - [ ] RF-45 SQL Server expansion: Versioned adapter, separate dialect/runtime/permission tests and acceptance.
 - [ ] RF-46 Document databases: MongoDB schema/data evolution and validators as separate capability model; no fake SQL equivalence.

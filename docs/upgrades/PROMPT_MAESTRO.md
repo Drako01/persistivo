@@ -38,7 +38,7 @@ Un solo clic en el icono Persistivo de Activity Bar abre/enfoca un WebviewPanel 
 
 Offline-first. Origen metadata-only read-only con consentimiento explícito, least privilege y TLS validado; jamás SQL mutante a fuente, producción o base compartida. Rehearsal únicamente contra target propio descartable, verificado, aislado, sintético, exact plan hash y dos etapas de aprobación. Sin auto-download, auto-red, auto-replay, restore sobre fuente ni cleanup global. No copiar PII/dumps reales ni exponer secretos. No ejecutar scripts/ORM hooks importados o SQL ambiguo. No desactivar controles de seguridad para pasar CI. Mantener límites reales por engine/platform; unsupported se informa honestamente.
 
-PostgreSQL 16.16, MySQL 8.4.4, MariaDB 11.4.5 y SQLite nativo: calificar cada versión y capacidad por separado. SQL Server y MongoDB después de 1.0, con RFC y pruebas independientes. No ampliar arbitrariamente el alcance ni prometer soporte no verificado.
+PostgreSQL 16.16, MySQL 8.4.4, MariaDB 11.4.5 y SQLite nativo: calificar cada versión y capacidad por separado. Por mandato owner del 04/12/2026, SQL Server y MongoDB se incorporan a la única entrega 1.0.0 de M6–M10, con RFC y pruebas independientes. M10 requiere definición explícita de su alcance; no se presume completo. Conservar la rama feat/m6-m8-integral-product-delivery y no abrir PR ni releases intermedios. No ampliar arbitrariamente el alcance ni prometer soporte no verificado.
 
 ## 6. Validaciones obligatorias
 
