@@ -58,6 +58,7 @@ export const operationGroups: readonly {
       "workspaceRehearse",
       "workspaceIndependent",
       "relationalPlan",
+      "mongoFixturePlan",
       "relationalRehearse",
     ],
   },

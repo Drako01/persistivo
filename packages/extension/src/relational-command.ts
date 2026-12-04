@@ -161,6 +161,14 @@ export async function relationalCommand(
       });
   };
   try {
+    if (action === "mongoFixturePlan") {
+      const file = await ask(t.file, "mongo-plan.json");
+      if (!file || !current()) return;
+      const { inspectMongoFixturePlan } = await import("../../adapters/src/m9-mongo-plan.js");
+      const result = await inspectMongoFixturePlan(root, file);
+      if (current()) await show(result);
+      return;
+    }
     if (action === "sqlServerBatches" || action === "mongoMetadataCompare") {
       const file = await ask(
         action === "sqlServerBatches" ? t.sqlServerFile : t.snapshot,

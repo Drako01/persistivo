@@ -1,0 +1,95 @@
+import { boundedInteger, exactRecord } from "./rehearsal-contract.js";
+
+// Independent document model. No arbitrary BSON operators, user documents,
+// Javascript, URI, credentials, namespace selection or external data allowed.
+type Variant = "safe" | "regressed";
+export function parseMongoFixturePlan(input: unknown) {
+  const r = exactRecord(input, ["schemaVersion", "kind", "version", "seed", "rows", "variant"]);
+  if (r.schemaVersion !== 1 || r.kind !== "mongodb-synthetic-plan" ||
+      typeof r.version !== "string" || !/^8\.0\.(?:0|[1-9]\d{0,2})$/.test(r.version) ||
+      (r.variant !== "safe" && r.variant !== "regressed"))
+    throw Error("MONGO_PLAN_INVALID");
+  return {
+    schemaVersion: 1 as const,
+    kind: "mongodb-synthetic-plan" as const,
+    version: r.version,
+    seed: boundedInteger(r.seed, 0, 4294967295),
+    rows: boundedInteger(r.rows, 8, 100),
+    variant: r.variant as Variant,
+  };
+}
+export type MongoFixturePlan = ReturnType<typeof parseMongoFixturePlan>;
+
+const collection = "orders";
+const validator = (requiredCurrency: boolean) => ({
+  $jsonSchema: {
+    bsonType: "object",
+    required: ["_id", "amount", ...(requiredCurrency ? ["currency"] : [])],
+    additionalProperties: false,
+    properties: {
+      _id: { bsonType: "int", minimum: 1 },
+      amount: { bsonType: "int", minimum: 0 },
+      ...(requiredCurrency ? { currency: { enum: ["ARS"] } } : {}),
+    },
+  },
+});
+
+export function compileMongoFixturePlan(input: unknown) {
+  const plan = parseMongoFixturePlan(input);
+  // Exact integer fixture; sum is deterministic and within safe integer limits.
+  let state = plan.seed;
+  const documents = Array.from({ length: plan.rows }, (_, i) => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return { _id: i + 1, amount: 1 + state % 10000 };
+  });
+  const sum = documents.reduce((n, doc) => n + doc.amount, 0);
+  const setup = [
+    { create: collection, validator: validator(false), validationLevel: "strict", validationAction: "error" },
+    { insert: collection, documents, ordered: true },
+  ];
+  // Intermediate validator accepts the additional field before the backfill.
+  const transition = {
+    ...validator(false).$jsonSchema,
+    properties: {
+      ...validator(false).$jsonSchema.properties,
+      currency: { enum: ["ARS"] },
+    },
+  };
+  const permissiveCurrency = { collMod: collection, validator: { $jsonSchema: transition } };
+  const strictCurrency = { collMod: collection, validator: validator(true) };
+  const backfill = { update: collection, updates: [
+    { q: { currency: { $exists: false } }, u: { $set: { currency: "ARS" } }, multi: true },
+  ] };
+  const up = [
+    permissiveCurrency,
+    ...(plan.variant === "safe" ? [backfill] : []),
+    strictCurrency,
+    { createIndexes: collection, indexes: [{ key: { currency: 1 }, name: "currency_idx" }] },
+  ];
+  const down = [
+    permissiveCurrency,
+    { update: collection, updates: [{ q: {}, u: { $unset: { currency: "" } }, multi: true }] },
+    { dropIndexes: collection, index: "currency_idx" },
+    { collMod: collection, validator: validator(false) },
+  ];
+  const checks = (currency: boolean) => [
+    { id: "row-count", command: { count: collection, query: {} }, field: "n", expected: plan.rows },
+    { id: "missing-currency", command: { count: collection, query: { currency: { $exists: false } } }, field: "n", expected: currency ? 0 : plan.rows },
+    { id: "amount-sum", command: {
+      aggregate: collection, pipeline: [{ $group: { _id: null, total: { $sum: "$amount" } } }], cursor: {},
+    }, field: "cursor.firstBatch.0.total", expected: sum },
+  ];
+  return {
+    plan,
+    setup,
+    up,
+    down,
+    forward: structuredClone(up),
+    beforeChecks: checks(false),
+    afterChecks: checks(true),
+    // Standalone transactions are not asserted. Validator changes do not
+    // retroactively validate existing documents; explicit checks are mandatory.
+    topology: "standalone" as const,
+    transactionClaim: false as const,
+  };
+}

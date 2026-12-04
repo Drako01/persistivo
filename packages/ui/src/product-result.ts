@@ -328,6 +328,17 @@ export function projectProductResult(
         truncated: items.length > 200,
       });
   };
+  if (r.kind === "mongodb-fixture-plan-review") {
+    metrics.push([t.engine, "MongoDB"], [t.release, "INCONCLUSIVE"], [t.digest, hash(r.planSha256)]);
+    metric(t.records, r.rows);
+    table(t.stages, [t.stage, t.count], list(r.phases), (v) => [
+      allowed(v.name, ["setup", "up", "down", "forward"]), bounded(v.commands),
+    ]);
+    table(t.checks, [t.id, t.count], list(r.checks), (v) => [
+      allowed(v.id, ["row-count", "missing-currency", "amount-sum"]), bounded(v.expected),
+    ]);
+    return { locale, action, metrics, tables };
+  }
   if (r.kind === "sqlserver-batch-review" || r.kind === "mongodb-metadata-comparison") {
     const sqlServer = r.kind === "sqlserver-batch-review";
     metrics.push([t.engine, sqlServer ? "SQL Server" : "MongoDB"], [t.release, "INCONCLUSIVE"]);
