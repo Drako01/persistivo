@@ -96,6 +96,9 @@ try {
   assert.notEqual(cancelled.result,"PASS");
   assert.equal(cancelled.cleanup,"CLEANED");
   assert.equal(cancelled.backupVerified,false);
+  const cancelledM5=await reviewM5RelationalRun(root,cancelled.runId);
+  assert.equal(cancelledM5.report.executionStatus,"CANCELLED");
+  assert.equal(cancelledM5.report.outcome,"CANCELLED");
   for(const mode of ["disconnect","timeout"]){
     const interrupted=structuredClone(p);interrupted.m4.executionFault={stage:"up",ordinal:2,mode};
     const result=await run(interrupted);

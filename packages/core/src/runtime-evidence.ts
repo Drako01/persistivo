@@ -130,7 +130,8 @@ export function reconcileRuntimeEvidence(
     journal.planSha256 !== e.planSha256 ||
     journal.executionSha256 !== e.executionSha256 ||
     journal.claimedResult !== e.result ||
-    journal.claimedCleanup !== e.cleanup
+    journal.claimedCleanup !== e.cleanup ||
+    (journal.cancelled === true && !e.cancelled)
   )
     return invalid();
   for (const check of e.checks) {

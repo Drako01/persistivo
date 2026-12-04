@@ -337,6 +337,9 @@ exports.run = async () => {
   );
   assert.notEqual(cancelled.result, "PASS");
   assert.equal(cancelled.cleanup, "CLEANED");
+  const cancelledM5=await reviewM5RelationalRun(workspace,cancelled.runId);
+  assert.equal(cancelledM5.report.executionStatus,"CANCELLED");
+  assert.equal(cancelledM5.report.outcome,"CANCELLED");
   assert.equal(
     fs.readFileSync(join(workspace, "migrations/002_drop.sql"), "utf8"),
     source,

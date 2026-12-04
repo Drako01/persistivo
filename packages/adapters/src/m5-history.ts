@@ -33,6 +33,8 @@ async function scanM5History(root: string, filter?: string, ownsLock=false) {
       totalBytes += Number(stat.size);
       if (totalBytes > maxBytes) { partial = true; break; }
       const raw = await readLocalJson(guard.selected, entry.name, reportLimit);
+      const after=await lstat(join(guard.selected,entry.name),{bigint:true});
+      if(after.dev!==stat.dev||after.ino!==stat.ino||after.nlink!==1n||after.ctimeNs!==stat.ctimeNs||after.mtimeNs!==stat.mtimeNs)throw Error("M5_ARCHIVE_CHANGED");
       const e = importM5Report(raw.value);
       if (e.sha256 !== digest || e.report.projectSha256 !== projectSha256 || raw.bytes.length !== Number(stat.size)) throw Error("M5_ARCHIVE_MISMATCH");
       if (!filter || digest.startsWith(filter) || e.report.runId.startsWith(filter))

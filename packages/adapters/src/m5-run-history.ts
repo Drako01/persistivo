@@ -38,7 +38,7 @@ export async function m5RunHistory(root:string,prefix?:string){
     else if(family==="runtime"||family==="independent"){
       try{
         const j=family==="runtime"?await readRuntimeJournal(guard.selected,runId):await readIndependentJournal(guard.selected,runId);
-        digest=j.chainSha256;outcome=j.claimedResult;
+        digest=j.chainSha256;outcome=j.cancelled===true?"CANCELLED":j.claimedResult;
         cleanup="claimedCleanup" in j?j.claimedCleanup:(!j.interrupted&&!j.originResidual&&!j.destinationResidual?"CLEANED":"UNKNOWN");
       }catch{status="CORRUPT";partial=true;}
     }

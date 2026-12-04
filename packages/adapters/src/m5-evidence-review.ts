@@ -6,7 +6,7 @@ import { runtimeRunId } from "../../core/src/runtime-journal.js";
 import { pathOk, type FindingTarget } from "./finding-targets.js";
 import { readRelationalEvidence } from "./relational-evidence.js";
 import { reviewRelationalJournal } from "./relational-journal.js";
-import { rootGuard } from "./runtime-journal-store.js";
+import { rootGuard, readRuntimeJournal } from "./runtime-journal-store.js";
 import { readBounded, readLocalJson } from "./local-file.js";
 import { readRuntimeEvidence } from "./runtime-evidence-store.js";
 import { checkIds } from "../../core/src/runtime-evidence.js";
@@ -33,7 +33,7 @@ export async function reviewM5RelationalRun(root: string, runId: string) {
     const raw = await readLocalJson(guard.selected, "relational-plan-" + runId + ".json", 262144);
     if (hash(raw.bytes) !== journal.planArtifactSha256) throw Error("M5_PLAN_CHANGED");
     const plan = raw.value as {fixtureSha256: string | null; m4PolicySha256?: string; stages: {stage: string; checks: {id: string; expected: number; statementSha256: string; after?: number}[]}[]};
-    fixtureSha256 = plan.fixtureSha256 === null ? null : sha256(plan.fixtureSha256);
+    fixtureSha256 = plan.fixtureSha256 === null ? evidenceDigest(["no-generated-fixture"]) : sha256(plan.fixtureSha256);
     policySha256 = evidenceDigest(["relational-plan-evidence-v1",plan.m4PolicySha256??null]);
     scopeSha256 = evidenceDigest([e.engine,e.version,e.image,plan.stages.map(s => s.stage),reviewed.rehearsalSnapshots.map(s=>[s.stage,s.before?.catalog.scopeSha256??null,s.after?.catalog.scopeSha256??null])]);
     for (const stage of plan.stages) {
@@ -51,7 +51,7 @@ export async function reviewM5RelationalRun(root: string, runId: string) {
     ...reviewed.rehearsalSnapshots.flatMap(s=>[...(s.before?relationalObjectObservations(s.before.catalog,s.stage,"before"):[]),...(s.after?relationalObjectObservations(s.after.catalog,s.stage,"after"):[])]),
     ...e.stages.map(s=>({kind:"OBSERVED",identitySha256:evidenceDigest([s.stage,"elapsed"]),metric:"elapsed-ms",value:s.elapsedMs}))
   ]);
-  const envelope = sealM5Report({schemaVersion:2,kind:"persistivo-run-evidence",runId:e.runId,projectSha256:hash(guard.selected),engine:e.engine,version:e.version,configSha256:e.sourceSha256,sourceSha256:e.sourceSha256,fixtureSha256,planSha256:e.planSha256,scopeSha256,policySha256,adapterVersion:"m5-v1",targetKind:e.targetSha256?"owned-disposable":"none",startedAt:journal.startedAt??null,finishedAt:journal.terminal?journal.lastAt??null:null,journalSha256:e.chainSha256,executionStatus,outcome:result,cleanup:e.cleanup,recovery:e.backupVerified?"VERIFIED":"UNVERIFIED",assertions,findings:[],observations:observationSet.rows,omissions:[...(journal.startedAt&&journal.terminal&&journal.lastAt?[]:["TIME_UNKNOWN"]),"STATIC_FINDINGS_OMITTED",...(observationSet.omitted||reviewed.rehearsalSnapshots.some(s=>s.completeness!=="SUPPORTED_SUBSET")?["OBSERVATIONS_OMITTED"]:[]),...(fixtureSha256?[]:["FIXTURE_UNKNOWN"]),...(policySha256?[]:["POLICY_UNKNOWN"]),...(scopeSha256?[]:["SCOPE_UNKNOWN"]),...(executionStatus==="COMPLETED"?[]:["PARTIAL_RUN"])]});
+  const envelope = sealM5Report({schemaVersion:2,kind:"persistivo-run-evidence",runId:e.runId,projectSha256:hash(guard.selected),engine:e.engine,version:e.version,configSha256:e.sourceSha256,sourceSha256:e.sourceSha256,fixtureSha256,planSha256:e.planSha256,scopeSha256,policySha256,adapterVersion:"m5-v1",targetKind:e.targetSha256?"owned-disposable":"none",startedAt:journal.startedAt??null,finishedAt:journal.terminal?journal.lastAt??null:null,journalSha256:e.chainSha256,executionStatus,outcome:result,cleanup:e.cleanup,recovery:e.backupVerified?"VERIFIED":"UNVERIFIED",assertions,findings:[],observations:observationSet.rows,omissions:[...(journal.startedAt&&journal.terminal&&journal.lastAt?[]:["TIME_UNKNOWN"]),"STATIC_FINDINGS_OMITTED",...(observationSet.omitted||!reviewed.rehearsalSnapshots.length||reviewed.rehearsalSnapshots.some(s=>s.completeness!=="SUPPORTED_SUBSET")?["OBSERVATIONS_OMITTED"]:[]),...(fixtureSha256?[]:["FIXTURE_UNKNOWN"]),...(policySha256?[]:["POLICY_UNKNOWN"]),...(scopeSha256?[]:["SCOPE_UNKNOWN"]),...(executionStatus==="COMPLETED"?[]:["PARTIAL_RUN"])]});
   const latest = await readRelationalEvidence(guard.selected,runId);
   if (evidenceDigest(latest)!==evidenceDigest(reviewed)) throw Error("M5_JOURNAL_CHANGED");
   await guard.verify();
@@ -68,6 +68,20 @@ export async function readM5Report(root: string, filename: string) {
 export async function reviewM5RuntimeRun(root:string,runId:string,draft:string) {
   const guard=await rootGuard(root);
   const {config,configSha256}=await loadRuntimeConfig(guard.selected,draft);
+  runtimeRunId(runId);
+  const artifact="runtime-evidence-"+runId+".json";
+  const exists=await lstat(join(guard.selected,artifact)).then(()=>true,error=>{if(error&&typeof error==="object"&&"code" in error&&error.code==="ENOENT")return false;throw error;});
+  if(!exists){
+    const journal=await readRuntimeJournal(guard.selected,runId);
+    if(journal.configSha256!==configSha256)throw Error("M5_CONFIG_CHANGED");
+    const terminal=!journal.interrupted;
+    const execution=classifyM5Execution({outcome:journal.claimedResult,terminal,assertionsComplete:false,cancelled:journal.cancelled===true,cleaned:journal.claimedCleanup==="CLEANED"});
+    const result=sealM5Report({schemaVersion:2,kind:"persistivo-run-evidence",runId,projectSha256:hash(guard.selected),engine:"postgresql",version:config.engine.version,configSha256,sourceSha256:null,fixtureSha256:evidenceDigest([config.fixture,config.commerceFixture??null]),planSha256:journal.planSha256,scopeSha256:evidenceDigest([config,"same-owned-container-distinct-database"]),policySha256:evidenceDigest("postgres16-linux-probe-v2"),adapterVersion:"m5-v1",targetKind:journal.targetSha256?"owned-disposable":"none",startedAt:journal.startedAt,finishedAt:terminal?journal.lastAt:null,journalSha256:journal.chainSha256,executionStatus:execution.executionStatus,outcome:execution.outcome,cleanup:journal.claimedCleanup,recovery:"UNVERIFIED",assertions:[],findings:[],observations:[],omissions:["SOURCE_UNKNOWN","STATIC_FINDINGS_OMITTED","OBSERVATIONS_OMITTED","TERMINAL_EVIDENCE_MISSING","PARTIAL_RUN",...(terminal?[]:["TIME_UNKNOWN"]),...(journal.planSha256?[]:["PLAN_UNKNOWN"])]});
+    if((await readRuntimeJournal(guard.selected,runId)).chainSha256!==journal.chainSha256||(await loadRuntimeConfig(guard.selected,draft)).configSha256!==configSha256)throw Error("M5_EVIDENCE_CHANGED");
+    if(await lstat(join(guard.selected,artifact)).then(()=>true,error=>{if(error&&typeof error==="object"&&"code" in error&&error.code==="ENOENT")return false;throw error;}))throw Error("M5_EVIDENCE_CHANGED");
+    await guard.verify();
+    return result;
+  }
   const e=await readRuntimeEvidence(guard.selected,runId);
   if(e.configSha256!==configSha256) throw Error("M5_CONFIG_CHANGED");
   const {executionStatus,outcome}=classifyM5Execution({outcome:e.result,terminal:true,assertionsComplete:e.checks.length===checkIds.length,cancelled:e.cancelled,cleaned:e.cleanup==="CLEANED"});
