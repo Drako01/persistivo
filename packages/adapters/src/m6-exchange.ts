@@ -80,3 +80,23 @@ export async function importScopedExchange(
     executable: false as const,
   };
 }
+
+/** Native Vinculivo v1 file contract. A digest is not a Git revision or an attestation. */
+export async function exportVinculivoEvidence(root: string, file: string) {
+  const envelope = await exportScopedExchange(root, file, "vinculivo");
+  const p = envelope.payload;
+  const e = p.evidence;
+  return {
+    schema: "vinculivo-evidence-v1" as const,
+    provider: "Persistivo",
+    title: "Static migration review (INCONCLUSIVE)",
+    summary: [
+      `Persistivo ${p.producerVersion}; ${p.engine} ${p.engineVersion}; ${e.framework}.`,
+      `Files: ${e.metrics.files}; statements: ${e.metrics.statements}; critical: ${e.metrics.critical}; high: ${e.metrics.high}; unknown files: ${e.metrics.unknownFiles}.`,
+      `Declared dependencies: ${e.metrics.dependencies}; blocked files: ${e.metrics.blocked}.`,
+      `Manifest SHA-256: ${e.manifestSha256}.`,
+      `Report SHA-256: ${e.reportSha256}.`,
+      "Static-only, external-unverified evidence. No execution or release authority.",
+    ].join(" "),
+  };
+}

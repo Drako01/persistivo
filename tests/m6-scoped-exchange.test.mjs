@@ -61,6 +61,24 @@ test("scoped exchange binds four engine profiles and detects tampering", async (
       ]);
       assert.equal(imported.stderr, "");
       assert.equal(JSON.parse(imported.stdout).provenance, "external-unverified");
+      const native = await dispatch([
+        "exchange-vinculivo",
+        root,
+        "manifest.json",
+      ]);
+      assert.equal(native.stderr, "");
+      const projected = JSON.parse(native.stdout);
+      assert.deepEqual(Object.keys(projected), [
+        "schema",
+        "provider",
+        "title",
+        "summary",
+      ]);
+      assert.equal(projected.schema, "vinculivo-evidence-v1");
+      assert.match(projected.summary, /external-unverified/);
+      assert.match(projected.summary, /No execution or release authority/);
+      assert.ok(!projected.summary.includes(sql));
+      assert.ok(!projected.summary.includes(root));
       const changed = {
         ...envelope,
         payload: { ...envelope.payload, producerVersion: "9.9.9" },

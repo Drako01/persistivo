@@ -162,10 +162,13 @@ export async function relationalCommand(
         placeHolder: t.consumer,
       });
       if (!consumer || !current()) return;
-      const { exportScopedExchange } = await import(
+      const { exportScopedExchange, exportVinculivoEvidence } = await import(
         "../../adapters/src/m6-exchange.js"
       );
-      const envelope = await exportScopedExchange(root, file, consumer);
+      const envelope =
+        consumer === "vinculivo"
+          ? await exportVinculivoEvidence(root, file)
+          : await exportScopedExchange(root, file, consumer);
       if (current()) await show(envelope, true);
       return;
     }
