@@ -33,6 +33,11 @@ test("release verification binds VSIX bytes, both tested editors and source revi
     const installations = ["1.147.0", "1.149.0"].map((editor) => ({
       artifactSha256: inspection.artifactSha256,
       hostSmoke: "PASS",
+      lifecycle: {
+        cleanInstall: "PASS",
+        uninstall: "PASS",
+        workspacePreserved: true,
+      },
       manifestMatched: true,
       verifiedFiles: inspection.files.filter((f) =>
         f.path.startsWith("extension/"),
@@ -84,6 +89,8 @@ test("release verification binds VSIX bytes, both tested editors and source revi
       (r) => (r.installations[1].qualification.runtime = "FAIL"),
       (r) => (r.installations[1].manifestMatched = false),
       (r) => (r.installations[1].verifiedFiles = 0),
+      (r) => (r.installations[1].lifecycle.uninstall = "FAIL"),
+      (r) => (r.installations[1].lifecycle.workspacePreserved = false),
     ]) {
       const copy = structuredClone(receipt);
       mutate(copy);

@@ -87,7 +87,10 @@ export async function verifyRelease(directory, version, sourceSha) {
           result.artifactSha256 === report.artifactSha256 &&
           result.hostSmoke === "PASS" &&
           result.manifestMatched === true &&
-          result.verifiedFiles === verifiedFiles,
+          result.verifiedFiles === verifiedFiles &&
+          result.lifecycle?.cleanInstall === "PASS" &&
+          result.lifecycle?.uninstall === "PASS" &&
+          result.lifecycle?.workspacePreserved === true,
       ),
     ) ||
     evidence.installed.verifiedFiles !== verifiedFiles ||

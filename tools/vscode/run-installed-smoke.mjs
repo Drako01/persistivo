@@ -11,6 +11,7 @@ import {
   mkdir,
   writeFile,
   readdir,
+  readFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -47,6 +48,12 @@ const root = await mkdtemp(
   copy = join(root, "candidate.vsix");
 await Promise.all([mkdir(user), mkdir(extensions), mkdir(workspace)]);
 await writeProductSmokeFixture(workspace);
+const sentinel = join(workspace, "owner-sentinel.txt");
+const sentinelBytes = Buffer.from("Persistivo synthetic workspace owner data\n");
+await writeFile(sentinel, sentinelBytes, { flag: "wx", mode: 0o600 });
+const originalSources = await Promise.all(
+  ["persistivo-engine.json", "migrations/001_init.sql", "migrations/002_drop.sql"].map(async (name) => ({ name, bytes: await readFile(join(workspace, name)) })),
+);
 await writeFile(copy, bytes, { flag: "wx", mode: 0o600 });
 const common = [
   "--user-data-dir",
@@ -60,9 +67,15 @@ const common = [
 let safe = true;
 function command(args, extraEnv = {}) {
   const isCli =
-    args[0] === "--install-extension" || args[0] === "--list-extensions";
+    args[0] === "--install-extension" ||
+    args[0] === "--list-extensions" ||
+    args[0] === "--uninstall-extension";
   const stage =
-    args[0] === "--install-extension" ? "INSTALL" : isCli ? "LIST" : "HOST";
+    args[0] === "--install-extension"
+      ? "INSTALL"
+      : args[0] === "--uninstall-extension"
+        ? "UNINSTALL"
+        : isCli ? "LIST" : "HOST";
   return new Promise((resolve, reject) => {
     const env = { ...process.env, ...extraEnv };
     delete env.ELECTRON_RUN_AS_NODE;
@@ -176,10 +189,23 @@ try {
   const after = await verifyInstalledPackage(installed, report);
   if (JSON.stringify(before) !== JSON.stringify(after))
     throw Error("INSTALLED_PACKAGE_CHANGED");
+  // A normal uninstall must remove the registration without changing project data.
+  await command(["--uninstall-extension", "armotusitio.persistivo"]);
+  const remaining = (await command(["--list-extensions", "--show-versions"]))
+    .split(/\r?\n/)
+    .map((line) => line.trim().toLowerCase());
+  if (remaining.some((line) => /^armotusitio\.persistivo(?:@|$)/.test(line)))
+    throw Error("VSIX_UNINSTALL_NOT_OBSERVED");
+  if (!(await readFile(sentinel)).equals(sentinelBytes))
+    throw Error("UNINSTALL_WORKSPACE_CHANGED");
+  for (const source of originalSources)
+    if (!(await readFile(join(workspace, source.name))).equals(source.bytes))
+      throw Error("UNINSTALL_WORKSPACE_CHANGED");
   console.log(
     JSON.stringify(
       {
         ...after,
+        lifecycle: { cleanInstall: "PASS", uninstall: "PASS", workspacePreserved: true },
         hostSmoke: "PASS",
         qualification,
         scope:

@@ -1,5 +1,6 @@
 import { parseStrictJson } from "../../dist/packages/core/src/strict-json.js";
 import { createHash } from "node:crypto";
+import { constants } from "node:fs";
 import { lstat, open, opendir, realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -46,10 +47,20 @@ export async function readExactLocal(path, limit) {
     (await realpath(absolute)) !== absolute
   )
     fail();
-  const h = await open(absolute, "r");
+  const h = await open(
+    absolute,
+    constants.O_RDONLY | (process.platform === "win32" ? 0 : constants.O_NOFOLLOW),
+  );
   try {
     const initial = await h.stat({ bigint: true });
-    if (!initial.isFile() || initial.size !== before.size) fail();
+    if (
+      !initial.isFile() ||
+      initial.size !== before.size ||
+      initial.mtimeNs !== before.mtimeNs ||
+      initial.ctimeNs !== before.ctimeNs ||
+      (process.platform !== "win32" &&
+        (initial.dev !== before.dev || initial.ino !== before.ino))
+    ) fail();
     const data = Buffer.alloc(Number(initial.size) + 1);
     let offset = 0;
     while (offset < data.length) {
@@ -67,6 +78,9 @@ export async function readExactLocal(path, limit) {
       after.mtimeNs !== initial.mtimeNs ||
       after.ctimeNs !== initial.ctimeNs ||
       current.size !== after.size ||
+      !current.isFile() ||
+      current.mtimeNs !== after.mtimeNs ||
+      current.ctimeNs !== after.ctimeNs ||
       (await realpath(absolute)) !== absolute ||
       current.isSymbolicLink()
     )

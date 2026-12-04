@@ -75,8 +75,10 @@ export async function measureOfflineBenchmark(iterations = 1) {
     }
     if (bytes !== benchmarkPolicy.bytes) throw Error("BENCHMARK_FIXTURE_BYTES");
     const samples = [];
+    const memorySamples = [];
     let resultHash = null;
     for (let i = 0; i < iterations; i++) {
+      const beforeMemory = process.memoryUsage();
       const start = performance.now(),
         r = await discover(root, "migrations", "16.16"),
         elapsed = performance.now() - start;
@@ -103,6 +105,14 @@ export async function measureOfflineBenchmark(iterations = 1) {
         throw Error("BENCHMARK_NONDETERMINISTIC");
       resultHash = digest;
       samples.push(elapsed);
+      const afterMemory = process.memoryUsage();
+      memorySamples.push({
+        rssBeforeBytes: beforeMemory.rss,
+        rssAfterBytes: afterMemory.rss,
+        heapBeforeBytes: beforeMemory.heapUsed,
+        heapAfterBytes: afterMemory.heapUsed,
+        processLifetimePeakRssKiB: process.resourceUsage().maxRSS,
+      });
     }
     return {
       kind: "offline-benchmark",
@@ -120,6 +130,8 @@ export async function measureOfflineBenchmark(iterations = 1) {
         memoryMiB: Math.floor(totalmem() / 1048576),
       },
       ...summarizeBenchmark(samples),
+      memorySamples,
+      memoryScope: "Process snapshots before/after each run; peak RSS is process lifetime, not isolated allocation.",
       scope:
         "synthetic 5 MiB at current 100-file cap; no production latency claim",
     };
