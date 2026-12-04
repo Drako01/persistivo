@@ -103,8 +103,12 @@ export async function m5Command(
   const choose = async <T extends string>(
     items: readonly T[],
     placeHolder: string,
-  ) =>
-    current() ? vscode.window.showQuickPick(items, { placeHolder }) : undefined;
+  ): Promise<T | undefined> => {
+    if (!current()) return undefined;
+    const selected = await vscode.window.showQuickPick(items, { placeHolder });
+    if (!current()) return undefined;
+    return items.find((item) => item === selected);
+  };
   const showText = async (content: string, language = "json") => {
     if (!current()) return;
     const doc = await vscode.workspace.openTextDocument({ language, content });
