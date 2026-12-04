@@ -1,3 +1,9 @@
+## M4 — primera calificación local y corrección de fase restore (2026-12-03 ART)
+
+Windows y WSL sobre `b94c5121770581af7dc8b88924ded7be763e4883`: toolchain, frozen install y Prettier PASS; Windows publicó normalización de 52 archivos. Typecheck FAIL TS2322 en host.ts:242 por fase restore ausente en OperationPhase. Se agrega restore al catálogo de fases existente y regresión de aprobación/panel en los tres idiomas, sin alterar autorización ni gates. Build, tests, Docker y VSIX NOT_RUN; repetir calificación local en ambos entornos. Sin PR ni aceptación.
+
+---
+
 ## M4 — candidato para validación local (2026-12-03 ART)
 
 Rama `feat/m4-integrity-rollback-040`, base M3 publicada. HEAD funcional `9a484c9094d1435453913873159724fd7b3715a2`. Implementación candidata RF-24–32, checkpoints PostgreSQL, compensación, restore independiente, fallos deterministas, contención cancelable, evidencia durable y UI. Ver [M4_INTEGRITY_RECOVERY.md](M4_INTEGRITY_RECOVERY.md).

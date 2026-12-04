@@ -63,6 +63,7 @@ export const operationPhases = [
   "preparing",
   "provision",
   "execute",
+  "restore",
   "dns",
   "connect",
   "running",

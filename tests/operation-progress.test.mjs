@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 import { progressCounter } from "../dist/packages/adapters/src/operation-progress.js";
 import {
   parseRuntimeProgress,
+  normalizePhase,
   parseProductControl,
   productControls,
   controlCopy,
 } from "../dist/packages/ui/src/product-controls.js";
 import { render } from "../dist/packages/ui/src/panel.js";
+import { projectApproval } from "../dist/packages/ui/src/approval-review.js";
 test("durable progress exposes only checkpoint and monotonically counted observations", () => {
   const events = [];
   const emit = progressCounter((e) => events.push(e));
@@ -80,3 +82,22 @@ for (const locale of ["en", "es-AR", "pt-BR"])
       assert.ok(html.includes('data-action="cancelOperation" disabled'));
     },
   );
+
+test("independent restore approval remains a distinct localized operation phase", () => {
+  const approval = projectApproval({
+    phase: "execute",
+    digest: "b".repeat(64),
+    expiresAt: Date.now() + 60000,
+    details: { operation: "independent-restore" },
+  });
+  assert.equal(approval.phase, "restore");
+  assert.equal(normalizePhase(approval.phase), "restore");
+  for (const locale of ["en", "es-AR", "pt-BR"]) {
+    const html = render(locale, { kind: "busy" }, "a".repeat(32), {
+      phase: approval.phase,
+      pendingApproval: approval,
+    });
+    assert.ok(html.includes(controlCopy[locale].restore));
+    assert.ok(html.includes(approval.digest));
+  }
+});
