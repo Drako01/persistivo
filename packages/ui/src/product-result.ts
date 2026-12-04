@@ -328,6 +328,19 @@ export function projectProductResult(
         truncated: items.length > 200,
       });
   };
+  if(r.kind==="persistivo-enterprise-review"){
+    metrics.push([t.release,"INCONCLUSIVE"],[t.result,allowed(r.verdict,outcomes)],[t.digest,hash(r.policySha256)]);
+    metric(t.records,r.projects);
+    table(t.history,[t.digest,t.engine,t.kind,t.severity,t.count,t.result],list(r.health),v=>[
+      hash(v.projectSha256),allowed(v.engine,[...engines,"sqlserver","mongodb"]),
+      allowed(v.environment,["development","staging","production"]),bounded(v.critical),bounded(v.drift),allowed(v.verdict,outcomes),
+    ]);
+    table(t.drift,[t.digest,t.engine,t.from,t.to,t.count],list(r.comparisons),v=>[
+      hash(v.projectSha256),allowed(v.engine,[...engines,"sqlserver","mongodb"]),
+      allowed(v.from,["development","staging","production"]),allowed(v.to,["development","staging","production"]),list(v.changes).length,
+    ]);
+    return {locale,action,metrics,tables};
+  }
   if (r.kind === "m9-journal-review" || r.kind === "m9-owned-cleanup") {
     metrics.push([t.engine,allowed(r.family,["mongodb","sqlserver"])],[t.release,"INCONCLUSIVE"]);
     if(r.kind==="m9-journal-review"){

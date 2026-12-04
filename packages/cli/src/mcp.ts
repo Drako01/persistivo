@@ -1,0 +1,64 @@
+import { createInterface } from "node:readline";
+import { parseStrictJson } from "../../core/src/strict-json.js";
+import { enterpriseTool,callEnterpriseTool } from "../../adapters/src/enterprise-api.js";
+import { rootGuard } from "../../adapters/src/runtime-journal-store.js";
+
+const protocols=["2025-03-26","2024-11-05","2025-06-18"];
+const error=(id:unknown,code:number,message:string)=>({jsonrpc:"2.0",id,error:{code,message}});
+function object(value:unknown):Record<string,unknown>{
+  if(!value||typeof value!=="object"||Array.isArray(value))throw Error("MCP_REQUEST");
+  return value as Record<string,unknown>;
+}
+export function createMcpHandler(root:string){
+  let initialized=false,ready=false;
+  return async (raw:unknown):Promise<unknown>=>{
+    let id:unknown=null;
+    try{
+      const r=object(raw);
+      if(Object.hasOwn(r,"id")){
+        if(!(typeof r.id==="string"&&r.id.length<=128)&&!(typeof r.id==="number"&&Number.isSafeInteger(r.id)))return error(null,-32600,"Invalid request");
+        id=r.id;
+      }
+      if(r.jsonrpc!=="2.0"||typeof r.method!=="string"||Object.keys(r).some(k=>!["jsonrpc","id","method","params"].includes(k)))return error(id,-32600,"Invalid request");
+      if(!Object.hasOwn(r,"id")){
+        if(initialized&&r.method==="notifications/initialized")ready=true;
+        return undefined;
+      }
+      const success=(result:unknown)=>({jsonrpc:"2.0",id,result});
+      if(r.method==="initialize"){
+        if(initialized)return error(id,-32600,"Already initialized");
+        const p=object(r.params);
+        if(typeof p.protocolVersion!=="string")return error(id,-32602,"Invalid params");
+        initialized=true;
+        return success({protocolVersion:protocols.includes(p.protocolVersion)?p.protocolVersion:protocols[0],
+          capabilities:{tools:{listChanged:false}},serverInfo:{name:"persistivo",version:"1.0.0"}});
+      }
+      if(r.method==="ping")return success({});
+      if(!ready)return error(id,-32002,"Not initialized");
+      if(r.method==="tools/list")return success({tools:[enterpriseTool]});
+      if(r.method==="tools/call"){
+        const p=object(r.params);
+        try{
+          const report=await callEnterpriseTool(root,p.name,p.arguments);
+          const text=JSON.stringify(report);
+          if(Buffer.byteLength(text)>1024*1024)throw Error("MCP_OUTPUT_LIMIT");
+          return success({content:[{type:"text",text}],isError:false});
+        }catch{return success({content:[{type:"text",text:"ENTERPRISE_TOOL_BLOCKED"}],isError:true});}
+      }
+      return error(id,-32601,"Method not found");
+    }catch{return error(id,-32602,"Invalid params");}
+  };
+}
+export async function serveMcp(root:string){
+  const guard=await rootGuard(root);
+  const handle=createMcpHandler(guard.selected);
+  const input=createInterface({input:process.stdin,crlfDelay:Infinity,terminal:false});
+  for await(const line of input){
+    if(Buffer.byteLength(line)>65536){process.stdout.write(JSON.stringify(error(null,-32600,"Request too large"))+"\n");continue;}
+    let response:unknown;
+    try{await guard.verify();response=await handle(parseStrictJson(line));}
+    catch{response=error(null,-32700,"Invalid request");}
+    if(response!==undefined)process.stdout.write(JSON.stringify(response)+"\n");
+  }
+  return 0;
+}

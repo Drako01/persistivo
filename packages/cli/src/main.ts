@@ -1,6 +1,10 @@
 import { dispatch } from "./commands.js";
 const args = process.argv.slice(2);
-if (args[0] === "relational-source") {
+if(args[0]==="mcp-stdio"){
+  if(args.length!==2||!args[1]){process.stderr.write("MCP_ROOT_REQUIRED\n");process.exitCode=2;}
+  else void import("./mcp.js").then(m=>m.serveMcp(args[1]!)).then(code=>{process.exitCode=code;})
+    .catch(()=>{process.stderr.write("MCP_BLOCKED\n");process.exitCode=4;});
+} else if (args[0] === "relational-source") {
   void import("./server-source-command.js")
     .then((m) => m.interactiveServerSource(args))
     .then((code) => {

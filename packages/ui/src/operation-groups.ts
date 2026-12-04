@@ -94,6 +94,7 @@ export const operationGroups: readonly {
       "workspaceCleanup",
       "relationalJournal",
       "m9Journal",
+      "enterpriseReview",
       "m9Cleanup",
       "relationalEvidence",
       "m5Review",

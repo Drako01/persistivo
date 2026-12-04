@@ -58,7 +58,7 @@ quality() {
   stage "06. BUILD"
   pnpm build
   stage "07. REGRESIONES M3–M9"
-  node --test --test-reporter=spec tests/m3-*.test.mjs tests/m4-*.test.mjs tests/m5-*.test.mjs tests/m6-*.test.mjs tests/m9-*.test.mjs
+  node --test --test-reporter=spec tests/m3-*.test.mjs tests/m4-*.test.mjs tests/m5-*.test.mjs tests/m6-*.test.mjs tests/m9-*.test.mjs tests/m10-*.test.mjs
   stage "08. SUITE COMPLETA"
   pnpm test
   stage "09. COVERAGE"

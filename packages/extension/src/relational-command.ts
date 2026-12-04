@@ -161,6 +161,16 @@ export async function relationalCommand(
       });
   };
   try {
+    if (action === "enterpriseReview") {
+      const portfolio=await ask(t.file,"enterprise-portfolio.json");
+      if(!portfolio||!current())return;
+      const policy=await ask(t.file,"organization-policy.json");
+      if(!policy||!current())return;
+      const {enterpriseReview}=await import("../../adapters/src/enterprise-review.js");
+      const result=await enterpriseReview(root,portfolio,policy);
+      if(current())await show(result);
+      return;
+    }
     if (action === "m9Journal" || action === "m9Cleanup") {
       const family = await vscode.window.showQuickPick(["mongodb","sqlserver"], { placeHolder:t.engine });
       if (!family || !current()) return;
