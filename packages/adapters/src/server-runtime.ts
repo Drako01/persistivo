@@ -588,14 +588,14 @@ async function rehearseServerInternal(
                 if (serverCheckMetric(check, await query(check.sql)) !== 1) return null;
                 const token = authority.get(origin.id);
                 if (!token) return null;
-                const lock = check.lockProbe.sql;
+                const lock = check.lockProbe.sql, hold = check.lockProbe.holdSql;
                 const handle = await useOwned(token, digest(origin), () =>
-                  openServer(p, origin.id, [...preamble, "START TRANSACTION", lock, "ROLLBACK"]));
+                  openServer(p, origin.id, [...preamble, "START TRANSACTION", hold, "ROLLBACK"]));
                 const abort = () => handle.abort?.();
                 signal?.addEventListener("abort", abort, { once: true });
                 let actual: number | null = null;
                 try {
-                  for (const statement of [...preamble, "START TRANSACTION", lock]) {
+                  for (const statement of [...preamble, "START TRANSACTION", hold]) {
                     await active();
                     const response = await handle.execute(statement, Math.min(5000, deadline - Date.now()));
                     if (response.kind !== "success") return null;

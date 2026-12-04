@@ -1,4 +1,5 @@
 import { reviewIndependentRestore } from "./m4-restore-approval.js";
+import { reviewRehearsalSnapshots, snapshotDigest } from "./rehearsal-snapshot.js";
 import type { RelationalPlan } from "../../core/src/relational-plan.js";
 import { plannedStageChecks } from "../../core/src/m4-policy.js";
 import {
@@ -166,7 +167,10 @@ export async function reconcileRelationalPlan(
   }
   if (journal.recoveryApprovalSha256) {
     if (!hasM4) throw Error("M4_RESTORE_RECEIPT_UNEXPECTED");
-    await reviewIndependentRestore(root, evidence.runId, journal.recoveryApprovalSha256, evidence);
+    const binding = await reviewIndependentRestore(root, evidence.runId, journal.recoveryApprovalSha256, evidence);
+    const up = (await reviewRehearsalSnapshots(root, journal)).find((stage) => stage.stage === "up")?.after;
+    if (!up || binding.baselineSha256 !== snapshotDigest(up))
+      throw Error("M4_RESTORE_BASELINE_UNBOUND");
   }
   if (hasCompensation) {
     const c = exactRecord(r.compensation, ["runId", "sourceSha256", "planSha256", "evidenceSha256", "stage", "schemaSha256", "dataSha256"]);

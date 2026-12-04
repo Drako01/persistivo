@@ -576,18 +576,19 @@ export function runtimeProductDetails(locale: Locale, input: unknown) {
     pgRows,
   );
   const observedStages = arr(r.stages).slice(0, 8);
+  const checkId = (value: unknown, fallback: number) => typeof value === "string" && /^[a-z][a-z0-9_]{0,63}$/.test(value) ? value : fallback;
   table(
     t.checks,
     [t.stage, t.check, t.expected, t.actual, t.result],
-    observedStages.flatMap((raw) => {
+    [...observedStages, ...executionStages.filter((raw) => Array.isArray(obj(obj(raw).invariants).observations))].flatMap((raw) => {
       const s = obj(raw);
-      return arr(s.checks)
+      return arr(s.checks ?? obj(s.invariants).observations)
         .slice(0, 32)
         .map((rawCheck, i) => {
           const check = obj(rawCheck);
           return [
             stage(s.stage),
-            i + 1,
+            checkId(check.id, i + 1),
             num(check.expected),
             num(check.actual),
             outcome(check.result),

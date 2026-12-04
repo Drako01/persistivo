@@ -21,7 +21,7 @@ export type CompiledCheck = {
   sql: string;
   expected: number;
   projection?: ProjectionScope;
-  lockProbe?: { sql: string; timeoutMs: number };
+  lockProbe?: { sql: string; holdSql: string; timeoutMs: number };
 };
 type Field = {
   name: string;
@@ -434,7 +434,7 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
       throw Error("INVALID_LOCK_PROBE");
     const where = table + " WHERE " + col + "=" + key;
     return { id, expected, sql: "SELECT COUNT(*) AS metric FROM " + where,
-      lockProbe: { sql: d.family === "sqlite" ? "BEGIN IMMEDIATE;" : "SELECT " + col + " FROM " + where + " FOR UPDATE", timeoutMs } };
+      lockProbe: { sql: d.family === "sqlite" ? "BEGIN IMMEDIATE;" : "SELECT " + col + " FROM " + where + " FOR UPDATE", holdSql: d.family === "sqlite" ? "BEGIN IMMEDIATE;" : "UPDATE " + table + " SET " + col + "=" + col + " WHERE " + col + "=" + key, timeoutMs } };
   } else if (r.kind === "projection-digest") {
     exact(["keys", "fields", "expectedSha256"]);
     if (expected !== 0) throw Error("INVALID_CHECK_EXPECTATION");

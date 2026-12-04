@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { rehearseRelational } from "../../dist/packages/adapters/src/relational-service.js";
 import { readRelationalEvidence } from "../../dist/packages/adapters/src/relational-evidence.js";
-import { m4Plan, expandContractPlan } from "../../tests/m4-real-fixture.mjs";
+import { m4Plan, expandContractPlan, projection, baseFields } from "../../tests/m4-real-fixture.mjs";
 const [engine, version, image] = process.argv.slice(2);
 assert.ok(["mysql", "mariadb"].includes(engine));
 assert.match(image ?? "", /^sha256:[a-f0-9]{64}$/);
@@ -39,6 +39,24 @@ try {
   assert.equal(failed.backupVerified, false);
   assert.equal(failed.stages[1].partialEffects, true);
   assert.equal(failed.checkTrace.some((c) => c.id === "pass_two"), false);
+  const predecessor = await readRelationalEvidence(root, failed.runId);
+  const stage = predecessor.evidence.stages.at(-1);
+  const compensation = structuredClone(p);
+  compensation.setup.push(...p.up.slice(0, 2));
+  compensation.up = [{ kind: "backfill-null", table: "orders", column: "currency", value: "ARS" }];
+  compensation.down = []; compensation.forward = [];
+  compensation.beforeChecks = [projection("preserved", baseFields, [[1, 10]])];
+  compensation.m4.checkpoints = [{ id: "pre", stage: "up", after: 0, checks: [{ id: "prior_rows", kind: "count", table: "orders", expected: 1 }] }];
+  delete compensation.m4.idempotence;
+  compensation.m4.compensation = { runId: failed.runId, sourceSha256: predecessor.evidence.sourceSha256,
+    planSha256: predecessor.evidence.planSha256, evidenceSha256: predecessor.sha256, stage: "up",
+    schemaSha256: stage.schemaSha256, dataSha256: stage.dataSha256 };
+  const recovered = await run(compensation);
+  assert.equal(recovered.result, "PASS", JSON.stringify(recovered));
+  assert.equal(recovered.cleanup, "CLEANED");
+  const unbound = structuredClone(compensation);
+  unbound.m4.compensation.evidenceSha256 = "0".repeat(64);
+  await assert.rejects(run(unbound), /M4_COMPENSATION/);
   const denied = await run(p, async (r) => r.details.operation !== "independent-restore");
   assert.notEqual(denied.result, "PASS");
   assert.equal(denied.cleanup, "CLEANED");

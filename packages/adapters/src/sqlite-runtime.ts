@@ -145,7 +145,7 @@ function snapshot(db: DatabaseSync, identity?: string) {
           " LIMIT 1025",
       );
     read.setReadBigInts(true);
-    const data = read.all().map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, typeof value === "bigint" ? { integer: String(value) } : value])));
+    const data = read.all().map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, typeof value === "bigint" ? (value >= BigInt(Number.MIN_SAFE_INTEGER) && value <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(value) : { integer: String(value) }) : value])));
     totalRows += data.length;
     totalBytes += Buffer.byteLength(JSON.stringify(data));
     if (totalRows > 1024 || totalBytes > 1048576)
