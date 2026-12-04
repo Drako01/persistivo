@@ -35,6 +35,8 @@ const copy = {
     after: "Current snapshot JSON filename",
     format: "Evidence format",
     archive:"Archive redacted M5 evidence",
+    saveMarkdown:"Save M5 Markdown with approval",
+    saveJUnit:"Save M5 JUnit with approval",
     baseline:"Baseline report SHA-256",
     history:"Review format",
     filter:"Optional archive or run digest prefix",
@@ -66,6 +68,8 @@ const copy = {
     after: "Archivo JSON del snapshot actual",
     format: "Formato de evidencia",
     archive:"Archivar evidencia M5 redactada",
+    saveMarkdown:"Guardar Markdown M5 con aprobación",
+    saveJUnit:"Guardar JUnit M5 con aprobación",
     baseline:"SHA-256 del informe de referencia",
     history:"Formato de revisión",
     filter:"Prefijo opcional del digest de archivo o ejecución",
@@ -97,6 +101,8 @@ const copy = {
     after: "Arquivo JSON do snapshot atual",
     format: "Formato de evidência",
     archive:"Arquivar evidência M5 redigida",
+    saveMarkdown:"Salvar Markdown M5 com aprovação",
+    saveJUnit:"Salvar JUnit M5 com aprovação",
     baseline:"SHA-256 do relatório de referência",
     history:"Formato de revisão",
     filter:"Prefixo opcional do digest de arquivo ou execução",
@@ -226,7 +232,14 @@ export async function relationalCommand(
         }
         return;
       }
-      await show(await analyzeEngineDirectory(root, engine, version, dir));
+      const type=await vscode.window.showQuickPick(["legacy","M5"],{placeHolder:t.history});
+      if(!type||!current()) return;
+      if(type==="M5"){
+        const {reviewM5StaticProject}=await import("../../adapters/src/m5-evidence-review.js");
+        let targets:readonly (FindingTarget|null)[]|undefined;
+        const report=await reviewM5StaticProject(root,engine,version,dir,v=>{targets=v;});
+        if(current()) await show(report,false,targets);
+      }else await show(await analyzeEngineDirectory(root, engine, version, dir));
       return;
     }
     if (action === "sqliteCatalog") {
@@ -270,7 +283,16 @@ export async function relationalCommand(
           const prefix=await ask(t.filter);
           if(prefix===undefined || !current()) return;
           const {m5History}=await import("../../adapters/src/m5-history.js");
-          await show(await m5History(root,prefix||undefined));
+          const history=await m5History(root,prefix||undefined);
+          await show(history);
+          if(!current()) return;
+          const choices=history.rows.filter(row=>row.status==="VALID").map(row=>row.digest);
+          if(!choices.length) return;
+          const digest=await vscode.window.showQuickPick(choices,{placeHolder:t.digest});
+          if(!digest||!current()) return;
+          const {readM5Report}=await import("../../adapters/src/m5-evidence-review.js");
+          const selected=await readM5Report(root,"m5-report-"+digest+".json");
+          if(selected.sha256===digest&&current()) await show(selected);
         } else await show(await e.relationalHistory(root));
         return;
       }
@@ -310,11 +332,11 @@ export async function relationalCommand(
         return;
       }
       const format = await vscode.window.showQuickPick(
-        ["json", "markdown", "junit","m5-json","m5-markdown","m5-junit",t.archive],
+        ["json", "markdown", "junit","m5-json","m5-markdown","m5-junit",t.archive,t.saveMarkdown,t.saveJUnit],
         { placeHolder: t.format },
       );
       if(!format||!current()) return;
-      if(format===t.archive || format.startsWith("m5-")) {
+      if(format===t.archive || format===t.saveMarkdown || format===t.saveJUnit || format.startsWith("m5-")) {
         const {reviewM5RelationalRun}=await import("../../adapters/src/m5-evidence-review.js");
         const {formatM5Report}=await import("../../core/src/m5-evidence.js");
         const report=await reviewM5RelationalRun(root,id);
@@ -329,6 +351,18 @@ export async function relationalCommand(
           const latest=await reviewM5RelationalRun(root,id);
           if(latest.sha256!==report.sha256||!current()) return;
           await show(await storeM5Archive(root,latest,answer,current),true);
+          return;
+        }
+        if(format===t.saveMarkdown||format===t.saveJUnit){
+          const {previewM5Export,storeM5Export}=await import("../../adapters/src/m5-export.js");
+          const output=format===t.saveMarkdown?"markdown":"junit";
+          const preview=await previewM5Export(root,report,output);
+          await show(preview,true);
+          const answer=await ask(t.approve);
+          if(answer!==preview.approvalSha256||!current()) return;
+          const latest=await reviewM5RelationalRun(root,id);
+          if(latest.sha256!==report.sha256||!current()) return;
+          await show(await storeM5Export(root,latest,output,answer,current),true);
           return;
         }
         const output=format.slice(3);

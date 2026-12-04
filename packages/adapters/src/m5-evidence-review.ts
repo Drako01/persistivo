@@ -1,3 +1,4 @@
+import { pathOk, type FindingTarget } from "./finding-targets.js";
 import { readRelationalEvidence } from "./relational-evidence.js";
 import { reviewRelationalJournal } from "./relational-journal.js";
 import { rootGuard } from "./runtime-journal-store.js";
@@ -40,8 +41,8 @@ export async function reviewM5RelationalRun(root: string, runId: string) {
   // A legacy successful runtime claim does not prove the M5 assertion scope.
   const result = outcome === "PASS" && executionStatus !== "COMPLETED" ? "INCONCLUSIVE" : outcome;
   const envelope = sealM5Report({schemaVersion:2,kind:"persistivo-run-evidence",runId:e.runId,projectSha256:hash(guard.selected),engine:e.engine,version:e.version,configSha256:e.sourceSha256,sourceSha256:e.sourceSha256,fixtureSha256,planSha256:e.planSha256,scopeSha256,policySha256,adapterVersion:"m5-v1",targetKind:"owned-disposable",startedAt:null,finishedAt:null,journalSha256:e.chainSha256,executionStatus,outcome:result,cleanup:e.cleanup,recovery:e.backupVerified?"VERIFIED":"UNVERIFIED",assertions,findings:[],observations:e.stages.flatMap(stage=>[...(stage.schemaSha256?[{kind:"OBSERVED",identitySha256:evidenceDigest([stage.stage,"schema"]),metric:"schema-digest",value:stage.schemaSha256}]:[]),...(stage.dataSha256?[{kind:"OBSERVED",identitySha256:evidenceDigest([stage.stage,"data"]),metric:"data-digest",value:stage.dataSha256}]:[])]),omissions:["TIME_UNKNOWN","STATIC_FINDINGS_OMITTED","OBSERVATIONS_OMITTED",...(fixtureSha256?[]:["FIXTURE_UNKNOWN"]),...(policySha256?[]:["POLICY_UNKNOWN"]),...(scopeSha256?[]:["SCOPE_UNKNOWN"]),...(executionStatus==="COMPLETED"?[]:["PARTIAL_RUN"])]});
-  const latest = await reviewRelationalJournal(guard.selected, runId);
-  if (latest.chainSha256 !== e.chainSha256) throw Error("M5_JOURNAL_CHANGED");
+  const latest = await readRelationalEvidence(guard.selected,runId);
+  if (evidenceDigest(latest.evidence)!==evidenceDigest(e)) throw Error("M5_JOURNAL_CHANGED");
   await guard.verify();
   return envelope;
 }
@@ -70,19 +71,23 @@ export async function reviewM5RuntimeRun(root:string,runId:string,draft:string) 
   return envelope;
 }
 
-export async function reviewM5StaticProject(root:string,engine:string,version:string,directory:string) {
+export async function reviewM5StaticProject(root:string,engine:string,version:string,directory:string,onTargets?:(targets:readonly (FindingTarget|null)[])=>void) {
   const guard=await rootGuard(root);
   const {report,verify}=await readEngineDirectoryReview(guard.selected,engine,version,directory);
   const projectSha256=hash(guard.selected), scopeSha256=evidenceDigest([report.profile.family,report.profile.version,hash(directory)]), sourceSha256=evidenceDigest(report.migrations.map(m=>[m.ordinal,m.sha256]));
+  const targets=new Map<string,FindingTarget|null>();
   const all=report.migrations.flatMap(m=>m.findings.map(f=>{
     const descriptor=riskDescriptor(f);
     if(!descriptor) throw Error("M5_UNKNOWN_RULE");
-    return {kind:"STATIC_RISK",identitySha256:evidenceDigest([m.ordinal,m.sha256,f.id,f.rationale,f.line,f.column]),sourceSha256:m.sha256,id:descriptor.id,severity:descriptor.severity,rationale:descriptor.rationale,ruleVersion:descriptor.ruleVersion,line:f.line,column:f.column};
+    const identitySha256=evidenceDigest([m.ordinal,m.sha256,f.id,f.rationale,f.line,f.column]);
+    targets.set(identitySha256,pathOk(m.relativePath)&&f.sourceHash===m.sha256?{relativePath:m.relativePath,sha256:m.sha256,bytes:m.bytes,line:f.line,column:f.column}:null);
+    return {kind:"STATIC_RISK",identitySha256,sourceSha256:m.sha256,id:descriptor.id,severity:descriptor.severity,rationale:descriptor.rationale,ruleVersion:descriptor.ruleVersion,line:f.line,column:f.column};
   }));
   const unique=[...new Map(all.map(f=>[f.identitySha256,f])).values()];
   const envelope=sealM5Report({schemaVersion:2,kind:"persistivo-run-evidence",runId:evidenceDigest([projectSha256,scopeSha256,sourceSha256,RULE_VERSION]).slice(0,32),projectSha256,engine:report.profile.family,version:report.profile.version,configSha256:scopeSha256,sourceSha256,fixtureSha256:null,planSha256:null,scopeSha256,policySha256:evidenceDigest(RULE_VERSION),adapterVersion:"m5-v1",targetKind:"none",startedAt:null,finishedAt:null,journalSha256:null,executionStatus:"NOT_RUN",outcome:"INCONCLUSIVE",cleanup:"NOT_REQUIRED",recovery:"NOT_REQUIRED",assertions:[],findings:unique.slice(0,256),observations:[],omissions:["FIXTURE_UNKNOWN","PLAN_UNKNOWN","TIME_UNKNOWN","JOURNAL_UNBOUND","PARTIAL_RUN",...(unique.length>256||all.length!==unique.length?["STATIC_FINDINGS_OMITTED"]:[])]});
   await verify();
   await guard.verify();
+  onTargets?.(envelope.report.findings.map(f=>targets.get(f.identitySha256)??null));
   return envelope;
 }
 
