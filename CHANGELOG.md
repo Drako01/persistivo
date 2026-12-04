@@ -5,7 +5,7 @@
 - Bind rehearsal evidence to the reviewed plan and observed statement order.
 - Persist incomplete snapshots and separately approved cleanup attempts.
 - Reconcile PostgreSQL evidence with exact journal chains; unify operator entrypoints.
-- Add constraint rejection observations, cancellation, disk-full and abrupt provisioning regression coverage (not yet qualified).
+- Add constraint rejection observations, cancellation, disk-full and abrupt provisioning regression coverage.
 
 - Harden disposable rehearsal approvals, local reentry exclusion and provisioning intents.
 - Extend journal lifecycle and owned cleanup observations while retaining historical journal review.
@@ -19,7 +19,7 @@
 - Add adversarial recovery, concurrency and tampering regressions.
 - Add exact engine constraint codes, durable recovery of interrupted private receipts and source-linked migration evidence.
 - Add a real PostgreSQL workspace service harness and one owner Docker qualification matrix for all three server engines.
-- Candidate only: all new qualification gates remain NOT RUN; publication is not authorized.
+- Qualify the supported rehearsal subset on Windows and WSL, including four real engines, interrupted provisioning, native TLS and installed VS Code 1.147.0/1.149.0. Publication remains conditional on required CI checks.
 
 ## [0.2.0] — 2026-12-03
 

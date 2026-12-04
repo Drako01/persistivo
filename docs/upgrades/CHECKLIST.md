@@ -80,7 +80,7 @@ Cada registro de evidencia: ID | estado | fecha UTC | SHA exacto | PR/issue | co
 - [ ] **RF-23.1** — Journal durable, chain/digests, intent antes del efecto y receipt host privado; distinguir interruption, cleanup pending, unknown y completed. | Estado: EN_CURSO
 - [ ] **RF-23.2** — Detectar run stale, comprobar proceso original muerto e identidad exacta, nuevo consentimiento para cleanup. Nunca ejecutar SQL de nuevo ni usar journal importado como autoridad. | Estado: EN_CURSO
 - [ ] **RF-23.3** — Probar abrupt exit y tampering por plataforma; Windows interrupted cleanup se mantiene bloqueado mientras no exista prueba segura equivalente. | Estado: EN_CURSO
-- [ ] **M3.G** — Salida: rehearsal real del subset calificado, approvals e isolation, journal y cleanup verificables; sin escritura a fuente incluso ante fallos. | Estado: POR_RECONCILIAR
+- [x] **M3.G** — Salida: rehearsal real del subset calificado, approvals e isolation, journal y cleanup verificables; sin escritura a fuente incluso ante fallos. | Estado: CALIFICACIÓN LOCAL PASS; CI y publicación pendientes
 - [ ] **RF-24.1** — Schema versionado y tipado para rowCount, nullCount, uniqueness compuesta, FK violations, ranges, constraints, aggregate sum/min/max y requiredObject; NULL y decimal explícitos. | Estado: POR_RECONCILIAR
 - [ ] **RF-24.2** — Generar consultas allowlisted parametrizadas con identifiers validados; no eval, arbitrary SELECT o funciones del usuario; límites de datos y consultas. | Estado: POR_RECONCILIAR
 - [ ] **RF-24.3** — UI/CLI config, preview y resultados por ID; probar operador no soportado, datos truncados, absent vs null, coerción y comparación exacta. | Estado: POR_RECONCILIAR
@@ -444,3 +444,7 @@ M3_CODE_COMPLETE=NO; M3_IMPLEMENTATION_COMPLETE=NO; QUALIFICATION_GO=NO; RELEASE
 ## M3 — candidato 0.3.0 para calificación del owner
 
 Checkpoint de código `8d8f4a3b895be494f211cf628f72fe62226b07d9`, rama `feat/m3-isolated-rehearsal-030`. El alcance de implementación RF-16 a RF-23 se encuentra incorporado en la rama; matriz de trazabilidad y límites en [contratos M3](../M3_ISOLATED_REHEARSAL.md). El manifest candidato es 0.3.0 y la aceptación queda pendiente. Las casillas de aceptación de RF y M3.G permanecen sin marcar porque no se ha ejecutado la calificación sobre este candidato. Los registros de checkpoints anteriores son históricos, no el estado vigente. No hay PR, merge ni publicación. Instrucciones: [M3-CANDIDATE.md](../tests/M3-CANDIDATE.md).
+
+## M3 — calificación local aceptada (0.3.0)
+
+RF-16–23: subset implementado y sometido a calificación local integral Windows/WSL más revalidación TLS/VSIX. M3.G local PASS. Referencia del candidato funcional y evidencias: [../CONTINUITY_STATE.md](../CONTINUITY_STATE.md). Las entradas anteriores NOT_RUN y pendientes son históricas. Se autoriza PR con AutoMerge condicionado a CI obligatorio; publicación todavía pendiente. Los límites funcionales del subset y el bloqueo de cleanup Windows interrumpido permanecen vigentes. No se declara producción general ni soporte ilimitado de SQL.

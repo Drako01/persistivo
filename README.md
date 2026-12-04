@@ -127,8 +127,8 @@ See [release preparation and publisher setup](https://github.com/Drako01/persist
 [MIT](https://github.com/Drako01/persistivo/blob/main/LICENSE). Developed by **Alejandro Daniel Di Stefano** · [ArmotuSitio](https://armotusitio.com.ar).
 
 
-### Isolated Migration Rehearsal — M3 (0.3.0 candidate)
+### Isolated Migration Rehearsal — M3 (0.3.0)
 
-The 0.3.0 candidate includes separate read-only source and disposable execution authority, two-phase approvals, four-engine synthetic rehearsals, bounded snapshots and drift, durable interruption evidence, and fresh-consent cleanup. PostgreSQL uses a restricted owned workspace; MySQL, MariaDB and SQLite execute their typed relational plans. No production SQL replay or automatic recovery. Windows interrupted cleanup is deliberately blocked without equivalent private ownership proof. Qualification and publication are pending; this is not a claim of a successful release.
+The 0.3.0 candidate includes separate read-only source and disposable execution authority, two-phase approvals, four-engine synthetic rehearsals, bounded snapshots and drift, durable interruption evidence, and fresh-consent cleanup. PostgreSQL uses a restricted owned workspace; MySQL, MariaDB and SQLite execute their typed relational plans. No production SQL replay or automatic recovery. Windows interrupted cleanup is deliberately blocked without equivalent private ownership proof. Local qualification passed on Windows and WSL; publication requires the protected release pipeline.
 
 [M3 contracts and qualification](https://github.com/Drako01/persistivo/blob/main/docs/M3_ISOLATED_REHEARSAL.md).

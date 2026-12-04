@@ -73,8 +73,8 @@ Consultá los [contratos M2](https://github.com/Drako01/persistivo/blob/main/doc
 [ArmotuSitio](https://armotusitio.com.ar).
 
 
-### Ensayo aislado de migraciones — M3 (candidato 0.3.0)
+### Ensayo aislado de migraciones — M3 (0.3.0)
 
-El candidato 0.3.0 incorpora autoridad separada de fuente de solo lectura y ejecución descartable, aprobaciones en dos fases, ensayos sintéticos para cuatro motores, snapshots acotados y drift, evidencia durable ante interrupciones y limpieza con consentimiento nuevo. PostgreSQL usa un workspace propio restringido; MySQL, MariaDB y SQLite ejecutan planes relacionales tipados. Sin replay de SQL productivo ni recuperación automática. La limpieza interrumpida en Windows queda bloqueada sin prueba privada equivalente de propiedad. Calificación y publicación pendientes; no se afirma un release aprobado.
+El candidato 0.3.0 incorpora autoridad separada de fuente de solo lectura y ejecución descartable, aprobaciones en dos fases, ensayos sintéticos para cuatro motores, snapshots acotados y drift, evidencia durable ante interrupciones y limpieza con consentimiento nuevo. PostgreSQL usa un workspace propio restringido; MySQL, MariaDB y SQLite ejecutan planes relacionales tipados. Sin replay de SQL productivo ni recuperación automática. La limpieza interrumpida en Windows queda bloqueada sin prueba privada equivalente de propiedad. Calificación local aprobada en Windows y WSL; publicación condicionada al pipeline protegido.
 
 [Contratos y calificación M3](https://github.com/Drako01/persistivo/blob/main/docs/M3_ISOLATED_REHEARSAL.md).

@@ -1,3 +1,29 @@
+## M3 — aceptación local del candidato 0.3.0 (2026-12-03)
+
+Owner autorizó PR con AutoMerge y publicación condicionada a los gates. Se revisaron los logs completos de calificación:
+
+| Evidencia | SHA de código evaluado | Resultado |
+| --- | --- | --- |
+| Windows integral | `76fbe7690b42e47e056dfe0de52ea3d40750d589` | 1035/1040 PASS, 0 FAIL, 5 SKIP específicos de plataforma; M3 41 PASS/3 SKIP; coverage 97.90/92.22/97.14; benchmark 359.47 ms; SQLite y VSIX 1.147.0/1.149.0 PASS |
+| WSL integral hasta Docker | `76fbe7690b42e47e056dfe0de52ea3d40750d589` | 1037/1040 PASS, 0 FAIL, 3 SKIP específicos de plataforma; M3 43 PASS/1 SKIP; coverage 97.91/92.24/97.14; benchmark 358.21 ms; SQLite y M3_DOCKER_MATRIX PASS; TLS MySQL falló, posteriormente corregido |
+| WSL revalidación selectiva | `adb64c9d8518cbe8a283543e6b04a7d30878e359` | Formato, TypeScript, build, Docker preflight, MySQL TLS, MariaDB TLS y VSIX 1.147.0/1.149.0 PASS; EXIT_CODE=0 |
+
+Entre los SHA evaluados solo cambiaron fixture TLS, runner de revalidación y documentación; el runner comprobó el diff y los digests de las tres imágenes coinciden. No se transfieren resultados a código funcional diferente. La corrección fija permisos de los certificados sintéticos bajo umask 077, verifica hashes y configuración efectiva dentro del contenedor, y conserva VERIFY_IDENTITY. No se modifica el adaptador productivo.
+
+SHA-256 de los logs suministrados por el owner (referencia local, no artefactos CI):
+
+- Windows: `70e5a2cc1894e9490a28114504f80d29d637455f93d71213f97ff05254125298`.
+- WSL integral: `b0c55992c35478199a1885fe4e64b524600b5a3d3bc60f28e11716aaa875c907`.
+- WSL selectivo: `4578a0e835e9dc3a13f635638e7c0545496075adc3c1f1539b3e20232a868fdb`.
+
+VSIX local Windows: `cb1cd502bd5f8b57e2338b9c66d1b0f002cb6a2c1aa158761ae88b9d903606c8`. VSIX local Linux: `36b44569a2527d065d7ee291c48c77221f1ae914a45c5259f82cb4038cd2b6f9`. Son artefactos de calificación local; el publicado será exclusivamente el artefacto instalado y verificado por CI sobre el HEAD del PR.
+
+Imágenes reales: PostgreSQL 16.16 `sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a`; MySQL 8.4.4 `sha256:23818b7d7de427096ab1427b2e3d9d5e14a5b933f9a4431a482d6414bc879091`; MariaDB 11.4.5 `sha256:49117dcc565cf51aa57ac5fca59ab31213402ff0eae6ffc13c46a37b938f7e4b`. SQLite 3.49.1 real PASS. Se mantienen los límites del subset tipado y bloqueo de cleanup interrumpido en Windows.
+
+LOCAL_QUALIFICATION=PASS; ACCEPTANCE=qualified; M3_LOCAL_GATE=PASS; CI_GATE=PENDING; PUBLICATION_CONDITIONAL_ON_CI=YES; RELEASE_PUBLISHED=NO. Los estados de desarrollo anteriores son históricos. Cierre de publicación únicamente tras los cuatro checks obligatorios, igualdad de árboles y workflow publish exitoso. No se certifican capacidades fuera del subset calificado.
+
+---
+
 ## M3 — causa probable del error TLS 2026 localizada
 
 El runner m3-common.sh establece umask 077 para proteger logs. El fixture anterior creaba el directorio tls con mkdir(mode 0755) y los certificados con OpenSSL, operaciones sujetas a umask: resultan 0700 y 0600 respectivamente. Solo el server.key recibía chmod 0644. Por ello el usuario mysql no tenía acceso a la CA, certificado o directorio copiado/montado. Reproducción local aislada confirma esos modos con OpenSSL 3.5.5; chmod explícito corrige los permisos manteniendo el padre mkdtemp en 0700. Se fijan y comprueban los modos antes de copiar y se verifican hashes como usuario mysql en el contenedor. Esta es una causa concreta de configuración que se corrige; su relación definitiva con el error 2026 depende del nuevo ensayo real. No se cambia umask global ni se reduce la seguridad del adapter. Pendientes: MySQL TLS, MariaDB TLS, VSIX Linux; no aprobación ni publicación.
