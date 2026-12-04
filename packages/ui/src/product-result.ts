@@ -304,6 +304,8 @@ export function projectProductResult(
     metrics.push([t.release,"INCONCLUSIVE"]);
     if(r.kind==="persistivo-run-evidence") {
       metrics.push([t.engine,allowed(r.engine,engines)],[m5.claimed,allowed(r.outcome,m5Outcomes)],[t.cleanup,allowed(r.cleanup,m5Outcomes)],[t.digest,hash(outer.sha256)]);
+      const summary=record(r.summary);
+      metric(t.checks,summary.assertions);metric(t.findings,summary.findings);metric(t.observed,summary.observations);
       table(t.checks,[t.digest,m5.expected,m5.actual,t.result],list(r.assertions),a=>[hash(a.identitySha256),signed(a.expected),signed(a.actual),allowed(a.verdict,m5Outcomes)]);
       const staticFindings=list(r.findings);
       table(t.findings,[t.rule,t.severity,t.source,t.line,t.column],staticFindings,f=>[riskDescriptor(f)?.id??"—",riskDescriptor(f)?.severity??"—",hash(f.sourceSha256),bounded(f.line),bounded(f.column)]);

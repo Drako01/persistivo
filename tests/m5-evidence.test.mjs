@@ -63,3 +63,23 @@ test("observations and static findings reject arbitrary payloads",()=>{
  assert.throws(()=>sealM5Report({...a,observations:[{...a.observations[0],value:"SECRET"}]}));
  assert.throws(()=>sealM5Report({...a,findings:[{kind:"STATIC_RISK",sourceSha256:h("c"),identitySha256:h("5"),id:"DDL-001",severity:"critical",rationale:"SECRET",ruleVersion:"1.4.0",line:1,column:1}]}));
 });
+
+test("summary is canonical and contradictory imported counts fail closed",()=>{
+ const a=sealM5Report(make());
+ assert.equal(a.report.summary.assertions,1);
+ assert.equal(a.report.summary.verdicts.PASS,1);
+ assert.equal(a.report.summary.verdicts.FAIL,0);
+ assert.throws(()=>sealM5Report({...a.report,summary:{...a.report.summary,assertions:2}}),/SUMMARY_CONTRADICTION/);
+ assert.throws(()=>sealM5Report({...a.report,summary:{...a.report.summary,verdicts:{...a.report.summary.verdicts,PASS:0}}}),/SUMMARY_CONTRADICTION/);
+ const {summary,...without}=a.report;
+ assert.throws(()=>importM5Report({report:without,sha256:a.sha256}),/SUMMARY_REQUIRED/);
+});
+test("object observations compare stable, changed, missing and incomplete",()=>{
+ const object=(identity,value)=>({kind:"OBSERVED",identitySha256:h(identity),metric:"schema-digest",value:h(value)});
+ const a=sealM5Report(make({observations:[object("4","a"),object("5","b"),object("6","c")]}));
+ const b=sealM5Report(make({observations:[object("4","a"),object("5","d"),object("7","c")]}));
+ const result=compareM5Reports(a,b,a.sha256);
+ assert.deepEqual(result.observationChanges.map(x=>x.change),["stable","changed","removed","added"]);
+ const partial=sealM5Report(make({observations:[object("4","a")],omissions:["OBSERVATIONS_OMITTED"]}));
+ assert.ok(compareM5Reports(a,partial,a.sha256).observationChanges.every(x=>x.change==="unknown"));
+});

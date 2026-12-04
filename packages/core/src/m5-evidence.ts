@@ -25,7 +25,7 @@ const numberOrNull = (value: unknown) => value === null ? null : boundedInteger(
 export const omissions = ["CONFIG_UNKNOWN", "FIXTURE_UNKNOWN", "SCOPE_UNKNOWN", "POLICY_UNKNOWN", "TIME_UNKNOWN", "SOURCE_UNKNOWN", "PLAN_UNKNOWN", "PARTIAL_RUN", "JOURNAL_UNBOUND", "LEGACY_VERSION", "STATIC_FINDINGS_OMITTED", "OBSERVATIONS_OMITTED"] as const;
 type Omission = (typeof omissions)[number];
 export function parseM5Report(input: unknown) {
-  const r = exactRecord(input, ["schemaVersion", "kind", "runId", "projectSha256", "engine", "version", "configSha256", "sourceSha256", "fixtureSha256", "planSha256", "scopeSha256", "policySha256", "adapterVersion", "targetKind", "startedAt", "finishedAt", "journalSha256", "executionStatus", "outcome", "cleanup", "recovery", "assertions", "findings", "observations", "omissions"]);
+  const r = exactRecord(input, ["schemaVersion", "kind", "runId", "projectSha256", "engine", "version", "configSha256", "sourceSha256", "fixtureSha256", "planSha256", "scopeSha256", "policySha256", "adapterVersion", "targetKind", "startedAt", "finishedAt", "journalSha256", "executionStatus", "outcome", "cleanup", "recovery", "assertions", "findings", "observations", "omissions", ...(input && typeof input==="object" && Object.hasOwn(input,"summary")?["summary"]:[])]);
   if (r.schemaVersion !== 2 || r.kind !== "persistivo-run-evidence") throw Error("M5_UNSUPPORTED_SCHEMA");
   const engine = choose(r.engine, ["postgresql", "mysql", "mariadb", "sqlite"] as const);
   if (r.version !== null && (typeof r.version !== "string" || !/^\d{1,3}(?:\.\d{1,3}){0,2}$/.test(r.version))) throw Error("M5_INVALID_VERSION");
@@ -71,7 +71,18 @@ export function parseM5Report(input: unknown) {
   if (outcome === "PASS" && (executionStatus !== "COMPLETED" || cleanup !== "CLEANED" || !assertions.length || assertions.some(a => a.verdict !== "PASS"))) throw Error("M5_FALSE_PASS");
   if ((executionStatus === "CANCELLED") !== (outcome === "CANCELLED")) throw Error("M5_CANCELLED_CONTRADICTION");
   if (executionStatus === "NOT_RUN" && (outcome === "PASS" || outcome === "FAIL")) throw Error("M5_UNEXECUTED_CONTRADICTION");
-  return { schemaVersion: 2 as const, kind: "persistivo-run-evidence" as const, runId: id(r.runId), projectSha256: sha256(r.projectSha256), engine, version: r.version, configSha256, sourceSha256, fixtureSha256, planSha256, scopeSha256, policySha256, adapterVersion: "m5-v1" as const, targetKind: choose(r.targetKind, ["owned-disposable", "none"] as const), startedAt, finishedAt, journalSha256, executionStatus, outcome, cleanup, recovery, assertions, findings, observations, omissions: missing };
+  const summary={
+    assertions:assertions.length,findings:findings.length,observations:observations.length,
+    verdicts:Object.fromEntries(outcomes.map(verdict=>[verdict,assertions.filter(a=>a.verdict===verdict).length])),
+    severity:Object.fromEntries(["critical","high","medium","low","info"].map(severity=>[severity,findings.filter(f=>f.severity===severity).length])),
+    complete:missing.length===0&&executionStatus==="COMPLETED"
+  };
+  if(Object.hasOwn(r,"summary")){
+    const supplied=exactRecord(r.summary,["assertions","findings","observations","verdicts","severity","complete"]);
+    const verdicts=exactRecord(supplied.verdicts,outcomes),severity=exactRecord(supplied.severity,["critical","high","medium","low","info"]);
+    if(supplied.assertions!==summary.assertions||supplied.findings!==summary.findings||supplied.observations!==summary.observations||supplied.complete!==summary.complete||Object.entries(summary.verdicts).some(([k,v])=>verdicts[k]!==v)||Object.entries(summary.severity).some(([k,v])=>severity[k]!==v)) throw Error("M5_SUMMARY_CONTRADICTION");
+  }
+  return { schemaVersion: 2 as const, kind: "persistivo-run-evidence" as const, runId: id(r.runId), projectSha256: sha256(r.projectSha256), engine, version: r.version, configSha256, sourceSha256, fixtureSha256, planSha256, scopeSha256, policySha256, adapterVersion: "m5-v1" as const, targetKind: choose(r.targetKind, ["owned-disposable", "none"] as const), startedAt, finishedAt, journalSha256, executionStatus, outcome, cleanup, recovery, assertions, findings, observations, omissions: missing, summary };
 }
 export type M5Report = ReturnType<typeof parseM5Report>;
 export function sealM5Report(input: unknown) {
@@ -80,6 +91,7 @@ export function sealM5Report(input: unknown) {
 }
 export function importM5Report(input: unknown) {
   const envelope = exactRecord(input, ["report", "sha256"]);
+  if(!envelope.report||typeof envelope.report!=="object"||!Object.hasOwn(envelope.report,"summary")) throw Error("M5_SUMMARY_REQUIRED");
   const sealed = sealM5Report(envelope.report);
   if (sha256(envelope.sha256) !== sealed.sha256) throw Error("M5_EVIDENCE_DIGEST_MISMATCH");
   return { ...sealed, provenance: "external-unverified" as const, release: "INCONCLUSIVE" as const };
@@ -138,7 +150,7 @@ export function evaluateM5Gate(current: unknown, mode: "strict" | "regression-on
   if(r.findings.some(f=>f.severity==="critical" || f.severity==="high")) reasons.push("STATIC_RISK_REVIEW_REQUIRED");
   if (r.outcome !== "PASS" && r.outcome !== "FAIL") reasons.push("RUN_NOT_CONCLUSIVE");
   // An imported claim cannot authorize execution, local acceptance or publication.
-  const claimedVerdict = reasons.length ? "BLOCKED" : failed ? "FAIL" : "PASS";
+  const claimedVerdict = failed ? "FAIL" : reasons.length ? "BLOCKED" : "PASS";
   return { kind: "m5-gate" as const, policyVersion: 1, mode, claimedVerdict, verdict: failed ? "FAIL" as const : "BLOCKED" as const, reasons: [...reasons, "UNAUTHENTICATED_EVIDENCE"], exitCode: failed ? 1 : 4, release: "INCONCLUSIVE" as const, publicationAuthorized: false as const };
 }
 export function summarizeM5Report(input:unknown) {

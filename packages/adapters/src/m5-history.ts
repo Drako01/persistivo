@@ -19,6 +19,7 @@ export async function m5History(root: string, filter?: string) {
   let totalBytes = 0, count = 0, scanned = 0, partial = false;
   for await (const entry of await opendir(guard.selected)) {
     if (++scanned > 10000) { partial = true; break; }
+    if(entry.name===".persistivo-m5-archive-lock"||/^\.persistivo-runtime-[a-f0-9]{32}\.tmp$/.test(entry.name)) {if(entry.name!==".persistivo-m5-archive-lock") partial=true;continue;}
     const match = archivePattern.exec(entry.name);
     if (!match) continue;
     if (++count > maxFiles) { partial = true; break; }
