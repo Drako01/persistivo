@@ -1,0 +1,108 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, realpath, writeFile, readFile, rm, readdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { compileRelationalPlan } from "../dist/packages/core/src/relational-plan.js";
+import { rehearseRelational } from "../dist/packages/adapters/src/relational-service.js";
+import { readRelationalEvidence } from "../dist/packages/adapters/src/relational-evidence.js";
+import { reviewRelationalJournal } from "../dist/packages/adapters/src/relational-journal.js";
+import { m4Plan, expandContractPlan } from "./m4-real-fixture.mjs";
+
+const db = new DatabaseSync(":memory:");
+const version = db.prepare("SELECT sqlite_version() AS version").get().version;
+db.close();
+const plan = () => m4Plan("sqlite", version);
+async function withPlan(p, fn) {
+  const root = await mkdtemp(join(await realpath(tmpdir()), "persistivo-m4-"));
+  try {
+    await writeFile(join(root, "plan.json"), JSON.stringify(p));
+    await writeFile(join(root, "unrelated.txt"), "keep");
+    await fn(root);
+    assert.equal(await readFile(join(root, "unrelated.txt"), "utf8"), "keep");
+    assert.ok(!(await readdir(root)).some((name) => name.startsWith(".persistivo-sqlite-")));
+  } finally { await rm(root, { recursive: true, force: true }); }
+}
+const run = (root, approve = async () => true, signal) => rehearseRelational(root, "plan.json", undefined, approve, signal);
+
+test("M4 real SQLite checkpoint, exact digest, lock timeout, idempotence, down and fresh restore", async () => {
+  await withPlan(plan(), async (root) => {
+    const phases = [];
+    const result = await run(root, async (review) => {
+      phases.push(review.details.operation ?? review.phase);
+      return true;
+    });
+    assert.equal(result.result, "PASS", JSON.stringify(result));
+    assert.equal(result.evidencePersisted, true);
+    assert.equal(result.backupVerified, true);
+    assert.equal(result.cleanup, "CLEANED");
+    assert.equal(phases.at(-1), "independent-restore");
+    assert.equal(phases.length, 3);
+    const evidence = await readRelationalEvidence(root, result.runId);
+    assert.equal(evidence.planBinding.bound, true);
+    assert.match(evidence.recoveryApprovalSha256, /^[a-f0-9]{64}$/);
+    const lock = evidence.checkTrace.find((c) => c.id === "contended");
+    assert.equal(lock.actual, 1);
+    assert.ok(lock.elapsedMs >= 50);
+    assert.match(lock.observedAt, /Z$/);
+    assert.equal(evidence.checkTrace.find((c) => c.id === "m4_idempotence_repeated").actual, 0);
+    const file = join(root, "m4-restore-approval-" + result.runId + ".json");
+    const original = await readFile(file, "utf8");
+    await writeFile(file, original + " ");
+    await assert.rejects(readRelationalEvidence(root, result.runId), /M4_RESTORE_RECEIPT_CHANGED/);
+    await writeFile(file, original);
+    assert.equal((await reviewRelationalJournal(root, result.runId)).resumeAllowed, false);
+  });
+});
+test("M4 failed checkpoint rolls back and does not enter restore or repeat", async () => {
+  const p = plan();
+  p.m4.checkpoints[2].checks[0].expected = 1;
+  await withPlan(p, async (root) => {
+    const result = await run(root);
+    assert.equal(result.result, "FAIL");
+    assert.equal(result.stages[1].rollbackVerified, true);
+    assert.equal(result.backupVerified, false);
+    assert.equal(result.cleanup, "CLEANED");
+    assert.equal(result.checkTrace.find((c) => c.id === "pass_one").actual, 0);
+    assert.equal(result.checkTrace.some((c) => c.id === "pass_two"), false);
+  });
+});
+test("M4 restore approval refusal never restores and cleans the owned targets", async () => {
+  await withPlan(plan(), async (root) => {
+    const result = await run(root, async (r) => r.details.operation !== "independent-restore");
+    assert.notEqual(result.result, "PASS");
+    assert.equal(result.backupVerified, false);
+    assert.equal(result.cleanup, "CLEANED");
+    assert.equal(result.recoveryApprovalSha256, null);
+  });
+});
+test("M4 gate requires old and new consumer observations before contract", async () => {
+  const p = expandContractPlan("sqlite", version);
+  assert.ok(compileRelationalPlan(p).m4.expandContract);
+  const missing = structuredClone(p);
+  missing.m4.checkpoints.at(-1).checks.pop();
+  assert.throws(() => compileRelationalPlan(missing), /M4_CONTRACT_GATE_BLOCKED/);
+  await withPlan(p, async (root) => {
+    const result = await run(root);
+    assert.equal(result.result, "PASS", JSON.stringify(result));
+    assert.equal(result.checkTrace.find((c) => c.id === "legacy").actual, 0);
+    assert.equal(result.checkTrace.find((c) => c.id === "modern").actual, 0);
+  });
+});
+test("M4 rejects implicit retries, duplicate checkpoints and unbound compensation", async () => {
+  const p = plan();
+  const invalid = structuredClone(p);
+  invalid.up[2].value = "USD";
+  assert.throws(() => compileRelationalPlan(invalid), /M4_IDEMPOTENCE_NOT_EXPLICIT/);
+  const duplicate = structuredClone(p);
+  duplicate.m4.checkpoints.push(duplicate.m4.checkpoints[0]);
+  assert.throws(() => compileRelationalPlan(duplicate), /M4_DUPLICATE_CHECKPOINT/);
+  p.m4.compensation = { runId: "a".repeat(32), sourceSha256: "a".repeat(64), planSha256: "b".repeat(64), evidenceSha256: "c".repeat(64),
+    stage: "up", schemaSha256: "d".repeat(64), dataSha256: "e".repeat(64) };
+  await withPlan(p, async (root) => {
+    let approvals = 0;
+    await assert.rejects(run(root, async () => { approvals++; return true; }));
+    assert.equal(approvals, 0);
+  });
+});

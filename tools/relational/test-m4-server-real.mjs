@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import { mkdtemp, realpath, writeFile, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { rehearseRelational } from "../../dist/packages/adapters/src/relational-service.js";
+import { readRelationalEvidence } from "../../dist/packages/adapters/src/relational-evidence.js";
+import { m4Plan, expandContractPlan } from "../../tests/m4-real-fixture.mjs";
+const [engine, version, image] = process.argv.slice(2);
+assert.ok(["mysql", "mariadb"].includes(engine));
+assert.match(image ?? "", /^sha256:[a-f0-9]{64}$/);
+const root = await mkdtemp(join(await realpath(tmpdir()), "persistivo-m4-server-"));
+let complete = false;
+try {
+  const file = join(root, "plan.json");
+  const p = m4Plan(engine, version);
+  const run = async (plan, approve = async () => true) => {
+    await writeFile(file, JSON.stringify(plan));
+    return rehearseRelational(root, "plan.json", image, approve);
+  };
+  const phases = [];
+  const observed = await run(p, async (r) => { phases.push(r.details.operation ?? r.phase); return true; });
+  assert.equal(observed.result, "PASS", JSON.stringify(observed));
+  assert.equal(observed.evidencePersisted, true);
+  assert.equal(observed.cleanup, "CLEANED");
+  assert.equal(observed.backupVerified, true);
+  assert.equal(phases.length, 3);
+  assert.equal(phases.at(-1), "independent-restore");
+  const evidence = await readRelationalEvidence(root, observed.runId);
+  assert.equal(evidence.planBinding.bound, true);
+  const lock = evidence.checkTrace.find((c) => c.id === "contended");
+  assert.equal(lock.actual, 1);
+  assert.ok(lock.elapsedMs >= 500);
+  assert.equal(evidence.checkTrace.find((c) => c.id === "m4_idempotence_repeated").actual, 0);
+  const negative = structuredClone(p);
+  negative.m4.checkpoints[2].checks[0].expected = 1;
+  const failed = await run(negative);
+  assert.equal(failed.result, "FAIL", JSON.stringify(failed));
+  assert.equal(failed.cleanup, "CLEANED");
+  assert.equal(failed.backupVerified, false);
+  assert.equal(failed.stages[1].partialEffects, true);
+  assert.equal(failed.checkTrace.some((c) => c.id === "pass_two"), false);
+  const denied = await run(p, async (r) => r.details.operation !== "independent-restore");
+  assert.notEqual(denied.result, "PASS");
+  assert.equal(denied.cleanup, "CLEANED");
+  assert.equal(denied.backupVerified, false);
+  const expanded = await run(expandContractPlan(engine, version));
+  assert.equal(expanded.result, "PASS", JSON.stringify(expanded));
+  assert.equal(expanded.checkTrace.find((c) => c.id === "legacy").actual, 0);
+  assert.equal(expanded.checkTrace.find((c) => c.id === "modern").actual, 0);
+  complete = true;
+  console.log("M4_" + engine.toUpperCase() + "_REAL=PASS");
+} finally {
+  if (complete) await rm(root, { recursive: true, force: true });
+  else console.error("RECOVERY_PROJECT_PRESERVED=" + root);
+}
