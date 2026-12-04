@@ -42,7 +42,7 @@ export function parseM5Report(input: unknown) {
     const verdict = choose(a.verdict, outcomes);
     if (expected !== null && actual !== null && verdict !== (expected === actual ? "PASS" : "FAIL")) throw Error("M5_ASSERTION_CONTRADICTION");
     if (expected !== null && actual === null && (verdict === "PASS" || verdict === "FAIL")) throw Error("M5_ASSERTION_MISSING");
-    if (expected === null && actual !== null) throw Error("M5_ASSERTION_MISSING_EXPECTATION");
+    if (expected === null && (actual !== null || verdict === "PASS" || verdict === "FAIL")) throw Error("M5_ASSERTION_MISSING_EXPECTATION");
     return { identitySha256: sha256(a.identitySha256), semanticSha256: nullableHash(a.semanticSha256), sourceSha256: nullableHash(a.sourceSha256), expected, actual, verdict };
   }).sort((a,b) => a.identitySha256.localeCompare(b.identitySha256));
   if (new Set(assertions.map(a => a.identitySha256)).size !== assertions.length) throw Error("M5_DUPLICATE_ASSERTION");
@@ -52,7 +52,7 @@ export function parseM5Report(input: unknown) {
   const required: [unknown, Omission][] = [[configSha256,"CONFIG_UNKNOWN"],[sourceSha256,"SOURCE_UNKNOWN"],[fixtureSha256,"FIXTURE_UNKNOWN"],[planSha256,"PLAN_UNKNOWN"],[scopeSha256,"SCOPE_UNKNOWN"],[policySha256,"POLICY_UNKNOWN"],[startedAt,"TIME_UNKNOWN"],[journalSha256,"JOURNAL_UNBOUND"]];
   if (required.some(([v,code]) => v === null && !missing.includes(code)) || (executionStatus !== "COMPLETED" && !missing.includes("PARTIAL_RUN"))) throw Error("M5_UNDECLARED_OMISSION");
   if (outcome === "PASS" && (executionStatus !== "COMPLETED" || cleanup !== "CLEANED" || !assertions.length || assertions.some(a => a.verdict !== "PASS"))) throw Error("M5_FALSE_PASS");
-  if (executionStatus === "CANCELLED" && outcome !== "CANCELLED") throw Error("M5_CANCELLED_CONTRADICTION");
+  if ((executionStatus === "CANCELLED") !== (outcome === "CANCELLED")) throw Error("M5_CANCELLED_CONTRADICTION");
   if (executionStatus === "NOT_RUN" && (outcome === "PASS" || outcome === "FAIL")) throw Error("M5_UNEXECUTED_CONTRADICTION");
   return { schemaVersion: 2 as const, kind: "persistivo-run-evidence" as const, runId: id(r.runId), projectSha256: sha256(r.projectSha256), engine, version: r.version, configSha256, sourceSha256, fixtureSha256, planSha256, scopeSha256, policySha256, adapterVersion: "m5-v1" as const, targetKind: choose(r.targetKind, ["owned-disposable", "none"] as const), startedAt, finishedAt, journalSha256, executionStatus, outcome, cleanup, recovery, assertions, omissions: missing };
 }
@@ -75,6 +75,7 @@ export function compareM5Reports(beforeInput: unknown, afterInput: unknown, base
   const a = before.report, b = after.report;
   const reasons: string[] = comparableFields.filter(k => a[k] === null || a[k] !== b[k]);
   if (a.executionStatus !== "COMPLETED" || b.executionStatus !== "COMPLETED") reasons.push("PARTIAL_RUN");
+  if (!a.configSha256 || !b.configSha256 || !a.sourceSha256 || !b.sourceSha256 || !a.planSha256 || !b.planSha256) reasons.push("MISSING_BINDING");
   if (!a.journalSha256 || !b.journalSha256) reasons.push("JOURNAL_UNBOUND");
   const left = new Map(a.assertions.map(x => [x.identitySha256,x])), right = new Map(b.assertions.map(x => [x.identitySha256,x]));
   const rows = [...new Set([...left.keys(),...right.keys()])].sort().map(identitySha256 => {
@@ -88,7 +89,7 @@ export function compareM5Reports(beforeInput: unknown, afterInput: unknown, base
     } else if (!reasons.length && !old && current?.verdict === "FAIL") change = "new-finding";
     return {identitySha256, before: old?.verdict ?? "NOT_RUN", after: current?.verdict ?? "NOT_RUN", change};
   });
-  return { baselineSha256: before.sha256, currentSha256: after.sha256, comparable: reasons.length === 0, reasons, rows, release: "INCONCLUSIVE" as const, provenance: "external-unverified" as const, causalAttribution: false as const };
+  return { kind: "m5-comparison" as const, baselineSha256: before.sha256, currentSha256: after.sha256, comparable: reasons.length === 0, reasons, rows, release: "INCONCLUSIVE" as const, provenance: "external-unverified" as const, causalAttribution: false as const };
 }
 export function evaluateM5Gate(current: unknown, mode: "strict" | "regression-only", baseline?: unknown, baselineSha256?: string) {
   const e = importM5Report(current), r = e.report;
@@ -107,7 +108,7 @@ export function evaluateM5Gate(current: unknown, mode: "strict" | "regression-on
   if (r.outcome !== "PASS" && r.outcome !== "FAIL") reasons.push("RUN_NOT_CONCLUSIVE");
   // An imported claim cannot authorize execution, local acceptance or publication.
   const claimedVerdict = reasons.length ? "BLOCKED" : failed ? "FAIL" : "PASS";
-  return { policyVersion: 1, mode, claimedVerdict, verdict: failed ? "FAIL" as const : "BLOCKED" as const, reasons: [...reasons, "UNAUTHENTICATED_EVIDENCE"], exitCode: failed ? 1 : 4, release: "INCONCLUSIVE" as const, publicationAuthorized: false as const };
+  return { kind: "m5-gate" as const, policyVersion: 1, mode, claimedVerdict, verdict: failed ? "FAIL" as const : "BLOCKED" as const, reasons: [...reasons, "UNAUTHENTICATED_EVIDENCE"], exitCode: failed ? 1 : 4, release: "INCONCLUSIVE" as const, publicationAuthorized: false as const };
 }
 export function formatM5Report(input: unknown, format: "json" | "markdown" | "junit") {
   const e = importM5Report(input), r = e.report;

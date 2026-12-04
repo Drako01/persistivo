@@ -124,10 +124,12 @@ export async function publishRuntimeArtifact(
       file,
     ) || /^workspace-snapshot-[a-f0-9]{32}-(?:before|after)\.json$/.test(file);
   const plan = /^relational-plan-[a-f0-9]{32}\.json$/.test(file);
-  const maxBytes = snapshot ? 1048576 : plan ? 262144 : 65536;
+  const report = /^m5-report-[a-f0-9]{64}\.json$/.test(file);
+  const maxBytes = snapshot ? 1048576 : plan || report ? 262144 : 65536;
   if (
     (!snapshot &&
       !plan &&
+      !report &&
       !/^(?:cleanup-[a-f0-9]{32}-[a-f0-9]{32}-\d{2}|relational-cleanup-[a-f0-9]{32}|m4-workspace-check-[a-f0-9]{32}-[a-z0-9_]{1,64}-(?:intent|observed)|m4-restore-approval-[a-f0-9]{32}|relational-evidence-[a-f0-9]{32}|relational-[a-f0-9]{32}-\d{3}|runtime-[a-f0-9]{32}-\d{3}|runtime-evidence-[a-f0-9]{32}|independent-[a-f0-9]{32}-\d{3}|typed-[a-f0-9]{32}-\d{3}|statement-[a-f0-9]{32}-\d{3}|statement-binding-[a-f0-9]{32}|workspace-[a-f0-9]{32}-\d{3}|workspace-binding-[a-f0-9]{32}|workspace-evidence-[a-f0-9]{32}|workspace-independent-binding-[a-f0-9]{32}|workspace-independent-evidence-[a-f0-9]{32}|workspace-cleanup-[a-f0-9]{32}-(?:runtime|origin|destination))\.json$/.test(
         file,
       )) ||
