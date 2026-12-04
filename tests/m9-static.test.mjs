@@ -71,3 +71,13 @@ test("M9 review operations are integrated in all Control Center locales", async 
     assert.equal(mongo.tables[0].rows[0][1], "DECLARED_REMOVED");
   }
 });
+
+test("T-SQL classification is conservative and never returns raw identifiers or values", async () => {
+  const { inspectSqlServerStatic } = await import("../dist/packages/core/src/sqlserver-static.js");
+  const results = inspectSqlServerStatic("CREATE TABLE [private-name] (id INT PRIMARY KEY); DROP TABLE [private-name];\nGO\nEXEC sp_executesql N'SELECT 1';");
+  assert.equal(results[0].statements[0].kind, "create-table");
+  assert.equal(results[0].statements[1].risk, "potentially-destructive");
+  assert.equal(results[1].statements[0].kind, "unsupported");
+  assert.doesNotMatch(JSON.stringify(results), /private-name|SELECT 1/);
+  assert.throws(() => inspectSqlServerStatic("CREATE TABLE a (id INT;"));
+});

@@ -4,7 +4,7 @@ import { rootGuard } from "./runtime-journal-store.js";
 import { checkedPath } from "./framework-analysis.js";
 import { readBounded, readLocalJson } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
-import { splitSqlServerBatches } from "../../core/src/sqlserver-batches.js";
+import { inspectSqlServerStatic } from "../../core/src/sqlserver-static.js";
 import { compareMongoMetadata } from "../../core/src/mongodb-metadata.js";
 import { limits } from "../../core/src/migrations.js";
 
@@ -13,9 +13,10 @@ export async function reviewSqlServerBatches(root: string, file: string) {
   const path = await checkedPath(guard.selected, file);
   const bytes = await readBounded(path, limits.bytes);
   const sql = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  const batches = splitSqlServerBatches(sql).map((batch, i) => ({
+  const batches = inspectSqlServerStatic(sql).map((batch, i) => ({
     ordinal: i + 1,
     firstLine: batch.firstLine,
+    statements: batch.statements,
     sha256: hash(sql.slice(batch.start, batch.end)),
   }));
   await guard.verify();
