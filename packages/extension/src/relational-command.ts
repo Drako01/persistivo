@@ -49,6 +49,8 @@ const copy = {
     createFramework: "Create framework.json without replacing existing files?",
     create: "Create",
     consumer: "Select evidence consumer (file exchange only)",
+    sarifConfirm: "Include relative SQL file paths and line numbers for Probato PR SARIF? No SQL text is exported.",
+    exportPaths: "Include paths",
   },
   "es-AR": {
     engine: "Motor de base de datos",
@@ -80,6 +82,8 @@ const copy = {
     createFramework: "¿Crear framework.json sin reemplazar archivos existentes?",
     create: "Crear",
     consumer: "Seleccioná el consumidor (solo intercambio de archivos)",
+    sarifConfirm: "¿Incluir rutas SQL relativas y líneas para SARIF de Probato PR? No se exporta texto SQL.",
+    exportPaths: "Incluir rutas",
   },
   "pt-BR": {
     engine: "Motor de banco de dados",
@@ -111,6 +115,8 @@ const copy = {
     createFramework: "Criar framework.json sem substituir arquivos existentes?",
     create: "Criar",
     consumer: "Selecione o consumidor (somente intercâmbio de arquivos)",
+    sarifConfirm: "Incluir caminhos SQL relativos e linhas para SARIF do Probato PR? Nenhum texto SQL é exportado.",
+    exportPaths: "Incluir caminhos",
   },
 } as const;
 export async function relationalCommand(
@@ -162,6 +168,22 @@ export async function relationalCommand(
         placeHolder: t.consumer,
       });
       if (!consumer || !current()) return;
+      if (consumer === "probato-pr") {
+        const approval = await vscode.window.showWarningMessage(
+          t.sarifConfirm,
+          { modal: true },
+          t.exportPaths,
+        );
+        if (!current()) return;
+        if (approval === t.exportPaths) {
+          const { exportProbatoSarif } = await import(
+            "../../adapters/src/m6-probato.js"
+          );
+          const result = await exportProbatoSarif(root, file);
+          if (current()) await show(result, true);
+        }
+        return;
+      }
       const { exportScopedExchange, exportVinculivoEvidence } = await import(
         "../../adapters/src/m6-exchange.js"
       );

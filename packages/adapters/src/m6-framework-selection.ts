@@ -64,7 +64,14 @@ export async function previewFrameworkSelection(root: string, file: string) {
       await checkedPath(guard.selected, entry.path),
       limits.bytes - totalBytes,
     );
-    new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    const sql = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    // Native goose scripts combine phases. Only explicit single-phase SQL exports
+    // belong in this manifest; native review is available separately.
+    if (
+      framework === "goose" &&
+      /--\s*\+goose\s+(?:Up|Down|StatementBegin|StatementEnd|NO TRANSACTION)\b/i.test(sql)
+    )
+      throw Error("GOOSE_NATIVE_PHASES_REQUIRE_SEPARATE_REVIEW");
     totalBytes += bytes.length;
     entries.push({ ...entry, sha256: hash(bytes) });
   }

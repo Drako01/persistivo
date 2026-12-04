@@ -194,6 +194,11 @@ export async function analyzeEngineFramework(
         ignoreBOM: true,
       }).decode(content),
       inspection = adapter.inspect(sql);
+    if (
+      manifest.framework === "goose" &&
+      /--\s*\+goose\s+(?:Up|Down|StatementBegin|StatementEnd|NO TRANSACTION)\b/i.test(sql)
+    )
+      throw Error("GOOSE_NATIVE_PHASES_REQUIRE_SEPARATE_REVIEW");
     const risks =
       adapter.family === "postgresql"
         ? staticRisks(summarizeGrammar(sql), e.sha256)

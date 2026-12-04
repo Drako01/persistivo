@@ -56,10 +56,9 @@ export async function readExactLocal(path, limit) {
     if (
       !initial.isFile() ||
       initial.size !== before.size ||
-      initial.mtimeNs !== before.mtimeNs ||
-      initial.ctimeNs !== before.ctimeNs ||
       (process.platform !== "win32" &&
-        (initial.dev !== before.dev || initial.ino !== before.ino))
+        (initial.dev !== before.dev || initial.ino !== before.ino ||
+          initial.mtimeNs !== before.mtimeNs || initial.ctimeNs !== before.ctimeNs))
     ) fail();
     const data = Buffer.alloc(Number(initial.size) + 1);
     let offset = 0;
@@ -79,8 +78,6 @@ export async function readExactLocal(path, limit) {
       after.ctimeNs !== initial.ctimeNs ||
       current.size !== after.size ||
       !current.isFile() ||
-      current.mtimeNs !== after.mtimeNs ||
-      current.ctimeNs !== after.ctimeNs ||
       (await realpath(absolute)) !== absolute ||
       current.isSymbolicLink()
     )
@@ -90,6 +87,25 @@ export async function readExactLocal(path, limit) {
       (current.ino !== after.ino || current.dev !== after.dev)
     )
       fail();
+    const reopened = await open(
+      absolute,
+      constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+    );
+    try {
+      const identity = await reopened.stat({ bigint: true });
+      if (
+        !identity.isFile() ||
+        identity.ino === 0n ||
+        identity.dev !== after.dev ||
+        identity.ino !== after.ino ||
+        identity.size !== after.size ||
+        identity.mtimeNs !== after.mtimeNs ||
+        identity.ctimeNs !== after.ctimeNs ||
+        (await realpath(absolute)) !== absolute
+      ) fail();
+    } finally {
+      await reopened.close();
+    }
     return data.subarray(0, offset);
   } finally {
     await h.close();
