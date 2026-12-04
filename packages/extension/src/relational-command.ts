@@ -161,12 +161,15 @@ export async function relationalCommand(
       });
   };
   try {
-    if (action === "mongoRehearse") {
-      const file = await ask(t.file, "mongo-plan.json");
+    if (action === "mongoRehearse" || action === "sqlServerRehearse") {
+      const mongo = action === "mongoRehearse";
+      const file = await ask(t.file, mongo ? "mongo-plan.json" : "sqlserver-plan.json");
       if (!file || !current()) return;
       const digest = await ask(t.digest);
       if (!digest || !current()) return;
-      const { rehearseMongoFixture } = await import("../../adapters/src/m9-mongo-runtime.js");
+      const rehearse = mongo
+        ? (await import("../../adapters/src/m9-mongo-runtime.js")).rehearseMongoFixture
+        : (await import("../../adapters/src/m9-sqlserver-runtime.js")).rehearseSqlServerFixture;
       const result = await vscode.window.withProgress(
         { location: vscode.ProgressLocation.Notification, title: t.title, cancellable: true },
         async (_progress, token) => {
@@ -176,7 +179,7 @@ export async function relationalCommand(
             if (!current() || token.isCancellationRequested) controller.abort();
           }, 100);
           try {
-            return await rehearseMongoFixture(root, file, digest, async (phase) => {
+            return await rehearse(root, file, digest, async (phase) => {
               if (!current() || controller.signal.aborted || Date.now() >= phase.expiresAt)
                 return false;
               progress?.(phase);
@@ -196,11 +199,14 @@ export async function relationalCommand(
       if (current()) await show(result);
       return;
     }
-    if (action === "mongoFixturePlan") {
-      const file = await ask(t.file, "mongo-plan.json");
+    if (action === "mongoFixturePlan" || action === "sqlServerFixturePlan") {
+      const mongo = action === "mongoFixturePlan";
+      const file = await ask(t.file, mongo ? "mongo-plan.json" : "sqlserver-plan.json");
       if (!file || !current()) return;
-      const { inspectMongoFixturePlan } = await import("../../adapters/src/m9-mongo-plan.js");
-      const result = await inspectMongoFixturePlan(root, file);
+      const inspect = mongo
+        ? (await import("../../adapters/src/m9-mongo-plan.js")).inspectMongoFixturePlan
+        : (await import("../../adapters/src/m9-sqlserver-plan.js")).inspectSqlServerFixturePlan;
+      const result = await inspect(root, file);
       if (current()) await show(result);
       return;
     }

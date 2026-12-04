@@ -148,9 +148,9 @@ export async function rehearseSqlServerFixture(
           await append({phase:"execute-approved",approvalSha256:executionApprovalSha256});
           await sql("sa","master","CREATE DATABASE [persistivo_fixture];");
           await sql("sa","master","CREATE LOGIN [persistivo_runner] WITH PASSWORD=N'"+runnerPassword+"', CHECK_POLICY=ON;");
+          await sql("sa","persistivo_fixture","CREATE USER [persistivo_runner] FOR LOGIN [persistivo_runner];");
+          await sql("sa","persistivo_fixture","CREATE SCHEMA [fixture] AUTHORIZATION [dbo];");
           await sql("sa","persistivo_fixture",
-            "CREATE USER [persistivo_runner] FOR LOGIN [persistivo_runner];"+
-            "CREATE SCHEMA [fixture] AUTHORIZATION [dbo];"+
             "GRANT CREATE TABLE TO [persistivo_runner];"+
             "GRANT SELECT,INSERT,UPDATE,DELETE,ALTER,REFERENCES ON SCHEMA::[fixture] TO [persistivo_runner];");
           const identity=(await sql("persistivo_runner","persistivo_fixture",

@@ -30,3 +30,25 @@ test("SQL Server only uses locally installed Microsoft image and stdin credentia
   assert.throws(()=>sqlServerClientArgs(id,"sa","other"));
   assert.throws(()=>sqlServerRuntimePolicy("16.0.1000.6","latest"));
 });
+
+test("SQL Server CLI and UI share typed plan inspection and never expose SQL",async()=>{
+  const { mkdtemp,realpath,writeFile,rm }=await import("node:fs/promises");
+  const { tmpdir }=await import("node:os");
+  const { join }=await import("node:path");
+  const { dispatch }=await import("../dist/packages/cli/src/commands.js");
+  const { projectProductResult }=await import("../dist/packages/ui/src/product-result.js");
+  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-sqlserver-plan-")));
+  try{
+    await writeFile(join(root,"plan.json"),JSON.stringify(plan));
+    const result=await dispatch(["sqlserver-fixture-plan",root,"plan.json"]);
+    assert.equal(result.code,4);
+    assert.equal(result.stderr,"");
+    assert.doesNotMatch(result.stdout,/CREATE TABLE|UPDATE|SELECT COUNT/);
+    for(const locale of ["en","es-AR","pt-BR"]){
+      const ui=projectProductResult(locale,"sqlServerFixturePlan",JSON.parse(result.stdout));
+      assert.ok(ui.metrics.some(row=>row[1]==="SQL Server"));
+      assert.equal(ui.tables[0].rows.length,4);
+      assert.equal(ui.tables[1].rows.length,5);
+    }
+  }finally{await rm(root,{recursive:true,force:true});}
+});

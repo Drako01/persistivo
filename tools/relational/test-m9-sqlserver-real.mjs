@@ -1,0 +1,60 @@
+// Explicit synthetic qualification: no source DB, registry access, or image pull.
+import assert from "node:assert/strict";
+import { realpath, mkdtemp, writeFile, readFile, readdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { rehearseSqlServerFixture } from "../../dist/packages/adapters/src/m9-sqlserver-runtime.js";
+
+const [version, digest, approval, ...rest] = process.argv.slice(2);
+if (!/^16\.0\.\d{1,6}\.\d{1,5}$/.test(version ?? "") ||
+    !/^sha256:[a-f0-9]{64}$/.test(digest ?? "") ||
+    approval !== "--accept-developer-license-and-approve-synthetic" || rest.length)
+  throw Error("Usage: test-m9-mssql-real VERSION IMAGE_DIGEST --accept-developer-license-and-approve-synthetic");
+const root = await realpath(await mkdtemp(join(tmpdir(), "persistivo-m9-mssql-")));
+console.log("M9_SQLSERVER_EVIDENCE_DIR=" + root);
+const plan = { schemaVersion: 1, kind: "sqlserver-synthetic-plan", version, seed: 42, rows: 12, variant: "safe", license:"developer-nonproduction" };
+const approve = async (review) => {
+  assert.match(review.digest, /^[a-f0-9]{64}$/);
+  assert.equal(review.details.engine, "sqlserver");
+  assert.equal(review.details.license, "developer-nonproduction");
+  assert.ok(review.expiresAt > Date.now());
+  if (review.phase === "provision") {
+    assert.equal(review.details.imageDigest, digest);
+    assert.equal(review.details.network, "none");
+    assert.equal(review.details.syntheticOnly, true);
+    assert.equal(review.details.acceptDeveloperLicense,true);
+  } else {
+    assert.deepEqual(review.details.phases, ["setup","up","down","forward"]);
+    assert.match(review.details.targetSha256,/^[a-f0-9]{64}$/);
+  }
+  return true;
+};
+for (const variant of ["safe", "regressed"]) {
+  const filename = variant + ".json";
+  await writeFile(join(root,filename), JSON.stringify({...plan,variant}), {flag:"wx"});
+  const result = await rehearseSqlServerFixture(root,filename,digest,approve);
+  console.log(JSON.stringify(result,null,2));
+  assert.equal(result.cleanup,"CLEANED");
+  assert.equal(result.journalPersisted,true);
+  assert.equal(result.result,variant==="safe"?"PASS":"FAIL");
+  assert.equal(result.stages.length,4);
+  assert.equal(result.stages[2].checks.every(c=>c.result==="PASS"),true);
+  if(variant==="regressed") assert.equal(result.stages[1].checks.find(c=>c.id==="missing-currency").result,"FAIL");
+  const names=(await readdir(root)).filter(n=>n.startsWith("m9-mssql-"+result.runId+"-")).sort();
+  assert.ok(names.length>10);
+  const last=JSON.parse(await readFile(join(root,names.at(-1)),"utf8"));
+  assert.equal(last.event.phase,"terminal");
+  assert.equal(last.event.result,result.result);
+}
+const denied = await rehearseSqlServerFixture(root,"safe.json",digest,async()=>false);
+assert.notEqual(denied.result,"PASS");
+assert.equal(denied.cleanup,"NOT_REQUIRED");
+const cancel = new AbortController();
+const cancelled=await rehearseSqlServerFixture(root,"safe.json",digest,async phase=>{
+  if(phase.phase==="execute") cancel.abort();
+  return !cancel.signal.aborted;
+},cancel.signal);
+assert.notEqual(cancelled.result,"PASS");
+assert.equal(cancelled.cleanup,"CLEANED");
+console.log("M9_SQLSERVER_DEVELOPER_FIXTURE=PASS");
+console.log("M9_SQLSERVER_INDEPENDENT_RESTORE=NOT_RUN");

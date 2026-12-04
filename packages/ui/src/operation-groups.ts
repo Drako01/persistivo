@@ -60,6 +60,8 @@ export const operationGroups: readonly {
       "relationalPlan",
       "mongoFixturePlan",
       "mongoRehearse",
+      "sqlServerFixturePlan",
+      "sqlServerRehearse",
       "relationalRehearse",
     ],
   },

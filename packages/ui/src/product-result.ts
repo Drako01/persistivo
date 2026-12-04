@@ -328,9 +328,9 @@ export function projectProductResult(
         truncated: items.length > 200,
       });
   };
-  if (r.kind === "mongodb-owned-rehearsal") {
+  if (r.kind === "mongodb-owned-rehearsal" || r.kind === "sqlserver-owned-rehearsal") {
     metrics.push(
-      [t.engine, "MongoDB"],
+      [t.engine, r.kind === "mongodb-owned-rehearsal" ? "MongoDB" : "SQL Server"],
       [t.release, "INCONCLUSIVE"],
       [t.result, allowed(r.result, outcomes)],
       [t.cleanup, allowed(r.cleanup, outcomes)],
@@ -344,19 +344,19 @@ export function projectProductResult(
         return list(row.checks).map((check) => ({ ...record(check), stage: row.name }));
       }),
       (v) => [allowed(v.stage, ["setup","up","down","forward"]),
-        allowed(v.id, ["row-count","missing-currency","amount-sum"]),
+        allowed(v.id, ["row-count","missing-currency","amount-sum","currency-column","nullable-currency","currency-index"]),
         bounded(v.actual), allowed(v.result, outcomes)],
     );
     return { locale, action, metrics, tables };
   }
-  if (r.kind === "mongodb-fixture-plan-review") {
-    metrics.push([t.engine, "MongoDB"], [t.release, "INCONCLUSIVE"], [t.digest, hash(r.planSha256)]);
+  if (r.kind === "mongodb-fixture-plan-review" || r.kind === "sqlserver-fixture-plan-review") {
+    metrics.push([t.engine, r.kind === "mongodb-fixture-plan-review" ? "MongoDB" : "SQL Server"], [t.release, "INCONCLUSIVE"], [t.digest, hash(r.planSha256)]);
     metric(t.records, r.rows);
     table(t.stages, [t.stage, t.count], list(r.phases), (v) => [
       allowed(v.name, ["setup", "up", "down", "forward"]), bounded(v.commands),
     ]);
     table(t.checks, [t.id, t.count], list(r.checks), (v) => [
-      allowed(v.id, ["row-count", "missing-currency", "amount-sum"]), bounded(v.expected),
+      allowed(v.id, ["row-count", "missing-currency", "amount-sum", "currency-column", "nullable-currency", "currency-index"]), bounded(v.expected),
     ]);
     return { locale, action, metrics, tables };
   }
