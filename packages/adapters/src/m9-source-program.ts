@@ -1,16 +1,17 @@
 import type { M9Source } from "../../core/src/m9-source-contract.js";
-import { m9SourcePassword } from "../../core/src/m9-source-contract.js";
+import { m9SourcePassword,parseM9Source } from "../../core/src/m9-source-contract.js";
 import { isIP } from "node:net";
 
 // Fixed catalog-only program. The caller may never supply SQL or shell source.
 export function sqlServerMetadataProgram(p:M9Source){
+ p=parseM9Source(p);
  if(p.engine!=="sqlserver")throw Error("M9_SOURCE_ENGINE");
  const q=(s:string)=>"N'"+s.replaceAll("'","''")+"'";
  const scope=q(p.scope),database=q(p.database),role=q(p.role),version=q(p.version);
  const guard="SET NOCOUNT ON; SET XACT_ABORT ON; SET LOCK_TIMEOUT 2000;\n"+
- "IF DB_NAME()<>"+database+" OR ORIGINAL_LOGIN()<>"+role+" OR USER_NAME()<>"+role+" OR CONVERT(nvarchar(32),SERVERPROPERTY('ProductVersion'))<>"+version+
- " OR IS_SRVROLEMEMBER('sysadmin')<>0 OR IS_MEMBER('db_owner')<>0 THROW 50000,'METADATA_IDENTITY',1;\n"+
- "IF HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','VIEW DEFINITION')<>1 THROW 50001,'METADATA_VISIBILITY',1;\n"+
+ "IF ISNULL(DB_NAME(),'')<>"+database+" OR ISNULL(ORIGINAL_LOGIN(),'')<>"+role+" OR ISNULL(USER_NAME(),'')<>"+role+" OR ISNULL(CONVERT(nvarchar(32),SERVERPROPERTY('ProductVersion')),'')<>"+version+
+ " OR ISNULL(IS_SRVROLEMEMBER('sysadmin'),1)<>0 OR ISNULL(IS_MEMBER('db_owner'),1)<>0 THROW 50000,'METADATA_IDENTITY',1;\n"+
+ "IF ISNULL(HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','VIEW DEFINITION'),0)<>1 THROW 50001,'METADATA_VISIBILITY',1;\n"+
  "IF EXISTS (SELECT 1 FROM sys.fn_my_permissions(NULL,'SERVER') WHERE permission_name NOT IN ('CONNECT SQL','VIEW ANY DATABASE')) THROW 50002,'METADATA_SERVER_PRIVILEGE',1;\n"+
  "IF EXISTS (SELECT 1 FROM sys.fn_my_permissions(NULL,'DATABASE') WHERE permission_name NOT IN ('CONNECT','VIEW DEFINITION','VIEW ANY COLUMN MASTER KEY DEFINITION','VIEW ANY COLUMN ENCRYPTION KEY DEFINITION')) THROW 50003,'METADATA_DB_PRIVILEGE',1;\n"+
  "IF EXISTS (SELECT 1 FROM sys.tables t JOIN sys.schemas s ON s.schema_id=t.schema_id CROSS APPLY sys.fn_my_permissions(QUOTENAME(s.name)+'.'+QUOTENAME(t.name),'OBJECT') p WHERE p.permission_name NOT IN ('VIEW DEFINITION')) THROW 50004,'METADATA_OBJECT_PRIVILEGE',1;\n";

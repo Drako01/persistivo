@@ -20,3 +20,11 @@ test("enterprise review appears in all locales without displaying arbitrary stri
   assert.equal(p.tables[0].rows.length,1);assert.doesNotMatch(JSON.stringify(p),/CANARY/);
  }
 });
+
+test("bounded MCP framing rejects oversized and incomplete requests without retaining their content",async()=>{
+ const {mcpFrames}=await import("../dist/packages/cli/src/mcp.js");
+ async function* chunks(){yield Buffer.from("abc");yield Buffer.from("def\n");yield Buffer.alloc(70000,65);yield Buffer.from("\nvalid\nincomplete");}
+ const frames=[];
+ for await(const value of mcpFrames(chunks()))frames.push(value===null?null:value.toString());
+ assert.deepEqual(frames,["abcdef",null,"valid",null]);
+});

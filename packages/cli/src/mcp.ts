@@ -1,4 +1,4 @@
-import { createInterface } from "node:readline";
+import { once } from "node:events";
 import { parseStrictJson } from "../../core/src/strict-json.js";
 import { enterpriseTool,callEnterpriseTool } from "../../adapters/src/enterprise-api.js";
 import { rootGuard } from "../../adapters/src/runtime-journal-store.js";
@@ -49,16 +49,42 @@ export function createMcpHandler(root:string){
     }catch{return error(id,-32602,"Invalid params");}
   };
 }
+
+/** Bounded NDJSON framing: oversized requests never accumulate an unbounded line. */
+export async function* mcpFrames(input:AsyncIterable<Buffer|string>){
+  let pending=Buffer.alloc(0),discard=false;
+  const limit=65536;
+  for await(const value of input){
+    const chunk=Buffer.isBuffer(value)?value:Buffer.from(value);
+    let offset=0;
+    while(offset<chunk.length){
+      const newline=chunk.indexOf(10,offset),end=newline===-1?chunk.length:newline;
+      const slice=chunk.subarray(offset,end);
+      if(!discard){
+        if(pending.length+slice.length>limit){pending=Buffer.alloc(0);discard=true;}
+        else pending=Buffer.concat([pending,slice]);
+      }
+      if(newline!==-1){
+        yield discard?null:pending;
+        pending=Buffer.alloc(0);discard=false;
+      }
+      offset=newline===-1?chunk.length:newline+1;
+    }
+  }
+  if(discard||pending.length)yield null; // incomplete frames have no execution authority
+}
 export async function serveMcp(root:string){
   const guard=await rootGuard(root);
   const handle=createMcpHandler(guard.selected);
-  const input=createInterface({input:process.stdin,crlfDelay:Infinity,terminal:false});
-  for await(const line of input){
-    if(Buffer.byteLength(line)>65536){process.stdout.write(JSON.stringify(error(null,-32600,"Request too large"))+"\n");continue;}
+  for await(const frame of mcpFrames(process.stdin)){
     let response:unknown;
-    try{await guard.verify();response=await handle(parseStrictJson(line));}
-    catch{response=error(null,-32700,"Invalid request");}
-    if(response!==undefined)process.stdout.write(JSON.stringify(response)+"\n");
+    if(frame===null)response=error(null,-32600,"Invalid or oversized frame");
+    else try{
+      await guard.verify();
+      const text=new TextDecoder("utf-8",{fatal:true}).decode(frame);
+      response=await handle(parseStrictJson(text));
+    }catch{response=error(null,-32700,"Invalid request");}
+    if(response!==undefined&&!process.stdout.write(JSON.stringify(response)+"\n"))await once(process.stdout,"drain");
   }
   return 0;
 }
