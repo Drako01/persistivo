@@ -918,7 +918,7 @@ async function rehearseServerInternal(
           await verifyRole(destination);
           await injectIncompleteRestore(fault,p.family,(q)=>sql(destination,q),async()=>{await active();await verify(destination);});
           const restored = await capture((s) => sql(destination, s));
-          backupVerified = snapshotDigest(restored) === snapshotDigest(up) && !fault;
+          backupVerified = snapshotDigest(restored) === snapshotDigest(up);
           for (const check of plan.afterChecks) {
             const actual = serverCheckMetric(
               check,
@@ -928,6 +928,7 @@ async function rehearseServerInternal(
               throw Error("SERVER_RESTORE_INVARIANT_UNKNOWN");
             if (actual !== check.expected) backupVerified = false;
           }
+          if(fault && backupVerified)throw Error("M4_FAULT_NOT_OBSERVED");
           await append({
             ...base,
             phase: "observed",

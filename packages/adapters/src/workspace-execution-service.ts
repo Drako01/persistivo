@@ -134,7 +134,7 @@ async function executeOwnedWorkspaceInternal(o: Options) {
             chain,
           );
         },
-        checkpoint: (binding,event)=>persistM4WorkspaceCheck(o.root,binding,event,[plan,recovery?.down,recovery?.forward].find(p=>p?.planSha256===binding.planSha256)!),
+        checkpoint: async(binding,event)=>{await persistM4WorkspaceCheck(o.root,binding,event,[plan,recovery?.down,recovery?.forward].find(p=>p?.planSha256===binding.planSha256)!);notify("m4:"+event.stage+":"+event.phase+":"+event.check?.id);},
         open: (binding, stage) =>
           bindWorkspaceRuntime(o.root, parent.runId, stage, binding),
       },
@@ -271,7 +271,7 @@ async function executeIndependentWorkspaceInternal(o: Options) {
             chain,
           );
         },
-        checkpoint: (binding,event)=>persistM4WorkspaceCheck(o.root,binding,event,plan),
+        checkpoint: async(binding,event)=>{await persistM4WorkspaceCheck(o.root,binding,event,plan);notify("m4:"+event.stage+":"+event.phase+":"+event.check?.id);},
         restoreApproval: (binding, deadline, active) => approveIndependentRestore(o.root, {
           runId:journal.runId, planSha256:binding.planSha256, sourceSha256:plan.manifest.projectSha256,
           targetSha256:binding.originSha256,parentExecutionSha256:binding.executionSha256,

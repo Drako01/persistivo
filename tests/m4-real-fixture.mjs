@@ -54,3 +54,10 @@ export function expandContractPlan(engine, version) {
     legacy: ["legacy"], modern: ["modern"], windowSeconds: 300, retireLegacy: true };
   return p;
 }
+
+export const backupFaults = [
+  {kind:"archive-corruption"},
+  {kind:"storage-budget"},
+  {kind:"target-mismatch"},
+  {kind:"restore-incomplete",table:"orders",key:"id",value:1},
+];

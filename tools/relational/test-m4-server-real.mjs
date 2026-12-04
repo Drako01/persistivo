@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { rehearseRelational } from "../../dist/packages/adapters/src/relational-service.js";
 import { readRelationalEvidence } from "../../dist/packages/adapters/src/relational-evidence.js";
-import { m4Plan, expandContractPlan, projection, baseFields } from "../../tests/m4-real-fixture.mjs";
+import { m4Plan, expandContractPlan, projection, baseFields, backupFaults } from "../../tests/m4-real-fixture.mjs";
 const [engine, version, image] = process.argv.slice(2);
 assert.ok(["mysql", "mariadb"].includes(engine));
 assert.match(image ?? "", /^sha256:[a-f0-9]{64}$/);
@@ -65,6 +65,14 @@ try {
   assert.equal(expanded.result, "PASS", JSON.stringify(expanded));
   assert.equal(expanded.checkTrace.find((c) => c.id === "legacy").actual, 0);
   assert.equal(expanded.checkTrace.find((c) => c.id === "modern").actual, 0);
+  for(const fault of backupFaults){
+    const damaged=structuredClone(p);damaged.m4.backupFault=fault;
+    const report=await run(damaged);
+    assert.equal(report.result,"FAIL",JSON.stringify(report));
+    assert.equal(report.backupVerified,false);
+    assert.equal(report.cleanup,"CLEANED");
+    assert.equal(report.evidencePersisted,true);
+  }
   complete = true;
   console.log("M4_" + engine.toUpperCase() + "_REAL=PASS");
 } finally {

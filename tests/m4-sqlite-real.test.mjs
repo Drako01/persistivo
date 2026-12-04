@@ -8,7 +8,7 @@ import { compileRelationalPlan } from "../dist/packages/core/src/relational-plan
 import { rehearseRelational } from "../dist/packages/adapters/src/relational-service.js";
 import { readRelationalEvidence } from "../dist/packages/adapters/src/relational-evidence.js";
 import { reviewRelationalJournal } from "../dist/packages/adapters/src/relational-journal.js";
-import { m4Plan, expandContractPlan } from "./m4-real-fixture.mjs";
+import { m4Plan, expandContractPlan, backupFaults } from "./m4-real-fixture.mjs";
 
 const db = new DatabaseSync(":memory:");
 const version = db.prepare("SELECT sqlite_version() AS version").get().version;
@@ -104,5 +104,30 @@ test("M4 rejects implicit retries, duplicate checkpoints and unbound compensatio
     let approvals = 0;
     await assert.rejects(run(root, async () => { approvals++; return true; }));
     assert.equal(approvals, 0);
+  });
+});
+
+for(const fault of backupFaults)test("M4 SQLite native negative restore: "+fault.kind,async()=>{
+  const p=plan();p.m4.backupFault=fault;
+  await withPlan(p,async(root)=>{
+    const result=await run(root);
+    assert.equal(result.result,"FAIL",JSON.stringify(result));
+    assert.equal(result.backupVerified,false);
+    assert.equal(result.cleanup,"CLEANED");
+    assert.equal(result.evidencePersisted,true);
+    assert.equal((await reviewRelationalJournal(root,result.runId)).resumeAllowed,false);
+  });
+});
+test("M4 SQLite cancellation after durable checkpoint intent does not replay",async()=>{
+  await withPlan(plan(),async(root)=>{
+    const controller=new AbortController();
+    const result=await rehearseRelational(root,"plan.json",undefined,async()=>true,controller.signal,event=>{
+      if(event==="up:intent:contended" || event?.phase==="up:intent:contended")controller.abort();
+    });
+    assert.equal(controller.signal.aborted,true);
+    assert.notEqual(result.result,"PASS");
+    assert.equal(result.backupVerified,false);
+    assert.equal(result.cleanup,"CLEANED");
+    assert.equal((await reviewRelationalJournal(root,result.runId)).resumeAllowed,false);
   });
 });

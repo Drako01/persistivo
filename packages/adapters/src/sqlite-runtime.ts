@@ -723,9 +723,10 @@ async function rehearseSqliteInternal(
         await injectIncompleteRestore(fault,"sqlite",async(q)=>{if(q.startsWith("SELECT"))return String(Object.values(restored.prepare(q).get()??{})[0]??"");restored.exec(q);return "";},active);
         restored.exec("PRAGMA query_only=ON;");
         backupVerified =
-          !fault && integrity(restored) &&
+          integrity(restored) &&
           snapshotDigest(capture(restored)) === snapshotDigest(up) &&
           plan.afterChecks.every((c) => metric(restored, c).result === "PASS");
+        if(fault && backupVerified)throw Error("M4_FAULT_NOT_OBSERVED");
       } finally {
         restored.close();
       }
