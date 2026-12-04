@@ -1,8 +1,8 @@
 # Checklist de aceptación
 
-## M4 — candidato 0.4.0 en desarrollo
+## M4 — candidato 0.4.0 para validación local
 
-Rama `feat/m4-integrity-rollback-040`; base M3 publicada. Código de invariantes, proyecciones canónicas, checkpoints, recuperación independiente y pruebas reales incorporado. Ver [M4_INTEGRITY_RECOVERY.md](M4_INTEGRITY_RECOVERY.md) para alcance y pendientes. Calificación NOT_RUN, M4_CODE_COMPLETE=NO, no PR ni inicio de M5.
+Rama `feat/m4-integrity-rollback-040`; candidato RF-24–32 para validación local. Ver [M4_INTEGRITY_RECOVERY.md](M4_INTEGRITY_RECOVERY.md). Gates NOT_RUN; no PR ni M5.
 
 ## M3 — checkpoint de desarrollo
 
