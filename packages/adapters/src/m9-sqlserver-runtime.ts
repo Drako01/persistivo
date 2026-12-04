@@ -42,8 +42,10 @@ export async function rehearseSqlServerFixture(
     const review = ownedApproval(runId, deadline, approve, active);
     const privateReceipts = await privateStore();
     let seq = 0, previousSha256: string | null = null;
-    let result: "PASS" | "FAIL" | "BLOCKED" | "INCONCLUSIVE" = "BLOCKED";
-    let cleanup: "NOT_REQUIRED" | "CLEANED" | "UNKNOWN" = "NOT_REQUIRED";
+    const state: {
+      result: "PASS" | "FAIL" | "BLOCKED" | "INCONCLUSIVE";
+      cleanup: "NOT_REQUIRED" | "CLEANED" | "UNKNOWN";
+    } = { result: "BLOCKED", cleanup: "NOT_REQUIRED" };
     let target: OwnedTarget | undefined;
     let attempted = false;
     let journalPersisted = true;
@@ -101,7 +103,7 @@ export async function rehearseSqlServerFixture(
             current: active,
             create: async () => {
               attempted=true;
-              cleanup="UNKNOWN";
+              state.cleanup="UNKNOWN";
               return call(sqlServerCreateArgs(image,nonce),30000);
             },
             observed: (owned) => { target=owned; },
@@ -164,7 +166,7 @@ export async function rehearseSqlServerFixture(
             {name:"down",commands:compiled.down,checks:compiled.beforeChecks},
             {name:"forward",commands:compiled.forward,checks:compiled.afterChecks},
           ];
-          result="INCONCLUSIVE";
+          state.result="INCONCLUSIVE";
           for (const phase of phasePlans) {
             const stage: (typeof stages)[number] = {name:phase.name,checks:[]};
             stages.push(stage);
@@ -185,7 +187,7 @@ export async function rehearseSqlServerFixture(
               await append({phase:"check-observed",stage:phase.name,...observation});
             }
           }
-          result=stages.every(stage=>stage.checks.every(check=>check.result==="PASS")) ? "PASS" : "FAIL";
+          state.result=stages.every(stage=>stage.checks.every(check=>check.result==="PASS")) ? "PASS" : "FAIL";
         } finally {
           // Cleanup is restricted to the exact freshly observed target. Unknown
           // create results are retained in the private intent, never retried.
@@ -203,17 +205,17 @@ export async function rehearseSqlServerFixture(
               if(remaining.trim()) throw Error("SQLSERVER_CLEANUP_UNVERIFIED");
               const finalDaemon=await daemonObservation(run);
               if(!finalDaemon.ready||finalDaemon.id!==daemon.id)throw Error("SQLSERVER_DAEMON_CHANGED");
-              cleanup="CLEANED";
-            } catch { cleanup="UNKNOWN"; }
-          } else if(attempted) cleanup="UNKNOWN";
+              state.cleanup="CLEANED";
+            } catch { state.cleanup="UNKNOWN"; }
+          } else if(attempted) state.cleanup="UNKNOWN";
         }
       });
-    } catch { result="INCONCLUSIVE"; }
-    if(cleanup==="UNKNOWN" || signal?.aborted || !journalPersisted) result="INCONCLUSIVE";
-    try { await append({phase:"terminal",result,cleanup,cancelled:signal?.aborted===true}); }
-    catch { result="INCONCLUSIVE"; }
+    } catch { state.result="INCONCLUSIVE"; }
+    if(state.cleanup==="UNKNOWN" || signal?.aborted || !journalPersisted) state.result="INCONCLUSIVE";
+    try { await append({phase:"terminal",result:state.result,cleanup:state.cleanup,cancelled:signal?.aborted===true}); }
+    catch { state.result="INCONCLUSIVE"; }
     return {kind:"sqlserver-owned-rehearsal",runId,planSha256,sourceSha256,version:policy.version,
-      result,cleanup,journalPersisted,stages,license:"developer-nonproduction",independentRestore:false,
+      result:state.result,cleanup:state.cleanup,journalPersisted,stages,license:"developer-nonproduction",independentRestore:false,
       release:"INCONCLUSIVE",executable:false};
   });
 }

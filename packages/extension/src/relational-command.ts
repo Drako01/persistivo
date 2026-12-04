@@ -161,6 +161,40 @@ export async function relationalCommand(
       });
   };
   try {
+    if (action === "m9Journal" || action === "m9Cleanup") {
+      const family = await vscode.window.showQuickPick(["mongodb","sqlserver"], { placeHolder:t.engine });
+      if (!family || !current()) return;
+      const runId = await ask(t.run);
+      if (!runId || !current()) return;
+      if (action === "m9Journal") {
+        const { reviewM9Journal } = await import("../../adapters/src/m9-journal.js");
+        const result = await reviewM9Journal(root,family,runId);
+        if (current()) await show(result);
+        return;
+      }
+      const file = await ask(t.file,family==="mongodb"?"mongo-plan.json":"sqlserver-plan.json");
+      if (!file || !current()) return;
+      const { recoverM9Owned } = await import("../../adapters/src/m9-recovery.js");
+      const result = await vscode.window.withProgress(
+        { location:vscode.ProgressLocation.Notification,title:t.title,cancellable:true },
+        async (_progress,token) => {
+          const controller=new AbortController();
+          const sub=token.onCancellationRequested(()=>controller.abort());
+          const timer=setInterval(()=>{if(!current()||token.isCancellationRequested)controller.abort();},100);
+          try{
+            return await recoverM9Owned(root,family,file,runId,async phase=>{
+              if(!current()||controller.signal.aborted||Date.now()>=phase.expiresAt)return false;
+              progress?.({...phase,phase:"cleanup"});
+              await show(phase,true);
+              const answer=await ask(t.approve);
+              return current()&&!controller.signal.aborted&&Date.now()<phase.expiresAt&&answer===phase.digest;
+            },controller.signal);
+          }finally{clearInterval(timer);sub.dispose();}
+        },
+      );
+      if(current())await show(result);
+      return;
+    }
     if (action === "mongoRehearse" || action === "sqlServerRehearse") {
       const mongo = action === "mongoRehearse";
       const file = await ask(t.file, mongo ? "mongo-plan.json" : "sqlserver-plan.json");

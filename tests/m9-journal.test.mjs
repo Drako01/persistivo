@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdtemp,realpath,writeFile,rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { reviewM9Journal } from "../dist/packages/adapters/src/m9-journal.js";
+import { dispatch } from "../dist/packages/cli/src/commands.js";
+
+const d=c=>c.repeat(64),runId="a".repeat(32),hash=bytes=>createHash("sha256").update(bytes).digest("hex");
+test("M9 journal chain records incomplete statements without granting cleanup authority",async()=>{
+  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-m9-journal-")));
+  try{
+    let previous=null;
+    const events=[
+      {phase:"review",sourceSha256:d("b"),version:"8.0.0",imageDigest:"sha256:"+d("c")},
+      {phase:"provision-approved",approvalSha256:d("d")},
+      {phase:"create-intent",imageSha256:d("e")},
+      {phase:"created",targetSha256:d("f")},
+      {phase:"execute-approved",approvalSha256:d("d")},
+      {phase:"bootstrap-intent"},
+      {phase:"bootstrap-observed",roleVerified:true,versionVerified:true},
+      {phase:"statement-intent",stage:"setup",ordinal:1,statementSha256:d("1")},
+    ];
+    for(const [i,event] of events.entries()){
+      const entry={schemaVersion:1,kind:"mongodb-owned-checkpoint",runId,seq:i+1,previousSha256:previous,planSha256:d("2"),at:new Date(1760000000000+i).toISOString(),event};
+      const bytes=JSON.stringify(entry)+"\n";
+      await writeFile(join(root,"m9-mongo-"+runId+"-"+String(i+1).padStart(3,"0")+".json"),bytes);
+      previous=hash(bytes);
+    }
+    const r=await reviewM9Journal(root,"mongodb",runId);
+    assert.equal(r.complete,false);
+    assert.equal(r.intents,1);
+    assert.equal(r.observed,0);
+    assert.equal(r.release,"INCONCLUSIVE");
+    assert.equal(r.executable,false);
+    assert.equal(JSON.parse((await dispatch(["m9-journal",root,"mongodb",runId])).stdout).chainSha256,previous);
+    await writeFile(join(root,"m9-mongo-"+runId+"-009.json"),JSON.stringify({
+      schemaVersion:1,kind:"mongodb-owned-checkpoint",runId,seq:9,previousSha256:previous,planSha256:d("2"),at:new Date(1760000000009).toISOString(),
+      event:{phase:"terminal",result:"PASS",cleanup:"CLEANED",cancelled:false},
+    }));
+    await assert.rejects(()=>reviewM9Journal(root,"mongodb",runId));
+  }finally{await rm(root,{recursive:true,force:true});}
+});

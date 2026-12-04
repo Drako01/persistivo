@@ -70,6 +70,7 @@ const dedicated: Partial<Record<OperationAction, View>> = {
   workspaceIndependentReview: "recovery",
   workspaceCleanup: "recovery",
   relationalCleanup: "recovery",
+  m9Cleanup: "recovery",
   projectReview: "settings",
   projectPortfolio: "settings",
   retentionReview: "settings",

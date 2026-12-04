@@ -328,6 +328,18 @@ export function projectProductResult(
         truncated: items.length > 200,
       });
   };
+  if (r.kind === "m9-journal-review" || r.kind === "m9-owned-cleanup") {
+    metrics.push([t.engine,allowed(r.family,["mongodb","sqlserver"])],[t.release,"INCONCLUSIVE"]);
+    if(r.kind==="m9-journal-review"){
+      metrics.push([t.result,allowed(r.claimedResult,outcomes)],[t.cleanup,allowed(r.cleanup,outcomes)],
+        [t.digest,hash(r.chainSha256)]);
+      metric(t.records,r.records);metric(t.observed,r.observed);metric(t.failed,r.failed);
+    }else{
+      metrics.push([t.digest,hash(r.cleanupChainSha256)]);
+      metric(t.unknown,r.residualUnknown);
+    }
+    return {locale,action,metrics,tables};
+  }
   if (r.kind === "mongodb-owned-rehearsal" || r.kind === "sqlserver-owned-rehearsal") {
     metrics.push(
       [t.engine, r.kind === "mongodb-owned-rehearsal" ? "MongoDB" : "SQL Server"],
@@ -369,6 +381,11 @@ export function projectProductResult(
       table(t.migrations, [t.ordinal, t.line, t.digest], list(r.batches), (b) => [
         bounded(b.ordinal), bounded(b.firstLine), hash(b.sha256),
       ]);
+      table(t.findings,[t.ordinal,t.kind,t.severity,t.component],
+        list(r.batches).flatMap(b=>list(record(b).statements).map(s=>({...record(s),ordinal:record(b).ordinal}))),
+        v=>[bounded(v.ordinal),allowed(v.kind,["create-table","create-index","alter-table","drop-table","drop-index","truncate-table","insert","update","delete","transaction-control","unknown","unsupported"]),
+          allowed(v.risk,["unknown","potentially-destructive","schema-change","data-change"]),
+          list(v.features).slice(0,10).map(f=>allowed(f,["PRIMARY","FOREIGN","UNIQUE","CHECK","DEFAULT","IDENTITY","REFERENCES","NULL","ONLINE","TRANSACTION"])).join(", ")]);
     } else {
       metrics.push([t.digest, hash(r.beforeSha256)], [t.digest, hash(r.afterSha256)]);
       metric(t.count, list(r.changes).length);

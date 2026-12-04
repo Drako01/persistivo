@@ -6,6 +6,7 @@ export async function interactiveRelational(args: readonly string[]) {
   const positional = piped ? args.slice(0, -1) : args;
   const [command, root, file, digest, selection] = positional;
   const cleanupWorkspace = command === "workspace-cleanup";
+  const cleanupM9 = command === "m9-cleanup";
   const mongo = command === "mongodb-rehearse";
   const sqlServer = command === "sqlserver-rehearse";
   const postgres =
@@ -14,11 +15,13 @@ export async function interactiveRelational(args: readonly string[]) {
   if (
     (!postgres &&
       !cleanupWorkspace &&
+      !cleanupM9 &&
       !mongo &&
       !sqlServer &&
       command !== "relational-rehearse" &&
       command !== "relational-cleanup") ||
     ((postgres || mongo || sqlServer) && !digest) ||
+    (cleanupM9 && (!digest || !selection || !["mongodb","sqlserver"].includes(digest) || positional.length !== 5)) ||
     (cleanupWorkspace &&
       (!digest ||
         !selection ||
@@ -29,7 +32,7 @@ export async function interactiveRelational(args: readonly string[]) {
     !root ||
     !file ||
     positional.length < 3 ||
-    positional.length > (postgres || cleanupWorkspace ? 5 : 4) ||
+    positional.length > (postgres || cleanupWorkspace || cleanupM9 ? 5 : 4) ||
     positional.some((value) => value.startsWith("--")) ||
     (!piped && (!process.stdin.isTTY || !process.stderr.isTTY))
   ) {
@@ -73,6 +76,12 @@ export async function interactiveRelational(args: readonly string[]) {
         answer === review.digest
       );
     };
+    if (cleanupM9) {
+      const { recoverM9Owned } = await import("../../adapters/src/m9-recovery.js");
+      const result = await recoverM9Owned(root,digest,file,selection,approve,cancel.signal);
+      process.stdout.write(JSON.stringify(result,null,2)+"\n");
+      return 3;
+    }
     if (sqlServer) {
       const { rehearseSqlServerFixture } = await import("../../adapters/src/m9-sqlserver-runtime.js");
       const result = await rehearseSqlServerFixture(root, file, digest!, approve, cancel.signal);

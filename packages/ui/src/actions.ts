@@ -76,6 +76,8 @@ export const operationActions = [
   "mongoRehearse",
   "sqlServerFixturePlan",
   "sqlServerRehearse",
+  "m9Journal",
+  "m9Cleanup",
   "scopedExchangeExport",
 ] as const;
 export const previewActions = [
@@ -154,6 +156,8 @@ export const relationalActions = [
   "mongoRehearse",
   "sqlServerFixturePlan",
   "sqlServerRehearse",
+  "m9Journal",
+  "m9Cleanup",
   "scopedExchangeExport",
 ] as const;
 export type RelationalAction = (typeof relationalActions)[number];
