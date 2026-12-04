@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, realpath, readFile, writeFile, mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
+import { reviewM5Workspace } from "../../dist/packages/adapters/src/m5-workspace-evidence.js";
+import { importM5Report, formatM5Report } from "../../dist/packages/core/src/m5-evidence.js";
 import { projection, backupFaults } from "../../tests/m4-real-fixture.mjs";
 import { tmpdir } from "node:os";
 import {
@@ -69,6 +71,15 @@ try {
     assert.equal(review.parentClean,true);
     assert.equal(review.rehearsalSnapshots.completeness,"SUPPORTED_SUBSET");
   }
+  for (const review of [observed.review,...observed.recoveryReviews]) {
+    const m5 = await reviewM5Workspace(root,"persistivo.json","draft.json",review.runId,false,"recovery.json");
+    assert.equal(m5.report.engine,"postgresql");
+    assert.equal(m5.report.cleanup,"CLEANED");
+    assert.ok(m5.report.assertions.length>0);
+    assert.ok(m5.report.observations.length>0);
+    assert.equal(importM5Report(m5).release,"INCONCLUSIVE");
+    assert.doesNotMatch(formatM5Report(m5,"json"),/CREATE TABLE|ALTER TABLE|INSERT INTO/);
+  }
   phases.length=0;
   const independent=await executeIndependentWorkspace(options);
   assert.equal(independent.report.result,"PASS",JSON.stringify(independent));
@@ -78,6 +89,10 @@ try {
   assert.equal(independent.child.snapshotsMatch,true);
   assert.equal(independent.child.rehearsalSnapshots.completeness,"SUPPORTED_SUBSET");
   assert.deepEqual(phases,["provision","execute","execute"]);
+  const restoreReport=await reviewM5Workspace(root,"persistivo.json","draft.json",independent.child.runId,true);
+  assert.equal(restoreReport.report.recovery,"VERIFIED");
+  assert.equal(restoreReport.report.cleanup,"CLEANED");
+  assert.equal(importM5Report(restoreReport).release,"INCONCLUSIVE");
   assert.equal(await readFile(join(root,"migrations","001_initial.sql"),"utf8"),migration);
   assert.equal(await readFile(join(root,"migrations","002_change.sql"),"utf8"),change);
   const digest=(v)=>createHash("sha256").update(v).digest("hex");
@@ -124,6 +139,9 @@ try {
   assert.equal(failed.report.result,"FAIL",JSON.stringify(failed));
   assert.equal(failed.report.cleanup,"CLEANED");
   assert.equal(failed.report.workspaceResult.execution.potentialPartialEffect,true);
+  const failedM5=await reviewM5Workspace(root,"negative.json","draft.json",failed.review.runId,false);
+  assert.equal(failedM5.report.outcome,"FAIL");
+  assert.ok(failedM5.report.assertions.some(a=>a.verdict==="FAIL"));
   const spec=failed.report.workspaceResult;
   assert.equal(spec.checks.some(c=>c.id==="repeated"),false);
   await mkdir(join(root,"compensation"));
@@ -173,6 +191,7 @@ try {
   assert.notEqual(duringLock.report.result,"PASS");assert.equal(duringLock.report.cleanup,"CLEANED");
   complete=true;
   console.log("M4_POSTGRESQL_WORKSPACE_REAL=PASS");
+  console.log("M5_POSTGRESQL_WORKSPACE_REAL=PASS");
 }finally{
   if(complete)await rm(root,{recursive:true,force:true});
   else console.error("RECOVERY_PROJECT_PRESERVED="+root);

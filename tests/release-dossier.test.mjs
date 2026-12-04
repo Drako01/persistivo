@@ -91,3 +91,46 @@ test("source drift and invalid digest block; user cannot insert gate statuses", 
       summarizeReadiness(readinessIds.map((id) => ({ id, state: "PASS" }))),
     );
   }));
+
+test("M5 local gate keeps exact bound release dossier separate and rejects stale dossier", async () =>
+  setup("CREATE TABLE a (id integer);", async (root, d, save) => {
+    const { reviewM5StaticProject } = await import(
+      "../dist/packages/adapters/src/m5-evidence-review.js"
+    );
+    const { reviewM5Policy } = await import(
+      "../dist/packages/adapters/src/m5-policy-review.js"
+    );
+    const selection = {
+      schemaVersion: 1,
+      kind: "static",
+      engine: "postgresql",
+      version: "16.16",
+      directory: "migrations",
+    };
+    const evidence = await reviewM5StaticProject(
+      root,
+      selection.engine,
+      selection.version,
+      selection.directory,
+    );
+    const policy = {
+      schemaVersion: 2,
+      kind: "m5-local-policy",
+      scope: "static-review",
+      mode: "strict",
+      current: { selection, sha256: evidence.sha256 },
+      baseline: null,
+      dossier: { file: "dossier.json", sha256: hash(JSON.stringify(d)) },
+    };
+    await writeFile(join(root, "m5-policy.json"), JSON.stringify(policy));
+    const result = await reviewM5Policy(root, "m5-policy.json");
+    assert.equal(result.verdict, "PASS");
+    assert.equal(result.dossier.verdict, "INCONCLUSIVE");
+    assert.equal(
+      result.dossier.checks.find((c) => c.id === "signed-provenance").state,
+      "NOT_RUN",
+    );
+    assert.equal(result.publicationAuthorized, false);
+    await save({ ...d, offlineReportSha256: "0".repeat(64) });
+    await assert.rejects(reviewM5Policy(root, "m5-policy.json"), /STALE/);
+  }));

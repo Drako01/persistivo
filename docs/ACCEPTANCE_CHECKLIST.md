@@ -1,5 +1,9 @@
 # Checklist de aceptación
 
+## M5 — calificación local integral 0.5.0
+
+M4 mergeado (#38) y v0.4.0 publicado. Candidato M5 con calificación local integral PASS en Windows y WSL sobre `8c191ba478ace5c97c0d8196cfb321a83068c40b`. M5.G local PASS para el alcance soportado. Quality exact-head y publicación pendientes. Ver [M5_EVIDENCE_QUALITY.md](M5_EVIDENCE_QUALITY.md) y [CONTINUITY_STATE.md](CONTINUITY_STATE.md).
+
 ## M4 — candidato 0.4.0 calificado localmente
 
 Rama `feat/m4-integrity-rollback-040`; RF-24–32 con calificación local acumulativa del subset soportado. Ver [M4_INTEGRITY_RECOVERY.md](M4_INTEGRITY_RECOVERY.md) y [CONTINUITY_STATE.md](CONTINUITY_STATE.md). CI y publicación pendientes; no M5.
@@ -151,12 +155,12 @@ Estado inicial: NOT RUN / pendiente. Para completar un ID registrar fecha UTC, S
 | RF-30 Expand/contract              | Subset / local PASS; CI pendiente    | Model compatibility windows, old/new consumers and staged backfill with explicit tests.                                                                  | M4   |
 | RF-31 Failure injection            | Subset / local PASS; CI pendiente    | Test interruption, bad SQL and partial DDL in owned fixture; record recovery path and uncertainty.                                                       | M4   |
 | RF-32 Lock observations            | Subset / local PASS; CI pendiente    | Collect bounded actual timings/lock metadata from fixture; not extrapolate production downtime.                                                          | M4   |
-| RF-33 Evidence report              | Parcial / NOT RUN                     | Versioned JSON, Markdown and JUnit, source hashes, target class, engine version, observations, verdicts and scope.                                       | M5   |
-| RF-34 Baseline comparison          | Parcial / NOT RUN                     | Compare semantically equivalent checks, fixture versions and engine; label new/existing/resolved/unknown.                                                | M5   |
-| RF-35 Run history                  | Parcial / NOT RUN                     | Per-project bounded atomic persistence, retention, corruption recovery and import validation.                                                            | M5   |
-| RF-36 Release readiness gate       | Parcial / NOT RUN                     | Policy distinguishes proven failure, unknown, unsupported, blocked and skip; no green when evidence required but absent.                                 | M5   |
-| RF-37 Redaction and export         | Parcial / NOT RUN                     | No raw rows or credentials by default; preview redacted reports, fail closed when unsafe.                                                                | M5   |
-| RF-38 Change review                | Parcial / NOT RUN                     | Generate migration review summary linked to exact file/line and evidence; no automatic code edits.                                                       | M5   |
+| RF-33 Evidence report              | Implementado / PASS local del alcance probado; CI pendiente                     | Versioned JSON, Markdown and JUnit, source hashes, target class, engine version, observations, verdicts and scope.                                       | M5   |
+| RF-34 Baseline comparison          | Implementado / PASS local del alcance probado; CI pendiente                     | Compare semantically equivalent checks, fixture versions and engine; label new/existing/resolved/unknown.                                                | M5   |
+| RF-35 Run history                  | Implementado / PASS local del alcance probado; CI pendiente                     | Per-project bounded atomic persistence, retention, corruption recovery and import validation.                                                            | M5   |
+| RF-36 Release readiness gate       | Implementado / PASS local del alcance probado; CI pendiente                     | Policy distinguishes proven failure, unknown, unsupported, blocked and skip; no green when evidence required but absent.                                 | M5   |
+| RF-37 Redaction and export         | Implementado / PASS local del alcance probado; CI pendiente                     | No raw rows or credentials by default; preview redacted reports, fail closed when unsafe.                                                                | M5   |
+| RF-38 Change review                | Implementado / PASS local del alcance probado; CI pendiente                     | Generate migration review summary linked to exact file/line and evidence; no automatic code edits.                                                       | M5   |
 | RF-39 CLI parity                   | Parcial / NOT RUN                     | validate, analyze, plan, rehearse, compare, report and gate share engine; documented exit codes.                                                         | M6   |
 | RF-40 CI integration               | Parcial / NOT RUN                     | Offline analysis and opt-in disposable rehearsal with explicit limits; artifacts redacted, no production secrets.                                        | M6   |
 | RF-41 Framework adapters           | Parcial / NOT RUN                     | Support explicit SQL outputs/manifests from Flyway, Liquibase, Prisma, TypeORM, Alembic and Go migration tools incrementally; unsupported formats clear. | M6   |

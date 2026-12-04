@@ -140,6 +140,11 @@ export async function relationalCommand(
       });
   };
   try {
+    if (action === "m5Review") {
+      const { m5Command } = await import("./m5-command.js");
+      await m5Command(vscode, locale, root, current, publish);
+      return;
+    }
     if (
       action === "engineProject" ||
       action === "enginePolicy" ||

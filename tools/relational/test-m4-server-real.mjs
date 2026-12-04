@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { rehearseRelational } from "../../dist/packages/adapters/src/relational-service.js";
 import { readRelationalEvidence } from "../../dist/packages/adapters/src/relational-evidence.js";
+import { reviewM5RelationalRun } from "../../dist/packages/adapters/src/m5-evidence-review.js";
+import { importM5Report, compareM5Reports, formatM5Report } from "../../dist/packages/core/src/m5-evidence.js";
 import { m4Plan, expandContractPlan, projection, baseFields, backupFaults } from "../../tests/m4-real-fixture.mjs";
 const [engine, version, image] = process.argv.slice(2);
 assert.ok(["mysql", "mariadb"].includes(engine));
@@ -31,6 +33,14 @@ try {
   assert.equal(lock.actual, 1);
   assert.ok(lock.elapsedMs >= 500);
   assert.equal(evidence.checkTrace.find((c) => c.id === "m4_idempotence_repeated").actual, 0);
+  const m5=await reviewM5RelationalRun(root,observed.runId);
+  assert.equal(m5.report.engine,engine);
+  assert.equal(m5.report.cleanup,"CLEANED");
+  assert.equal(m5.report.recovery,"VERIFIED");
+  assert.ok(m5.report.startedAt && m5.report.finishedAt);
+  assert.ok(m5.report.assertions.length>0 && m5.report.observations.length>0);
+  assert.equal(importM5Report(m5).release,"INCONCLUSIVE");
+  assert.doesNotMatch(formatM5Report(m5,"json"),/CREATE TABLE|INSERT INTO|ALTER TABLE/);
   const negative = structuredClone(p);
   negative.m4.checkpoints[2].checks[0].expected = 1;
   const failed = await run(negative);
@@ -39,6 +49,10 @@ try {
   assert.equal(failed.backupVerified, false);
   assert.equal(failed.stages[1].partialEffects, true);
   assert.equal(failed.checkTrace.some((c) => c.id === "pass_two"), false);
+  const negativeM5=await reviewM5RelationalRun(root,failed.runId);
+  assert.equal(negativeM5.report.outcome,"FAIL");
+  assert.ok(negativeM5.report.assertions.some(a=>a.verdict==="FAIL"));
+  assert.equal(compareM5Reports(m5,negativeM5,m5.sha256).causalAttribution,false);
   const predecessor = await readRelationalEvidence(root, failed.runId);
   const stage = predecessor.evidence.stages.at(-1);
   const compensation = structuredClone(p);
@@ -82,6 +96,9 @@ try {
   assert.notEqual(cancelled.result,"PASS");
   assert.equal(cancelled.cleanup,"CLEANED");
   assert.equal(cancelled.backupVerified,false);
+  const cancelledM5=await reviewM5RelationalRun(root,cancelled.runId);
+  assert.equal(cancelledM5.report.executionStatus,"CANCELLED");
+  assert.equal(cancelledM5.report.outcome,"CANCELLED");
   for(const mode of ["disconnect","timeout"]){
     const interrupted=structuredClone(p);interrupted.m4.executionFault={stage:"up",ordinal:2,mode};
     const result=await run(interrupted);
@@ -105,6 +122,7 @@ try {
   assert.equal(lost.cleanup,"CLEANED");
   complete = true;
   console.log("M4_" + engine.toUpperCase() + "_REAL=PASS");
+  console.log("M5_" + engine.toUpperCase() + "_REAL=PASS");
 } finally {
   if (complete) await rm(root, { recursive: true, force: true });
   else console.error("RECOVERY_PROJECT_PRESERVED=" + root);

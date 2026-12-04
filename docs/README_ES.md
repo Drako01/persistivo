@@ -9,6 +9,10 @@ Control Center central en VS Code. PostgreSQL, MySQL, MariaDB y SQLite tienen ca
 
 ![Análisis real con datos sintéticos](https://raw.githubusercontent.com/Drako01/persistivo/5cbeff068ea596a799399b6149a9dcb894e8bd83/assets/screenshots/migrations-es.jpg)
 
+## Evidencia y quality gates — M5 (candidato 0.5.0)
+
+La rama acumulativa incorpora evidencia redactada y sellada, comparación contra baseline explícito, archivos acotados y gates fail-closed. La evidencia local o importada no autoriza publicación. El candidato 0.5.0 incorpora cancelación nativa explícita, selección de baseline histórico por SHA-256 y diagnósticos redactados. Calificación local Windows y WSL aprobada; la publicación oficial requiere CI del HEAD exacto y verificación del artefacto. Incluye timestamps de journals, comparación de catálogos, políticas locales por alcance, historial y exportaciones con consentimiento. Ver [trazabilidad M5](https://github.com/Drako01/persistivo/blob/main/docs/M5_EVIDENCE_QUALITY.md).
+
 ## Integridad y recuperación — M4 (0.4.0)
 
 La versión 0.4.0 incorpora invariantes tipadas, digest de valores seleccionados, checkpoints, restauración con aprobación independiente y pruebas de contención acotadas en fixtures propias. Calificación local acumulativa PASS del subset soportado de los cuatro motores; publicación condicionada al CI final. Ver [integridad y recuperación M4](https://github.com/Drako01/persistivo/blob/main/docs/M4_INTEGRITY_RECOVERY.md).

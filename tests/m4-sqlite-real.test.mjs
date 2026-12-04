@@ -14,6 +14,8 @@ import { DatabaseSync } from "node:sqlite";
 import { compileRelationalPlan } from "../dist/packages/core/src/relational-plan.js";
 import { rehearseRelational } from "../dist/packages/adapters/src/relational-service.js";
 import { readRelationalEvidence } from "../dist/packages/adapters/src/relational-evidence.js";
+import { reviewM5RelationalRun } from "../dist/packages/adapters/src/m5-evidence-review.js";
+import { importM5Report } from "../dist/packages/core/src/m5-evidence.js";
 import { reviewRelationalJournal } from "../dist/packages/adapters/src/relational-journal.js";
 import {
   m4Plan,
@@ -60,6 +62,15 @@ test("M4 real SQLite checkpoint, exact digest, lock timeout, idempotence, down a
     assert.equal(phases.at(-1), "independent-restore");
     assert.equal(phases.length, 3);
     const evidence = await readRelationalEvidence(root, result.runId);
+    const m5 = await reviewM5RelationalRun(root, result.runId);
+    assert.equal(m5.report.engine, "sqlite");
+    assert.equal(m5.report.cleanup, "CLEANED");
+    assert.equal(m5.report.recovery, "VERIFIED");
+    assert.ok(m5.report.startedAt && m5.report.finishedAt);
+    assert.ok(
+      m5.report.assertions.length > 0 && m5.report.observations.length > 0,
+    );
+    assert.equal(importM5Report(m5).release, "INCONCLUSIVE");
     assert.equal(evidence.planBinding.bound, true);
     assert.match(evidence.recoveryApprovalSha256, /^[a-f0-9]{64}$/);
     const lock = evidence.checkTrace.find((c) => c.id === "contended");
@@ -197,6 +208,9 @@ test("M4 SQLite cancellation after durable checkpoint intent does not replay", a
     );
     assert.equal(controller.signal.aborted, true);
     assert.notEqual(result.result, "PASS");
+    const m5 = await reviewM5RelationalRun(root, result.runId);
+    assert.equal(m5.report.executionStatus, "CANCELLED");
+    assert.equal(m5.report.outcome, "CANCELLED");
     assert.equal(result.backupVerified, false);
     assert.equal(result.cleanup, "CLEANED");
     assert.equal(

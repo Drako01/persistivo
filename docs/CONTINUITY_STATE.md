@@ -1,3 +1,38 @@
+## M5 — calificación local integral 0.5.0 (2026-12-04 ART)
+
+Owner: Drako01. Rama `feat/m5-evidence-quality-gates-050`. Ambas ejecuciones completas sobre `8c191ba478ace5c97c0d8196cfb321a83068c40b`, Node 22.16.0, pnpm 10.11.0; exit/validation/tee 0.
+
+| Control | Windows | WSL Ubuntu |
+| --- | --- | --- |
+| Regresiones M3–M5 | 100 PASS, 5 SKIP, 0 FAIL | 104 PASS, 1 SKIP, 0 FAIL |
+| Suite completa y coverage | 1102 PASS, 7 SKIP, 0 FAIL (1109) | 1106 PASS, 3 SKIP, 0 FAIL (1109) |
+| Coverage gate (líneas/ramas/funciones) | 97.36 / 90.67 / 95.74 % | 97.37 / 90.74 / 95.74 % |
+| Formato, TypeScript, build, benchmark, SQLite real | PASS | PASS |
+| Docker M3/M4 y M5_SERVER_MATRIX | No requerido | PASS |
+| PostgreSQL 16.16, MySQL 8.4.4, MariaDB 11.4.5; abrupt recovery | No requerido | PASS |
+| TLS MySQL y MariaDB | No requerido | PASS |
+| VSIX instalado, VS Code 1.147.0 y 1.149.0 | PASS | PASS |
+| Resultado final | M5_WINDOWS=PASS | M5_WSL=PASS |
+
+Evidencia de logs completos aportados por el owner (SHA-256 de bytes recibidos):
+
+- Windows: `persistivo-m5-windows-20261204-143855-oh4i5T.log`, SHA-256 `457cb6c1beeea6d36ab2d75e0cf839973e0aea335088b2159c6138c5005feb81`; 14:38:56–14:44:15 ART; VSIX local `d77a31b70f86ae7d8de091fc84da9f89c4f980ac8f9cf6e5ddf5816c21e004ce`.
+- WSL: `persistivo-m5-wsl-20261204-143907-gEzoR8.log` (captura final adjunta), SHA-256 `90037c543f6dc5a76f21c72e5439abf8bf69750e4efdc72b31398e21ebef7aca`; 14:39:07–16:01:09 ART; VSIX local `fbb47e1ac51516df41b06271483f2ad6ecdfc493e7af422af9108f39c8d2af08`.
+
+Se acredita M5.G local para el alcance soportado y ejecutado. Las capturas parciales y fallidas previas son históricas. Se finaliza exclusivamente metadata/documentación de aceptación; código, tests, workflows y gates no cambian. Los VSIX locales no se equiparan al artefacto CI: Quality debe aprobar el HEAD del PR, y publicación exige igualdad del árbol mergeado y artefacto oficial exacto. No se declara certificación universal ni se cierran automáticamente RF individuales sin trazabilidad específica. M5_CI=PENDING; RELEASE_PUBLISHED=NO. M6–M8 no iniciados en esta rama.
+
+## M5 — segunda calificación local (2026-12-04 ART)
+
+Windows y WSL sobre `d428d88e31d584e243ef4e6e8c8966476a0e2d82`: Prettier, TypeScript y build PASS; regresiones M3–M5 Windows 100 PASS / 5 SKIP, WSL 104 PASS / 1 SKIP, ambos 0 FAIL. Suite completa Windows 1099 PASS / 3 FAIL / 7 SKIP, WSL 1103 PASS / 3 FAIL / 3 SKIP (1109 tests por plataforma). Los tres fallos corresponden a los enlaces relativos a M5_EVIDENCE_QUALITY.md de los README públicos EN/ES/PT, rechazados por el contrato HTTPS de Marketplace. Se convierten a URLs públicas absolutas; se preservan las referencias JPEG inmutables y los tests. La ejecución se detuvo en etapa 08: coverage gate, benchmark, matriz real de servidores y VSIX todavía NOT_RUN. La primera captura WSL sobre `d1b91b2` está incompleta y no acredita resultados. Aceptación pending; no PR ni publicación. Repetir calificación sobre el SHA corregido.
+
+## M5 — candidato 0.5.0 para calificación local (2026-12-04 ART)
+
+Base: PR #38 mergeado, v0.4.0 publicada. Main base `fa0d8ce82ea8859b866a46a66afb5598c3928445`. Rama `feat/m5-evidence-quality-gates-050`. Último checkpoint funcional previo a metadata y regresiones SQLite: `cb6359f2d06937b13f9cb6662e53f6b1d1f31f49`. Sin PR, merge ni inicio de M6.
+
+Se incorporaron los cuatro bloques pendientes: cancelación nativa con marcadores explícitos y revisión parcial; baseline archivado por digest y selección CLI/UI; flujos de Control Center en tres idiomas, privacidad, diagnóstico acotado y locks; manifest, aceptación pending, scripts y documentación. Se mantienen los controles M3/M4 y se agregan aserciones de M5 en motores reales. La evidencia local/importada no autoriza publicación y el baseline histórico no autenticado no concede PASS. Los journals antiguos sin timestamps o cancelación explícita conservan incertidumbre.
+
+M5_IMPLEMENTATION_CANDIDATE=READY; M5_CODE_COMPLETE=NOT_VERIFIED; M5_WINDOWS=NOT_RUN; M5_WSL=NOT_RUN; M5_CI=NOT_RUN; M5_QUALIFICATION_GO=NO. El checkout local del asistente no estuvo disponible por DNS: no se ejecutaron build, typecheck ni suites. El owner puede iniciar las validaciones documentadas en [M5_EVIDENCE_QUALITY.md](M5_EVIDENCE_QUALITY.md); Windows primero, luego WSL con idéntico FINAL_SOURCE_SHA. No marcar criterios PASS hasta recibir evidencia exacta. No abrir PR ni publicar antes de revisar ambos logs y resolver fallos.
+
 ## M4 — aceptación local acumulativa y candidato de release 0.4.0 (2026-12-04 ART)
 
 Base M3: PR #37 mergeado, v0.3.0 publicada. Rama `feat/m4-integrity-rollback-040`. El owner autorizó el cierre con validaciones incrementales, sin repetir la suite local completa tras cada corrección.

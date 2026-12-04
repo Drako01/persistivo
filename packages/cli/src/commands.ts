@@ -104,10 +104,351 @@ const invalid = (): CliResult => ({
   code: 2,
   stdout: "",
   stderr:
-    "Usage: persistivo engine-capabilities ENGINE VERSION | engine-analyze ROOT ENGINE VERSION DIRECTORY | sqlite-catalog ROOT FILE | sqlite-snapshot ROOT FILE | relational-catalog ROOT FILE | relational-drift ROOT BEFORE AFTER | engine-ledger ROOT ENGINE VERSION DIRECTORY LEDGER | relational-evidence ROOT RUNID [json|markdown|junit] | relational-compare ROOT LEFT_RUN RIGHT_RUN | relational-history ROOT all | relational-gate ROOT RUNID | relational-source ROOT PROFILE CLIENT | relational-cleanup ROOT PLAN RUNID [--approval-stdin] | cleanup-review ROOT RUNID [ATTEMPTID] | engine-project ROOT CONFIG | engine-policy ROOT CONFIG WAIVERS | engine-static-gate ROOT CONFIG [POLICY] | engine-framework ROOT MANIFEST [LEDGER] | engine-framework-gate ROOT MANIFEST | relational-plan ROOT FILE | relational-journal ROOT RUNID | relational-rehearse ROOT FILE [IMAGE_DIGEST] [--approval-stdin] | validate ROOT CONFIG | analyze ROOT CONFIG | report ROOT CONFIG json|markdown|junit | gate ROOT CONFIG | policy-review ROOT CONFIG WAIVERS | catalog ROOT FILE | compare ROOT BEFORE AFTER | ledger ROOT CONFIG FILE | evidence ROOT FILE [SHA256] | baseline ROOT BEFORE AFTER | capture ROOT FILE [SHA256] | plan ROOT CONFIG DRAFT | journal ROOT FILE [SHA256] | journal-archive ROOT FILE | archive-removal-preview ROOT FILE | integrity ROOT FILE [SHA256] | recovery ROOT FILE [SHA256] | runtime-preflight ROOT DRAFT | execution-manifest ROOT CONFIG DRAFT | workspace-rehearse ROOT CONFIG DRAFT [SELECTION] [--approval-stdin] | workspace-rehearse-independent ROOT CONFIG DRAFT [--approval-stdin] | workspace-cleanup ROOT DRAFT RUNID runtime|origin|destination [--approval-stdin] | workspace-plan ROOT CONFIG | workspace-recovery-plan ROOT CONFIG SELECTION | workspace-recovery-review ROOT CONFIG SELECTION RUNID | workspace-independent-review ROOT CONFIG RUNID | workspace-review ROOT CONFIG RUNID | workspace-bound-review ROOT CONFIG RUNID | runtime-journal ROOT RUNID | runtime-evidence ROOT RUNID [json|markdown|junit] | runtime-compare ROOT BEFORE AFTER | runtime-history ROOT all | independent-plan ROOT DRAFT | independent-review ROOT RUNID | typed-migration ROOT FILE | typed-review ROOT RUNID | release-prepare ROOT SELECTION | release-review ROOT DOSSIER [json|markdown|junit] | qualification-history ROOT all | statement-compare ROOT BEFORE AFTER | statement-review ROOT RUNID [json|markdown|junit] | bound-statement-review ROOT RUNID | qualification-suite-review ROOT FILE | framework-analyze ROOT MANIFEST | framework-ledger ROOT MANIFEST LEDGER | exchange-export ROOT MANIFEST CONSUMER | exchange-import ROOT FILE [SHA256] | exchange-compare ROOT BEFORE AFTER | exchange-bundle ROOT MANIFEST TARGETS | exchange-bundle-review ROOT FILE | liquibase-manifest ROOT CHANGELOG VERSION | native-manifest ROOT SELECTION | native-compare ROOT BEFORE AFTER | native-ledger ROOT MANIFEST PROJECTION | native-state ROOT MANIFEST PROJECTION | goose-review ROOT SELECTION | project-portfolio ROOT INDEX | project-review ROOT INDEX ID | project-compare ROOT INDEX BEFORE:AFTER | retention ROOT POLICY\n",
+    "Usage: persistivo m5-compare-archive ROOT SELECTION BASELINE_SHA256 | m5-remove-selection-preview ROOT SELECTION json|markdown|junit | m5-remove-selection ROOT SELECTION json|markdown|junit APPROVAL_SHA256 | m5-run-history ROOT all [RUN_PREFIX] | m5-review ROOT SELECTION [json|markdown|junit] | m5-local-policy ROOT POLICY | m5-archive-remove-preview ROOT RUNID | m5-archive-remove ROOT RUNID APPROVAL_SHA256 | m5-export-preview ROOT REPORT markdown|junit | m5-export-store ROOT REPORT markdown|junit APPROVAL_SHA256 | m5-export-remove-preview ROOT RUNID markdown|junit | m5-export-remove ROOT RUNID markdown|junit APPROVAL_SHA256 | m5-migrate ROOT FILE SHA256 | m5-workspace-report ROOT PROJECT DRAFT RUNID bound|independent | m5-static-report ROOT ENGINE VERSION DIRECTORY [json|markdown|junit] | m5-runtime-report ROOT RUNID DRAFT [json|markdown|junit] | m5-history ROOT all [DIGEST_PREFIX] | m5-archive-preview ROOT REPORT | m5-archive-store ROOT REPORT APPROVAL_SHA256 | m5-relational-report ROOT RUNID [json|markdown|junit] | m5-compare ROOT BEFORE AFTER BASELINE_SHA256 | m5-gate ROOT REPORT strict|regression-only [BASELINE BASELINE_SHA256] | engine-capabilities ENGINE VERSION | engine-analyze ROOT ENGINE VERSION DIRECTORY | sqlite-catalog ROOT FILE | sqlite-snapshot ROOT FILE | relational-catalog ROOT FILE | relational-drift ROOT BEFORE AFTER | engine-ledger ROOT ENGINE VERSION DIRECTORY LEDGER | relational-evidence ROOT RUNID [json|markdown|junit] | relational-compare ROOT LEFT_RUN RIGHT_RUN | relational-history ROOT all | relational-gate ROOT RUNID | relational-source ROOT PROFILE CLIENT | relational-cleanup ROOT PLAN RUNID [--approval-stdin] | cleanup-review ROOT RUNID [ATTEMPTID] | engine-project ROOT CONFIG | engine-policy ROOT CONFIG WAIVERS | engine-static-gate ROOT CONFIG [POLICY] | engine-framework ROOT MANIFEST [LEDGER] | engine-framework-gate ROOT MANIFEST | relational-plan ROOT FILE | relational-journal ROOT RUNID | relational-rehearse ROOT FILE [IMAGE_DIGEST] [--approval-stdin] | validate ROOT CONFIG | analyze ROOT CONFIG | report ROOT CONFIG json|markdown|junit | gate ROOT CONFIG | policy-review ROOT CONFIG WAIVERS | catalog ROOT FILE | compare ROOT BEFORE AFTER | ledger ROOT CONFIG FILE | evidence ROOT FILE [SHA256] | baseline ROOT BEFORE AFTER | capture ROOT FILE [SHA256] | plan ROOT CONFIG DRAFT | journal ROOT FILE [SHA256] | journal-archive ROOT FILE | archive-removal-preview ROOT FILE | integrity ROOT FILE [SHA256] | recovery ROOT FILE [SHA256] | runtime-preflight ROOT DRAFT | execution-manifest ROOT CONFIG DRAFT | workspace-rehearse ROOT CONFIG DRAFT [SELECTION] [--approval-stdin] | workspace-rehearse-independent ROOT CONFIG DRAFT [--approval-stdin] | workspace-cleanup ROOT DRAFT RUNID runtime|origin|destination [--approval-stdin] | workspace-plan ROOT CONFIG | workspace-recovery-plan ROOT CONFIG SELECTION | workspace-recovery-review ROOT CONFIG SELECTION RUNID | workspace-independent-review ROOT CONFIG RUNID | workspace-review ROOT CONFIG RUNID | workspace-bound-review ROOT CONFIG RUNID | runtime-journal ROOT RUNID | runtime-evidence ROOT RUNID [json|markdown|junit] | runtime-compare ROOT BEFORE AFTER | runtime-history ROOT all | independent-plan ROOT DRAFT | independent-review ROOT RUNID | typed-migration ROOT FILE | typed-review ROOT RUNID | release-prepare ROOT SELECTION | release-review ROOT DOSSIER [json|markdown|junit] | qualification-history ROOT all | statement-compare ROOT BEFORE AFTER | statement-review ROOT RUNID [json|markdown|junit] | bound-statement-review ROOT RUNID | qualification-suite-review ROOT FILE | framework-analyze ROOT MANIFEST | framework-ledger ROOT MANIFEST LEDGER | exchange-export ROOT MANIFEST CONSUMER | exchange-import ROOT FILE [SHA256] | exchange-compare ROOT BEFORE AFTER | exchange-bundle ROOT MANIFEST TARGETS | exchange-bundle-review ROOT FILE | liquibase-manifest ROOT CHANGELOG VERSION | native-manifest ROOT SELECTION | native-compare ROOT BEFORE AFTER | native-ledger ROOT MANIFEST PROJECTION | native-state ROOT MANIFEST PROJECTION | goose-review ROOT SELECTION | project-portfolio ROOT INDEX | project-review ROOT INDEX ID | project-compare ROOT INDEX BEFORE:AFTER | retention ROOT POLICY\n",
 });
 export async function dispatch(args: readonly string[]): Promise<CliResult> {
   const [command, root, file, extra, runId] = args;
+  if (command === "m5-compare-archive") {
+    if (!root || !file || !extra || args.length !== 4) return invalid();
+    try {
+      const { compareM5ArchivedBaseline } = await import(
+        "../../adapters/src/m5-baseline.js"
+      );
+      return success(
+        json(await compareM5ArchivedBaseline(root, file, extra)),
+        4,
+      );
+    } catch {
+      return { code: 4, stdout: "", stderr: "M5_BASELINE_BLOCKED\n" };
+    }
+  }
+  if (
+    command === "m5-remove-selection-preview" ||
+    command === "m5-remove-selection"
+  ) {
+    if (
+      !root ||
+      !file ||
+      (extra !== "json" && extra !== "markdown" && extra !== "junit") ||
+      args.length !== (command === "m5-remove-selection" ? 5 : 4)
+    )
+      return invalid();
+    try {
+      const a = await import("../../adapters/src/m5-history.js"),
+        e = await import("../../adapters/src/m5-export.js");
+      const preview = command === "m5-remove-selection-preview";
+      if (extra === "json")
+        return success(
+          json(
+            preview
+              ? await a.previewM5ArchiveRemoval(root, file, true)
+              : await a.removeM5Archive(root, file, runId!, () => true, true),
+          ),
+          4,
+        );
+      return success(
+        json(
+          preview
+            ? await e.previewM5ExportRemoval(root, file, extra, true)
+            : await e.removeM5Export(
+                root,
+                file,
+                extra,
+                runId!,
+                () => true,
+                true,
+              ),
+        ),
+        4,
+      );
+    } catch {
+      return { code: 4, stdout: "", stderr: "M5_REMOVAL_BLOCKED\n" };
+    }
+  }
+  if (command === "m5-run-history") {
+    if (!root || file !== "all" || args.length < 3 || args.length > 4)
+      return invalid();
+    try {
+      const { m5RunHistory } = await import(
+        "../../adapters/src/m5-run-history.js"
+      );
+      return success(json(await m5RunHistory(root, extra)), 4);
+    } catch {
+      return { code: 4, stdout: "", stderr: "M5_HISTORY_BLOCKED\n" };
+    }
+  }
+  if (command === "m5-review") {
+    if (!root || !file || args.length < 3 || args.length > 4) return invalid();
+    const format = extra ?? "json";
+    if (format !== "json" && format !== "markdown" && format !== "junit")
+      return invalid();
+    try {
+      const { readM5Selection } = await import(
+        "../../adapters/src/m5-selection.js"
+      );
+      const { formatM5Report } = await import("../../core/src/m5-evidence.js");
+      return success(
+        formatM5Report(await readM5Selection(root, file), format),
+        4,
+      );
+    } catch {
+      return { code: 4, stdout: "", stderr: "M5_REVIEW_BLOCKED\n" };
+    }
+  }
+  if (
+    command === "m5-local-policy" ||
+    command === "m5-archive-remove-preview" ||
+    command === "m5-archive-remove"
+  ) {
+    if (!root || !file) return invalid();
+    try {
+      if (command === "m5-local-policy" && args.length === 3) {
+        const { reviewM5Policy } = await import(
+          "../../adapters/src/m5-policy-review.js"
+        );
+        const result = await reviewM5Policy(root, file);
+        return success(json(result), result.exitCode);
+      }
+      const { previewM5ArchiveRemoval, removeM5Archive } = await import(
+        "../../adapters/src/m5-history.js"
+      );
+      if (command === "m5-archive-remove-preview" && args.length === 3)
+        return success(json(await previewM5ArchiveRemoval(root, file)), 4);
+      if (command === "m5-archive-remove" && args.length === 4 && extra)
+        return success(json(await removeM5Archive(root, file, extra)), 4);
+      return invalid();
+    } catch {
+      return { code: 4, stdout: "", stderr: "M5_POLICY_OR_ARCHIVE_BLOCKED\n" };
+    }
+  }
+  if (
+    command === "m5-history" ||
+    command === "m5-archive-preview" ||
+    command === "m5-archive-store"
+  ) {
+    if (!root || !file) return invalid();
+    try {
+      const history = await import("../../adapters/src/m5-history.js");
+      if (
+        command === "m5-history" &&
+        file === "all" &&
+        (args.length === 3 || (args.length === 4 && extra))
+      )
+        return success(json(await history.m5History(root, extra)), 4);
+      const { readM5Report } = await import(
+        "../../adapters/src/m5-evidence-review.js"
+      );
+      if (command === "m5-archive-preview" && args.length === 3)
+        return success(
+          json(
+            await history.previewM5Archive(
+              root,
+              await readM5Report(root, file),
+            ),
+          ),
+          4,
+        );
+      if (command === "m5-archive-store" && args.length === 4 && extra)
+        return success(
+          json(
+            await history.storeM5Archive(
+              root,
+              await readM5Report(root, file),
+              extra,
+            ),
+          ),
+          4,
+        );
+      return invalid();
+    } catch {
+      return { code: 4, stdout: "", stderr: "M5_ARCHIVE_BLOCKED\n" };
+    }
+  }
+  if (
+    [
+      "m5-export-preview",
+      "m5-export-store",
+      "m5-export-remove-preview",
+      "m5-export-remove",
+    ].includes(command ?? "")
+  ) {
+    if (!root || !file || (extra !== "markdown" && extra !== "junit"))
+      return invalid();
+    try {
+      const e = await import("../../adapters/src/m5-export.js");
+      const { readM5Report } = await import(
+        "../../adapters/src/m5-evidence-review.js"
+      );
+      if (command === "m5-export-preview" && args.length === 4)
+        return success(
+          json(
+            await e.previewM5Export(
+              root,
+              await readM5Report(root, file),
+              extra,
+            ),
+          ),
+          4,
+        );
+      if (command === "m5-export-store" && args.length === 5 && runId)
+        return success(
+          json(
+            await e.storeM5Export(
+              root,
+              await readM5Report(root, file),
+              extra,
+              runId,
+            ),
+          ),
+          4,
+        );
+      if (command === "m5-export-remove-preview" && args.length === 4)
+        return success(
+          json(await e.previewM5ExportRemoval(root, file, extra)),
+          4,
+        );
+      if (command === "m5-export-remove" && args.length === 5 && runId)
+        return success(
+          json(await e.removeM5Export(root, file, extra, runId)),
+          4,
+        );
+      return invalid();
+    } catch {
+      return { code: 4, stdout: "", stderr: "M5_EXPORT_BLOCKED\n" };
+    }
+  }
+  if (command === "m5-migrate" || command === "m5-workspace-report") {
+    if (!root || !file || !extra) return invalid();
+    try {
+      if (command === "m5-migrate" && args.length === 4) {
+        const { migrateM5OfflineReport } = await import(
+          "../../adapters/src/m5-evidence-review.js"
+        );
+        return success(
+          json(await migrateM5OfflineReport(root, file, extra)),
+          4,
+        );
+      }
+      if (
+        command === "m5-workspace-report" &&
+        args.length === 6 &&
+        runId &&
+        (args[5] === "bound" || args[5] === "independent")
+      ) {
+        const { reviewM5Workspace } = await import(
+          "../../adapters/src/m5-workspace-evidence.js"
+        );
+        return success(
+          json(
+            await reviewM5Workspace(
+              root,
+              file,
+              extra,
+              runId,
+              args[5] === "independent",
+            ),
+          ),
+          4,
+        );
+      }
+      return invalid();
+    } catch {
+      return { code: 4, stdout: "", stderr: "M5_EVIDENCE_BLOCKED\n" };
+    }
+  }
+  if (command === "m5-runtime-report" || command === "m5-static-report") {
+    if (!root || !file || !extra) return invalid();
+    try {
+      const adapter = await import("../../adapters/src/m5-evidence-review.js");
+      const { formatM5Report } = await import("../../core/src/m5-evidence.js");
+      const format =
+        command === "m5-runtime-report"
+          ? (args[4] ?? "json")
+          : (args[5] ?? "json");
+      if (format !== "json" && format !== "markdown" && format !== "junit")
+        return invalid();
+      if (
+        command === "m5-runtime-report" &&
+        (args.length === 4 || args.length === 5)
+      )
+        return success(
+          formatM5Report(
+            await adapter.reviewM5RuntimeRun(root, file, extra),
+            format,
+          ),
+          4,
+        );
+      if (
+        command === "m5-static-report" &&
+        runId &&
+        (args.length === 5 || args.length === 6)
+      )
+        return success(
+          formatM5Report(
+            await adapter.reviewM5StaticProject(root, file, extra, runId),
+            format,
+          ),
+          3,
+        );
+      return invalid();
+    } catch {
+      return { code: 4, stdout: "", stderr: "M5_EVIDENCE_BLOCKED\n" };
+    }
+  }
+  if (
+    command === "m5-relational-report" ||
+    command === "m5-compare" ||
+    command === "m5-gate"
+  ) {
+    if (!root || !file) return invalid();
+    try {
+      const adapter = await import("../../adapters/src/m5-evidence-review.js");
+      const core = await import("../../core/src/m5-evidence.js");
+      if (
+        command === "m5-relational-report" &&
+        (args.length === 3 ||
+          (args.length === 4 &&
+            (extra === "json" || extra === "markdown" || extra === "junit")))
+      )
+        return success(
+          core.formatM5Report(
+            await adapter.reviewM5RelationalRun(root, file),
+            (extra ?? "json") as "json" | "markdown" | "junit",
+          ),
+          4,
+        );
+      if (command === "m5-compare" && args.length === 5 && extra && runId)
+        return success(
+          json(
+            core.compareM5Reports(
+              await adapter.readM5Report(root, file),
+              await adapter.readM5Report(root, extra),
+              runId,
+            ),
+          ),
+          4,
+        );
+      if (
+        command === "m5-gate" &&
+        ((extra === "strict" && args.length === 4) ||
+          (extra === "regression-only" &&
+            args.length === 6 &&
+            runId &&
+            args[5]))
+      ) {
+        const result = core.evaluateM5Gate(
+          await adapter.readM5Report(root, file),
+          extra,
+          runId ? await adapter.readM5Report(root, runId) : undefined,
+          args[5],
+        );
+        return success(json(result), result.exitCode);
+      }
+      return invalid();
+    } catch {
+      return { code: 4, stdout: "", stderr: "M5_EVIDENCE_BLOCKED\n" };
+    }
+  }
   if (command === "cleanup-review") {
     if (!root || !file || args.length < 3 || args.length > 4) return invalid();
     try {

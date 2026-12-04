@@ -1,5 +1,7 @@
 # Persistivo — Roadmap maestro de desarrollo y cierre productivo
 
+**Actualización M5 (2026-12-04):** candidato 0.5.0 con Windows y WSL PASS sobre `8c191ba478ace5c97c0d8196cfb321a83068c40b`; M5.G local PASS para el alcance soportado. [Evidencia del owner](../CONTINUITY_STATE.md) y [trazabilidad](../M5_EVIDENCE_QUALITY.md). Quality exact-head y publicación pendientes. Se preservan los criterios RF individuales para reconciliación detallada; M6 no iniciado en esta rama.
+
 **Actualización M4:** candidato 0.4.0 con calificación local acumulativa PASS en `feat/m4-integrity-rollback-040`. [Evidencia](../CONTINUITY_STATE.md) y [alcance y límites](../M4_INTEGRITY_RECOVERY.md). CI y publicación pendientes; criterios originales conservados.
 
 **Revisión:** 2026-12-03 | **Repositorio:** https://github.com/Drako01/persistivo | **Owner:** ArmoTuSitio

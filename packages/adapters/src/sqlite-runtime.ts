@@ -973,6 +973,7 @@ async function rehearseSqliteInternal(
       await append({
         stage: "cleanup",
         phase: "terminal",
+        ...(signal?.aborted ? { cancelled: true as const } : {}),
         targetSha256,
         statementSha256: null,
         result:

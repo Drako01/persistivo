@@ -69,6 +69,7 @@ export type RelationalEvent = {
   statementSha256: string | null;
   result: "OK" | "FAIL" | "UNKNOWN" | "BLOCKED" | null;
   failure?: OperationFailure;
+  cancelled?: true;
   sqlState?: string;
   sourceRef?: RelationalSourceRef;
   planArtifactSha256?: string;
@@ -88,6 +89,7 @@ export type RelationalEvent = {
   backupTransfer?: BackupTransferEvidence;
 };
 type Entry = RelationalEvent & {
+  at?: string;
   schemaVersion: 1 | 2;
   runId: string;
   engine: RelationalFamily;
@@ -141,6 +143,8 @@ function validate(raw: unknown): Entry {
             "check",
             "recoveryApprovalSha256",
             "backupTransfer",
+            "at",
+            "cancelled",
           ].includes(k)
         ),
     ) ||
@@ -178,6 +182,18 @@ function validate(raw: unknown): Entry {
       !["OK", "FAIL", "UNKNOWN", "BLOCKED"].includes(String(r.result)))
   )
     throw Error("RELATIONAL_JOURNAL_INVALID");
+  if (
+    Object.hasOwn(r, "cancelled") &&
+    (r.cancelled !== true || r.phase !== "terminal" || r.result === "OK")
+  )
+    throw Error("RELATIONAL_JOURNAL_CANCELLED");
+  if (
+    Object.hasOwn(r, "at") &&
+    (typeof r.at !== "string" ||
+      !Number.isFinite(Date.parse(r.at)) ||
+      new Date(r.at).toISOString() !== r.at)
+  )
+    throw Error("RELATIONAL_JOURNAL_TIME");
   if (
     Object.hasOwn(r, "failure") &&
     (r.phase !== "observed" ||
@@ -387,7 +403,13 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
   > = {};
   const first = records[0]?.entry;
   const strict = first?.schemaVersion === 2;
+  let lastAt: string | null = null;
+  const timed = first?.at !== undefined;
   for (const [index, record] of records.entries()) {
+    const at = record.entry.at;
+    if ((at !== undefined) !== timed || (at && lastAt && at < lastAt))
+      throw Error("RELATIONAL_JOURNAL_TIME");
+    if (at) lastAt = at;
     const e = record.entry;
     if (
       terminal ||
@@ -684,6 +706,7 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
             ? "CLEANUP_PENDING"
             : "COMPLETED";
   return {
+    ...(timed ? { startedAt: first!.at!, lastAt: lastAt! } : {}),
     schemaVersion: first?.schemaVersion ?? null,
     runId: first?.runId ?? null,
     engine: first?.engine ?? null,
@@ -699,6 +722,9 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
     provisionUnknown,
     terminal,
     terminalResult,
+    ...(records.at(-1)?.entry.cancelled || failures.CANCELLED
+      ? { cancelled: true as const }
+      : {}),
     cleanup,
     residual,
     lifecycle,
@@ -742,6 +768,7 @@ export async function createRelationalJournal(
           sequence: records.length + 1,
           previousSha256: records.at(-1)?.sha256 ?? null,
           ...event,
+          at: new Date().toISOString(),
         });
         const bytes = JSON.stringify(entry) + "\n",
           sha256 = digest(bytes);
