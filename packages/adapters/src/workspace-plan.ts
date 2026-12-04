@@ -65,6 +65,7 @@ function stagePlan(
     { before: invariants ?? [], after: invariants ?? [] },
   );
   if (m4?.compensation) throw Error("M4_PG_COMPENSATION_REQUIRES_SELECTION");
+  if(m4?.checkpoints.some(p=>p.checks.some(c=>c.lockProbe))) throw Error("M4_PG_LOCK_REQUIRES_FINAL_STAGE");
   const cuts = new Set(m4?.checkpoints.map((p) => p.after) ?? []);
   const ordered: Step[] = [];
   const checkpointOrdinals: { after: number; ordinal: number }[] = [];

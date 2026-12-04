@@ -1,3 +1,4 @@
+import { approveIndependentRestore } from "./m4-restore-approval.js";
 import { persistM4WorkspaceCheck } from "./m4-workspace-evidence.js";
 import { reconcileWorkspaceObservations } from "./workspace-evidence-reconciliation.js";
 import { persistWorkspaceRehearsalSnapshot } from "./workspace-rehearsal-snapshot.js";
@@ -132,7 +133,7 @@ async function executeOwnedWorkspaceInternal(o: Options) {
             chain,
           );
         },
-        checkpoint: (binding,event)=>persistM4WorkspaceCheck(o.root,binding,event),
+        checkpoint: (binding,event)=>persistM4WorkspaceCheck(o.root,binding,event,[plan,recovery?.down,recovery?.forward].find(p=>p?.planSha256===binding.planSha256)!),
         open: (binding, stage) =>
           bindWorkspaceRuntime(o.root, parent.runId, stage, binding),
       },
@@ -269,7 +270,12 @@ async function executeIndependentWorkspaceInternal(o: Options) {
             chain,
           );
         },
-        checkpoint: (binding,event)=>persistM4WorkspaceCheck(o.root,binding,event),
+        checkpoint: (binding,event)=>persistM4WorkspaceCheck(o.root,binding,event,plan),
+        restoreApproval: (binding, deadline, active) => approveIndependentRestore(o.root, {
+          runId:journal.runId, planSha256:binding.planSha256, sourceSha256:plan.manifest.projectSha256,
+          targetSha256:binding.originSha256,parentExecutionSha256:binding.executionSha256,
+          baselineSha256:binding.baselineSha256, originSha256:binding.originSha256,destinationSha256:binding.destinationSha256,
+        },o.approve,active,deadline),
         open: async (binding) => {
           const j = await createWorkspaceJournal(
             o.root,

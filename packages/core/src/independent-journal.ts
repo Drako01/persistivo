@@ -18,6 +18,7 @@ export type IndependentCheckpoint = {
   originSha256: string | null;
   destinationSha256: string | null;
   archiveSha256: string | null;
+  restoreApprovalSha256?: string;
   originSnapshotSha256: string | null;
   destinationSnapshotSha256: string | null;
   result: RecoveryResult | null;
@@ -76,6 +77,7 @@ export function parseIndependentEntry(v: unknown) {
     "result",
     "originCleanup",
     "destinationCleanup",
+    ...(r.checkpoint && typeof r.checkpoint === "object" && Object.hasOwn(r.checkpoint,"restoreApprovalSha256") ? ["restoreApprovalSha256"] : []),
   ]);
   const phase = choice(c.phase, phases),
     outcome = result(c.result),
@@ -96,6 +98,7 @@ export function parseIndependentEntry(v: unknown) {
     originSha256: nullableHash(c.originSha256),
     destinationSha256: nullableHash(c.destinationSha256),
     archiveSha256: nullableHash(c.archiveSha256),
+    ...(Object.hasOwn(c,"restoreApprovalSha256") ? {restoreApprovalSha256:sha256(c.restoreApprovalSha256)} : {}),
     originSnapshotSha256: nullableHash(c.originSnapshotSha256),
     destinationSnapshotSha256: nullableHash(c.destinationSnapshotSha256),
     result: outcome,
@@ -129,6 +132,7 @@ export function inspectIndependentJournal(
       digest = sha256(row.sha256);
     if (e.seq !== visited.length + 1 || e.previousSha256 !== previous)
       return invalid();
+    if (c.restoreApprovalSha256 && (!c.originSnapshotSha256 || !c.originSha256 || !c.destinationSha256 || !c.executionSha256 || !["dump","read-archive","write-archive","verify-archive","restore-role","restore","destination-snapshot","compare","completed","cleanup","terminal"].includes(c.phase))) return invalid();
     if (!prior) {
       if (
         c.phase !== "preflight" ||
@@ -149,7 +153,8 @@ export function inspectIndependentJournal(
         p.phase === "terminal" ||
         c.at < p.at ||
         e.runId !== prior.runId ||
-        c.configSha256 !== p.configSha256
+        c.configSha256 !== p.configSha256 ||
+        (p.restoreApprovalSha256 !== undefined && p.restoreApprovalSha256 !== c.restoreApprovalSha256)
       )
         return invalid();
       for (const k of [
@@ -253,6 +258,7 @@ export function inspectIndependentJournal(
     destinationResidual,
     claimedResult: c.result ?? "INCONCLUSIVE",
     archiveSha256: c.archiveSha256,
+    ...(c.restoreApprovalSha256 ? {restoreApprovalSha256:c.restoreApprovalSha256} : {}),
     snapshotsMatch:
       c.originSnapshotSha256 !== null &&
       c.originSnapshotSha256 === c.destinationSnapshotSha256,

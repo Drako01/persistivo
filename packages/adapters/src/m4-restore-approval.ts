@@ -37,10 +37,12 @@ export async function approveIndependentRestore(
   input: Binding,
   approve: Approve,
   active: () => Promise<void>,
+  deadline = Number.MAX_SAFE_INTEGER,
 ) {
   const bound = binding(input);
   await active();
-  const expiresAt = Date.now() + 60000;
+  const expiresAt = Math.min(Date.now() + 60000, deadline);
+  if (Date.now() >= expiresAt) throw Error("M4_RESTORE_APPROVAL_STALE");
   const details = { ...bound, operation: "independent-restore", expiresAt };
   const digest = hash(JSON.stringify(details));
   if (!(await approve({ phase: "execute", details, digest, expiresAt })))

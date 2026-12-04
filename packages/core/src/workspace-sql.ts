@@ -690,11 +690,13 @@ export function workspaceSchedule(statements: readonly string[]) {
   let open = false,
     mutations = 0,
     standalone = 0,
-    groupStatements = 0;
+    groupStatements = 0,
+    groups = 0;
   for (const sql of statements) {
     if (sql === "BEGIN") {
       if (open) fail();
       open = true;
+      groups++;
       groupStatements = 0;
     } else if (sql === "COMMIT") {
       if (!open || !groupStatements) fail();
@@ -711,7 +713,7 @@ export function workspaceSchedule(statements: readonly string[]) {
   }
   if (open || !mutations || statements.length > workspaceLimits.statements)
     fail();
-  return standalone ? ("segmented" as const) : ("atomic" as const);
+  return standalone || groups > 1 ? ("segmented" as const) : ("atomic" as const);
 }
 export function workspaceDurability(
   statements: readonly string[],

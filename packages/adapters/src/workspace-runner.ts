@@ -90,7 +90,10 @@ export async function runWorkspaceStatements(
         ),
         release: "INCONCLUSIVE" as const,
       };
-    if (transport.boundary && plan.checkpointOrdinals?.some((x)=>x.ordinal===0)) await transport.boundary(0);
+    if (plan.checkpointOrdinals?.some((x)=>x.ordinal===0)) {
+      if(!transport.boundary)throw Error("M4_PG_CHECKPOINT_SINK_MISSING");
+      await transport.boundary(0);
+    }
     for (const s of steps) {
       if (!session) session = await transport.open(steps.map((s) => s.sql));
       if (!(await current())) {

@@ -93,7 +93,7 @@ export type IndependentWorkspace = {
   ) => ReturnType<typeof persistWorkspaceRehearsalSnapshot>;
   session: DockerWorkspaceOpen;
   checkpoint?: (binding:{runId:string;planSha256:string;targetSha256:string},event:RelationalEvent)=>Promise<void>;
-  restoreApproval?: (binding:{planSha256:string;executionSha256:string;baselineSha256:string;originSha256:string;destinationSha256:string}, expiresAt:number)=>Promise<string>;
+  restoreApproval?: (binding:{planSha256:string;executionSha256:string;baselineSha256:string;originSha256:string;destinationSha256:string}, expiresAt:number, active:()=>Promise<void>)=>Promise<string>;
   open: (binding: {
     planSha256: string;
     targetSha256: string;
@@ -159,6 +159,7 @@ export async function qualifyIndependentRecovery(
   let workspaceExecution: Awaited<
     ReturnType<typeof runWorkspaceStatements>
   > | null = null;
+  let restoreApprovalSha256: string | undefined;
   let archive: ReturnType<typeof validateArchive> | null = null,
     originSnapshot: Snapshot | null = null,
     destinationSnapshot: Snapshot | null = null;
@@ -257,6 +258,7 @@ export async function qualifyIndependentRecovery(
           ? hash(targets.destination.id)
           : null,
         archiveSha256: archive?.sha256 ?? null,
+        ...(restoreApprovalSha256 ? {restoreApprovalSha256} : {}),
         originSnapshotSha256: originSnapshot?.sha256 ?? null,
         destinationSnapshotSha256: destinationSnapshot?.sha256 ?? null,
         result: terminal ? result : null,
@@ -577,20 +579,18 @@ export async function qualifyIndependentRecovery(
       : parseFixtureSnapshot(await sql("origin", independentProgram.snapshot));
     checks.push("origin-snapshot");
     if (workspace?.plan.invariants) {
-      const details = {
-        operation: "independent-restore",
-        planSha256, parentExecutionSha256: executionSha256,
-        baselineSha256: originSnapshot.sha256,
-        originSha256: hash(targets.origin!.id),
-        destinationSha256: hash(targets.destination!.id),
-        expiresAt: deadline,
+      if (!workspace.restoreApproval) throw Error("M4_PG_RESTORE_APPROVAL_SINK_MISSING");
+      const active = async () => {
+        await current();
+        if (remaining()<1 || guard.cancelled()) throw Error("EXPIRED_OR_CANCELLED");
+        await verify("origin",true);
+        await verify("destination",true);
       };
-      const digest = hash(JSON.stringify(details));
-      await current();
-      if (!(await approve({ phase: "execute", digest, details, expiresAt: deadline })) ||
-          digest !== hash(JSON.stringify(details)) || remaining() < 1)
-        throw Error("M4_RESTORE_APPROVAL_DENIED");
-      await current();
+      restoreApprovalSha256 = sha256(await workspace.restoreApproval({
+        planSha256, executionSha256, baselineSha256:originSnapshot.sha256,
+        originSha256:hash(targets.origin!.id),destinationSha256:hash(targets.destination!.id),
+      }, deadline, active));
+      await active();
     }
     await mark("dump");
     if (
@@ -761,6 +761,7 @@ export async function qualifyIndependentRecovery(
     checks,
     journalPersisted,
     archive,
+    ...(restoreApprovalSha256 ? {restoreApprovalSha256} : {}),
     originSnapshot,
     destinationSnapshot,
     ...(commerceProgram ? { commerceEvidence } : {}),
