@@ -296,6 +296,30 @@ export function projectProductResult(
         truncated: items.length > 200,
       });
   };
+  const m5=({en:{baseline:"Baseline digest",change:"Regression classification",reason:"Reasons / omissions",claimed:"Claimed verdict",partial:"Partial history",expected:"Expected",actual:"Actual",metric:"Metric"}, "es-AR":{baseline:"Digest de referencia",change:"Clasificación de regresión",reason:"Motivos / omisiones",claimed:"Veredicto declarado",partial:"Historial parcial",expected:"Esperado",actual:"Observado",metric:"Métrica"}, "pt-BR":{baseline:"Digest de referência",change:"Classificação de regressão",reason:"Motivos / omissões",claimed:"Veredito declarado",partial:"Histórico parcial",expected:"Esperado",actual:"Observado",metric:"Métrica"}} as const)[locale];
+  const m5Outcomes=[...outcomes,"NOT_RUN","SKIP","CANCELLED"];
+  const changes=["introduced","existing","resolved","stable","new-finding","changed-expectation","unknown"];
+  if(r.kind==="persistivo-run-evidence" || ["m5-comparison","m5-history","m5-gate"].includes(String(outer.kind))) {
+    metrics.push([t.release,"INCONCLUSIVE"]);
+    if(r.kind==="persistivo-run-evidence") {
+      metrics.push([t.engine,allowed(r.engine,engines)],[m5.claimed,allowed(r.outcome,m5Outcomes)],[t.cleanup,allowed(r.cleanup,m5Outcomes)],[t.digest,hash(outer.sha256)]);
+      table(t.checks,[t.digest,m5.expected,m5.actual,t.result],list(r.assertions),a=>[hash(a.identitySha256),signed(a.expected),signed(a.actual),allowed(a.verdict,m5Outcomes)]);
+      table(t.findings,[t.rule,t.severity,t.source,t.line,t.column],list(r.findings),f=>[riskDescriptor(f)?.id??"—",riskDescriptor(f)?.severity??"—",hash(f.sourceSha256),bounded(f.line),bounded(f.column)]);
+      table(t.observed,[m5.metric,t.result],list(r.observations),o=>[allowed(o.metric,["elapsed-ms","schema-digest","data-digest","check-outcome"]),typeof o.value==="number"?bounded(o.value):o.metric==="check-outcome"?allowed(o.value,m5Outcomes):hash(o.value)]);
+    } else if(outer.kind==="m5-comparison") {
+      metrics.push([m5.baseline,hash(outer.baselineSha256)],[t.digest,hash(outer.currentSha256)],[riskGuidanceCopy[locale].comparable,bounded(outer.comparable)]);
+      table(m5.change,[t.digest,t.from,t.to,t.status],list(outer.rows),a=>[hash(a.identitySha256),allowed(a.before,m5Outcomes),allowed(a.after,m5Outcomes),allowed(a.change,changes)]);
+      if(tables.length) tables[tables.length-1]!.rowFilters=list(outer.rows).slice(0,200).map(v=>{const change=record(v).change;return change==="introduced"||change==="new-finding"?"added":change==="resolved"?"removed":change==="changed-expectation"?"changed":change==="unknown"?"unknown":"stable";});
+    } else if(outer.kind==="m5-gate") {
+      metrics.push([m5.claimed,allowed(outer.claimedVerdict,m5Outcomes)],[t.result,allowed(outer.verdict,m5Outcomes)],[riskGuidanceCopy[locale].mode,allowed(outer.mode,["strict","regression-only"])]);
+    } else {
+      metrics.push([m5.partial,bounded(outer.partial)],[t.bytes,bounded(outer.totalBytes)]);
+      table(t.history,[t.id,t.engine,t.digest,t.status,t.result],list(outer.rows),a=>[typeof a.runId==="string"&&/^[a-f0-9]{32}$/.test(a.runId)?a.runId:"—",allowed(a.engine,engines),hash(a.digest),allowed(a.status,["VALID","CORRUPT"]),allowed(a.outcome,m5Outcomes)]);
+    }
+    const reasonCodes=["CONFIG_UNKNOWN","FIXTURE_UNKNOWN","SCOPE_UNKNOWN","POLICY_UNKNOWN","TIME_UNKNOWN","SOURCE_UNKNOWN","PLAN_UNKNOWN","PARTIAL_RUN","JOURNAL_UNBOUND","LEGACY_VERSION","STATIC_FINDINGS_OMITTED","OBSERVATIONS_OMITTED","REQUIRED_EVIDENCE_MISSING","BASELINE_REQUIRED","BASELINE_NOT_COMPARABLE","RUN_NOT_CONCLUSIVE","UNAUTHENTICATED_EVIDENCE","STATIC_RISK_REVIEW_REQUIRED","MISSING_BINDING","projectSha256","engine","version","fixtureSha256","scopeSha256","policySha256","adapterVersion","targetKind"];
+    table(m5.reason,[t.status],list(r.omissions??outer.reasons).map(reason=>({reason})),a=>[allowed(a.reason,reasonCodes)]);
+    return {locale,action,tables,metrics};
+  }
   const family =
     record(r.engine).family ??
     r.engine ??

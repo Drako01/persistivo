@@ -34,6 +34,10 @@ const copy = {
     snapshot: "Snapshot JSON filename",
     after: "Current snapshot JSON filename",
     format: "Evidence format",
+    archive:"Archive redacted M5 evidence",
+    baseline:"Baseline report SHA-256",
+    history:"Review format",
+    filter:"Optional archive or run digest prefix",
     profile: "Metadata-only source profile (JSON)",
     client: "Absolute path of trusted engine client",
     password: "Metadata-only password",
@@ -61,6 +65,10 @@ const copy = {
     snapshot: "Archivo JSON de snapshot",
     after: "Archivo JSON del snapshot actual",
     format: "Formato de evidencia",
+    archive:"Archivar evidencia M5 redactada",
+    baseline:"SHA-256 del informe de referencia",
+    history:"Formato de revisión",
+    filter:"Prefijo opcional del digest de archivo o ejecución",
     profile: "Perfil de fuente metadata-only (JSON)",
     client: "Ruta absoluta al cliente confiable del motor",
     password: "Contraseña de solo metadatos",
@@ -88,6 +96,10 @@ const copy = {
     snapshot: "Arquivo JSON de snapshot",
     after: "Arquivo JSON do snapshot atual",
     format: "Formato de evidência",
+    archive:"Arquivar evidência M5 redigida",
+    baseline:"SHA-256 do relatório de referência",
+    history:"Formato de revisão",
+    filter:"Prefixo opcional do digest de arquivo ou execução",
     profile: "Perfil de fonte somente metadados (JSON)",
     client: "Caminho absoluto do cliente confiável do motor",
     password: "Senha somente metadados",
@@ -252,30 +264,80 @@ export async function relationalCommand(
     ) {
       const e = await import("../../adapters/src/relational-evidence.js");
       if (action === "relationalHistory") {
-        await show(await e.relationalHistory(root));
+        const type=await vscode.window.showQuickPick(["legacy","M5"],{placeHolder:t.history});
+        if(!type || !current()) return;
+        if(type==="M5") {
+          const prefix=await ask(t.filter);
+          if(prefix===undefined || !current()) return;
+          const {m5History}=await import("../../adapters/src/m5-history.js");
+          await show(await m5History(root,prefix||undefined));
+        } else await show(await e.relationalHistory(root));
         return;
       }
       const id = selectedRun ?? (await ask(t.run));
       if (!id || !current()) return;
       if (action === "relationalCompare") {
         const other = await ask(t.run);
-        if (other && current())
-          await show(await e.compareRelationalEvidence(root, id, other));
+        if (!other || !current()) return;
+        const type=await vscode.window.showQuickPick(["legacy","M5"],{placeHolder:t.history});
+        if(!type || !current()) return;
+        if(type==="M5") {
+          const digest=await ask(t.baseline);
+          if(!digest||!current()) return;
+          const {reviewM5RelationalRun}=await import("../../adapters/src/m5-evidence-review.js");
+          const {compareM5Reports}=await import("../../core/src/m5-evidence.js");
+          const before=await reviewM5RelationalRun(root,id), after=await reviewM5RelationalRun(root,other);
+          if(current()) await show(compareM5Reports(before,after,digest));
+        } else await show(await e.compareRelationalEvidence(root,id,other));
         return;
       }
       if (action === "relationalGate") {
-        await show(await e.relationalGate(root, id));
+        const mode=await vscode.window.showQuickPick(["legacy","strict","regression-only"] as const,{placeHolder:t.history});
+        if(!mode||!current()) return;
+        if(mode==="legacy") await show(await e.relationalGate(root,id));
+        else {
+          const {reviewM5RelationalRun}=await import("../../adapters/src/m5-evidence-review.js");
+          const {evaluateM5Gate}=await import("../../core/src/m5-evidence.js");
+          const report=await reviewM5RelationalRun(root,id);
+          if(mode==="strict") {if(current()) await show(evaluateM5Gate(report,mode));}
+          else {
+            const baseline=await ask(t.run), digest=baseline?await ask(t.baseline):undefined;
+            if(!baseline||!digest||!current()) return;
+            const previous=await reviewM5RelationalRun(root,baseline);
+            if(current()) await show(evaluateM5Gate(report,mode,previous,digest));
+          }
+        }
         return;
       }
       const format = await vscode.window.showQuickPick(
-        ["json", "markdown", "junit"] as const,
+        ["json", "markdown", "junit","m5-json","m5-markdown","m5-junit",t.archive],
         { placeHolder: t.format },
       );
-      if (
-        (format !== "json" && format !== "markdown" && format !== "junit") ||
-        !current()
-      )
+      if(!format||!current()) return;
+      if(format===t.archive || format.startsWith("m5-")) {
+        const {reviewM5RelationalRun}=await import("../../adapters/src/m5-evidence-review.js");
+        const {formatM5Report}=await import("../../core/src/m5-evidence.js");
+        const report=await reviewM5RelationalRun(root,id);
+        if(!current()) return;
+        publish?.(report);
+        if(format===t.archive) {
+          const {previewM5Archive,storeM5Archive}=await import("../../adapters/src/m5-history.js");
+          const preview=await previewM5Archive(root,report);
+          await show(preview,true);
+          const answer=await ask(t.approve);
+          if(answer!==preview.approvalSha256||!current()) return;
+          const latest=await reviewM5RelationalRun(root,id);
+          if(latest.sha256!==report.sha256||!current()) return;
+          await show(await storeM5Archive(root,latest,answer,current),true);
+          return;
+        }
+        const output=format.slice(3);
+        if(output!=="json"&&output!=="markdown"&&output!=="junit") return;
+        const doc=await vscode.workspace.openTextDocument({content:formatM5Report(report,output),language:output==="junit"?"xml":output});
+        if(current()) await vscode.window.showTextDocument(doc,{viewColumn:vscode.ViewColumn.Beside,preview:true});
         return;
+      }
+      if(format!=="json"&&format!=="markdown"&&format!=="junit") return;
       const evidence = await e.readRelationalEvidence(root, id);
       if (current()) publish?.(evidence);
       const value = e.formatRelationalEvidence(evidence, format);
