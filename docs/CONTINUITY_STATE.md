@@ -1,3 +1,9 @@
+## M3 — causa probable del error TLS 2026 localizada
+
+El runner m3-common.sh establece umask 077 para proteger logs. El fixture anterior creaba el directorio tls con mkdir(mode 0755) y los certificados con OpenSSL, operaciones sujetas a umask: resultan 0700 y 0600 respectivamente. Solo el server.key recibía chmod 0644. Por ello el usuario mysql no tenía acceso a la CA, certificado o directorio copiado/montado. Reproducción local aislada confirma esos modos con OpenSSL 3.5.5; chmod explícito corrige los permisos manteniendo el padre mkdtemp en 0700. Se fijan y comprueban los modos antes de copiar y se verifican hashes como usuario mysql en el contenedor. Esta es una causa concreta de configuración que se corrige; su relación definitiva con el error 2026 depende del nuevo ensayo real. No se cambia umask global ni se reduce la seguridad del adapter. Pendientes: MySQL TLS, MariaDB TLS, VSIX Linux; no aprobación ni publicación.
+
+---
+
 ## M3 — revalidación TLS y fixture sin bind mount (2026-12-03)
 
 SHA ddc799db6bf32c844e56a88f9e2a65d667480a7b: revalidación selectiva con formato/typecheck/build y Docker PASS, cadena e IP X.509 PASS; MySQL 8.4.4, cliente 8.4.13, OpenSSL 3.5.5. Native error 2026 persiste; categoría TLS_REASON_UNCLASSIFIED. No se conoce la causa exacta. MariaDB TLS y VSIX WSL NOT_RUN. No aceptación.

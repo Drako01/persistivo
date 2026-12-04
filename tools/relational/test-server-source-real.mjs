@@ -11,6 +11,7 @@ import {
   realpath,
   chmod,
   mkdir,
+  stat,
 } from "node:fs/promises";
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:net";
@@ -136,7 +137,19 @@ try {
     join(tls, "server.pem"),
   ]), /TLS_FIXTURE_COMMAND_FAILED/);
   console.log("TLS_FIXTURE_CERTIFICATE_CHAIN_AND_IP=PASS");
-  await chmod(join(tls, "server.key"), 0o644);
+  // The qualification logger deliberately sets umask 077. mkdir(mode) and
+  // OpenSSL certificate output inherit it, otherwise the server's mysql user
+  // cannot traverse the directory or read the CA and leaf certificate.
+  // Only the isolated fixture is affected; its host parent remains private.
+  await chmod(root, 0o700);
+  await chmod(tls, 0o755);
+  for (const file of ["ca.pem", "server.pem", "server.key"]) {
+    await chmod(join(tls, file), 0o644);
+    assert.equal((await stat(join(tls, file))).mode & 0o777, 0o644);
+  }
+  assert.equal((await stat(root)).mode & 0o777, 0o700);
+  assert.equal((await stat(tls)).mode & 0o777, 0o755);
+  console.log("TLS_FIXTURE_EXPLICIT_PERMISSIONS=PASS");
   await writeFile(join(root, "root.pem"), await readFile(join(tls, "ca.pem")));
   const env =
     engine === "mysql" ? "MYSQL_ROOT_PASSWORD" : "MARIADB_ROOT_PASSWORD";

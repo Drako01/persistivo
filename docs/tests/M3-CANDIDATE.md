@@ -56,3 +56,5 @@ El runner verifica que el SHA anterior sea ancestro y que el diff se limite al h
 El fixture ahora explicita extensiones X.509, verifica estrictamente cadena e IP antes del arranque y, si el adapter bloquea TLS, emite una categoría diagnóstica acotada usando el mismo cliente y las mismas opciones. Conserva el fallo original aun si el sondeo diagnóstico pasa. No imprime stderr crudo, secretos ni relaja VERIFY_IDENTITY.
 
 El fixture TLS usa copia de certificados a un contenedor recién creado, sin bind mount, verifica identidad de los tres archivos como usuario mysql y exige transporte seguro. Si falla el cliente host, se registra una línea TLS sintética acotada y se contrastan las pruebas dentro del contenedor y en el puerto publicado. No se califica con el sondeo alternativo: el adaptador real con cliente host debe aprobar.
+
+El runner mantiene umask 077. El fixture fija mediante chmod los permisos de la carpeta temporal TLS y sus tres archivos antes de copiarlos, porque mkdir y OpenSSL heredan umask. El directorio padre en el host permanece privado (0700); no se exponen claves reales. Se comprueba la lectura como usuario mysql dentro del contenedor.
