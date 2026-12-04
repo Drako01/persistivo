@@ -1,3 +1,7 @@
+## M6–M10 — ampliación de alcance (2026-12-04 ART)
+
+Rama `feat/m6-m8-integral-product-delivery`, base main `bd31c8b338016412e4fcc40da202a2d6ac24ffbf`. El owner exige una única versión 1.0.0 y un único PR para M6–M10. Se mantienen commits anteriores hasta `471ca55dada863d1483ee462c1462c1395788681`. M9 ahora obligatorio (SQL Server y MongoDB). Primer código M9: segmentación estática T-SQL, comparación de metadatos MongoDB declarados, CLI y regresiones. No habilitan ejecución, captura ni autoridad. M10 carece de definición versionada. Pendientes: parser y semántica completos, captura nativa, runtime aislado y recovery de ambos motores, integración UI/i18n, matrices reales; completar M6–M8, definir M10, scripts acumulativos y aceptación exacta. Build/tests NOT_RUN; sin PR, merge ni release. `CODE_COMPLETE=NO`, `PRODUCTION_GO=NO`. La versión publicada previa permanece intacta.
+
 ## M5 — calificación local integral 0.5.0 (2026-12-04 ART)
 
 Owner: Drako01. Rama `feat/m5-evidence-quality-gates-050`. Ambas ejecuciones completas sobre `8c191ba478ace5c97c0d8196cfb321a83068c40b`, Node 22.16.0, pnpm 10.11.0; exit/validation/tee 0.

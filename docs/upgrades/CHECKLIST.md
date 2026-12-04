@@ -164,7 +164,7 @@ Cada registro de evidencia: ID | estado | fecha UTC | SHA exacto | PR/issue | co
 - [ ] **M7.04** — Confirmar documentación, README y screenshots EN/ES/PT: contenido real, links absolutos/públicos donde registry exige, extensión de imagen coincide con magic bytes, bytes remotos iguales, sin GIF retro. | Estado: POR_RECONCILIAR
 - [ ] **M7.05** — Resolver gates pendientes de aceptación humana, operador Docker y plataforma; registrar quién/fecha/entorno y pruebas. Si un gate depende del owner, solicitar acción puntual únicamente cuando no se pueda ejecutar legítimamente. | Estado: POR_RECONCILIAR
 - [ ] **M7.G** — Salida: candidato exacto calificado por matriz, sin fallas críticas abiertas; cada límite y unsupported visible. No equivaler test interno con certificación externa. | Estado: POR_RECONCILIAR
-- [ ] **M8.01** — Revisar RF-01–44, RNF-01–12 y gates M0–M7; cerrar cada criterio de alcance estable con evidencia actual o compatible justificada. RF-45/46 no son requisito de 1.0. | Estado: POR_RECONCILIAR
+- [ ] **M8.01** — Revisar RF-01–44, RNF-01–12 y gates M0–M7; cerrar cada criterio de alcance estable con evidencia actual o compatible justificada. RF-45/46 incorporados a 1.0.0 por mandato posterior del owner. | Estado: POR_RECONCILIAR
 - [ ] **M8.02** — Preparar versión SemVer autorizada, changelog EN/ES/PT cuando corresponda, manifest/publisher/engine/icon, instrucciones y release acceptance; no bajar versión ni republicar sin autorización. | Estado: POR_RECONCILIAR
 - [ ] **M8.03** — Ejecutar comandos existentes de package/candidate, inspect, installed y release con argumentos/versions del repo; construir VSIX una sola vez, inventario, SHA-256, SBOM, qualification receipt y provenance verificable. | Estado: POR_RECONCILIAR
 - [ ] **M8.04** — Verificar PR exact-head y tree integrado, cuatro checks verdes, sin conflictos, ruleset activo, review threads resueltos; AutoMerge solo autorizado y por protección, jamás bypass. No merge de paquete funcional incompleto. | Estado: POR_RECONCILIAR
@@ -173,14 +173,14 @@ Cada registro de evidencia: ID | estado | fecha UTC | SHA exacto | PR/issue | co
 - [ ] **M8.07** — Registrar release dossier, PR, checks, registry receipts, limitaciones, rollback/recovery permitido y decisión del owner. Mantener docs/CONTINUITY_STATE actualizado. | Estado: POR_RECONCILIAR
 - [ ] **M8.G** — Salida: PRODUCTION_GO=YES únicamente si todos los gates de alcance estable y aceptación son verificables y el owner aprobó. Significa producto apto para su alcance declarado, no garantía de seguridad de bases productivas. | Estado: POR_RECONCILIAR
 - [ ] **RF-45.1** — ADR/RFC de alcance, versiones soportadas, licencia de imagen, driver, TLS, metadata catalog y política de sandbox; fixture y capacidades independientes. | Estado: POR_RECONCILIAR
-- [ ] **RF-45.2** — Parser T-SQL/batches GO, identifiers, tipos, constraints/indexes, transacciones/DDL, dependencias y ledger; unknown fail-closed, sin ejecución de procedimientos arbitrarios. | Estado: POR_RECONCILIAR
+- [ ] **RF-45.2** — Parser T-SQL/batches GO, identifiers, tipos, constraints/indexes, transacciones/DDL, dependencias y ledger; unknown fail-closed, sin ejecución de procedimientos arbitrarios. | Estado: EN_CURSO (segmentación T-SQL; parser semántico pendiente)
 - [ ] **RF-45.3** — Own-only runtime con roles mínimos, identity/approval/journal, fixtures, invariants, rollback/forward/independent backup restore, cancellation/cleanup y evidencia por statement. | Estado: POR_RECONCILIAR
 - [ ] **RF-45.4** — Integrar registry, CLI y nueve vistas con onboarding/i18n; matrix real de SQL Server y regresiones de cuatro motores existentes. Publicar solo capacidades verificadas. | Estado: POR_RECONCILIAR
 - [ ] **RF-46.1** — RFC separado para colecciones, validators, indexes, document schema y transformaciones; no simular SQL ni asumir equivalencia relacional. | Estado: POR_RECONCILIAR
-- [ ] **RF-46.2** — Captura metadata-only con credencial mínima, normalización de documentos/validators, drift, index/dependency policy y cambios tipados; no ejecutar JavaScript/arbitrary scripts. | Estado: POR_RECONCILIAR
+- [ ] **RF-46.2** — Captura metadata-only con credencial mínima, normalización de documentos/validators, drift, index/dependency policy y cambios tipados; no ejecutar JavaScript/arbitrary scripts. | Estado: EN_CURSO (comparación de proyecciones declaradas; captura real pendiente)
 - [ ] **RF-46.3** — Own-only disposable MongoDB con versión/digest, approvals, synthetic documents, invariants, transactions según topology, recovery/backup restore independiente y safe cleanup. | Estado: POR_RECONCILIAR
 - [ ] **RF-46.4** — UI/CLI/evidence/i18n y matriz real MongoDB con good/regressed, cancel/partial effects; preservar adapters relacionales, no afirmar ACID global ni recovery no probada. | Estado: POR_RECONCILIAR
-- [ ] **M9.G** — Salida: release incremental por motor después de RFC, implementación completa y calificación propia; nunca bloquear ni degradar el producto relacional estable. | Estado: POR_RECONCILIAR
+- [ ] **M9.G** — Salida: ambos motores completos y calificados en la única entrega 1.0.0; conservar regresiones. | Estado: POR_RECONCILIAR
 
 ## Registro de evidencia
 
@@ -450,3 +450,8 @@ Checkpoint de código `8d8f4a3b895be494f211cf628f72fe62226b07d9`, rama `feat/m3-
 ## M3 — calificación local aceptada (0.3.0)
 
 RF-16–23: subset implementado y sometido a calificación local integral Windows/WSL más revalidación TLS/VSIX. M3.G local PASS. Referencia del candidato funcional y evidencias: [../CONTINUITY_STATE.md](../CONTINUITY_STATE.md). Las entradas anteriores NOT_RUN y pendientes son históricas. Se autoriza PR con AutoMerge condicionado a CI obligatorio; publicación todavía pendiente. Los límites funcionales del subset y el bloqueo de cleanup Windows interrumpido permanecen vigentes. No se declara producción general ni soporte ilimitado de SQL.
+
+
+## Ampliación owner M6–M10 (2026-12-04)
+
+M9 RF-45/46 obligatorio en 1.0.0. M10 solicitado sin especificación previa en el roadmap; estado BLOCKED por definición funcional, no por pruebas. Ninguna casilla acreditada por este cambio.

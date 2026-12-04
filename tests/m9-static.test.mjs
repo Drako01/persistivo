@@ -1,0 +1,53 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, realpath, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { splitSqlServerBatches } from "../dist/packages/core/src/sqlserver-batches.js";
+import { compareMongoMetadata } from "../dist/packages/core/src/mongodb-metadata.js";
+import { dispatch } from "../dist/packages/cli/src/commands.js";
+
+test("T-SQL batch separators respect strings, bracket identifiers and nested comments", () => {
+  const source = "SELECT 'a\nGO\nb', [x]]y];\n/* outer /* inner */\nGO\n*/\nGO -- next\nSELECT 2;";
+  const batches = splitSqlServerBatches(source);
+  assert.equal(batches.length, 2);
+  assert.match(source.slice(batches[0].start, batches[0].end), /inner/);
+  assert.equal(source.slice(batches[1].start), "SELECT 2;");
+  for (const bad of ["GO 2\n", ":r file.sql", "SELECT 'open", "/* unclosed", "SELECT [open"])
+    assert.throws(() => splitSqlServerBatches(bad));
+});
+
+const d = (c) => c.repeat(64);
+const collection = { identitySha256: d("a"), validatorSha256: null, optionsSha256: d("b"), indexes: [] };
+const snapshot = { schemaVersion: 1, kind: "mongodb-metadata-projection", version: "8.0.0", scopeSha256: d("c"), coverage: "declared-complete", collections: [collection] };
+
+test("MongoDB projection distinguishes partial absence and exact scope", () => {
+  assert.equal(compareMongoMetadata(snapshot, { ...snapshot, collections: [] }).changes[0].kind, "DECLARED_REMOVED");
+  assert.equal(compareMongoMetadata(snapshot, { ...snapshot, coverage: "partial", collections: [] }).changes[0].kind, "UNKNOWN");
+  assert.deepEqual(compareMongoMetadata(snapshot, { ...snapshot, collections: [{ ...collection, validatorSha256: d("d") }] }).changes[0].components, ["VALIDATOR"]);
+  assert.throws(() => compareMongoMetadata(snapshot, { ...snapshot, scopeSha256: d("e") }));
+  assert.throws(() => compareMongoMetadata(snapshot, { ...snapshot, collections: [collection, collection] }));
+  assert.throws(() => compareMongoMetadata(snapshot, { ...snapshot, credentials: "secret" }));
+});
+
+test("M9 CLI is local, read-only and fails closed on invalid input", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "persistivo-m9-")));
+  try {
+    await writeFile(join(root, "migration.sql"), "SELECT 'secret-canary';\nGO\nSELECT 2;");
+    await writeFile(join(root, "before.json"), JSON.stringify(snapshot));
+    await writeFile(join(root, "after.json"), JSON.stringify({ ...snapshot, collections: [] }));
+    const sql = await dispatch(["sqlserver-batches", root, "migration.sql"]);
+    assert.equal(sql.code, 4);
+    assert.equal(sql.stderr, "");
+    assert.equal(JSON.parse(sql.stdout).batches.length, 2);
+    assert.doesNotMatch(sql.stdout, /secret-canary/);
+    const mongo = await dispatch(["mongodb-metadata-compare", root, "before.json", "after.json"]);
+    assert.equal(mongo.code, 4);
+    assert.equal(mongo.stderr, "");
+    assert.equal(JSON.parse(mongo.stdout).executable, false);
+    assert.equal((await dispatch(["mongodb-metadata-compare", root, "before.json"])).code, 2);
+    assert.equal((await dispatch(["sqlserver-batches", root, "../migration.sql"])).stdout, "");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

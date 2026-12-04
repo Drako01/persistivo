@@ -336,7 +336,7 @@ M3 en desarrollo en `feat/m3-isolated-rehearsal-030`, checkpoint de código `37d
 
 ## M8 — Versión 1.0 estable y distribución
 
-- **M8.01** Revisar RF-01–44, RNF-01–12 y gates M0–M7; cerrar cada criterio de alcance estable con evidencia actual o compatible justificada. RF-45/46 no son requisito de 1.0.
+- **M8.01** Revisar RF-01–44, RNF-01–12 y gates M0–M7; cerrar cada criterio de alcance estable con evidencia actual o compatible justificada. Por mandato posterior del owner, RF-45/46 se incorporan al alcance obligatorio de 1.0.0.
 - **M8.02** Preparar versión SemVer autorizada, changelog EN/ES/PT cuando corresponda, manifest/publisher/engine/icon, instrucciones y release acceptance; no bajar versión ni republicar sin autorización.
 - **M8.03** Ejecutar comandos existentes de package/candidate, inspect, installed y release con argumentos/versions del repo; construir VSIX una sola vez, inventario, SHA-256, SBOM, qualification receipt y provenance verificable.
 - **M8.04** Verificar PR exact-head y tree integrado, cuatro checks verdes, sin conflictos, ruleset activo, review threads resueltos; AutoMerge solo autorizado y por protección, jamás bypass. No merge de paquete funcional incompleto.
@@ -345,7 +345,7 @@ M3 en desarrollo en `feat/m3-isolated-rehearsal-030`, checkpoint de código `37d
 - **M8.07** Registrar release dossier, PR, checks, registry receipts, limitaciones, rollback/recovery permitido y decisión del owner. Mantener docs/CONTINUITY_STATE actualizado.
 - **M8.G** Salida: PRODUCTION_GO=YES únicamente si todos los gates de alcance estable y aceptación son verificables y el owner aprobó. Significa producto apto para su alcance declarado, no garantía de seguridad de bases productivas.
 
-## M9 — Expansión posterior 1.x
+## M9 — Expansión integrada en 1.0.0 (mandato owner 2026-12-04)
 
 ### RF-45 — SQL Server
 
@@ -360,7 +360,11 @@ M3 en desarrollo en `feat/m3-isolated-rehearsal-030`, checkpoint de código `37d
 - **RF-46.2** Captura metadata-only con credencial mínima, normalización de documentos/validators, drift, index/dependency policy y cambios tipados; no ejecutar JavaScript/arbitrary scripts.
 - **RF-46.3** Own-only disposable MongoDB con versión/digest, approvals, synthetic documents, invariants, transactions según topology, recovery/backup restore independiente y safe cleanup.
 - **RF-46.4** UI/CLI/evidence/i18n y matriz real MongoDB con good/regressed, cancel/partial effects; preservar adapters relacionales, no afirmar ACID global ni recovery no probada.
-- **M9.G** Salida: release incremental por motor después de RFC, implementación completa y calificación propia; nunca bloquear ni degradar el producto relacional estable.
+- **M9.G** Salida: ambos motores completos y calificados independientemente dentro de la única entrega 1.0.0; preservar regresiones de los cuatro motores originales.
+
+## M10 — alcance solicitado, definición pendiente
+
+El owner amplió la entrega acumulativa 1.0.0 a M6–M10, conservando la rama y un único PR. El roadmap anterior no definía M10 ni RF posteriores a RF-46. No se inventan requisitos ni se acredita un hito inexistente. La definición concreta de M10 queda pendiente; esto no suspende la implementación M6–M9. M8.G exige además M9.G y la aceptación del alcance M10 una vez especificado.
 
 ## Política de verificación y continuidad
 
