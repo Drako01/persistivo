@@ -1,10 +1,10 @@
-## M5 — desarrollo acumulativo (2026-12-04 ART)
+## M5 — candidato 0.5.0 para calificación local (2026-12-04 ART)
 
-Base: PR #38 mergeado, v0.4.0 publicada. Main base `fa0d8ce82ea8859b866a46a66afb5598c3928445`. Rama `feat/m5-evidence-quality-gates-050`. Checkpoint de código `50acf05757691af2bb2067f2eea704d43daf0af8`. Sin PR, merge ni inicio de M6.
+Base: PR #38 mergeado, v0.4.0 publicada. Main base `fa0d8ce82ea8859b866a46a66afb5598c3928445`. Rama `feat/m5-evidence-quality-gates-050`. Último checkpoint funcional previo a metadata y regresiones SQLite: `cb6359f2d06937b13f9cb6662e53f6b1d1f31f49`. Sin PR, merge ni inicio de M6.
 
-Se incorporaron reportes v2 con totales/digests, timestamps de journal, proyección de PostgreSQL workspace/restore/recovery y motores relacionales, comparación semántica y de catálogo, historial limitado, retiro reproducible de JSON/Markdown/JUnit, política local v2 y release dossier independiente, acción M5 del Control Center en tres idiomas, selección unificada, golden digests y regresiones de privacidad, almacenamiento y motores reales.
+Se incorporaron los cuatro bloques pendientes: cancelación nativa con marcadores explícitos y revisión parcial; baseline archivado por digest y selección CLI/UI; flujos de Control Center en tres idiomas, privacidad, diagnóstico acotado y locks; manifest, aceptación pending, scripts y documentación. Se mantienen los controles M3/M4 y se agregan aserciones de M5 en motores reales. La evidencia local/importada no autoriza publicación y el baseline histórico no autenticado no concede PASS. Los journals antiguos sin timestamps o cancelación explícita conservan incertidumbre.
 
-Estado: M5_CODE_COMPLETE=NO; M5_WINDOWS=NOT_RUN; M5_WSL=NOT_RUN; M5_CI=NOT_RUN; M5_QUALIFICATION_GO=NO. Los scripts no deben ejecutarse todavía. Falta cerrar cancelación nativa uniforme, baseline histórico y cobertura integral de los flujos UI y diagnósticos/logs; falta además normalización, compilación y verificación de todas las pruebas nuevas. El manifest y aceptación conservan 0.4.0 para evitar calificación prematura. El checkout local no estuvo disponible (DNS); los commits se publicaron mediante el conector GitHub. Consultar [M5_EVIDENCE_QUALITY.md](M5_EVIDENCE_QUALITY.md).
+M5_IMPLEMENTATION_CANDIDATE=READY; M5_CODE_COMPLETE=NOT_VERIFIED; M5_WINDOWS=NOT_RUN; M5_WSL=NOT_RUN; M5_CI=NOT_RUN; M5_QUALIFICATION_GO=NO. El checkout local del asistente no estuvo disponible por DNS: no se ejecutaron build, typecheck ni suites. El owner puede iniciar las validaciones documentadas en [M5_EVIDENCE_QUALITY.md](M5_EVIDENCE_QUALITY.md); Windows primero, luego WSL con idéntico FINAL_SOURCE_SHA. No marcar criterios PASS hasta recibir evidencia exacta. No abrir PR ni publicar antes de revisar ambos logs y resolver fallos.
 
 ## M4 — aceptación local acumulativa y candidato de release 0.4.0 (2026-12-04 ART)
 

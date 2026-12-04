@@ -1,8 +1,8 @@
 # Checklist de aceptación
 
-## M5 — implementación en curso
+## M5 — candidato 0.5.0 para calificación local
 
-M4 mergeado (#38) y v0.4.0 publicado. Rama M5 desde el último main, alcance RF-33–38. Código parcial acumulado, validaciones NOT_RUN. No PR ni candidato calificado. Ver [M5_EVIDENCE_QUALITY.md](M5_EVIDENCE_QUALITY.md) y [CONTINUITY_STATE.md](CONTINUITY_STATE.md).
+M4 mergeado (#38) y v0.4.0 publicado. Rama M5 desde el último main, alcance RF-33–38. Código candidato con los bloques pendientes identificados incorporados, validaciones NOT_RUN. Aceptación pending; no PR ni candidato calificado. Ver [M5_EVIDENCE_QUALITY.md](M5_EVIDENCE_QUALITY.md) y [CONTINUITY_STATE.md](CONTINUITY_STATE.md).
 
 ## M4 — candidato 0.4.0 calificado localmente
 

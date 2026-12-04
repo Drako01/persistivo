@@ -1,6 +1,6 @@
 # Persistivo — Roadmap maestro de desarrollo y cierre productivo
 
-**Actualización M5 (2026-12-04):** M4 mergeado y publicado; M5 en desarrollo sobre `feat/m5-evidence-quality-gates-050`. Los criterios RF-33–38 se conservan abiertos: implementación acumulativa ampliada, cierre de código y pruebas pendientes; NOT_RUN. [Trazabilidad de código y pendientes](../M5_EVIDENCE_QUALITY.md). Sin PR ni avance a M6.
+**Actualización M5 (2026-12-04):** M4 mergeado y publicado; candidato M5/v0.5.0 preparado sobre `feat/m5-evidence-quality-gates-050`. Los criterios RF-33–38 se conservan abiertos hasta acreditar evidencia de compilación, pruebas y calificación; NOT_RUN. Los cuatro bloques pendientes identificados fueron incorporados. [Trazabilidad de código y pendientes](../M5_EVIDENCE_QUALITY.md). Sin PR ni avance a M6.
 
 **Actualización M4:** candidato 0.4.0 con calificación local acumulativa PASS en `feat/m4-integrity-rollback-040`. [Evidencia](../CONTINUITY_STATE.md) y [alcance y límites](../M4_INTEGRITY_RECOVERY.md). CI y publicación pendientes; criterios originales conservados.
 

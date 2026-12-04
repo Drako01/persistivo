@@ -77,8 +77,8 @@ NODE
   mysql_digest="$(image_digest mysql 8.4.4)"
   mariadb_digest="$(image_digest mariadb 11.4.5)"
   printf 'POSTGRES_DIGEST=%s\nMYSQL_DIGEST=%s\nMARIADB_DIGEST=%s\n' "$postgres_digest" "$mysql_digest" "$mariadb_digest"
-  stage "14. MATRIZ REAL M4 (REGRESIÓN)"
-  pnpm test:m4:docker "$postgres_digest" "$mysql_digest" "$mariadb_digest"
+  stage "14. MATRIZ REAL M3–M5"
+  pnpm test:m5:docker "$postgres_digest" "$mysql_digest" "$mariadb_digest"
 
   stage "15. MYSQL TLS"
   if [[ "$install_clients" == true ]]; then

@@ -1,14 +1,14 @@
 # M5 — evidencia y quality gates
 
-Estado de desarrollo: implementación acumulativa extensa, aún no calificada. No sustituye el checklist maestro. No solicitar al owner que ejecute las validaciones mientras queden pendientes de implementación.
+Estado: candidato 0.5.0 preparado para calificación local. Se incorporaron los cuatro bloques de código pendientes identificados en el checkpoint anterior (cancelación, baseline histórico, UI/seguridad y metadata/scripts). No sustituye el checklist maestro. Compilación, pruebas y aceptación no verificadas: NOT_RUN. No se declara cumplimiento integral ni autorización de publicación.
 
 | Requisito | Código incorporado | Evidencia pendiente |
 |---|---|---|
-| RF-33.1–3 | Esquema v2, importación estricta, totales reconciliados, timestamps del journal, proyección por motor, migración v1, golden digests | Compilación, ejecución de golden y matriz real; reconciliación de cancelación explícita en todos los adaptadores |
-| RF-34.1–3 | Baseline SHA, comparación de aserciones, objetos y componentes, identidad/semántica de hallazgos, enlace verificado | Integración E2E completa de enlaces y flujo de baseline histórico |
+| RF-33.1–3 | Esquema v2, importación estricta, totales reconciliados, timestamps del journal, proyección por motor, migración v1, golden digests | Compilación, ejecución de golden y matriz real; cancelación explícita incorporada en los journals relacionales y PostgreSQL |
+| RF-34.1–3 | Baseline SHA, comparación de aserciones, objetos y componentes, identidad/semántica de hallazgos, enlace verificado | Ejecución de pruebas de selección por digest, enlaces y baseline archivado |
 | RF-35.1–3 | Historial de archivos/journals, límites, detección de corrupción, escritura inmutable, retiro reproducible JSON/MD/JUnit, pruebas de carrera/crash/permisos | Ejecución de pruebas y verificación multiplataforma |
-| RF-36.1–3 | Política local v2 scoped, strict/regression-only, revisión separada de dossier, SHA y códigos de salida | Ejecución de pruebas y revisión de política para baseline histórico |
-| RF-37.1–3 | Allowlist sin SQL/secretos/rutas, aprobación exacta, exports acotados, canary en proyecciones/artefactos/clipboard y CLI | Ejecución de smoke instalado y cobertura completa de diagnósticos/logs nativos |
+| RF-36.1–3 | Política local v2 scoped, strict/regression-only, revisión separada de dossier, SHA y códigos de salida | Ejecución de pruebas de política; baseline histórico no autenticado permanece INCONCLUSIVE |
+| RF-37.1–3 | Allowlist sin SQL/secretos/rutas, aprobación exacta, exports acotados, canary en proyecciones/artefactos/clipboard y CLI | Ejecución de smoke instalado y pruebas de diagnósticos redactados |
 | RF-38.1–2 | Operación M5 del Control Center en tres idiomas, selección unificada, comparación, navegación a hallazgos, export y stale detection | Verificación integral de acciones de la interfaz y compatibilidad de los flujos existentes |
 | M5.G | Pendiente | Windows + WSL + Quality + VSIX; no aceptación sin evidencia |
 
@@ -29,6 +29,7 @@ Después de compilar con pnpm build, los comandos acumulados son:
 - pnpm persistivo m5-migrate ROOT FILE SHA256
 - pnpm persistivo m5-workspace-report ROOT PROJECT DRAFT RUNID bound|independent
 - pnpm persistivo m5-compare ROOT BEFORE AFTER BASELINE_SHA256
+- pnpm persistivo m5-compare-archive ROOT REPORT BASELINE_SHA256
 - pnpm persistivo m5-gate ROOT REPORT strict
 - pnpm persistivo m5-gate ROOT REPORT regression-only BASELINE BASELINE_SHA256
 - pnpm persistivo m5-history ROOT all [DIGEST_PREFIX]
@@ -41,9 +42,9 @@ Después de compilar con pnpm build, los comandos acumulados son:
 
 Los nombres de archivos se resuelven dentro del proyecto. JSON/Markdown/JUnit son revisiones no autenticadas; un resultado declarado PASS no equivale a una release aprobada. Las aserciones de probe PostgreSQL codifican un resultado categórico observado (1/0), no una medición inventada de filas. El archivo JSON no sobrescribe evidencia; conserva reportes corruptos y bloquea nuevas escrituras al superar límites o detectar corrupción. No se elimina automáticamente ningún journal, evidencia crítica, archivo ni lock.
 
-## Validación owner (solo cuando M5_CODE_COMPLETE=YES)
+## Validación owner del candidato
 
-Los scripts conservan todos los controles anteriores y agregan regresiones M5. Requieren el SHA publicado de la rama, manifest 0.5.0 y aceptación pending. Se preparan ahora; no son una declaración de completitud ni una solicitud de ejecución.
+Los scripts conservan los controles anteriores y agregan regresiones M5. Requieren el SHA publicado de la rama, manifest 0.5.0 y aceptación pending. Ejecutar primero Windows con normalización mecánica; si cambia formato, el script crea y publica un commit exclusivo de estilo. Ejecutar WSL sobre el FINAL_SOURCE_SHA de Windows, únicamente si Windows termina en PASS. Node 22.16.0 y pnpm 10.11.0. No se desactivan gates ni se concede aceptación por preparar el candidato.
 
 Windows (Git Bash en checkout Windows):
 
@@ -60,7 +61,8 @@ WSL (checkout Linux):
 git fetch origin
 git checkout feat/m5-evidence-quality-gates-050
 git pull --ff-only
-bash tools/validation/validate-m5-wsl.sh "$(git rev-parse HEAD)"
+read -r -p "FINAL_SOURCE_SHA de Windows: " SHA_WINDOWS
+bash tools/validation/validate-m5-wsl.sh "$SHA_WINDOWS"
 ```
 
-Verificar que HEAD coincide con SOURCE_SHA final de Windows. Logs completos en $HOME/persistivo-m5-windows-*.log y $HOME/persistivo-m5-wsl-*.log. No abrir PR hasta cierre integral y revisión de logs. Los scripts aún no fueron ejecutados.
+Si faltan clientes o imágenes oficiales, se pueden autorizar `--install-clients` y `--pull-images` en WSL. La instalación secuencial de clientes MySQL/MariaDB puede reemplazar el cliente de la otra familia. Verificar que HEAD coincide con FINAL_SOURCE_SHA de Windows. Logs completos en $HOME/persistivo-m5-windows-*.log y $HOME/persistivo-m5-wsl-*.log. No abrir PR hasta cierre integral y revisión de logs. Los scripts aún no fueron ejecutados.

@@ -1,13 +1,16 @@
 # Changelog
 
-## [Unreleased] — M5 candidate (development incomplete)
+## [0.5.0] — 2026-12-04
 
 - Add canonical redacted evidence, explicit baseline comparison, conservative gates and bounded archives.
 - Add M5 CLI review commands and Control Center views in three locales.
 - Add journal timestamps, catalog component comparisons, semantic finding identities and a unified evidence selection workflow.
 - Add scoped local quality policy, independent release dossier review, reproducible export removal and bounded run history.
 - Add cross-engine golden digests, real-engine matrix assertions, archive concurrency and privacy canary tests.
-- Prepare local qualification scripts preserving M3/M4 regressions; qualification NOT_RUN.
+- Record native cancellation without reclassifying historical interrupted runs as cancelled.
+- Select archived baselines by exact digest, revalidate source and project bindings, and keep unauthenticated evidence fail-closed.
+- Exercise cancellation, localized Control Center workflows and redacted diagnostics, including stale approvals and archive identity checks.
+- Prepare the 0.5.0 candidate and Windows/WSL qualification scripts preserving M3/M4 regressions; qualification NOT_RUN and release acceptance pending.
 
 ## [0.4.0] — 2026-12-04
 

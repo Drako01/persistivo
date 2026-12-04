@@ -1,6 +1,6 @@
 # Persistivo — documentación
 
-Especificación fundacional propuesta, 2026-11-30. No existe todavía implementación ejecutable. La fuente de verdad es PRODUCT_SCOPE; ROADMAP ordena dependencias; ACCEPTANCE_CHECKLIST registra resultados reales.
+La especificación fundacional del 2026-11-30 se conserva como contrato. M4/v0.4.0 está publicado; el candidato M5/v0.5.0 requiere calificación local y CI. La fuente de verdad es PRODUCT_SCOPE; ROADMAP ordena dependencias; ACCEPTANCE_CHECKLIST registra resultados reales. Ver [M5](M5_EVIDENCE_QUALITY.md) y [CONTINUITY_STATE](CONTINUITY_STATE.md).
 
 | Documento                                       | Contenido                                         |
 | ----------------------------------------------- | ------------------------------------------------- |
