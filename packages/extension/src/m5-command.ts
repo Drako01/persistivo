@@ -2,6 +2,7 @@ import type * as VSCode from "vscode";
 import type { Locale } from "../../ui/src/i18n.js";
 import type { FindingTarget } from "../../adapters/src/finding-targets.js";
 import { readM5Selection } from "../../adapters/src/m5-selection.js";
+import { compareM5ArchivedBaseline } from "../../adapters/src/m5-baseline.js";
 import { compareM5Reports, formatM5Report } from "../../core/src/m5-evidence.js";
 import { previewM5Archive,storeM5Archive,m5History,previewM5ArchiveRemoval,removeM5Archive } from "../../adapters/src/m5-history.js";
 import { previewM5Export,storeM5Export,previewM5ExportRemoval,removeM5Export } from "../../adapters/src/m5-export.js";
@@ -9,9 +10,9 @@ import { m5RunHistory } from "../../adapters/src/m5-run-history.js";
 import { reviewM5RelationalRun, readM5Report } from "../../adapters/src/m5-evidence-review.js";
 import { reviewM5Policy } from "../../adapters/src/m5-policy-review.js";
 const copy={
- en:{review:"Review a selection",compare:"Compare selected evidence",history:"Archive history",journals:"Run and journal history",policy:"Review local policy",remove:"Remove reproducible export",selection:"Evidence selection JSON",baseline:"Baseline selection JSON",digest:"Exact expected SHA-256",prefix:"Optional digest or run prefix",approval:"Type the exact approval SHA-256",run:"Relational run ID",format:"Output format",save:"Save immutable export",preview:"Preview only",operation:"M5 operation"},
- "es-AR":{review:"Revisar una selección",compare:"Comparar evidencia seleccionada",history:"Historial de archivos",journals:"Historial de ejecuciones y journals",policy:"Revisar política local",remove:"Retirar exportación reproducible",selection:"JSON de selección de evidencia",baseline:"JSON de selección de referencia",digest:"SHA-256 exacto esperado",prefix:"Prefijo opcional de digest o ejecución",approval:"Escribí el SHA-256 exacto de aprobación",run:"ID de ejecución relacional",format:"Formato de salida",save:"Guardar exportación inmutable",preview:"Solo previsualizar",operation:"Operación M5"},
- "pt-BR":{review:"Revisar uma seleção",compare:"Comparar evidências selecionadas",history:"Histórico de arquivos",journals:"Histórico de execuções e journals",policy:"Revisar política local",remove:"Remover exportação reproduzível",selection:"JSON de seleção de evidência",baseline:"JSON de seleção de referência",digest:"SHA-256 exato esperado",prefix:"Prefixo opcional de digest ou execução",approval:"Digite o SHA-256 exato de aprovação",run:"ID da execução relacional",format:"Formato de saída",save:"Salvar exportação imutável",preview:"Somente visualizar",operation:"Operação M5"}
+ en:{review:"Review a selection",compare:"Compare selected evidence",archiveCompare:"Compare against archived baseline",history:"Archive history",journals:"Run and journal history",policy:"Review local policy",remove:"Remove reproducible export",selection:"Evidence selection JSON",baseline:"Baseline selection JSON",digest:"Exact expected SHA-256",prefix:"Optional digest or run prefix",approval:"Type the exact approval SHA-256",run:"Relational run ID",format:"Output format",save:"Save immutable export",preview:"Preview only",operation:"M5 operation"},
+ "es-AR":{review:"Revisar una selección",compare:"Comparar evidencia seleccionada",archiveCompare:"Comparar contra baseline archivado",history:"Historial de archivos",journals:"Historial de ejecuciones y journals",policy:"Revisar política local",remove:"Retirar exportación reproducible",selection:"JSON de selección de evidencia",baseline:"JSON de selección de referencia",digest:"SHA-256 exacto esperado",prefix:"Prefijo opcional de digest o ejecución",approval:"Escribí el SHA-256 exacto de aprobación",run:"ID de ejecución relacional",format:"Formato de salida",save:"Guardar exportación inmutable",preview:"Solo previsualizar",operation:"Operación M5"},
+ "pt-BR":{review:"Revisar uma seleção",compare:"Comparar evidências selecionadas",archiveCompare:"Comparar com baseline arquivado",history:"Histórico de arquivos",journals:"Histórico de execuções e journals",policy:"Revisar política local",remove:"Remover exportação reproduzível",selection:"JSON de seleção de evidência",baseline:"JSON de seleção de referência",digest:"SHA-256 exato esperado",prefix:"Prefixo opcional de digest ou execução",approval:"Digite o SHA-256 exato de aprovação",run:"ID da execução relacional",format:"Formato de saída",save:"Salvar exportação imutável",preview:"Somente visualizar",operation:"Operação M5"}
 } as const;
 export async function m5Command(vscode:typeof VSCode,locale:Locale,root:string,current:()=>boolean,publish?:(value:unknown,targets?:readonly (FindingTarget|null)[])=>void){
  const t=copy[locale];
@@ -27,7 +28,7 @@ export async function m5Command(vscode:typeof VSCode,locale:Locale,root:string,c
   publish?.(value,targets);
   await showText(JSON.stringify(value,null,2)+"\n");
  };
- const action=await choose([t.review,t.compare,t.history,t.journals,t.policy,t.remove],t.operation);
+ const action=await choose([t.review,t.compare,t.archiveCompare,t.history,t.journals,t.policy,t.remove],t.operation);
  if(!action||!current())return;
  if(action===t.policy){
   const file=await ask(t.selection,"m5-policy.json");
@@ -71,6 +72,19 @@ export async function m5Command(vscode:typeof VSCode,locale:Locale,root:string,c
  }
  const file=await ask(t.selection,"m5-selection.json");
  if(!file||!current())return;
+ if(action===t.archiveCompare){
+  const prefix=await ask(t.prefix);
+  if(prefix===undefined||!current())return;
+  const history=await m5History(root,prefix||undefined);
+  const digest=await choose(history.rows.filter(r=>r.status==="VALID").map(r=>r.digest),t.digest);
+  if(!digest||!current())return;
+  const confirmed=await ask(t.digest,digest);
+  if(confirmed!==digest||!current())return;
+  let links:readonly(FindingTarget|null)[]=[];
+  const result=await compareM5ArchivedBaseline(root,file,digest,v=>{links=v;});
+  if(current())await show(result,links);
+  return;
+ }
  let targets:readonly(FindingTarget|null)[]=[];
  const selected=await readM5Selection(root,file,v=>{targets=v;});
  if(!current())return;
