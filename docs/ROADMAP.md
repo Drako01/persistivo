@@ -628,3 +628,12 @@ Checkpoint de código `8d8f4a3b895be494f211cf628f72fe62226b07d9`, rama `feat/m3-
 ## M3 — calificación local aceptada (0.3.0)
 
 RF-16–23: subset implementado y sometido a calificación local integral Windows/WSL más revalidación TLS/VSIX. M3.G local PASS. Referencia del candidato funcional y evidencias: [CONTINUITY_STATE.md](CONTINUITY_STATE.md). Las entradas anteriores NOT_RUN y pendientes son históricas. Se autoriza PR con AutoMerge condicionado a CI obligatorio; publicación todavía pendiente. Los límites funcionales del subset y el bloqueo de cleanup Windows interrumpido permanecen vigentes. No se declara producción general ni soporte ilimitado de SQL.
+
+## M10 — Enterprise Database Intelligence & Automation (1.0.0)
+
+- [ ] RF-47 Multi-project, multi-engine portfolio, policy and health history.
+- [ ] RF-48 Metadata-only environment comparison, regressions, dependency impact and review-only remediation.
+- [ ] RF-49 Organizational gates, versioned API and consolidated export.
+- [ ] RF-50 Local read-only MCP and explicit ArmoTuSitio IDE Harness integration.
+
+See [the cumulative roadmap](upgrades/ROADMAP.md) and [continuity](CONTINUITY_STATE.md). Candidate implementations do not establish acceptance.

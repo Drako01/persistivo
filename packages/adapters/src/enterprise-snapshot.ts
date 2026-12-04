@@ -17,6 +17,7 @@ export function projectEnterpriseCatalog(input:unknown,projectSha256:string,envi
     const optional=Object.hasOwn(r,"documentAnalysis")?["documentAnalysis"]:[];
     const wrapped=exactRecord(input,["kind","engine","version","profileSha256","snapshot","readOnlyVerified","tls","coverage","release","executable",...optional]);
     if(wrapped.readOnlyVerified!==true||wrapped.executable!==false||wrapped.release!=="INCONCLUSIVE"||wrapped.coverage!=="partial")throw Error("ENTERPRISE_CAPTURE");
+    if(!wrapped.snapshot||typeof wrapped.snapshot!=="object"||Array.isArray(wrapped.snapshot)||!["mongodb-metadata-projection","sqlserver-metadata-projection"].includes(String((wrapped.snapshot as Record<string,unknown>).kind)))throw Error("ENTERPRISE_CAPTURE");
     const projected=projectEnterpriseCatalog(wrapped.snapshot,projectSha256,environment,capturedAt);
     if(projected.engine!==wrapped.engine||projected.version!==wrapped.version||!["mongodb","sqlserver"].includes(projected.engine))throw Error("ENTERPRISE_CAPTURE");
     return projected;

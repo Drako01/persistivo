@@ -1,5 +1,16 @@
 ## M6–M10 — continuidad acumulativa 1.0.0 (2026-12-04 ART)
 
+Rama `feat/m6-m8-integral-product-delivery`. Checkpoint funcional `5bd5f281ac7ed85dacfc9f534616ca6f21aac811`. Se interpreta el último mandato del owner como aprobación del alcance M10 Enterprise Database Intelligence & Automation RF-47–50. Sin PR intermedio ni release. Manifest candidato 1.0.0; aceptación pending.
+
+- M6: contratos candidatos de los seis consumidores (Vinculivo, Probato PR, Noditrivo, Contractivo, Orquestivo y Vivativo), CLI, Control Center y tres idiomas. Runners de contrato nativo para cinco consumidores escritos, sin ejecución; queda completar runner real Probato, cobertura de frameworks y paridad UX.
+- M7/M8: límites de mensajes MCP y paths, verificación de integridad del artefacto, benchmark y desinstalación; scripts acumulativos Windows/WSL. Pendiente reconciliar RNF por criterio, pruebas adversariales, distribución y calificación exacta. No alterar gates ni aceptar resultados históricos como evidencia del candidato.
+- M9: registry de seis motores, onboarding de perfiles, captura nativa read-only candidata de SQL Server y MongoDB mediante cliente Linux confiable, TLS con certificado validado, credencial mínima, límites y redacción. Catálogo SQL Server y drift con dependencias transitivas, proyección T-SQL acotada, análisis documental MongoDB de validadores/campos/índices/TTL con identidades digest. Runtime sintético propio, journal, cleanup y backup/restore independiente preservados. Pendientes gramática y ledger completos, transacciones por topología y semántica, alcance documental completo, runners reales de fuentes TLS, E2E instalado y hardening.
+- M10: modelo de portfolio, políticas organizacionales, comparación por ambiente, regresiones, impacto transitivo, evolución, remediación revisable, exportación JSON/Markdown, productores de catálogo de los seis motores, API local MCP stdio y configuración opt-in Harness; CLI/UI y pruebas candidatas. Pendiente validación real en host ArmoTuSitio IDE, cobertura de políticas, integración instalada y revisión de seguridad. No ejecutar remediaciones por evidencia declarada.
+
+Build, typecheck, formato, tests, coverage, matrices y VSIX del nuevo código: NOT_RUN. Checkout local del agente bloqueado por DNS de GitHub; commits confirmados mediante conector GitHub. No solicitar validaciones parciales al owner. La aceptación local futura no sustituye código pendiente. `CODE_COMPLETE=NO`; `PRODUCTION_GO=NO`. La versión publicada 0.5.0 queda intacta.
+
+## M6–M10 — continuidad acumulativa 1.0.0 (2026-12-04 ART)
+
 Rama `feat/m6-m8-integral-product-delivery`. Checkpoint de código `acdd6e912fabc524892b7a0d6748b22196821065`. Sin PR intermedio, release, merge ni aceptación.
 
 - M6: exchange scoped versionado y validado, integración candidata Vinculivo/Probato, creación revisada de manifiesto y operaciones UI/CLI. Pendiente reconciliar contratos reales restantes (Noditrivo, Orquestivo, Contractivo, Vivativo), cobertura completa por framework y onboarding/paridad.

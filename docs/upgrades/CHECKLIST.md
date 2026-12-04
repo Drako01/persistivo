@@ -132,9 +132,9 @@ Cada registro de evidencia: ID | estado | fecha UTC | SHA exacto | PR/issue | co
 - [ ] **RF-41.1** — Flyway y Liquibase: discovery explícito, orden/repeatables y ledger metadata; cambiosets XML/YAML solo subset seguro, no includes remotos ni ejecución native implícita. | Estado: POR_RECONCILIAR
 - [ ] **RF-41.2** — Prisma, TypeORM, Alembic, golang-migrate y goose: SQL exportado/manifest y native metadata; up/down separados, heads/dirty/IDs y checksums solo si existen. | Estado: POR_RECONCILIAR
 - [ ] **RF-41.3** — Fixtures por formato: gaps, duplicate, version ambiguity, source changes y unsupported scripts. No ejecutar Python, TypeScript, ORM hooks o scripts importados. | Estado: POR_RECONCILIAR
-- [ ] **RF-41.4** — UI onboarding por framework, mapeo de archivos/ledger y source spans, CLI parity; documentar alcance real por adapter y casos no soportados. | Estado: EN_CURSO (manifiesto create-only, CLI/UI; paridad completa pendiente)
+- [ ] **RF-41.4** — UI onboarding por framework, mapeo de archivos/ledger y source spans, CLI parity; documentar alcance real por adapter y casos no soportados. | Estado: EN_CURSO (manifiesto create-only y onboarding seis motores, CLI/UI; paridad completa pendiente)
 - [ ] **RF-42.1** — Envelope versionado producer/version/digest/scope/provenance/limitations; imports external-unverified, validar schema y tamper, sin permisos por evidencia. | Estado: EN_CURSO (envelope scoped; pruebas NOT_RUN)
-- [ ] **RF-42.2** — Integrar opt-in: Noditrivo impacto, Probato PR review, Orquestivo CI, Vinculivo contexto (schema real), Contractivo consumidores, Vivativo entorno; cada adapter con contrato y tests contra consumidor real antes de afirmar integración. | Estado: EN_CURSO (Vinculivo y Probato candidatos; otros consumidores y verificación real pendientes)
+- [ ] **RF-42.2** — Integrar opt-in: Noditrivo impacto, Probato PR review, Orquestivo CI, Vinculivo contexto (schema real), Contractivo consumidores, Vivativo entorno; cada adapter con contrato y tests contra consumidor real antes de afirmar integración. | Estado: EN_CURSO (seis adaptadores candidatos; cinco runners nativos escritos; Probato runner y calificación pendientes)
 - [ ] **RF-42.3** — Intercambio por archivos primero, APIs públicas solo si se justifican. Sin dependencia obligatoria, secretos, DB de terceros ni mutaciones en sus repositorios; distinguir producer-only de E2E. | Estado: POR_RECONCILIAR
 - [ ] **RF-43.1** — EN/es-AR/pt-BR completos para comandos, errores, dialogs, settings, nueve vistas, documentación y ayuda; catálogo de keys, placeholders/plural/long strings. | Estado: POR_RECONCILIAR
 - [ ] **RF-43.2** — Wizard por engine/proyecto/framework, configuración create-only revisada, manejo de credenciales, demo sintética y setup checks offline; acción siguiente clara. | Estado: EN_CURSO (flujos M9 y manifiesto; onboarding integral pendiente)
@@ -173,11 +173,11 @@ Cada registro de evidencia: ID | estado | fecha UTC | SHA exacto | PR/issue | co
 - [ ] **M8.07** — Registrar release dossier, PR, checks, registry receipts, limitaciones, rollback/recovery permitido y decisión del owner. Mantener docs/CONTINUITY_STATE actualizado. | Estado: POR_RECONCILIAR
 - [ ] **M8.G** — Salida: PRODUCTION_GO=YES únicamente si todos los gates de alcance estable y aceptación son verificables y el owner aprobó. Significa producto apto para su alcance declarado, no garantía de seguridad de bases productivas. | Estado: POR_RECONCILIAR
 - [ ] **RF-45.1** — ADR/RFC de alcance, versiones soportadas, licencia de imagen, driver, TLS, metadata catalog y política de sandbox; fixture y capacidades independientes. | Estado: POR_RECONCILIAR
-- [ ] **RF-45.2** — Parser T-SQL/batches GO, identifiers, tipos, constraints/indexes, transacciones/DDL, dependencias y ledger; unknown fail-closed, sin ejecución de procedimientos arbitrarios. | Estado: EN_CURSO (batches GO y lexical hints; semántica completa pendiente)
+- [ ] **RF-45.2** — Parser T-SQL/batches GO, identifiers, tipos, constraints/indexes, transacciones/DDL, dependencias y ledger; unknown fail-closed, sin ejecución de procedimientos arbitrarios. | Estado: EN_CURSO (batches GO, proyección tipada acotada y catálogo con dependencias; ledger y semántica completa pendientes)
 - [ ] **RF-45.3** — Own-only runtime con roles mínimos, identity/approval/journal, fixtures, invariants, rollback/forward/independent backup restore, cancellation/cleanup y evidencia por statement. | Estado: EN_CURSO (runtime sintético, journal, cleanup, backup/restore nativos; matriz NOT_RUN)
-- [ ] **RF-45.4** — Integrar registry, CLI y nueve vistas con onboarding/i18n; matrix real de SQL Server y regresiones de cuatro motores existentes. Publicar solo capacidades verificadas. | Estado: EN_CURSO (CLI y Control Center tres idiomas; registry/onboarding y VSIX E2E pendientes)
+- [ ] **RF-45.4** — Integrar registry, CLI y nueve vistas con onboarding/i18n; matrix real de SQL Server y regresiones de cuatro motores existentes. Publicar solo capacidades verificadas. | Estado: EN_CURSO (registry, onboarding, CLI/UI tres idiomas candidatos; VSIX E2E pendiente)
 - [ ] **RF-46.1** — RFC separado para colecciones, validators, indexes, document schema y transformaciones; no simular SQL ni asumir equivalencia relacional. | Estado: EN_CURSO (modelo sintético independiente standalone; RFC integral pendiente)
-- [ ] **RF-46.2** — Captura metadata-only con credencial mínima, normalización de documentos/validators, drift, index/dependency policy y cambios tipados; no ejecutar JavaScript/arbitrary scripts. | Estado: EN_CURSO (comparación de proyecciones declaradas; captura real pendiente)
+- [ ] **RF-46.2** — Captura metadata-only con credencial mínima, normalización de documentos/validators, drift, index/dependency policy y cambios tipados; no ejecutar JavaScript/arbitrary scripts. | Estado: EN_CURSO (captura nativa read-only candidata, drift y análisis documental; validación TLS real, política de cambios y dependencias pendientes)
 - [ ] **RF-46.3** — Own-only disposable MongoDB con versión/digest, approvals, synthetic documents, invariants, transactions según topology, recovery/backup restore independiente y safe cleanup. | Estado: EN_CURSO (runtime sintético, journal, cleanup, backup/restore nativos; matriz NOT_RUN)
 - [ ] **RF-46.4** — UI/CLI/evidence/i18n y matriz real MongoDB con good/regressed, cancel/partial effects; preservar adapters relacionales, no afirmar ACID global ni recovery no probada. | Estado: EN_CURSO (CLI/UI y runners reales escritos; E2E y matriz NOT_RUN)
 - [ ] **M9.G** — Salida: ambos motores completos y calificados en la única entrega 1.0.0; conservar regresiones. | Estado: POR_RECONCILIAR
@@ -185,7 +185,7 @@ Cada registro de evidencia: ID | estado | fecha UTC | SHA exacto | PR/issue | co
 - [ ] **RF-47** — Portfolio multimotor, políticas y evolución por proyecto. | Estado: EN_CURSO
 - [ ] **RF-48** — Comparación por entorno, regresiones, impacto y remediación revisable. | Estado: EN_CURSO
 - [ ] **RF-49** — Gates organizacionales, API y exportación consolidada. | Estado: EN_CURSO
-- [ ] **RF-50** — MCP local y Harness ArmoTuSitio IDE. | Estado: PENDIENTE
+- [ ] **RF-50** — MCP local y Harness ArmoTuSitio IDE. | Estado: EN_CURSO (servidor stdio, configuración opt-in, tests de proceso; host real NOT_RUN)
 - [ ] **M10.G** — Implementación integral y calificación independiente. | Estado: PENDIENTE
 
 ## Registro de evidencia
@@ -196,8 +196,8 @@ Cada registro de evidencia: ID | estado | fecha UTC | SHA exacto | PR/issue | co
 
 ## Resumen de cierre
 
-- Hitos M0–M9: recalcular desde sus criterios; no contar archivos ni commits como avance.
-- RF-01–44: alcance relacional estable; RF-45–46: expansión posterior.
+- Hitos M0–M10: recalcular desde sus criterios; no contar archivos ni commits como avance.
+- RF-01–44: alcance relacional estable; RF-45–46: expansión obligatoria M9; RF-47–50: alcance enterprise M10.
 - RNF-01–12 y gates de release: independientes del porcentaje funcional.
 - Paquete en curso / rama / HEAD / base / PR / siguiente criterio: completar en cada sesión.
 - CODE_COMPLETE=NO hasta completar el alcance de código acordado y tests.
@@ -466,3 +466,6 @@ M9 RF-45/46 obligatorio en 1.0.0. M10 aprobado posteriormente: Enterprise Databa
 ### Checkpoint acumulativo M6–M10
 
 Código: `acdd6e912fabc524892b7a0d6748b22196821065`. Ver [continuidad](../CONTINUITY_STATE.md) para pendientes exactos. Ninguna casilla nueva aprobada. NOT_RUN; aceptación pendiente.
+
+
+Checkpoint adicional: código funcional candidato documentado en CONTINUITY_STATE; ningún criterio nuevo acreditado hasta revisión y ejecución exactas.

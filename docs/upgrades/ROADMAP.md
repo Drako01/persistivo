@@ -28,7 +28,8 @@ La documentación de PR #29 y #30 describe los cuatro motores, runtimes tipados,
 | M6   | 0.7.0-beta                 | CLI, CI, interoperabilidad y cuatro motores | M5          |
 | M7   | 0.9.0-rc                   | Hardening, UX y calificación                | M1–M6       |
 | M8   | 1.0.0                      | Release relacional estable                  | M0–M7       |
-| M9   | 1.x                        | SQL Server y MongoDB                        | M8          |
+| M9   | 1.0.0                      | SQL Server y MongoDB                        | M8          |
+| M10  | 1.0.0                      | Enterprise Intelligence & Automation       | M6–M9       |
 
 Cada ítem numerado es verificable; el checklist contiene exactamente los mismos IDs. Para cada paquete acordar internamente su alcance a partir de pendientes relacionados, implementar código, UI/CLI, pruebas y docs integrados, ejecutar gates y abrir un solo PR completo. Priorizar paquetes amplios con cohesión funcional; no inflar commits/archivos ni fraccionar funcionalidades para aparentar avance. No abrir PR de paquete incompleto. Diferenciar implementación completa, calificación CI y aceptación humana. Las ampliaciones fuera del alcance estable requieren ADR y no deben bloquear una versión si están explícitamente fuera de su contrato.
 
