@@ -1,3 +1,22 @@
+## M4 — aceptación local acumulativa y candidato de release 0.4.0 (2026-12-04 ART)
+
+Base M3: PR #37 mergeado, v0.3.0 publicada. Rama `feat/m4-integrity-rollback-040`. El owner autorizó el cierre con validaciones incrementales, sin repetir la suite local completa tras cada corrección.
+
+| Control | SHA evaluado | Resultado owner |
+| --- | --- | --- |
+| Windows integral | `fa1e7a3ba0e44053dd1d0d0c723a07efef3c8ba4` | M4_WINDOWS=PASS, 1067 PASS / 5 SKIP / 0 FAIL; SQLite, coverage, benchmark y VSIX PASS |
+| WSL suite y matriz M3 | `fa1e7a3ba0e44053dd1d0d0c723a07efef3c8ba4` | 1069 PASS / 3 SKIP / 0 FAIL; SQLite, coverage, benchmark, M3_DOCKER_MATRIX PASS; M4 PostgreSQL interrumpió esa corrida |
+| Evidencia de checkpoints largos | `77cf2f43100a64dc1a3925f5bf4d3577bec6f0de` | 2/2 PASS; PostgreSQL avanzó hasta el escenario negativo de transporte |
+| Regresiones de transporte y restore | `1c64957e52c95cdf7f01e59635816cb358ab77a0` | Build PASS, 12/12 PASS |
+| M4 PostgreSQL y MySQL reales | `1c64957e52c95cdf7f01e59635816cb358ab77a0` | M4_POSTGRESQL_WORKSPACE_REAL=PASS, M4_MYSQL_REAL=PASS, M4_CORRECTIONS=PASS |
+| M4 MariaDB y recuperación abrupta | `1c64957e52c95cdf7f01e59635816cb358ab77a0` | M4_MARIADB_REAL=PASS; M4_ABRUPT_SQLITE/POSTGRESQL/MYSQL/MARIADB=PASS |
+| TLS host nativo | `1c64957e52c95cdf7f01e59635816cb358ab77a0` | MySQL y MariaDB PASS según reporte owner; cliente de cada familia instalado; Node 22.16.0 |
+| VSIX WSL | `1c64957e52c95cdf7f01e59635816cb358ab77a0` | PASS, editores 1.147.0 y 1.149.0, SHA-256 `3b2ed606c5d833a6839c283c63f06e956500bd137096afd60aa76711700c925c` |
+
+Evidencia local acumulativa, no una nueva corrida integral sobre el SHA final. No se afirma equivalencia del VSIX local con el futuro artefacto CI: el flujo oficial exige Quality y Installed VSIX E2E sobre el HEAD del PR y verificación del árbol mergeado. Se finalizan metadata de release, documentación y formato mecánico de tests; sin modificar runtime ni expectativas. M4.G local PASS para el subset soportado; permanecen explícitos los límites de RF individuales en la documentación. CI_GATE=PENDING; RELEASE_PUBLISHED=NO; M5_STARTED=NO. No certifica bases fuente, RPO/RTO ni compatibilidad productiva externa.
+
+---
+
 ## M4 — correcciones de ejecución y restore (2026-12-04 ART)
 
 Evidencia owner sobre `77cf2f43100a64dc1a3925f5bf4d3577bec6f0de`: PostgreSQL superó 17/17 operaciones y los diez checks de fase/finales; el caso negativo de interrupción devolvió PASS en lugar de INCONCLUSIVE (test línea 164). MySQL superó setup/up/down/forward, transferencia y cleanup; un caso negativo de restauración devolvió INCONCLUSIVE en lugar de FAIL (test línea 71). Los dos wrappers Docker descartaban el tercer argumento de execute; se preserva el fault aprobado en ambos. En restore MySQL/MariaDB, una diferencia ya observada de snapshot o invariante no puede degradarse a UNKNOWN al consultar un agregado indefinido; la falta de observación sin divergencia probada sigue siendo INCONCLUSIVE. Se agregan regresiones y etiquetas de escenario a los asserts reales. Pendiente verificar ambos motores y matriz restante. No PR, release ni M5; no se acredita ningún resultado nuevo hasta disponer de evidencia.

@@ -174,7 +174,11 @@ test("observed restore mismatch remains FAIL even when a later aggregate has no 
     /SERVER_RESTORE_INVARIANT_UNKNOWN/,
   );
   assert.equal(
-    await restoredInvariantsMatch(true, checks, async (check) => check.expected),
+    await restoredInvariantsMatch(
+      true,
+      checks,
+      async (check) => check.expected,
+    ),
     true,
   );
 });

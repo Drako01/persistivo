@@ -1,6 +1,6 @@
 # M4 — Integridad, rollback y restauración (0.4.0)
 
-Estado: candidato entregado para validación local; sin calificación acreditada. No es un release ni una certificación de producción. Los cuatro motores conservan perfiles y límites independientes. La ejecución solo opera sobre fixtures propias; no se hacen backups, locks ni DDL sobre bases fuente.
+Estado: calificación local acumulativa PASS del subset soportado, registrada en [CONTINUITY_STATE.md](CONTINUITY_STATE.md). CI del PR y publicación pendientes. No es una certificación de producción. Los cuatro motores conservan perfiles y límites independientes. La ejecución solo opera sobre fixtures propias; no se hacen backups, locks ni DDL sobre bases fuente.
 
 ## Contratos incorporados
 
@@ -19,7 +19,7 @@ Estado: candidato entregado para validación local; sin calificación acreditada
 - `tools/relational/test-m4-server-real.mjs`, `tools/postgres/test-m4-workspace-real.mjs` y `tools/relational/qualify-m4-docker.mjs`.
 - `tools/validation/validate-m4-windows.sh` y `tools/validation/validate-m4-wsl.sh`: runners de calificación con logs privados, preflight de SHA, toolchain y matriz existente más M4. Windows admite normalización de formato exclusivamente por opción explícita; el SHA debe coincidir en ambos entornos.
 
-La suite no se ejecutó en esta sesión. Los scripts no deben utilizarse como aceptación anticipada del hito.
+El owner ejecutó la suite integral y las correcciones selectivas sobre los SHA registrados en CONTINUITY_STATE.md. El CI final sigue siendo obligatorio.
 
 ## Calificación local y límites
 
@@ -45,4 +45,4 @@ git pull --ff-only origin feat/m4-integrity-rollback-040
 bash tools/validation/validate-m4-wsl.sh SHA_WINDOWS
 ```
 
-Reemplazar SHA_WINDOWS por el SOURCE_SHA final de Windows. La opción explícita de normalización puede publicar un commit mecánico de formato. Logs privados en home. Formato, typecheck, build, tests y gates NOT_RUN en el entorno de desarrollo. No PR, release ni M5 hasta revisión de evidencia.
+Reemplazar SHA_WINDOWS por el SOURCE_SHA final de Windows. La opción explícita de normalización puede publicar un commit mecánico de formato. Logs privados en home. La calificación local se realizó de manera acumulativa. El PR definitivo debe superar los gates requeridos sobre su HEAD exacto antes de publicar. No iniciar M5 hasta cerrar M4.

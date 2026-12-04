@@ -19,10 +19,20 @@ test("M4 long checkpoint names round-trip without widening generic JSON names", 
   try {
     for (const id of ["m4_idempotence_backfill", "a".repeat(64)]) {
       for (const phase of ["intent", "observed"]) {
-        const name = "m4-workspace-check-" + "a".repeat(32) + "-" + id + "-" + phase + ".json";
+        const name =
+          "m4-workspace-check-" +
+          "a".repeat(32) +
+          "-" +
+          id +
+          "-" +
+          phase +
+          ".json";
         const bytes = '{"value":1}\n';
         assert.ok(name.length - 5 > 80);
-        assert.equal(await publishRuntimeArtifact(root, name, bytes), hash(bytes));
+        assert.equal(
+          await publishRuntimeArtifact(root, name, bytes),
+          hash(bytes),
+        );
         assert.equal((await readLocalJson(root, name)).bytes.toString(), bytes);
         await assert.rejects(publishRuntimeArtifact(root, name, '{"value":2}'));
         assert.equal((await readLocalJson(root, name)).value.value, 1);
@@ -30,13 +40,24 @@ test("M4 long checkpoint names round-trip without widening generic JSON names", 
     }
     for (const name of [
       "a".repeat(81) + ".json",
-      "m4-workspace-check-" + "a".repeat(32) + "-" + "a".repeat(65) + "-observed.json",
-      "m4-workspace-check-" + "a".repeat(32) + "-" + "a".repeat(64) + "-other.json",
+      "m4-workspace-check-" +
+        "a".repeat(32) +
+        "-" +
+        "a".repeat(65) +
+        "-observed.json",
+      "m4-workspace-check-" +
+        "a".repeat(32) +
+        "-" +
+        "a".repeat(64) +
+        "-other.json",
     ]) {
       await writeFile(join(root, name), "{}");
       await assert.rejects(readLocalJson(root, name), /INVALID_JSON_NAME/);
     }
-    await assert.rejects(readLocalJson(root, "../unsafe.json"), /INVALID_JSON_NAME/);
+    await assert.rejects(
+      readLocalJson(root, "../unsafe.json"),
+      /INVALID_JSON_NAME/,
+    );
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -107,7 +128,10 @@ test("M4 PostgreSQL checkpoint sink persists and reviews the generated idempoten
       { id: "m4_idempotence_backfill", expected: 0, actual: 0, result: "PASS" },
     ];
     assert.deepEqual(observations, expected);
-    assert.deepEqual(await reviewM4WorkspaceChecks(root, binding, plan), expected);
+    assert.deepEqual(
+      await reviewM4WorkspaceChecks(root, binding, plan),
+      expected,
+    );
   } finally {
     await rm(root, { recursive: true, force: true });
   }

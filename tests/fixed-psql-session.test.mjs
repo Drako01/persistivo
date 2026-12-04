@@ -86,7 +86,10 @@ test("guarded execution rejects a changed transport before dispatch", async () =
     throw Error("DOCKER_SOCKET_CHANGED");
   });
   try {
-    await assert.rejects(execute(sql, 5000, "disconnect"), /DOCKER_SOCKET_CHANGED/);
+    await assert.rejects(
+      execute(sql, 5000, "disconnect"),
+      /DOCKER_SOCKET_CHANGED/,
+    );
     assert.deepEqual(await session.execute(sql, 5000), { kind: "success" });
   } finally {
     assert.equal(await session.close(), true);

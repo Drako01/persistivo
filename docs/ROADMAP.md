@@ -1,8 +1,8 @@
 # Roadmap — Persistivo
 
-## M4 — candidato 0.4.0 para validación local
+## M4 — candidato 0.4.0 calificado localmente
 
-Rama `feat/m4-integrity-rollback-040`; candidato RF-24–32 para validación local. Ver [M4_INTEGRITY_RECOVERY.md](M4_INTEGRITY_RECOVERY.md). Gates NOT_RUN; no PR ni M5.
+Rama `feat/m4-integrity-rollback-040`; RF-24–32 con calificación local acumulativa del subset soportado. Ver [M4_INTEGRITY_RECOVERY.md](M4_INTEGRITY_RECOVERY.md) y [CONTINUITY_STATE.md](CONTINUITY_STATE.md). CI y publicación pendientes; no M5.
 
 ## M3 — checkpoint de desarrollo
 
