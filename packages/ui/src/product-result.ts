@@ -319,7 +319,7 @@ export function projectProductResult(
       metrics.push([m5.baseline,hash(outer.baselineSha256)],[t.digest,hash(outer.currentSha256)],[riskGuidanceCopy[locale].comparable,bounded(outer.comparable)]);
       table(m5.change,[t.digest,t.from,t.to,t.status],list(outer.rows),a=>[hash(a.identitySha256),allowed(a.before,m5Outcomes),allowed(a.after,m5Outcomes),allowed(a.change,changes)]);
       if(tables.length) tables[tables.length-1]!.rowFilters=list(outer.rows).slice(0,200).map(v=>{const change=record(v).change;return change==="introduced"||change==="new-finding"?"added":change==="resolved"?"removed":change==="changed-expectation"?"changed":change==="unknown"?"unknown":"stable";});
-      table(t.observed,[t.digest,m5.metric,t.from,t.to,t.status],list(outer.observationChanges),o=>[hash(o.identitySha256),allowed(o.metric,["schema-digest","data-digest"]),hash(o.before),hash(o.after),allowed(o.change,["stable","changed","unknown"])]);
+      table(t.observed,[t.digest,m5.metric,t.from,t.to,t.status],list(outer.observationChanges),o=>[hash(o.identitySha256),allowed(o.metric,["schema-digest","data-digest"]),hash(o.before),hash(o.after),allowed(o.change,["stable","changed","added","removed","unknown"])]);
       table(t.findings,[t.digest,t.source,t.rule,t.status],list(outer.findingChanges),f=>[hash(f.identitySha256),hash(f.sourceSha256),allowed(f.rule,["DDL-001","DDL-002","DDL-003","DDL-004","DDL-005","DML-001","DML-002","SQL-UNKNOWN"]),allowed(f.change,changes)]);
     } else if(outer.kind==="m5-gate") {
       metrics.push([m5.claimed,allowed(outer.claimedVerdict,m5Outcomes)],[t.result,allowed(outer.verdict,m5Outcomes)],[riskGuidanceCopy[locale].mode,allowed(outer.mode,["strict","regression-only"])]);

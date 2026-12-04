@@ -117,7 +117,7 @@ export function compareM5Reports(beforeInput: unknown, afterInput: unknown, base
   const afterObjects=new Map(b.observations.filter(o=>o.metric==="schema-digest"||o.metric==="data-digest").map(o=>[o.identitySha256,o]));
   const observationChanges=[...new Set([...beforeObjects.keys(),...afterObjects.keys()])].sort().map(identitySha256=>{
     const x=beforeObjects.get(identitySha256),y=afterObjects.get(identitySha256);
-    return {identitySha256,metric:y?.metric??x?.metric,before:x?.value??null,after:y?.value??null,change:reasons.length||!x||!y||x.metric!==y.metric?"unknown":x.value===y.value?"stable":"changed"};
+    return {identitySha256,metric:y?.metric??x?.metric,before:x?.value??null,after:y?.value??null,change:reasons.length||a.omissions.includes("OBSERVATIONS_OMITTED")||b.omissions.includes("OBSERVATIONS_OMITTED")?"unknown":!x?"added":!y?"removed":x.metric!==y.metric?"unknown":x.value===y.value?"stable":"changed"};
   });
   return { kind: "m5-comparison" as const, observationChanges, staticComparable, findingChanges, baselineSha256: before.sha256, currentSha256: after.sha256, comparable: reasons.length === 0, reasons, rows, release: "INCONCLUSIVE" as const, provenance: "external-unverified" as const, causalAttribution: false as const };
 }

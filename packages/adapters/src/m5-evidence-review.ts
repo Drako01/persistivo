@@ -1,3 +1,4 @@
+import { relationalObjectObservations, boundM5Observations } from "../../core/src/m5-catalog.js";
 import { pathOk, type FindingTarget } from "./finding-targets.js";
 import { readRelationalEvidence } from "./relational-evidence.js";
 import { reviewRelationalJournal } from "./relational-journal.js";
@@ -40,7 +41,12 @@ export async function reviewM5RelationalRun(root: string, runId: string) {
   const outcome: M5Outcome = e.result === "NOT RUN" ? "NOT_RUN" : e.result;
   // A legacy successful runtime claim does not prove the M5 assertion scope.
   const result = outcome === "PASS" && executionStatus !== "COMPLETED" ? "INCONCLUSIVE" : outcome;
-  const envelope = sealM5Report({schemaVersion:2,kind:"persistivo-run-evidence",runId:e.runId,projectSha256:hash(guard.selected),engine:e.engine,version:e.version,configSha256:e.sourceSha256,sourceSha256:e.sourceSha256,fixtureSha256,planSha256:e.planSha256,scopeSha256,policySha256,adapterVersion:"m5-v1",targetKind:"owned-disposable",startedAt:journal.startedAt??null,finishedAt:journal.lastAt??null,journalSha256:e.chainSha256,executionStatus,outcome:result,cleanup:e.cleanup,recovery:e.backupVerified?"VERIFIED":"UNVERIFIED",assertions,findings:[],observations:e.stages.flatMap(stage=>[...(stage.schemaSha256?[{kind:"OBSERVED",identitySha256:evidenceDigest([stage.stage,"schema"]),metric:"schema-digest",value:stage.schemaSha256}]:[]),...(stage.dataSha256?[{kind:"OBSERVED",identitySha256:evidenceDigest([stage.stage,"data"]),metric:"data-digest",value:stage.dataSha256}]:[])]),omissions:[...(journal.startedAt&&journal.lastAt?[]:["TIME_UNKNOWN"]),"STATIC_FINDINGS_OMITTED","OBSERVATIONS_OMITTED",...(fixtureSha256?[]:["FIXTURE_UNKNOWN"]),...(policySha256?[]:["POLICY_UNKNOWN"]),...(scopeSha256?[]:["SCOPE_UNKNOWN"]),...(executionStatus==="COMPLETED"?[]:["PARTIAL_RUN"])]});
+  const observationSet=boundM5Observations([
+    ...e.stages.flatMap(stage=>[...(stage.schemaSha256?[{kind:"OBSERVED",identitySha256:evidenceDigest([stage.stage,"schema"]),metric:"schema-digest",value:stage.schemaSha256}]:[]),...(stage.dataSha256?[{kind:"OBSERVED",identitySha256:evidenceDigest([stage.stage,"data"]),metric:"data-digest",value:stage.dataSha256}]:[])]),
+    ...reviewed.rehearsalSnapshots.flatMap(s=>[...(s.before?relationalObjectObservations(s.before.catalog,s.stage,"before"):[]),...(s.after?relationalObjectObservations(s.after.catalog,s.stage,"after"):[])]),
+    ...e.stages.map(s=>({kind:"OBSERVED",identitySha256:evidenceDigest([s.stage,"elapsed"]),metric:"elapsed-ms",value:s.elapsedMs}))
+  ]);
+  const envelope = sealM5Report({schemaVersion:2,kind:"persistivo-run-evidence",runId:e.runId,projectSha256:hash(guard.selected),engine:e.engine,version:e.version,configSha256:e.sourceSha256,sourceSha256:e.sourceSha256,fixtureSha256,planSha256:e.planSha256,scopeSha256,policySha256,adapterVersion:"m5-v1",targetKind:"owned-disposable",startedAt:journal.startedAt??null,finishedAt:journal.lastAt??null,journalSha256:e.chainSha256,executionStatus,outcome:result,cleanup:e.cleanup,recovery:e.backupVerified?"VERIFIED":"UNVERIFIED",assertions,findings:[],observations:observationSet.rows,omissions:[...(journal.startedAt&&journal.lastAt?[]:["TIME_UNKNOWN"]),"STATIC_FINDINGS_OMITTED",...(observationSet.omitted||reviewed.rehearsalSnapshots.some(s=>s.completeness!=="SUPPORTED_SUBSET")?["OBSERVATIONS_OMITTED"]:[]),...(fixtureSha256?[]:["FIXTURE_UNKNOWN"]),...(policySha256?[]:["POLICY_UNKNOWN"]),...(scopeSha256?[]:["SCOPE_UNKNOWN"]),...(executionStatus==="COMPLETED"?[]:["PARTIAL_RUN"])]});
   const latest = await readRelationalEvidence(guard.selected,runId);
   if (evidenceDigest(latest.evidence)!==evidenceDigest(e)) throw Error("M5_JOURNAL_CHANGED");
   await guard.verify();
