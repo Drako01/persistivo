@@ -4,7 +4,7 @@ if(args[0]==="mcp-stdio"){
   if(args.length!==2||!args[1]){process.stderr.write("MCP_ROOT_REQUIRED\n");process.exitCode=2;}
   else void import("./mcp.js").then(m=>m.serveMcp(args[1]!)).then(code=>{process.exitCode=code;})
     .catch(()=>{process.stderr.write("MCP_BLOCKED\n");process.exitCode=4;});
-} else if (args[0] === "relational-source") {
+} else if (args[0] === "relational-source" || args[0] === "m9-source") {
   void import("./server-source-command.js")
     .then((m) => m.interactiveServerSource(args))
     .then((code) => {

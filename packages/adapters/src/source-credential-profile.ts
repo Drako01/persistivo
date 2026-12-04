@@ -20,6 +20,19 @@ export async function credentialProfile(root: string, file: string) {
     raw.value && typeof raw.value === "object" && "kind" in raw.value
       ? raw.value.kind
       : undefined;
+  if(kind==="persistivo-m9-metadata-source"){
+    const {parseM9Source,m9SourcePassword}=await import("../../core/src/m9-source-contract.js");
+    const {m9CredentialKey}=await import("./m9-source.js");
+    const {sourceIp}=await import("./postgres-source.js");
+    const p=parseM9Source(raw.value);sourceIp(p.ip);
+    const verify=async()=>{
+      await guard.verify();
+      if(hash((await readLocalJson(guard.selected,file,8192)).bytes)!==digest)throw Error("SOURCE_CHANGED");
+      await guard.verify();
+    };
+    await verify();
+    return {engine:p.engine,key:m9CredentialKey(guard.selected,p),digest,validatePassword:m9SourcePassword,verify};
+  }
   const p =
     kind === "postgresql-metadata-source"
       ? parseSourceProfile(raw.value)

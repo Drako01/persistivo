@@ -40,7 +40,7 @@ export function mongoMetadataProgram(p:M9Source,password:string,certificate:stri
  "/"+p.database+"?authSource="+p.database+"&directConnection=true&tls=true&tlsCAFile="+encodeURIComponent(certificate)+
  "&serverSelectionTimeoutMS=5000&connectTimeoutMS=5000&socketTimeoutMS=10000&retryReads=false&retryWrites=false";
  return [
- "config.set('enableTelemetry',false);config.set('disableLogging',true);config.set('updateURL','');",
+ "config.set('enableTelemetry',false);config.set('disableLogging',true);config.set('updateURL','');config.set('disableSchemaSampling',true);",
  "const session=new Mongo("+JSON.stringify(uri)+").getDB("+JSON.stringify(p.database)+");",
  "const checked=async cmd=>{const r=await session.runCommand(cmd);if(Number(r.ok)!==1)throw Error('METADATA_COMMAND');return r;};",
  "const auth=(await checked({connectionStatus:1,showPrivileges:true})).authInfo;",

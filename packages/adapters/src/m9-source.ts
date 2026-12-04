@@ -24,6 +24,8 @@ async function trustedClient(path:string,expected:string){
   if(!s.isDirectory()||s.isSymbolicLink()||s.uid!==0||(s.mode&0o022)!==0)throw Error("M9_SOURCE_CLIENT_PATH");
   if(dirname(dir)===dir)break;
  }
+ const named=await lstat(path);
+ if(named.isSymbolicLink()||!named.isFile())throw Error("M9_SOURCE_CLIENT");
  const h=await open(path,"r");
  try{
   const s=await h.stat({bigint:true});
@@ -38,7 +40,7 @@ async function trustedClient(path:string,expected:string){
    throw Error("M9_SOURCE_CLIENT_CHANGED");
  }finally{await h.close();}
 }
-function certificates(bytes:Buffer,p:M9Source){
+export function validateM9Certificate(bytes:Buffer,p:M9Source){
  const pem=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
  const parts=pem.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g);
  if(!parts?.length||parts.length>16||pem.replace(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g,"").trim())
@@ -60,7 +62,7 @@ export async function captureM9Source(o:Options){
  const profileSha256=hash(raw.bytes),certPath=join(guard.selected,p.certificateFile);
  const cert=await readBounded(certPath,65536);
  if(hash(cert)!==p.certificateSha256)throw Error("M9_SOURCE_CERTIFICATE_CHANGED");
- certificates(cert,p);
+ validateM9Certificate(cert,p);
  const active=async()=>{
   if(!o.current()||o.signal.aborted||Date.now()>=deadline)throw Error("M9_SOURCE_CANCELLED");
   await guard.verify();
@@ -84,7 +86,7 @@ export async function captureM9Source(o:Options){
   // Noninteractive mongosh settings preseeded in a fresh private home.
   const configDir=join(dir,".mongodb","mongosh");
   await mkdir(configDir,{recursive:true,mode:0o700});
-  await writeFile(join(configDir,"config"),JSON.stringify({enableTelemetry:false,disableLogging:true,updateURL:""}),{mode:0o600,flag:"wx"});
+  await writeFile(join(configDir,"config"),JSON.stringify({enableTelemetry:false,disableLogging:true,updateURL:"",disableSchemaSampling:true}),{mode:0o600,flag:"wx"});
   const program=p.engine==="mongodb"?mongoMetadataProgram(p,password,localCertificate):sqlServerMetadataProgram(p);
   const args=p.engine==="mongodb"?["--nodb","--norc","--quiet","--file","/dev/stdin"]:sqlServerMetadataArgs(p,localCertificate);
   const authority=await sourceReadOnly(binding,async()=>{

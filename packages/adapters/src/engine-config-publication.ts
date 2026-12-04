@@ -1,3 +1,6 @@
+import { parseM9Source } from "../../core/src/m9-source-contract.js";
+import { parseMongoFixturePlan } from "../../core/src/mongodb-plan.js";
+import { parseSqlServerFixturePlan } from "../../core/src/sqlserver-fixture-plan.js";
 import { parseEngineFramework } from "./engine-framework.js";
 import { parseSourceProfile } from "./postgres-source.js";
 import { parseServerSource } from "./server-source.js";
@@ -28,7 +31,10 @@ export async function saveNewReviewedConfiguration(
     | "persistivo-engine.json"
     | "postgres-source.json"
     | "server-source.json"
-    | "framework.json",
+    | "framework.json"
+    | "m9-source.json"
+    | "mongo-plan.json"
+    | "sqlserver-plan.json",
   config: unknown,
   current: () => boolean = () => true,
 ) {
@@ -38,12 +44,18 @@ export async function saveNewReviewedConfiguration(
       "postgres-source.json",
       "server-source.json",
       "framework.json",
+      "m9-source.json",
+      "mongo-plan.json",
+      "sqlserver-plan.json",
     ].includes(file)
   )
     throw Error("INVALID_CONFIG_NAME");
   if (file === "persistivo-engine.json") parseEngineProjectConfig(config, true);
   else if (file === "postgres-source.json") parseSourceProfile(config);
   else if (file === "framework.json") parseEngineFramework(config);
+  else if(file==="m9-source.json")parseM9Source(config);
+  else if(file==="mongo-plan.json")parseMongoFixturePlan(config);
+  else if(file==="sqlserver-plan.json")parseSqlServerFixturePlan(config);
   else parseServerSource(config);
   const guard = await rootGuard(root);
   const bytes = JSON.stringify(config, null, 2) + "\n",

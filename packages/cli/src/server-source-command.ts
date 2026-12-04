@@ -5,7 +5,7 @@ import { Writable } from "node:stream";
 export async function interactiveServerSource(args: readonly string[]) {
   const [command, root, profileFile, client] = args;
   if (
-    command !== "relational-source" ||
+    (command !== "relational-source" && command !== "m9-source") ||
     args.length !== 4 ||
     !root ||
     !profileFile ||
@@ -33,7 +33,8 @@ export async function interactiveServerSource(args: readonly string[]) {
   process.once("SIGINT", abort);
   input.on("SIGINT", abort);
   try {
-    const report = await captureServerSource({
+    const capture=command==="m9-source"?(await import("../../adapters/src/m9-source.js")).captureM9Source:captureServerSource;
+    const report = await capture({
       root,
       profileFile,
       client,
