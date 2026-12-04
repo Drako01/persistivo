@@ -42,6 +42,7 @@ export const operationGroups: readonly {
       "relationalSource",
       "relationalDrift",
       "mongoMetadataCompare",
+      "sqlServerMetadataCompare",
       "relationalCatalog",
     ],
   },

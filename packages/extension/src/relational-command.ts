@@ -276,13 +276,13 @@ export async function relationalCommand(
       if (current()) await show(result);
       return;
     }
-    if (action === "sqlServerBatches" || action === "mongoMetadataCompare") {
+    if (action === "sqlServerBatches" || action === "mongoMetadataCompare" || action === "sqlServerMetadataCompare") {
       const file = await ask(
         action === "sqlServerBatches" ? t.sqlServerFile : t.snapshot,
         action === "sqlServerBatches" ? "migration.sql" : "before.json",
       );
       if (!file || !current()) return;
-      const { reviewSqlServerBatches, reviewMongoMetadata } = await import(
+      const { reviewSqlServerBatches, reviewMongoMetadata, reviewSqlServerCatalogs } = await import(
         "../../adapters/src/m9-static.js"
       );
       if (action === "sqlServerBatches") {
@@ -291,7 +291,7 @@ export async function relationalCommand(
       } else {
         const after = await ask(t.after, "after.json");
         if (!after || !current()) return;
-        const result = await reviewMongoMetadata(root, file, after);
+        const result = await (action === "sqlServerMetadataCompare" ? reviewSqlServerCatalogs : reviewMongoMetadata)(root, file, after);
         if (current()) await show(result);
       }
       return;

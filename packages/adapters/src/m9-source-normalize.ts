@@ -1,3 +1,4 @@
+import { parseSqlServerCatalog,sqlServerOmissions } from "../../core/src/sqlserver-catalog.js";
 import { exactRecord } from "../../core/src/rehearsal-contract.js";
 import { parseMongoMetadata } from "../../core/src/mongodb-metadata.js";
 import { hash } from "./runtime-preflight.js";
@@ -46,6 +47,6 @@ export function normalizeM9SqlServer(raw:unknown,p:M9Source){
   const dependencies=[...new Set(groups[3]!.filter(r=>r.tableName===tableName).map(r=>key(name(r.targetSchema),name(r.targetTable))))].sort();
   return {identitySha256:key(p.scope,tableName),definitionSha256:digest([table,...parts]),dependencies};
  }).sort((a,b)=>a.identitySha256.localeCompare(b.identitySha256));
- return {schemaVersion:1,kind:"sqlserver-metadata-projection",version:p.version,scopeSha256:digest([p.engine,p.database,p.scope]),
- coverage:"partial",objects,omissions:["BUSINESS_ROWS","RAW_NAMES","VIEWS","PROCEDURES","TRIGGERS","FULL_CATALOG_COVERAGE"]};
+ return parseSqlServerCatalog({schemaVersion:1,kind:"sqlserver-metadata-projection",version:p.version,scopeSha256:digest([p.engine,p.database,p.scope]),
+ coverage:"partial",objects,omissions:sqlServerOmissions});
 }

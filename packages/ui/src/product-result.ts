@@ -401,9 +401,9 @@ export function projectProductResult(
     ]);
     return { locale, action, metrics, tables };
   }
-  if (r.kind === "sqlserver-batch-review" || r.kind === "mongodb-metadata-comparison") {
+  if (r.kind === "sqlserver-batch-review" || r.kind === "mongodb-metadata-comparison" || r.kind === "sqlserver-metadata-comparison") {
     const sqlServer = r.kind === "sqlserver-batch-review";
-    metrics.push([t.engine, sqlServer ? "SQL Server" : "MongoDB"], [t.release, "INCONCLUSIVE"]);
+    metrics.push([t.engine, sqlServer || r.kind === "sqlserver-metadata-comparison" ? "SQL Server" : "MongoDB"], [t.release, "INCONCLUSIVE"]);
     if (sqlServer) {
       metrics.push([t.digest, hash(r.sourceSha256)]);
       metric(t.count, list(r.batches).length);
@@ -421,7 +421,7 @@ export function projectProductResult(
       table(t.drift, [t.digest, t.kind, t.component], list(r.changes), (b) => [
         hash(b.identitySha256),
         allowed(b.kind, ["UNKNOWN", "DECLARED_ADDED", "DECLARED_REMOVED", "DECLARED_CHANGED"]),
-        list(b.components).slice(0, 3).map((v) => allowed(v, ["VALIDATOR", "OPTIONS", "INDEX_METADATA"])).join(", "),
+        list(b.components).slice(0, 3).map((v) => allowed(v, ["VALIDATOR", "OPTIONS", "INDEX_METADATA","DEFINITION","DEPENDENCIES"])).join(", "),
       ]);
     }
     return { locale, action, metrics, tables };
