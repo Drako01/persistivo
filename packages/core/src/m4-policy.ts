@@ -1,3 +1,4 @@
+import { parseBackupFault } from "./m4-backup-fault.js";
 import { sha256 } from "./rehearsal-contract.js";
 import { runtimeRunId } from "./runtime-journal.js";
 import type { CompiledCheck, CompiledStatement } from "./relational-plan.js";
@@ -59,7 +60,7 @@ export function compileM4Policy(
   const r = record(
     value,
     ["schemaVersion", "checkpoints", "independentRestore"],
-    ["idempotence", "expandContract", "compensation"],
+    ["idempotence", "expandContract", "compensation", "backupFault"],
   );
   if (
     r.schemaVersion !== 1 ||
@@ -227,6 +228,7 @@ export function compileM4Policy(
     ...(idempotence ? { idempotence } : {}),
     ...(expandContract ? { expandContract } : {}),
     ...(compensation ? { compensation } : {}),
+    ...(r.backupFault !== undefined ? {backupFault:parseBackupFault(r.backupFault)} : {}),
   };
 }
 export type M4Policy = ReturnType<typeof compileM4Policy>;

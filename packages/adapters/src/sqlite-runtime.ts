@@ -1,3 +1,4 @@
+import { checkBackupTransfer, checkRestoreTarget, corruptArchive, injectIncompleteRestore, knownBackupFault } from "./m4-backup-fault.js";
 import { sqliteInvariantMetric } from "./m4-bound-query.js";
 import { verifyM4Dependencies, verifyCompensationBaseline } from "./m4-dependencies.js";
 import { approveIndependentRestore } from "./m4-restore-approval.js";
@@ -228,7 +229,7 @@ async function rehearseSqliteInternal(
   const append = async (event: RelationalEvent) => {
     try {
       await journal.append(event);
-      notify(event.stage + ":" + event.phase);
+      notify(event.stage + ":" + event.phase + (event.check ? ":" + event.check.id : ""));
     } catch (e) {
       persisted = false;
       throw e;
@@ -690,8 +691,22 @@ async function rehearseSqliteInternal(
         throw Error("SQLITE_BACKUP_UNSUPPORTED");
       await verifyFile(destination);
       if ((await lstat(destination.path)).size !== 0) throw Error("M4_RESTORE_TARGET_NOT_EMPTY");
+      const fault=plan.m4?.backupFault;
+      const identity=digest({path:destination.path,dev:String(destination.dev),ino:String(destination.ino)});
+      checkRestoreTarget(identity,identity,fault);
       await nativeBackup(db, destination.path);
       await active();
+      if(fault?.kind==="archive-corruption"||fault?.kind==="storage-budget") {
+        const h=await open(destination.path,"r+");
+        try {
+          const stat=await h.stat({bigint:true});
+          if(stat.dev!==destination.dev||stat.ino!==destination.ino||stat.nlink!==1n||stat.size>67108864n)throw Error("SQLITE_TARGET_CHANGED");
+          const bytes=await h.readFile(),expected=hash(bytes);
+          const transferred=fault.kind==="archive-corruption"?corruptArchive(bytes):bytes;
+          if(fault.kind==="archive-corruption") {await h.write(transferred,0,transferred.length,0);await h.sync();}
+          checkBackupTransfer(transferred,expected,fault.kind==="storage-budget"?1:67108864);
+        } finally {await h.close();}
+      }
       // The native backup can preserve WAL in the restored file header. Open only the
       // verified owned destination, normalize its journal mode, then verify read-only.
       const restored = new DatabaseSync(destination.path, {
@@ -705,9 +720,10 @@ async function rehearseSqliteInternal(
           "delete"
         )
           throw Error("SQLITE_RESTORE_JOURNAL");
+        await injectIncompleteRestore(fault,"sqlite",async(q)=>{if(q.startsWith("SELECT"))return String(Object.values(restored.prepare(q).get()??{})[0]??"");restored.exec(q);return "";},active);
         restored.exec("PRAGMA query_only=ON;");
         backupVerified =
-          integrity(restored) &&
+          !fault && integrity(restored) &&
           snapshotDigest(capture(restored)) === snapshotDigest(up) &&
           plan.afterChecks.every((c) => metric(restored, c).result === "PASS");
       } finally {
@@ -748,8 +764,8 @@ async function rehearseSqliteInternal(
         result: backupVerified ? "OK" : "FAIL",
       });
       result = backupVerified ? "PASS" : "FAIL";
-    } catch {
-      result = "INCONCLUSIVE";
+    } catch (error) {
+      result = knownBackupFault(error) ? "FAIL" : "INCONCLUSIVE";
       try {
         await append({
           stage: "backup",
@@ -757,7 +773,7 @@ async function rehearseSqliteInternal(
           targetSha256,
           statementSha256: backupSha,
           ...recoveryBinding,
-          result: "UNKNOWN",
+          result: result==="FAIL"?"FAIL":"UNKNOWN",
         });
       } catch {}
     }

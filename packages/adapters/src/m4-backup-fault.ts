@@ -1,0 +1,31 @@
+import { createHash } from "node:crypto";
+import { incompleteRestoreSql, type BackupFault } from "../../core/src/m4-backup-fault.js";
+
+const digest=(b:Buffer)=>createHash("sha256").update(b).digest("hex");
+export function corruptArchive(bytes:Buffer) {
+  if(!bytes.length)throw Error("M4_BACKUP_EMPTY");
+  const changed=Buffer.from(bytes);
+  changed[0]=changed[0]!^1;
+  return changed;
+}
+export function checkBackupTransfer(bytes:Buffer,expected:string,limit:number) {
+  if(!bytes.length||bytes.length>limit)throw Error("M4_BACKUP_STORAGE_BUDGET");
+  if(digest(bytes)!==expected)throw Error("M4_BACKUP_DIGEST_MISMATCH");
+}
+export function checkRestoreTarget(expected:string,observed:string,fault:BackupFault|undefined) {
+  const reviewed=fault?.kind==="target-mismatch" ? (expected[0]==="0"?"1":"0")+expected.slice(1) : expected;
+  if(reviewed!==observed)throw Error("M4_RESTORE_TARGET_MISMATCH");
+}
+export async function injectIncompleteRestore(fault:BackupFault|undefined,engine:Parameters<typeof incompleteRestoreSql>[1],query:(sql:string)=>Promise<string>,active:()=>Promise<void>) {
+  if(fault?.kind!=="restore-incomplete")return;
+  const sql=incompleteRestoreSql(fault,engine);
+  await active();
+  if((await query(sql.count)).trim()!=="1")throw Error("M4_FAULT_ROW_NOT_UNIQUE");
+  await active();
+  await query(sql.remove);
+  await active();
+  if((await query(sql.count)).trim()!=="0")throw Error("M4_FAULT_NOT_OBSERVED");
+}
+export function knownBackupFault(error:unknown) {
+  return error instanceof Error && ["M4_BACKUP_STORAGE_BUDGET","M4_BACKUP_DIGEST_MISMATCH","M4_RESTORE_TARGET_MISMATCH"].includes(error.message);
+}

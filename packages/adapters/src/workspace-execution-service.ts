@@ -57,6 +57,7 @@ async function executeOwnedWorkspaceInternal(o: Options) {
       : undefined,
     plan = recovery?.up ?? (await buildWorkspacePlan(o.root, o.project)),
     { config, configSha256 } = await loadRuntimeConfig(o.root, o.draft);
+  if(plan.m4?.backupFault||recovery?.down.m4?.backupFault||recovery?.forward.m4?.backupFault)throw Error("M4_FAULT_REQUIRES_INDEPENDENT_RESTORE");
   const current = async () => {
     try {
       await verifyOwnedRun(o.root);

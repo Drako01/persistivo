@@ -1,3 +1,4 @@
+import { checkBackupTransfer, checkRestoreTarget, corruptArchive, injectIncompleteRestore, knownBackupFault } from "./m4-backup-fault.js";
 import { postgresLockProbe } from "./m4-postgres-lock.js";
 import { checkpointRunner, type CheckResult } from "./m4-checkpoint-runner.js";
 import { captureWorkspaceRehearsal, comparableWorkspaceSnapshot } from "./workspace-rehearsal-snapshot.js";
@@ -615,6 +616,10 @@ export async function qualifyIndependentRecovery(
     let encoded = await exec("origin", independentProgram.read);
     try {
       archive = validateArchive(encoded);
+      const fault=workspace?.plan.m4?.backupFault;
+      const bytes=Buffer.from(encoded.trim(),"base64");
+      checkBackupTransfer(fault?.kind==="archive-corruption"?corruptArchive(bytes):bytes,archive.sha256,fault?.kind==="storage-budget"?1:384*1024);
+      if(fault) checkRestoreTarget(hash(targets.destination!.id),hash(targets.destination!.id),fault);
       if (
         !verifyArchiveDigest(
           await exec("origin", independentProgram.digest),
@@ -676,6 +681,7 @@ export async function qualifyIndependentRecovery(
           ""
         )
           throw Error("ROLE_OUTPUT");
+        await injectIncompleteRestore(workspace.plan.m4?.backupFault,"postgresql",(q)=>restricted("destination",q),async()=>{await verify("destination",true);});
         destinationSnapshot = await independentWorkspaceSnapshot(
           workspace.plan,
           (q) => restricted("destination", q),
@@ -690,14 +696,15 @@ export async function qualifyIndependentRecovery(
     }
     checks.push("destination-snapshot");
     await mark("compare");
-    if (originSnapshot.sha256 !== destinationSnapshot.sha256) {
+    if (originSnapshot.sha256 !== destinationSnapshot.sha256 || workspace?.plan.m4?.backupFault) {
       result = "FAIL";
       throw new Error("SNAPSHOT_MISMATCH");
     }
     checks.push("compare");
     await mark("completed");
     result = "PASS";
-  } catch {
+  } catch (error) {
+    if(knownBackupFault(error))result="FAIL";
     if (result !== "FAIL") result = checks.length ? "INCONCLUSIVE" : "BLOCKED";
   } finally {
     if (targets.origin || targets.destination) {

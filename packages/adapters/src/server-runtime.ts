@@ -1,3 +1,4 @@
+import { checkBackupTransfer, checkRestoreTarget, corruptArchive, injectIncompleteRestore, knownBackupFault } from "./m4-backup-fault.js";
 import { boundServerInvariant } from "./m4-bound-query.js";
 import { verifyM4Dependencies, verifyCompensationBaseline } from "./m4-dependencies.js";
 import { approveIndependentRestore } from "./m4-restore-approval.js";
@@ -130,7 +131,7 @@ async function rehearseServerInternal(
   const append = async (e: RelationalEvent) => {
     try {
       await journal.append(e);
-      notify(e.stage + ":" + e.phase);
+      notify(e.stage + ":" + e.phase + (e.check ? ":"+e.check.id : ""));
     } catch (err) {
       persisted = false;
       throw err;
@@ -901,7 +902,12 @@ async function rehearseServerInternal(
           if (!dump || Buffer.byteLength(dump) > 524288)
             throw Error("SERVER_BACKUP_LIMIT");
           backupSha256 = hash(dump);
+          const fault=plan.m4?.backupFault;
+          const bytes=Buffer.from(dump);
+          checkBackupTransfer(fault?.kind==="archive-corruption"?corruptArchive(bytes):bytes,backupSha256,fault?.kind==="storage-budget"?1:524288);
           await verify(destination);
+          checkRestoreTarget(hash(destination.id),hash(destination.id),fault);
+          if(snapshotDigest(await capture())!==snapshotDigest(up))throw Error("M4_BACKUP_SOURCE_CHANGED");
           const empty = await sql(destination, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()");
           if (empty.trim() !== "0") throw Error("M4_RESTORE_TARGET_NOT_EMPTY");
           await call(
@@ -910,8 +916,9 @@ async function rehearseServerInternal(
             dump,
           );
           await verifyRole(destination);
+          await injectIncompleteRestore(fault,p.family,(q)=>sql(destination,q),async()=>{await active();await verify(destination);});
           const restored = await capture((s) => sql(destination, s));
-          backupVerified = snapshotDigest(restored) === snapshotDigest(up);
+          backupVerified = snapshotDigest(restored) === snapshotDigest(up) && !fault;
           for (const check of plan.afterChecks) {
             const actual = serverCheckMetric(
               check,
@@ -927,11 +934,11 @@ async function rehearseServerInternal(
             result: backupVerified ? "OK" : "FAIL",
           });
           result = backupVerified ? "PASS" : "FAIL";
-        } catch {
+        } catch (error) {
+          result = knownBackupFault(error)?"FAIL":"INCONCLUSIVE";
           try {
-            await append({ ...base, phase: "observed", result: "UNKNOWN" });
+            await append({ ...base, phase: "observed", result: result==="FAIL"?"FAIL":"UNKNOWN" });
           } catch {}
-          result = "INCONCLUSIVE";
         }
       } finally {
         // Cleanup is independent of cancellation and never acts on imported journal identifiers.
