@@ -2,16 +2,32 @@ import { relationalFailure } from "../../core/src/relational-failure.js";
 import { createInterface } from "node:readline/promises";
 import { rehearseRelational } from "../../adapters/src/relational-service.js";
 export async function interactiveRelational(args: readonly string[]) {
-  const [command, root, file, digest] = args;
+  const piped = args.at(-1) === "--approval-stdin";
+  const positional = piped ? args.slice(0, -1) : args;
+  const [command, root, file, digest, selection] = positional;
+  const cleanupWorkspace = command === "workspace-cleanup";
+  const postgres =
+    command === "workspace-rehearse" ||
+    command === "workspace-rehearse-independent";
   if (
-    (command !== "relational-rehearse" && command !== "relational-cleanup") ||
+    (!postgres &&
+      !cleanupWorkspace &&
+      command !== "relational-rehearse" &&
+      command !== "relational-cleanup") ||
+    (postgres && !digest) ||
+    (cleanupWorkspace &&
+      (!digest ||
+        !selection ||
+        !["runtime", "origin", "destination"].includes(selection) ||
+        positional.length !== 5)) ||
+    (command === "workspace-rehearse-independent" && selection !== undefined) ||
     (command === "relational-cleanup" && !digest) ||
     !root ||
     !file ||
-    args.length < 3 ||
-    args.length > 4 ||
-    !process.stdin.isTTY ||
-    !process.stderr.isTTY
+    positional.length < 3 ||
+    positional.length > (postgres || cleanupWorkspace ? 5 : 4) ||
+    positional.some((value) => value.startsWith("--")) ||
+    (!piped && (!process.stdin.isTTY || !process.stderr.isTTY))
   ) {
     process.stderr.write("INTERACTIVE_APPROVAL_REQUIRED\n");
     return 4;
@@ -23,6 +39,8 @@ export async function interactiveRelational(args: readonly string[]) {
   const cancel = new AbortController(),
     onSignal = () => cancel.abort();
   process.once("SIGINT", onSignal);
+  process.once("SIGTERM", onSignal);
+  input.once("close", onSignal);
   try {
     const approve = async (review: {
       digest: string;
@@ -30,16 +48,62 @@ export async function interactiveRelational(args: readonly string[]) {
       expiresAt: number;
     }) => {
       if (cancel.signal.aborted || Date.now() >= review.expiresAt) return false;
-      process.stderr.write(JSON.stringify(review, null, 2) + "\n");
-      const answer = await input
-        .question("Approve exact SHA-256: ", { signal: cancel.signal })
-        .catch(() => "");
+      const remaining = review.expiresAt - Date.now();
+      if (remaining <= 0) return false;
+      const signal = AbortSignal.any([
+        cancel.signal,
+        AbortSignal.timeout(remaining),
+      ]);
+      const pending = input.question(piped ? "" : "Approve exact SHA-256: ", {
+        signal,
+      });
+      process.stderr.write(
+        piped
+          ? "PERSISTIVO_APPROVAL " + JSON.stringify(review) + "\n"
+          : "\n" + JSON.stringify(review, null, 2) + "\n",
+      );
+      const answer = await pending.catch(() => "");
       return (
         !cancel.signal.aborted &&
         Date.now() < review.expiresAt &&
         answer === review.digest
       );
     };
+    if (cleanupWorkspace) {
+      const { recoverOwnedWorkspace } = await import(
+        "../../adapters/src/workspace-owned-recovery.js"
+      );
+      const result = await recoverOwnedWorkspace({
+        root,
+        draft: file,
+        runId: digest!,
+        side: selection as "runtime" | "origin" | "destination",
+        current: () => !cancel.signal.aborted,
+        cancelled: () => cancel.signal.aborted,
+        approve,
+      });
+      process.stdout.write(JSON.stringify(result, null, 2) + "\n");
+      return 3; // local cleanup observation is never release attestation
+    }
+    if (postgres) {
+      const { resolveOperationalEngine } = await import(
+        "../../adapters/src/engine-operational-adapter.js"
+      );
+      const result = await resolveOperationalEngine("postgresql").rehearse(
+        {
+          root,
+          project: file,
+          draft: digest!,
+          ...(selection ? { selection } : {}),
+          approve,
+          current: () => !cancel.signal.aborted,
+          cancelled: () => cancel.signal.aborted,
+        },
+        command === "workspace-rehearse-independent",
+      );
+      process.stdout.write(JSON.stringify(result, null, 2) + "\n");
+      return result.report.result === "PASS" ? 0 : 4;
+    }
     if (command === "relational-cleanup") {
       const { recoverRelationalOwnership } = await import(
         "../../adapters/src/relational-ownership.js"
@@ -71,6 +135,8 @@ export async function interactiveRelational(args: readonly string[]) {
     return 4;
   } finally {
     process.removeListener("SIGINT", onSignal);
+    process.removeListener("SIGTERM", onSignal);
+    input.removeListener("close", onSignal);
     input.close();
   }
 }

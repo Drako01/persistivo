@@ -504,3 +504,50 @@ run_mariadb 2>&1 | tee "$HOME/persistivo-mariadb-$SOURCE_SHA.log"
 ```
 
 No marcar el gate global de motores a partir de resultados de SHAs diferentes. Conservar los logs como evidencia histórica y repetir la matriz en el SHA final de release.
+
+
+## M3 — regresiones en desarrollo
+
+En el checkout de la rama M3, después de completar la implementación y congelar el SHA, ejecutar primero el build y las regresiones nuevas:
+
+```bash
+pnpm build
+node --test tests/m3-*.test.mjs
+```
+
+Estas pruebas no sustituyen la matriz completa descrita arriba, ni Quality y VSIX instalado. Solo targets descartables; nunca credenciales o datos reales. No acreditar PASS con el checkpoint anterior de M2. Estado de las pruebas nuevas: NOT_RUN.
+
+### M3 — regresión adicional de interrupción Docker (NOT_RUN)
+
+Solo después del cierre de código: ejecutar los tres motores con las versiones y los digests oficiales previamente instalados y verificados, sin pull implícito ni recursos de producción. Para cada motor:
+
+```bash
+node tools/relational/test-abrupt-provisioning.mjs ENGINE VERSION sha256:DIGEST_VERIFICADO
+```
+
+ENGINE: postgresql, mysql o mariadb. El harness provoca un exit posterior al provisioning y verifica nuevo consentimiento y limpieza exacta. Si falla conserva el proyecto para recuperación. No usar prune. Para inspección offline: `pnpm persistivo cleanup-review ROOT RUNID [ATTEMPTID]`. No sustituye la matriz completa ni acredita publicación.
+
+### M3 — pérdida de respuesta de create (NOT_RUN)
+
+Ejecutar únicamente contra daemon local confiable e imágenes oficiales verificadas. El harness de integración provoca exit del proceso inmediatamente después de un create real, antes de recibir/persistir el ID definitivo. Para cada motor (postgresql, mysql, mariadb), ejecutar ambos puntos de interrupción:
+
+```bash
+node tools/relational/test-lost-create-reply.mjs ENGINE VERSION sha256:DIGEST_VERIFICADO first
+node tools/relational/test-lost-create-reply.mjs ENGINE VERSION sha256:DIGEST_VERIFICADO second
+```
+
+En PostgreSQL second ejercita recovery independiente origin/destination. En MySQL/MariaDB utiliza el mismo lifecycle de provisioning, las políticas y los receipts que el adaptador productivo. La recuperación no recibe IDs del test: los resuelve por el receipt privado. Verifica rechazo sin consentimiento, nueva aprobación, eliminación exacta, cadena original intacta y cadena de cleanup separada. En caso de fallo conserva el proyecto y sus receipts; no ejecutar prune. El resultado PARTIAL de un journal relacional sin target final es intencional: no acredita una limpieza global.
+
+### M3 — matriz real unificada del candidato
+
+Con las tres imágenes oficiales previamente instaladas, registrar y verificar los digests correspondientes a PostgreSQL 16.16, MySQL 8.4.4 y MariaDB 11.4.5. Ejecutar sobre el mismo SHA limpio luego del build:
+
+```bash
+pnpm test:m3:docker "$POSTGRES_DIGEST" "$MYSQL_DIGEST" "$MARIADB_DIGEST"
+```
+
+La matriz ejecuta SQL PostgreSQL local, los servicios productivos PostgreSQL en Docker (rehearsal, down/forward, restore independiente), MySQL/MariaDB reales, abrupt exit y pérdida de respuesta de create en ambos límites. No descarga imágenes. No reemplaza las pruebas TLS de fuente ni el VSIX instalado. No ejecutar sobre un proyecto productivo.
+
+## M3 — scripts de calificación
+
+Para 0.3.0 utilizar `tools/validation/validate-m3-wsl.sh` según [M3-CANDIDATE.md](M3-CANDIDATE.md). Los logs fechados permanecen fuera del repo. Los ejemplos históricos anteriores no sustituyen el runner M3.

@@ -1,3 +1,6 @@
+import { attachCleanupReview } from "./cleanup-review-projection.js";
+import { reconcileRelationalPlan } from "./relational-plan-evidence.js";
+import { reviewRehearsalSnapshots } from "./rehearsal-snapshot.js";
 import { createHash } from "node:crypto";
 import { opendir } from "node:fs/promises";
 import { readLocalJson } from "./local-file.js";
@@ -212,6 +215,15 @@ function parse(input: unknown): Evidence {
     throw Error("RELATIONAL_EVIDENCE_CONTRADICTION");
   return { ...r, stages } as Evidence;
 }
+function terminalResult(result: Outcome) {
+  return result === "PASS"
+    ? "OK"
+    : result === "FAIL"
+      ? "FAIL"
+      : result === "BLOCKED"
+        ? "BLOCKED"
+        : "UNKNOWN";
+}
 export async function persistRelationalEvidence(root: string, report: Report) {
   const journal = await reviewRelationalJournal(root, report.runId);
   if (
@@ -221,9 +233,12 @@ export async function persistRelationalEvidence(root: string, report: Report) {
     !report.journalPersisted ||
     journal.planSha256 !== report.planSha256 ||
     journal.engine !== report.engine ||
-    journal.targetSha256 !== report.targetSha256
+    journal.targetSha256 !== report.targetSha256 ||
+    journal.terminalResult !== terminalResult(report.result) ||
+    (journal.schemaVersion === 2 && journal.cleanup !== report.cleanup)
   )
     throw Error("RELATIONAL_EVIDENCE_UNBOUND");
+  const snapshots = await reviewRehearsalSnapshots(root, journal);
   const evidence = parse({
     schemaVersion: 1,
     kind: "relational-evidence",
@@ -256,6 +271,8 @@ export async function persistRelationalEvidence(root: string, report: Report) {
     backupVerified: report.backupVerified,
     release: "INCONCLUSIVE",
   });
+  assertSnapshotBinding(evidence, snapshots, journal.schemaVersion);
+  await reconcileRelationalPlan(root, journal, evidence);
   await publishRuntimeArtifact(
     root,
     "relational-evidence-" + report.runId + ".json",
@@ -277,19 +294,23 @@ export async function readRelationalEvidence(root: string, id: string) {
     evidence.targetSha256 === journal.targetSha256 &&
     evidence.chainSha256 === journal.chainSha256 &&
     journal.terminal &&
-    !journal.pending;
-  const terminal =
-    evidence.result === "PASS"
-      ? "OK"
-      : evidence.result === "FAIL"
-        ? "FAIL"
-        : evidence.result === "BLOCKED"
-          ? "BLOCKED"
-          : "UNKNOWN";
+    !journal.pending &&
+    (journal.schemaVersion !== 2 || journal.cleanup === evidence.cleanup);
+  const terminal = terminalResult(evidence.result);
   if (!bound || terminal !== journal.terminalResult)
     throw Error("RELATIONAL_EVIDENCE_UNBOUND");
+  const rehearsalSnapshots = await reviewRehearsalSnapshots(root, journal);
+  assertSnapshotBinding(evidence, rehearsalSnapshots, journal.schemaVersion);
+  const planBinding = await reconcileRelationalPlan(root, journal, evidence);
+  const recovery = await attachCleanupReview(root, journal);
   return {
     evidence,
+    rehearsalSnapshots,
+    planBinding,
+    cleanupAttempts: recovery.cleanupAttempts,
+    cleanupReviewStatus: recovery.cleanupReviewStatus,
+    sourceTrace: journal.sourceTrace,
+    rejectionProbes: journal.rejectionProbes,
     sha256: hash(evidence),
     provenance: "local-unverified" as const,
     release: "INCONCLUSIVE" as const,
@@ -318,6 +339,7 @@ export async function relationalHistory(root: string) {
         await readRelationalEvidence(root, id);
         evidence = true;
       } catch {}
+      const recovery = await attachCleanupReview(root, journal);
       runs.push({
         id,
         engine: journal.engine,
@@ -325,7 +347,10 @@ export async function relationalHistory(root: string) {
         pending: journal.pending,
         result: journal.terminalResult,
         evidence,
-        residual: !journal.terminal || journal.terminalResult !== "OK",
+        residual: journal.residual,
+        lifecycle: journal.lifecycle,
+        cleanupAttempts: recovery.cleanupAttempts,
+        cleanupReviewStatus: recovery.cleanupReviewStatus,
       });
     } catch {
       runs.push({
@@ -336,6 +361,9 @@ export async function relationalHistory(root: string) {
         result: null,
         evidence: false,
         residual: true,
+        lifecycle: "UNKNOWN" as const,
+        cleanupAttempts: null,
+        cleanupReviewStatus: "CORRUPT" as const,
       });
     }
   }
@@ -440,4 +468,32 @@ export async function compareRelationalEvidence(
     release: "INCONCLUSIVE",
     provenance: "local-unverified",
   };
+}
+
+function assertSnapshotBinding(
+  evidence: Evidence,
+  snapshots: Awaited<ReturnType<typeof reviewRehearsalSnapshots>>,
+  schemaVersion: number | null,
+) {
+  if (schemaVersion !== 2) return;
+  let previous: (typeof snapshots)[number] | undefined;
+  for (const stage of evidence.stages) {
+    const snapshot = snapshots.find((item) => item.stage === stage.stage);
+    if (
+      previous?.after &&
+      snapshot?.before &&
+      (previous.after.schemaSha256 !== snapshot.before.schemaSha256 ||
+        previous.after.dataSha256 !== snapshot.before.dataSha256)
+    )
+      throw Error("REHEARSAL_SNAPSHOT_DISCONTINUITY");
+    previous = snapshot;
+    if (
+      (snapshot?.after?.schemaSha256 ?? null) !== stage.schemaSha256 ||
+      (snapshot?.after?.dataSha256 ?? null) !== stage.dataSha256 ||
+      (snapshot?.after &&
+        snapshot.after.catalog.version !== evidence.version) ||
+      (stage.result === "PASS" && snapshot?.completeness !== "SUPPORTED_SUBSET")
+    )
+      throw Error("REHEARSAL_SNAPSHOT_UNBOUND");
+  }
 }

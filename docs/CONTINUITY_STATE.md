@@ -1,3 +1,138 @@
+## M3 — aceptación local del candidato 0.3.0 (2026-12-03)
+
+Owner autorizó PR con AutoMerge y publicación condicionada a los gates. Se revisaron los logs completos de calificación:
+
+| Evidencia | SHA de código evaluado | Resultado |
+| --- | --- | --- |
+| Windows integral | `76fbe7690b42e47e056dfe0de52ea3d40750d589` | 1035/1040 PASS, 0 FAIL, 5 SKIP específicos de plataforma; M3 41 PASS/3 SKIP; coverage 97.90/92.22/97.14; benchmark 359.47 ms; SQLite y VSIX 1.147.0/1.149.0 PASS |
+| WSL integral hasta Docker | `76fbe7690b42e47e056dfe0de52ea3d40750d589` | 1037/1040 PASS, 0 FAIL, 3 SKIP específicos de plataforma; M3 43 PASS/1 SKIP; coverage 97.91/92.24/97.14; benchmark 358.21 ms; SQLite y M3_DOCKER_MATRIX PASS; TLS MySQL falló, posteriormente corregido |
+| WSL revalidación selectiva | `adb64c9d8518cbe8a283543e6b04a7d30878e359` | Formato, TypeScript, build, Docker preflight, MySQL TLS, MariaDB TLS y VSIX 1.147.0/1.149.0 PASS; EXIT_CODE=0 |
+
+Entre los SHA evaluados solo cambiaron fixture TLS, runner de revalidación y documentación; el runner comprobó el diff y los digests de las tres imágenes coinciden. No se transfieren resultados a código funcional diferente. La corrección fija permisos de los certificados sintéticos bajo umask 077, verifica hashes y configuración efectiva dentro del contenedor, y conserva VERIFY_IDENTITY. No se modifica el adaptador productivo.
+
+SHA-256 de los logs suministrados por el owner (referencia local, no artefactos CI):
+
+- Windows: `70e5a2cc1894e9490a28114504f80d29d637455f93d71213f97ff05254125298`.
+- WSL integral: `b0c55992c35478199a1885fe4e64b524600b5a3d3bc60f28e11716aaa875c907`.
+- WSL selectivo: `4578a0e835e9dc3a13f635638e7c0545496075adc3c1f1539b3e20232a868fdb`.
+
+VSIX local Windows: `cb1cd502bd5f8b57e2338b9c66d1b0f002cb6a2c1aa158761ae88b9d903606c8`. VSIX local Linux: `36b44569a2527d065d7ee291c48c77221f1ae914a45c5259f82cb4038cd2b6f9`. Son artefactos de calificación local; el publicado será exclusivamente el artefacto instalado y verificado por CI sobre el HEAD del PR.
+
+Imágenes reales: PostgreSQL 16.16 `sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a`; MySQL 8.4.4 `sha256:23818b7d7de427096ab1427b2e3d9d5e14a5b933f9a4431a482d6414bc879091`; MariaDB 11.4.5 `sha256:49117dcc565cf51aa57ac5fca59ab31213402ff0eae6ffc13c46a37b938f7e4b`. SQLite 3.49.1 real PASS. Se mantienen los límites del subset tipado y bloqueo de cleanup interrumpido en Windows.
+
+LOCAL_QUALIFICATION=PASS; ACCEPTANCE=qualified; M3_LOCAL_GATE=PASS; CI_GATE=PENDING; PUBLICATION_CONDITIONAL_ON_CI=YES; RELEASE_PUBLISHED=NO. Los estados de desarrollo anteriores son históricos. Cierre de publicación únicamente tras los cuatro checks obligatorios, igualdad de árboles y workflow publish exitoso. No se certifican capacidades fuera del subset calificado.
+
+---
+
+## M3 — causa probable del error TLS 2026 localizada
+
+El runner m3-common.sh establece umask 077 para proteger logs. El fixture anterior creaba el directorio tls con mkdir(mode 0755) y los certificados con OpenSSL, operaciones sujetas a umask: resultan 0700 y 0600 respectivamente. Solo el server.key recibía chmod 0644. Por ello el usuario mysql no tenía acceso a la CA, certificado o directorio copiado/montado. Reproducción local aislada confirma esos modos con OpenSSL 3.5.5; chmod explícito corrige los permisos manteniendo el padre mkdtemp en 0700. Se fijan y comprueban los modos antes de copiar y se verifican hashes como usuario mysql en el contenedor. Esta es una causa concreta de configuración que se corrige; su relación definitiva con el error 2026 depende del nuevo ensayo real. No se cambia umask global ni se reduce la seguridad del adapter. Pendientes: MySQL TLS, MariaDB TLS, VSIX Linux; no aprobación ni publicación.
+
+---
+
+## M3 — revalidación TLS y fixture sin bind mount (2026-12-03)
+
+SHA ddc799db6bf32c844e56a88f9e2a65d667480a7b: revalidación selectiva con formato/typecheck/build y Docker PASS, cadena e IP X.509 PASS; MySQL 8.4.4, cliente 8.4.13, OpenSSL 3.5.5. Native error 2026 persiste; categoría TLS_REASON_UNCLASSIFIED. No se conoce la causa exacta. MariaDB TLS y VSIX WSL NOT_RUN. No aceptación.
+
+El fixture elimina la dependencia del bind mount de Docker Desktop/WSL, crea el contenedor detenido, copia los certificados al filesystem del contenedor antes del inicio y verifica hashes desde el usuario mysql y configuración de TLS efectiva. Exige transporte seguro y TLS 1.2/1.3. En caso de fallo, se conserva la línea de error TLS del cliente exclusivamente sintético, sanitizada/acotada, y se contrastan conexión TCP nativa desde el contenedor y negociación OpenSSL por loopback con CA/IP estrictas. No se sustituye el cliente host ni se rebaja VERIFY_IDENTITY. El fallo original no se transforma en PASS. No se cambia código del producto. Repetir --resume-tls sobre el SHA de calificación completa 76fbe7690b42e47e056dfe0de52ea3d40750d589. No PR hasta PASS.
+
+---
+
+## M3 — segunda calificación local y bloqueo TLS (2026-12-03)
+
+SHA evaluado: `76fbe7690b42e47e056dfe0de52ea3d40750d589`. Evidencia del owner: Windows 1040 tests (1035 PASS, 0 FAIL, 5 SKIP), regresiones M3 41 PASS/3 SKIP, cobertura gate 97.90/92.22/97.14, benchmark mediana 359.47 ms, SQLite 3.49.1 PASS, VSIX 0.3.0 calificado 1.147.0/1.149.0, sha256 cb1cd502bd5f8b57e2338b9c66d1b0f002cb6a2c1aa158761ae88b9d903606c8. M3_WINDOWS=PASS. WSL 1040 tests (1037 PASS, 0 FAIL, 3 SKIP), regresiones M3 43 PASS/1 SKIP, cobertura 97.91/92.24/97.14, benchmark mediana 358.21 ms, SQLite real PASS, PostgreSQL 16.16, MySQL 8.4.4 y MariaDB 11.4.5 y recuperación real (incluyendo los dos límites de create) PASS. M3_DOCKER_MATRIX=PASS. MySQL TLS: servidor definitivo y constraints PASS, captureServerSource bloqueó con SERVER_METADATA_BLOCKED_TLS, cliente 8.4.13-0ubuntu0.26.04.2. El log no contiene la razón nativa exacta; no se atribuye causa definitiva. MariaDB TLS y VSIX WSL NOT_RUN.
+
+Se mejora el fixture (extensiones X.509 explícitas, verificación estricta de cadena/IP, diagnóstico sintético sin stderr crudo) y se agrega revalidación selectiva TLS/VSIX que verifica el diff desde el SHA anterior. No se cambia código del producto, no se debilita TLS, no se aprueba aceptación. Los logs nuevos deben confirmar ambos TLS y VSIX. No hay PR, automerge ni publicación hasta acreditar los gates pendientes.
+
+---
+
+## M3 — primera validación local del candidato (2026-12-03)
+
+SHA evaluado: `e4c17179138490f122e9026ad0da8bb5eea9e9e7`. Windows: Node/pnpm, dependencias y Prettier tras normalizar PASS; TypeScript FAIL TS2353 en relational-command.ts (observer suministrado al adaptador de fuente, no a recovery). WSL: primer intento argumento SHA literal inválido; segundo intento toolchain y dependencias PASS, formato FAIL en 56 archivos no publicados por el fallo Windows. No se ejecutó build, suite, Docker ni VSIX en estos logs.
+
+Corrección: mover observer a recoverRelationalOwnership, que sí admite RuntimeObserver; conservar los callbacks de aprobación de fuente. En modo explícito --normalize-format se publica el commit exclusivamente mecánico tras format:check, antes de TypeScript; los gates completos se ejecutan sobre ese SHA y la aceptación sigue pending. No se alteró el código de seguridad ni se omitieron checks. Repetir Windows y después WSL sobre su SHA final. Los resultados posteriores siguen NOT_RUN; no hay PR.
+
+---
+
+## M3 — runners de validación local
+
+Se agregan `tools/validation/validate-m3-windows.sh`, `validate-m3-wsl.sh` y el helper `m3-common.sh` con logs fechados, etapa final, código de salida, SHA idéntico y opciones explícitas para formato y dependencias. Ver `docs/tests/M3-CANDIDATE.md`. Cambio de tooling/documentación únicamente; calificación pendiente sobre el nuevo HEAD. No se abrió PR ni se alteró la aceptación.
+
+---
+
+## M3 — candidato 0.3.0 (2026-12-03)
+
+Rama activa: `feat/m3-isolated-rehearsal-030`. Base main: `88a07a7d6361c5379a53dfded16b746957ca1f14`. Último checkpoint de código antes de congelación: `8d8f4a3b895be494f211cf628f72fe62226b07d9`; el commit que introduce esta entrada cambia el manifest a 0.3.0 y mantiene release/acceptance.json pending. Obtener el SHA exacto del HEAD para calificar, o el descendiente de normalización mecánica de Prettier si fuese necesario. No transferir PASS histórico de `1a92ab984fc54cb4ffed74def0b120df817365cd`.
+
+En esta ejecución: publicación/lectura segura de receipts privados incluso con hardlink temporal tras interrupción; código de error nativo exacto de MySQL/MariaDB; binding del target solo tras receipt+journal; cancelación del cleanup en vuelo; snapshot incompleto enlazado al journal ausente; regresión real de muerte del proceso durante cleanup; harness Docker del servicio workspace PostgreSQL y matriz de provisioning/restore/cancelación para los motores de servidor. Los incrementos anteriores incluyen los cuatro adaptadores, approvals, fixtures, snapshots, autoridad y trazabilidad, journals, UI trilingüe y pruebas. Referencias RF-16–23: docs/M3_ISOLATED_REHEARSAL.md.
+
+La implementación escrita se entrega como candidato, no como acreditación de cobertura integral de cada RF. El entorno de edición remota no pudo ejecutar checkout/build/Prettier/tests/VSIX; las nuevas pruebas son NOT_RUN. No se conocen resultados del candidato y no se garantiza ausencia de defectos. En particular la prueba final de equivalencia de rutas reales y comportamiento de los hosts instalados corresponde a la calificación del owner. Las limitaciones deliberadas son los subsets soportados y la limpieza interrumpida Windows bloqueada; no se aprueban excepciones. La próxima operación es ejecutar la calificación definitiva descrita en docs/tests/M3-CANDIDATE.md, registrar resultados y corregir cualquier defecto reproducible antes de autorizar PR. Ningún gate de producción, publicación o aceptación se ha abierto.
+
+VERSION_TARGET=0.3.0; CANDIDATE_PREPARED=YES; M3_CODE_COMPLETE=UNVERIFIED; M3_IMPLEMENTATION_COMPLETE=UNVERIFIED; RELEASE_CANDIDATE_READY_FOR_QUALIFICATION=YES; QUALIFICATION_GO=NO; PRODUCTION_GO=NO; PUBLICATION_AUTHORIZED=NO; PR_CREATED=NO; AUTOMERGE=NO.
+
+---
+
+## M3 — integración acumulativa posterior (2026-12-03)
+
+Rama `feat/m3-isolated-rehearsal-030`. Checkpoint previo a la actualización de documentación: `c17e7f69adccaabdf2d332cc3fb6462ca49f170f`. Desde 00b76d03 se incorporaron: binding de plan y orden observado; revalidación de fuente SQLite y publicación atómica; reconciliación PostgreSQL de snapshots y journal; cancelación de transporte; intent/result de cleanup aprobado; probes de constraints; snapshots fallidos persistidos; riesgos y estados en Control Center; CLI con challenge exacto; entrypoints de operador unificados; ENOSPC y harness real de interrupción post-provisioning para PostgreSQL/MySQL/MariaDB. La actualización posterior incluye correcciones al harness y documentación. Consultar HEAD exacto antes de validar.
+
+Las nuevas suites y harnesses están escritos pero NOT_RUN en este HEAD. No se transfiere el PASS del owner sobre el checkpoint anterior. No se afirma cierre integral de RF-16–23: falta demostrar cobertura completa de fallos durante create (antes de receipt final), equivalencia de los entrypoints y comportamiento instalado de Control Center. Windows interrupted cleanup sigue bloqueado por diseño. No se publicó 0.3.0, no se abrió PR ni se cambió manifest. No solicitar otra validación parcial al owner.
+
+M3_CODE_COMPLETE=NO; M3_IMPLEMENTATION_COMPLETE=NO; QUALIFICATION_GO=NO; RELEASE_CANDIDATE_READY_FOR_QUALIFICATION=NO; PRODUCTION_GO=NO; PUBLICATION_AUTHORIZED=NO.
+
+---
+
+## M3 — checkpoint acumulativo posterior a validación del owner (2026-12-03)
+
+Rama `feat/m3-isolated-rehearsal-030`. Código previo validado por owner: `ce92f90ab885fd894720c4174662a8cca3c75425`, con correcciones de README/formato en `1a92ab984fc54cb4ffed74def0b120df817365cd`. Owner informó Windows suite PASS y cobertura 97.81/92.20/97.10%, WSL typecheck/build y 15/15 regresiones M3; luego indicó Linux correcto. No se recibieron logs separados de MySQL/MariaDB para ese SHA. No extrapolar al nuevo código.
+
+Checkpoint de código: `00b76d031b37c1602a6af4c35232c9cf8254369e`. Implementación efectiva adicional:
+
+- 2073a571: checkpoints privados por recurso y recuperación parcial de provisioning.
+- 49c9d673: tipos opacos SourceReadOnly/OwnedDisposable y pruebas de intercambio.
+- 27e84162: snapshots PostgreSQL por etapa, datos digeridos y comparación M2.
+- ab967c10: fixture comercio PostgreSQL y precisión DECIMAL nativa; SQLite unidades enteras.
+- 595cacf7: clasificación durable de fallo SQL/transporte/cancelación, stop estricto.
+- 95d71967: snapshots ligados a cadena de journal y revalidación DNS/perfil.
+- 9d86478a: exclusión interproceso local y regresiones de PID muerto y concurrencia.
+- 1e4b7c14: revalidación de aislamiento antes de cleanup y harness real de fixtures de servidores.
+- 9676e3f8: pruebas de interrupción abrupta, consentimiento nuevo y tampering.
+- e195d399: intent privado PostgreSQL previo a create, resolución de candidato por nonce exacto.
+- e7624738: intents MySQL/MariaDB por recurso y resolución conservadora de candidato exacto.
+- 00b76d03: trazabilidad source SHA/JSON pointer de statements relacionales.
+
+Continuar integración y regresiones de todos los entrypoints, cobertura adversarial y reconciliación de snapshots/journal. No afirmar cierre integral sin revisión de contratos y pruebas de código. Exclusión interproceso se limita a mismo host/namespace de PID; Windows interrupted cleanup sigue bloqueado. No recuperar autoridad de journals importados; nunca replay. No se ejecutó typecheck, build, Prettier, tests ni VSIX para el nuevo SHA; las regresiones nuevas son NOT_RUN. No abrir PR parcial. Manifest permanece 0.2.0 hasta completar M3; owner ejecutará calificación final en local.
+
+M3_IMPLEMENTATION_COMPLETE=NO; M3_CODE_COMPLETE=NO; VERSION_TARGET=0.3.0; RELEASE_CANDIDATE_READY_FOR_QUALIFICATION=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO; PUBLICATION_AUTHORIZED=NO; PR_CREATED=NO; AUTOMERGE=NO.
+
+---
+
+## M3 — implementación acumulativa (2026-12-03)
+
+Rama: `feat/m3-isolated-rehearsal-030`. Base main: `88a07a7d6361c5379a53dfded16b746957ca1f14`. Último checkpoint de código: `37da7d1d1497ff6bbbc44d20ecb172a822298268`; el commit documental posterior no cambia el código. Resolver HEAD exacto antes de calificar.
+
+M2: PR #35 y #36 merged; Quality del #36, SHA 2a79f968c5ab6547abe41dfb17d6e0c636b87082, run 47195765040, cuatro jobs SUCCESS. GitHub Release v0.2.0 publicado; owner confirmó publicación. Receipts de registries no verificados independientemente en esta sesión.
+
+Código incorporado en M3:
+- 4d531506: exclusión local por root, approvals de un solo uso ligados a ejecución y expiración, guardas de rollback.
+- 9fbc6197: journal v2 y cleanup explícito, lectura v1 conservada, estados de interrupción y residuos.
+- 6076d845: fixture comercio determinista en SQLite/MySQL/MariaDB, seed/clock, tenants, orders, payments, FKs, nulos y duplicados; dinero en unidades menores enteras; Docker sin pull implícito y sin reconexión automática.
+- ce538c2e: canal CLI opt-in para aprobar cada digest exacto, estados localizados de historial.
+- ad69af3f: intent durable de provisioning y revalidación de identidad del receipt.
+- 4307f2f2: clasificación de fallos de operación sin volcar secretos.
+- 2df4ca2b: CLI de rehearsal PostgreSQL, verificación de approvals y límites de snapshots.
+- 833bc313, a0f82c00, 37da7d1d: snapshots antes/después, hashes por etapa, drift M2 reutilizado, evidencia enlazada, límites y detección de adulteración; UI en tres idiomas.
+
+Pruebas nuevas: `tests/m3-*.test.mjs`, incluidas regresiones de aprobación, journal, fixture real SQLite, CLI, clasificación de errores y presupuesto de snapshots. Todas NOT_RUN. Checkout local no disponible (DNS), pnpm/Prettier no disponibles. Typecheck, formato, build, suites de cuatro motores, Quality y VSIX instalado NOT_RUN para este HEAD. No se reutiliza PASS de M2.
+
+Pendientes concretos: RF-16, tipos de autoridad separados y prueba adversarial de intercambio source/target; RF-17/23, receipts recuperables por recurso individual ante crash antes de completar provisioning; RF-19, fixture común en PostgreSQL y DECIMAL nativo; RF-20/21, integrar fallos y snapshots/drift PostgreSQL con evidencia persistida, asegurar equivalencia entre engines; RF-22/23, pruebas adicionales de disco lleno, cancelación de cleanup, interrupción abrupta y tampering por plataforma. Windows interrupted cleanup sigue bloqueado. Reentrada excluida en proceso, no se afirma exclusión entre procesos. No ejecutar fuentes ni reintentar SQL por recovery. Continuar estos pendientes en la misma rama; no crear PR parcial ni cambiar manifest hasta cierre integral.
+
+M3_IMPLEMENTATION_COMPLETE=NO; M3_CODE_COMPLETE=NO; VERSION_TARGET=0.3.0; RELEASE_CANDIDATE_READY_FOR_QUALIFICATION=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO; PUBLICATION_AUTHORIZED=NO; PR_CREATED=NO; AUTOMERGE=NO.
+
+Ver [M3_ISOLATED_REHEARSAL.md](M3_ISOLATED_REHEARSAL.md) para contratos y alcance.
+
+---
+
 ## M2 — cierre bajo mandato del owner
 
 Rama acumulativa: `feat/m2-static-intelligence-020`. Base del paquete: `1af4281700248e355ea7f2fc7a19fc668903273e`. Checkpoint previo: `78e420728e5928d98595787db01fda84ad7b955e`.

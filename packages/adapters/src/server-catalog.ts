@@ -1,3 +1,4 @@
+import { normalizeServerCatalog } from "./relational-catalog-service.js";
 import { createHash } from "node:crypto";
 import type { ServerFamily } from "../../core/src/server-runtime-policy.js";
 const hash = (value: unknown) =>
@@ -53,6 +54,14 @@ export async function readOwnedServerCatalog(
     ),
     8,
   );
+  const constraints = rows(
+    await query(
+      "SELECT TABLE_NAME,CONSTRAINT_NAME,CONSTRAINT_TYPE FROM information_schema.TABLE_CONSTRAINTS WHERE " +
+        scope +
+        " ORDER BY TABLE_NAME,CONSTRAINT_NAME LIMIT 2049",
+    ),
+    3,
+  );
   const indexes = rows(
     await query(
       "SELECT TABLE_NAME,INDEX_NAME,NON_UNIQUE,SEQ_IN_INDEX,COALESCE(COLUMN_NAME,'NULL'),COALESCE(COLLATION,'NULL'),INDEX_TYPE," +
@@ -65,26 +74,32 @@ export async function readOwnedServerCatalog(
   );
   const foreignKeys = rows(
     await query(
-      "SELECT TABLE_NAME,CONSTRAINT_NAME,COLUMN_NAME,ORDINAL_POSITION,REFERENCED_TABLE_NAME,REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE " +
+      "SELECT TABLE_NAME,CONSTRAINT_NAME,COLUMN_NAME,ORDINAL_POSITION,REFERENCED_TABLE_SCHEMA,REFERENCED_TABLE_NAME,REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE " +
         scope +
         " AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY TABLE_NAME,CONSTRAINT_NAME,ORDINAL_POSITION LIMIT 2049",
     ),
-    6,
+    7,
   );
+  if (foreignKeys.some((row) => row[4] !== "persistivo_fixture"))
+    throw Error("SERVER_CATALOG_FOREIGN_SCOPE");
   const rules = rows(
     await query(
       "SELECT TABLE_NAME,CONSTRAINT_NAME,UPDATE_RULE,DELETE_RULE FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='persistivo_fixture' ORDER BY TABLE_NAME,CONSTRAINT_NAME LIMIT 2049",
     ),
     4,
   );
-  return { family, tables, columns, indexes, foreignKeys, rules };
+  return { family, tables, columns, constraints, indexes, foreignKeys, rules };
 }
 export async function ownedServerSnapshot(
   query: ServerQuery,
   family: ServerFamily,
+  context?: { version: string; identity: string },
 ) {
   const catalog = await readOwnedServerCatalog(query, family);
   const data = [];
+  let totalRows = 0,
+    totalBytes = Buffer.byteLength(JSON.stringify(catalog));
+  if (totalBytes > 1048576) throw Error("SERVER_SNAPSHOT_BUDGET");
   for (const [table] of catalog.tables) {
     const name = identifier(table!),
       cols = catalog.columns.filter((c) => c[0] === name),
@@ -114,6 +129,10 @@ export async function ownedServerSnapshot(
       cols.length,
       1024,
     );
+    totalRows += records.length;
+    totalBytes += Buffer.byteLength(JSON.stringify(records));
+    if (totalRows > 1024 || totalBytes > 1048576)
+      throw Error("SERVER_SNAPSHOT_BUDGET");
     data.push({ name, rows: records.length, sha256: hash(records) });
   }
   return {
@@ -121,5 +140,20 @@ export async function ownedServerSnapshot(
     dataSha256: hash(data),
     tables: catalog.tables.length,
     rows: data.reduce((n, r) => n + r.rows, 0),
+    ...(context
+      ? {
+          catalog: normalizeServerCatalog(
+            family,
+            context.version,
+            "persistivo_fixture",
+            context.identity,
+            {
+              ...catalog,
+              constraints: catalog.constraints,
+              foreignKeys: catalog.foreignKeys,
+            },
+          ),
+        }
+      : {}),
   };
 }

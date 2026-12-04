@@ -1,3 +1,7 @@
+import {
+  operationFailures,
+  type OperationFailure,
+} from "../../core/src/operation-failure.js";
 import { createHash, randomBytes } from "node:crypto";
 import { opendir } from "node:fs/promises";
 import type { RelationalFamily } from "../../core/src/relational-plan.js";
@@ -18,15 +22,59 @@ type Stage =
   | "forward"
   | "backup"
   | "cleanup";
+export type RelationalSourceRef = { sourceSha256: string; pointer: string };
+export function relationalSourceRef(
+  sourceSha256: string,
+  stage: "setup" | "up" | "down" | "forward",
+  index: number,
+  generated = 0,
+): RelationalSourceRef {
+  if (
+    !hex(sourceSha256) ||
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index > 127 ||
+    !Number.isInteger(generated) ||
+    generated < 0 ||
+    generated > 64
+  )
+    throw Error("RELATIONAL_SOURCE_REF");
+  return {
+    sourceSha256,
+    pointer:
+      stage === "setup" && index < generated
+        ? "/fixture/generated/" + index
+        : "/" + stage + "/" + (stage === "setup" ? index - generated : index),
+  };
+}
 export type RelationalEvent = {
   stage: Stage;
-  phase: "start" | "target" | "intent" | "observed" | "terminal";
+  phase:
+    | "start"
+    | "target"
+    | "provision-intent"
+    | "provision-result"
+    | "intent"
+    | "observed"
+    | "snapshot-before"
+    | "snapshot-after"
+    | "cleanup-start"
+    | "cleanup-result"
+    | "terminal";
   targetSha256: string | null;
   statementSha256: string | null;
   result: "OK" | "FAIL" | "UNKNOWN" | "BLOCKED" | null;
+  failure?: OperationFailure;
+  sqlState?: string;
+  sourceRef?: RelationalSourceRef;
+  planArtifactSha256?: string;
+  expectedRejection?: string;
+  observedRejection?: string;
+  expectedEngineCode?: string;
+  observedEngineCode?: string;
 };
 type Entry = RelationalEvent & {
-  schemaVersion: 1;
+  schemaVersion: 1 | 2;
   runId: string;
   engine: RelationalFamily;
   planSha256: string;
@@ -62,9 +110,25 @@ function validate(raw: unknown): Entry {
     "result",
   ];
   if (
-    Object.keys(r).length !== keys.length ||
+    Object.keys(r).some(
+      (k) =>
+        !keys.includes(k) &&
+        !(
+          r.schemaVersion === 2 &&
+          [
+            "failure",
+            "sqlState",
+            "sourceRef",
+            "planArtifactSha256",
+            "expectedRejection",
+            "observedRejection",
+            "expectedEngineCode",
+            "observedEngineCode",
+          ].includes(k)
+        ),
+    ) ||
     keys.some((k) => !Object.hasOwn(r, k)) ||
-    r.schemaVersion !== 1 ||
+    (r.schemaVersion !== 1 && r.schemaVersion !== 2) ||
     !id(r.runId) ||
     !["mysql", "mariadb", "sqlite"].includes(String(r.engine)) ||
     !hex(r.planSha256) ||
@@ -74,15 +138,118 @@ function validate(raw: unknown): Entry {
     r.sequence > 999 ||
     (r.previousSha256 !== null && !hex(r.previousSha256)) ||
     !stages.includes(String(r.stage)) ||
-    !["start", "target", "intent", "observed", "terminal"].includes(
-      String(r.phase),
-    ) ||
+    ![
+      "start",
+      "target",
+      "intent",
+      "observed",
+      "terminal",
+      ...(r.schemaVersion === 2
+        ? [
+            "cleanup-start",
+            "cleanup-result",
+            "provision-intent",
+            "provision-result",
+            "snapshot-before",
+            "snapshot-after",
+          ]
+        : []),
+    ].includes(String(r.phase)) ||
     (r.targetSha256 !== null && !hex(r.targetSha256)) ||
     (r.statementSha256 !== null && !hex(r.statementSha256)) ||
     (r.result !== null &&
       !["OK", "FAIL", "UNKNOWN", "BLOCKED"].includes(String(r.result)))
   )
     throw Error("RELATIONAL_JOURNAL_INVALID");
+  if (
+    Object.hasOwn(r, "failure") &&
+    (r.phase !== "observed" ||
+      !["FAIL", "UNKNOWN"].includes(String(r.result)) ||
+      !operationFailures.includes(r.failure as OperationFailure))
+  )
+    throw Error("RELATIONAL_JOURNAL_FAILURE");
+  if (
+    Object.hasOwn(r, "sqlState") &&
+    (r.failure !== "SQL" ||
+      r.result !== "FAIL" ||
+      typeof r.sqlState !== "string" ||
+      !/^[0-9A-Z]{5}$/.test(r.sqlState))
+  )
+    throw Error("RELATIONAL_JOURNAL_FAILURE");
+  const validRejection = (v: unknown) =>
+    r.engine === "sqlite"
+      ? ["1555", "787", "1299"].includes(String(v))
+      : v === "23000";
+  if (
+    Object.hasOwn(r, "expectedRejection") &&
+    (!validRejection(r.expectedRejection) ||
+      r.stage !== "setup" ||
+      !["intent", "observed"].includes(String(r.phase)) ||
+      r.sourceRef !== undefined)
+  )
+    throw Error("RELATIONAL_REJECTION_BINDING");
+  if (
+    Object.hasOwn(r, "observedRejection") &&
+    (r.phase !== "observed" ||
+      !validRejection(r.observedRejection) ||
+      r.observedRejection !== r.expectedRejection ||
+      r.result !== "OK")
+  )
+    throw Error("RELATIONAL_REJECTION_BINDING");
+  if (
+    r.expectedRejection !== undefined &&
+    r.phase === "observed" &&
+    r.result === "OK" &&
+    r.observedRejection !== r.expectedRejection
+  )
+    throw Error("RELATIONAL_REJECTION_BINDING");
+  if (
+    r.expectedEngineCode !== undefined &&
+    (r.engine === "sqlite" ||
+      r.expectedRejection !== "23000" ||
+      !["1062", "1452", "1048"].includes(String(r.expectedEngineCode)))
+  )
+    throw Error("RELATIONAL_REJECTION_BINDING");
+  if (
+    r.observedEngineCode !== undefined &&
+    (r.phase !== "observed" ||
+      r.result !== "OK" ||
+      r.observedRejection !== "23000" ||
+      r.observedEngineCode !== r.expectedEngineCode)
+  )
+    throw Error("RELATIONAL_REJECTION_BINDING");
+  if (
+    r.expectedEngineCode !== undefined &&
+    r.phase === "observed" &&
+    r.result === "OK" &&
+    r.observedEngineCode !== r.expectedEngineCode
+  )
+    throw Error("RELATIONAL_REJECTION_BINDING");
+  if (
+    Object.hasOwn(r, "planArtifactSha256") &&
+    (r.phase !== "start" || !hex(r.planArtifactSha256))
+  )
+    throw Error("RELATIONAL_PLAN_BINDING");
+  if (Object.hasOwn(r, "sourceRef")) {
+    const v = r.sourceRef as Record<string, unknown> | null;
+    if (
+      !v ||
+      typeof v !== "object" ||
+      Object.keys(v).length !== 2 ||
+      !hex(v.sourceSha256) ||
+      typeof v.pointer !== "string" ||
+      !["intent", "observed"].includes(String(r.phase)) ||
+      !["setup", "up", "down", "forward"].includes(String(r.stage)) ||
+      (!new RegExp("^/" + r.stage + "/(?:0|[1-9][0-9]{0,2})$").test(
+        v.pointer,
+      ) &&
+        !(
+          r.stage === "setup" &&
+          /^\/fixture\/generated\/(?:0|[1-9][0-9]?)$/.test(v.pointer)
+        ))
+    )
+      throw Error("RELATIONAL_SOURCE_REF");
+  }
   return raw as Entry;
 }
 function inspect(records: readonly { entry: Entry; sha256: string }[]) {
@@ -93,14 +260,46 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
     terminalResult: Entry["result"] = null,
     observed = 0,
     failed = 0,
-    unknown = 0;
+    unknown = 0,
+    cleanupStarted = false;
+  let provisionPending: string | null = null,
+    provisioned = 0,
+    provisionIntents = 0,
+    provisionUnknown = false;
+  let cleanup: "CLEANED" | "NOT_REQUIRED" | "UNKNOWN" | null = null;
+  const visited: Stage[] = [];
+  let rollbackAttempted = false;
+  const stageObservations: Partial<Record<Stage, number>> = {};
+  const sourceTrace: {
+    stage: Stage;
+    statementSha256: string;
+    sourceRef: RelationalSourceRef;
+    result: Entry["result"];
+  }[] = [];
+  const rejectionProbes: {
+    statementSha256: string;
+    expectedCode: string;
+    observedCode: string | null;
+    expectedEngineCode?: string;
+    observedEngineCode?: string;
+    result: Entry["result"];
+  }[] = [];
+  const pointers = new Set<string>();
+  let sourceSha256: string | undefined;
+  const failures: Partial<Record<OperationFailure, number>> = {};
+  const snapshotRefs: Record<
+    string,
+    { sha256: string; result: "OK" | "UNKNOWN" }
+  > = {};
   const first = records[0]?.entry;
+  const strict = first?.schemaVersion === 2;
   for (const [index, record] of records.entries()) {
     const e = record.entry;
     if (
       terminal ||
       e.sequence !== index + 1 ||
       e.previousSha256 !== previous ||
+      e.schemaVersion !== first?.schemaVersion ||
       e.runId !== first?.runId ||
       e.engine !== first?.engine ||
       e.planSha256 !== first?.planSha256
@@ -115,10 +314,46 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
         e.result !== null
       )
         throw Error("RELATIONAL_JOURNAL_START");
+    } else if (
+      cleanupStarted &&
+      e.phase !== "cleanup-result" &&
+      e.phase !== "terminal"
+    ) {
+      throw Error("RELATIONAL_JOURNAL_AFTER_CLEANUP");
+    } else if (e.phase === "provision-intent") {
+      if (
+        e.stage !== "provision" ||
+        target ||
+        provisionPending ||
+        provisionUnknown ||
+        !e.statementSha256 ||
+        e.targetSha256 !== null ||
+        e.result !== null ||
+        provisioned >= 2
+      )
+        throw Error("RELATIONAL_JOURNAL_PROVISION");
+      provisionPending = e.statementSha256;
+      provisionIntents++;
+    } else if (e.phase === "provision-result") {
+      if (
+        e.stage !== "provision" ||
+        target ||
+        !provisionPending ||
+        e.statementSha256 !== provisionPending ||
+        e.targetSha256 !== null ||
+        (e.result !== "OK" && e.result !== "UNKNOWN")
+      )
+        throw Error("RELATIONAL_JOURNAL_PROVISION");
+      provisionPending = null;
+      if (e.result === "OK") provisioned++;
+      else provisionUnknown = true;
     } else if (e.phase === "target") {
       if (
         target !== null ||
         pending ||
+        provisionPending ||
+        provisionUnknown ||
+        (strict && provisioned !== (e.engine === "sqlite" ? 1 : 2)) ||
         e.stage !== "provision" ||
         !e.targetSha256 ||
         e.statementSha256 !== null ||
@@ -126,6 +361,23 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
       )
         throw Error("RELATIONAL_JOURNAL_TARGET");
       target = e.targetSha256;
+    } else if (e.phase === "snapshot-before" || e.phase === "snapshot-after") {
+      const key = e.stage + ":" + e.phase;
+      if (
+        !target ||
+        e.targetSha256 !== target ||
+        pending ||
+        !["setup", "up", "down", "forward"].includes(e.stage) ||
+        !e.statementSha256 ||
+        (e.result !== "OK" && e.result !== "UNKNOWN") ||
+        Object.hasOwn(snapshotRefs, key) ||
+        (e.phase === "snapshot-before" && visited.includes(e.stage)) ||
+        (e.phase === "snapshot-after" &&
+          (visited.at(-1) !== e.stage ||
+            !snapshotRefs[e.stage + ":snapshot-before"]))
+      )
+        throw Error("RELATIONAL_JOURNAL_SNAPSHOT");
+      snapshotRefs[key] = { sha256: e.statementSha256, result: e.result };
     } else if (e.phase === "intent") {
       if (
         !target ||
@@ -135,6 +387,58 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
         e.result !== null
       )
         throw Error("RELATIONAL_JOURNAL_INTENT");
+      if (strict) {
+        const last = visited.at(-1);
+        if (snapshotRefs[e.stage + ":snapshot-after"])
+          throw Error("RELATIONAL_JOURNAL_STAGE_CLOSED");
+        if (failed || unknown) {
+          if (
+            e.engine !== "sqlite" ||
+            e.stage !== last ||
+            rollbackAttempted ||
+            e.statementSha256 !== digest("ROLLBACK;")
+          )
+            throw Error("RELATIONAL_JOURNAL_AFTER_FAILURE");
+          rollbackAttempted = true;
+        }
+        if (e.stage !== last) {
+          const next =
+            last === undefined
+              ? ["setup"]
+              : last === "setup"
+                ? ["up"]
+                : last === "up"
+                  ? ["down", "backup"]
+                  : last === "down"
+                    ? ["forward"]
+                    : last === "forward"
+                      ? ["backup"]
+                      : [];
+          if (
+            !next.includes(e.stage) ||
+            failed ||
+            unknown ||
+            (last !== undefined &&
+              last !== "backup" &&
+              snapshotRefs[last + ":snapshot-after"]?.result !== "OK") ||
+            (e.stage !== "backup" &&
+              snapshotRefs[e.stage + ":snapshot-before"]?.result !== "OK")
+          )
+            throw Error("RELATIONAL_JOURNAL_STAGE_ORDER");
+          visited.push(e.stage);
+        } else if (e.stage === "backup") {
+          throw Error("RELATIONAL_JOURNAL_BACKUP_REPEAT");
+        }
+      }
+      if (e.sourceRef) {
+        if (
+          (sourceSha256 && sourceSha256 !== e.sourceRef.sourceSha256) ||
+          pointers.has(e.sourceRef.pointer)
+        )
+          throw Error("RELATIONAL_SOURCE_REF");
+        sourceSha256 = e.sourceRef.sourceSha256;
+        pointers.add(e.sourceRef.pointer);
+      }
       pending = e;
     } else if (e.phase === "observed") {
       if (
@@ -142,21 +446,96 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
         e.targetSha256 !== target ||
         e.statementSha256 !== pending.statementSha256 ||
         e.stage !== pending.stage ||
+        JSON.stringify(e.sourceRef) !== JSON.stringify(pending.sourceRef) ||
+        e.expectedRejection !== pending.expectedRejection ||
+        e.expectedEngineCode !== pending.expectedEngineCode ||
         e.result === null ||
         e.result === "BLOCKED"
       )
         throw Error("RELATIONAL_JOURNAL_OBSERVATION");
       observed++;
+      if (e.expectedRejection)
+        rejectionProbes.push({
+          statementSha256: e.statementSha256!,
+          expectedCode: e.expectedRejection,
+          observedCode: e.observedRejection ?? null,
+          ...(e.expectedEngineCode
+            ? { expectedEngineCode: e.expectedEngineCode }
+            : {}),
+          ...(e.observedEngineCode
+            ? { observedEngineCode: e.observedEngineCode }
+            : {}),
+          result: e.result,
+        });
+      if (e.sourceRef)
+        sourceTrace.push({
+          stage: e.stage,
+          statementSha256: e.statementSha256!,
+          sourceRef: e.sourceRef,
+          result: e.result,
+        });
+      stageObservations[e.stage] = (stageObservations[e.stage] ?? 0) + 1;
+      if (e.failure) failures[e.failure] = (failures[e.failure] ?? 0) + 1;
       if (e.result === "FAIL") failed++;
       if (e.result === "UNKNOWN") unknown++;
       pending = null;
+    } else if (e.phase === "cleanup-start") {
+      if (
+        cleanupStarted ||
+        e.stage !== "cleanup" ||
+        e.targetSha256 !== target ||
+        e.statementSha256 !== null ||
+        e.result !== null
+      )
+        throw Error("RELATIONAL_JOURNAL_CLEANUP");
+      cleanupStarted = true;
+    } else if (e.phase === "cleanup-result") {
+      if (
+        !cleanupStarted ||
+        cleanup !== null ||
+        e.stage !== "cleanup" ||
+        e.targetSha256 !== target ||
+        e.statementSha256 !== null ||
+        !["OK", "UNKNOWN", "BLOCKED"].includes(String(e.result))
+      )
+        throw Error("RELATIONAL_JOURNAL_CLEANUP");
+      cleanup =
+        e.result === "OK"
+          ? "CLEANED"
+          : e.result === "BLOCKED"
+            ? "NOT_REQUIRED"
+            : "UNKNOWN";
+      if (
+        (target || provisioned || provisionPending || provisionUnknown) &&
+        cleanup === "NOT_REQUIRED"
+      )
+        throw Error("RELATIONAL_JOURNAL_CLEANUP");
     } else if (e.phase === "terminal") {
       if (
         e.stage !== "cleanup" ||
         e.targetSha256 !== target ||
         e.statementSha256 !== null ||
         e.result === null ||
-        (e.result === "OK" && (pending || failed || unknown || !target))
+        (strict && cleanup === null) ||
+        (e.result === "OK" &&
+          (pending ||
+            failed ||
+            unknown ||
+            provisionPending ||
+            provisionUnknown ||
+            !target ||
+            (strict &&
+              (cleanup !== "CLEANED" ||
+                visited.at(-1) !== "backup" ||
+                stageObservations.backup !== 1 ||
+                visited
+                  .filter((stage) => stage !== "backup")
+                  .some(
+                    (stage) =>
+                      snapshotRefs[stage + ":snapshot-before"]?.result !==
+                        "OK" ||
+                      snapshotRefs[stage + ":snapshot-after"]?.result !== "OK",
+                  )))))
       )
         throw Error("RELATIONAL_JOURNAL_TERMINAL");
       terminal = true;
@@ -164,17 +543,47 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
     } else throw Error("RELATIONAL_JOURNAL_TRANSITION");
     previous = record.sha256;
   }
+  const residual = strict
+    ? cleanup !== "CLEANED" && cleanup !== "NOT_REQUIRED"
+    : terminalResult !== "OK";
+  const lifecycle =
+    residual && cleanupStarted
+      ? "CLEANUP_PENDING"
+      : pending ||
+          provisionPending ||
+          provisionUnknown ||
+          unknown ||
+          terminalResult === "UNKNOWN"
+        ? "UNKNOWN"
+        : !terminal
+          ? "INTERRUPTED"
+          : residual
+            ? "CLEANUP_PENDING"
+            : "COMPLETED";
   return {
+    schemaVersion: first?.schemaVersion ?? null,
     runId: first?.runId ?? null,
     engine: first?.engine ?? null,
     planSha256: first?.planSha256 ?? null,
+    planArtifactSha256: first?.planArtifactSha256 ?? null,
     records: records.length,
     observed,
     failed,
     unknown,
-    pending: pending !== null,
+    pending: pending !== null || provisionPending !== null,
+    provisioned,
+    provisionIntents,
+    provisionUnknown,
     terminal,
     terminalResult,
+    cleanup,
+    residual,
+    lifecycle,
+    stageObservations,
+    sourceTrace,
+    rejectionProbes,
+    failures,
+    snapshotRefs,
     targetSha256: target,
     chainSha256: previous,
     provenance: "local-unverified" as const,
@@ -200,7 +609,7 @@ export async function createRelationalJournal(
       writing = true;
       try {
         const entry = validate({
-          schemaVersion: 1,
+          schemaVersion: 2,
           runId,
           engine,
           planSha256,

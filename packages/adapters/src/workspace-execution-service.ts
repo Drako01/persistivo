@@ -1,3 +1,6 @@
+import { reconcileWorkspaceObservations } from "./workspace-evidence-reconciliation.js";
+import { persistWorkspaceRehearsalSnapshot } from "./workspace-rehearsal-snapshot.js";
+import { withOwnedRun, verifyOwnedRun } from "./owned-run.js";
 import { progressCounter, type RuntimeObserver } from "./operation-progress.js";
 import { ownershipRecorder } from "./workspace-owned-recovery.js";
 import {
@@ -21,7 +24,10 @@ import {
   createIndependentJournal,
   readIndependentJournal,
 } from "./independent-journal-store.js";
-import { createWorkspaceJournal } from "./workspace-journal-store.js";
+import {
+  createWorkspaceJournal,
+  readWorkspaceJournal,
+} from "./workspace-journal-store.js";
 type Options = {
   root: string;
   project: string;
@@ -43,7 +49,7 @@ const equalRecovery = (
     a.up.planSha256 === b.up.planSha256 &&
     a.down.planSha256 === b.down.planSha256 &&
     a.forward.planSha256 === b.forward.planSha256);
-export async function executeOwnedWorkspace(o: Options) {
+async function executeOwnedWorkspaceInternal(o: Options) {
   const recovery = o.selection
       ? await buildWorkspaceRecovery(o.root, o.project, o.selection)
       : undefined,
@@ -51,6 +57,7 @@ export async function executeOwnedWorkspace(o: Options) {
     { config, configSha256 } = await loadRuntimeConfig(o.root, o.draft);
   const current = async () => {
     try {
+      await verifyOwnedRun(o.root);
       if (!o.current() || o.cancelled()) return false;
       const latest = o.selection
         ? await buildWorkspaceRecovery(o.root, o.project, o.selection)
@@ -82,7 +89,11 @@ export async function executeOwnedWorkspace(o: Options) {
       config,
       configSha256,
       o.approve,
-      { current, cancelled: o.cancelled },
+      {
+        current,
+        cancelled: o.cancelled,
+        ownershipCurrent: () => verifyOwnedRun(o.root),
+      },
       undefined,
       async (checkpoint) => {
         await parent.append(checkpoint);
@@ -96,6 +107,30 @@ export async function executeOwnedWorkspace(o: Options) {
         session,
         current,
         recordOwnership,
+        snapshot: async (binding, point, query) => {
+          const stage = [plan, recovery?.down, recovery?.forward].find(
+            (p) => p?.planSha256 === binding.planSha256,
+          );
+          if (!stage) throw Error("WORKSPACE_SNAPSHOT_PLAN");
+          const chain =
+            point === "after"
+              ? await readWorkspaceJournal(
+                  o.root,
+                  binding.runId,
+                  stage.planSha256,
+                  stage.steps,
+                )
+                  .then((j) => j.chainSha256)
+                  .catch(() => null)
+              : undefined;
+          return persistWorkspaceRehearsalSnapshot(
+            o.root,
+            binding,
+            point,
+            query,
+            chain,
+          );
+        },
         open: (binding, stage) =>
           bindWorkspaceRuntime(o.root, parent.runId, stage, binding),
       },
@@ -119,28 +154,55 @@ export async function executeOwnedWorkspace(o: Options) {
         : null,
     ),
   );
+  const evidenceBound =
+    !!report.workspaceResult &&
+    reconcileWorkspaceObservations(
+      [report.workspaceResult, ...report.workspaceResult.recovery],
+      [review, ...recoveryReviews],
+    );
+  const effective =
+    report.result === "PASS" && !evidenceBound
+      ? ("INCONCLUSIVE" as const)
+      : report.result;
   const evidence = {
     schemaVersion: 1,
     kind: "workspace-runtime-evidence",
+    evidenceBound,
     parentRunId: parent.runId,
-    report,
+    report: { ...report, claimedResult: report.result, result: effective },
     review,
     recoveryReviews,
   };
-  if (report.journalPersisted)
-    await publishRuntimeArtifact(
-      o.root,
-      "workspace-evidence-" + parent.runId + ".json",
-      JSON.stringify(evidence) + "\n",
-    );
-  return evidence;
+  let evidencePersisted = false;
+  if (report.journalPersisted) {
+    try {
+      await publishRuntimeArtifact(
+        o.root,
+        "workspace-evidence-" + parent.runId + ".json",
+        JSON.stringify(evidence) + "\n",
+      );
+      evidencePersisted = true;
+    } catch {}
+  }
+  return {
+    ...evidence,
+    evidencePersisted,
+    report: {
+      ...evidence.report,
+      result:
+        effective === "PASS" && !evidencePersisted
+          ? ("INCONCLUSIVE" as const)
+          : effective,
+    },
+  };
 }
-export async function executeIndependentWorkspace(o: Options) {
+async function executeIndependentWorkspaceInternal(o: Options) {
   if (o.selection) throw Error("INDEPENDENT_SELECTION_BLOCKED");
   const plan = await buildWorkspacePlan(o.root, o.project),
     { config, configSha256 } = await loadRuntimeConfig(o.root, o.draft);
   const current = async () => {
     try {
+      await verifyOwnedRun(o.root);
       return (
         o.current() &&
         !o.cancelled() &&
@@ -169,7 +231,11 @@ export async function executeIndependentWorkspace(o: Options) {
       config,
       configSha256,
       o.approve,
-      { current, cancelled: o.cancelled },
+      {
+        current,
+        cancelled: o.cancelled,
+        ownershipCurrent: () => verifyOwnedRun(o.root),
+      },
       async (checkpoint) => {
         await journal.append(checkpoint);
         notify(checkpoint.phase);
@@ -179,6 +245,28 @@ export async function executeIndependentWorkspace(o: Options) {
         plan,
         session,
         recordOwnership,
+        snapshot: async (binding, point, query) => {
+          if (binding.planSha256 !== plan.planSha256)
+            throw Error("WORKSPACE_SNAPSHOT_PLAN");
+          const chain =
+            point === "after"
+              ? await readWorkspaceJournal(
+                  o.root,
+                  binding.runId,
+                  plan.planSha256,
+                  plan.steps,
+                )
+                  .then((j) => j.chainSha256)
+                  .catch(() => null)
+              : undefined;
+          return persistWorkspaceRehearsalSnapshot(
+            o.root,
+            binding,
+            point,
+            query,
+            chain,
+          );
+        },
         open: async (binding) => {
           const j = await createWorkspaceJournal(
             o.root,
@@ -211,18 +299,60 @@ export async function executeIndependentWorkspace(o: Options) {
         report.workspaceRunId,
       ).catch(() => null)
     : null;
+  const evidenceBound =
+    !!parentReview &&
+    !!child &&
+    "ownedBefore" in report &&
+    "ownedAfter" in report &&
+    reconcileWorkspaceObservations(
+      [
+        {
+          ownedBefore: report.ownedBefore ?? null,
+          ownedAfter: report.ownedAfter ?? null,
+        },
+      ],
+      [child],
+    );
+  const effective =
+    report.result === "PASS" && !evidenceBound
+      ? ("INCONCLUSIVE" as const)
+      : report.result;
   const evidence = {
     schemaVersion: 1,
     kind: "workspace-independent-evidence",
-    report,
+    evidenceBound,
+    report: { ...report, claimedResult: report.result, result: effective },
     parentReview,
     child,
   };
-  if (parentReview)
-    await publishRuntimeArtifact(
-      o.root,
-      "workspace-independent-evidence-" + journal.runId + ".json",
-      JSON.stringify(evidence) + "\n",
-    );
-  return evidence;
+  let evidencePersisted = false;
+  if (parentReview) {
+    try {
+      await publishRuntimeArtifact(
+        o.root,
+        "workspace-independent-evidence-" + journal.runId + ".json",
+        JSON.stringify(evidence) + "\n",
+      );
+      evidencePersisted = true;
+    } catch {}
+  }
+  return {
+    ...evidence,
+    evidencePersisted,
+    report: {
+      ...evidence.report,
+      result:
+        effective === "PASS" && !evidencePersisted
+          ? ("INCONCLUSIVE" as const)
+          : effective,
+    },
+  };
+}
+
+export async function executeOwnedWorkspace(o: Options) {
+  return withOwnedRun(o.root, () => executeOwnedWorkspaceInternal(o));
+}
+
+export async function executeIndependentWorkspace(o: Options) {
+  return withOwnedRun(o.root, () => executeIndependentWorkspaceInternal(o));
 }

@@ -118,6 +118,7 @@ export async function postgresWorkspaceCommand(
             side: side as OwnedSide,
             current,
             cancelled,
+            observer: progress,
             approve: async (review) => {
               if (cancelled() || Date.now() >= review.expiresAt) return false;
               progress?.({ ...review, phase: "cleanup" });

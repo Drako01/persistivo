@@ -1,5 +1,9 @@
+import {
+  commandFailure,
+  OperationError,
+} from "../../core/src/operation-failure.js";
 import { selectLocalDockerBinary } from "./docker-binary.js";
-import { serverSqlRejection } from "../../core/src/server-runtime-policy.js";
+import { serverSqlRejectionDetails } from "../../core/src/server-runtime-policy.js";
 import { fixedServerSession } from "./fixed-server-session.js";
 import {
   serverClientArgs,
@@ -20,7 +24,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 export class DockerSqlError extends Error {
-  constructor(readonly sqlState: string) {
+  constructor(
+    readonly sqlState: string,
+    readonly engineCode?: string,
+  ) {
     super("DOCKER_SQL_ERROR");
   }
 }
@@ -106,7 +113,7 @@ export async function withLocalDocker<T>(
             !err.killed &&
             !err.signal &&
             Number(err.code) === 1
-              ? serverSqlRejection(stderr)
+              ? serverSqlRejectionDetails(stderr)
               : undefined;
           const sqlState =
             args[0] === "container" &&
@@ -118,11 +125,13 @@ export async function withLocalDocker<T>(
             [1, 3].includes(Number(err.code))
               ? /^ERROR:\s+([0-9A-Z]{5}):/m.exec(stderr)?.[1]
               : undefined;
-          const state = sqlState ?? serverState;
+          const state = sqlState ?? serverState?.sqlState;
           reject(
             state
-              ? new DockerSqlError(state)
-              : new Error("DOCKER_COMMAND_FAILED"),
+              ? new DockerSqlError(state, serverState?.engineCode)
+              : new OperationError(
+                  commandFailure(err, stderr, signal?.aborted),
+                ),
           );
         },
       );
@@ -184,6 +193,7 @@ export async function withLocalDocker<T>(
           return session.execute(sql, timeoutMs);
         },
         abort: () => session.abort?.(),
+        failureReason: () => session.failureReason?.(),
         close: async () => {
           try {
             return await session.close();
@@ -217,7 +227,7 @@ export async function withLocalDocker<T>(
     try {
       await assertLocal();
       const args = serverClientArgs(policy, id, "persistivo_runner", true);
-      args.splice(args.length - 1, 0, "--unbuffered", "--skip-reconnect");
+      args.splice(args.length - 1, 0, "--unbuffered");
       const child = spawn(
         binary,
         ["--config", dir, "--host", "unix://" + socket, ...args],
@@ -235,6 +245,7 @@ export async function withLocalDocker<T>(
           return session.execute(sql, timeout);
         },
         abort: () => session.abort?.(),
+        failureReason: () => session.failureReason?.(),
         close: async () => {
           try {
             return await session.close();

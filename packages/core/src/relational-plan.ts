@@ -1,4 +1,5 @@
 import type { EngineFamily } from "./engine-registry.js";
+import { relationalCommerceFixture } from "./relational-commerce-fixture.js";
 
 export type RelationalFamily = Exclude<EngineFamily, "postgresql">;
 export type Scalar = number | string | null;
@@ -7,16 +8,22 @@ export type CompiledStatement = {
   durability: "transactional" | "implicit-commit";
   operation: string;
 };
+export type CompiledRejection = {
+  id: string;
+  sql: string;
+  expectedCode: string;
+  engineCode?: string;
+};
 export type CompiledCheck = { id: string; sql: string; expected: number };
 type Field = {
   name: string;
-  type: "integer" | "text";
+  type: "integer" | "text" | "decimal";
   nullable: boolean;
   primary: boolean;
   defaultValue?: Scalar;
 };
 type Dialect = {
-  family: RelationalFamily;
+  family: EngineFamily;
   quote: (name: string) => string;
   type: (field: Field) => string;
   tableSuffix: string;
@@ -27,10 +34,16 @@ const tick = String.fromCharCode(96);
 const mysqlQuote = (name: string) => tick + name + tick;
 const sqliteQuote = (name: string) => '"' + name + '"';
 const mysqlType = (f: Field) =>
-  f.type === "integer" ? "BIGINT" : "VARCHAR(128)";
-const mariaType = (f: Field) =>
-  f.type === "integer" ? "BIGINT" : "VARCHAR(128)";
-const sqliteType = (f: Field) => (f.type === "integer" ? "INTEGER" : "TEXT");
+  f.type === "decimal"
+    ? "DECIMAL(12,2)"
+    : f.type === "integer"
+      ? "BIGINT"
+      : "VARCHAR(128)";
+const mariaType = mysqlType;
+const sqliteType = (f: Field) => {
+  if (f.type === "decimal") throw Error("SQLITE_DECIMAL_UNSUPPORTED");
+  return f.type === "integer" ? "INTEGER" : "TEXT";
+};
 const mysql: Dialect = {
   family: "mysql",
   quote: mysqlQuote,
@@ -127,7 +140,7 @@ function field(value: unknown): Field {
     ["name", "type", "nullable", "primary"],
     ["defaultValue"],
   );
-  if (r.type !== "integer" && r.type !== "text")
+  if (r.type !== "integer" && r.type !== "text" && r.type !== "decimal")
     throw Error("INVALID_RELATIONAL_TYPE");
   const result: Field = {
     name: name(r.name),
@@ -141,7 +154,9 @@ function field(value: unknown): Field {
     if (
       (v === null && !result.nullable) ||
       (v !== null &&
-        typeof v !== (result.type === "integer" ? "number" : "string"))
+        (typeof v !== (result.type === "integer" ? "number" : "string") ||
+          (result.type === "decimal" &&
+            !/^-?(?:0|[1-9]\d{0,9})\.\d{2}$/.test(String(v)))))
     )
       throw Error("INVALID_RELATIONAL_DEFAULT");
     result.defaultValue = v;
@@ -452,6 +467,129 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
     throw Error("INVALID_CHECK_EXPECTATION");
   return { id, sql, expected };
 }
+function nativeCommerce(
+  fixture: ReturnType<typeof relationalCommerceFixture>,
+  d: Dialect,
+) {
+  const native = d.family !== "sqlite";
+  const decimal = (cents: number) =>
+    (cents < 0 ? "-" : "") +
+    Math.trunc(Math.abs(cents) / 100) +
+    "." +
+    String(Math.abs(cents) % 100).padStart(2, "0");
+  const setup = fixture.setup
+    .map((op) => {
+      if (!native || (op.table !== "m3_orders" && op.table !== "m3_payments"))
+        return op;
+      if (op.kind === "create-table")
+        return {
+          ...op,
+          columns: [
+            ...op.columns,
+            {
+              name: "amount_decimal",
+              type: "decimal",
+              nullable: false,
+              primary: false,
+            },
+          ],
+        };
+      if ("values" in op && Array.isArray(op.values)) {
+        const at = (op.columns as string[]).indexOf("amount_cents");
+        const cents = op.values[at];
+        if (typeof cents !== "number" || !Number.isSafeInteger(cents))
+          throw Error("COMMERCE_DECIMAL");
+        return {
+          ...op,
+          columns: [...op.columns, "amount_decimal"],
+          values: [...op.values, decimal(cents)],
+        };
+      }
+      throw Error("COMMERCE_FIXTURE_OPERATION");
+    })
+    .map((op) => compileOperation(op, d));
+  const checks = fixture.checks.map((c) => compileCheck(c, d));
+  if (native)
+    for (const table of ["m3_orders", "m3_payments"])
+      checks.push({
+        id: table + "_decimal",
+        sql:
+          "SELECT COUNT(*) AS metric FROM " +
+          d.quote(table) +
+          " WHERE " +
+          d.quote("amount_decimal") +
+          " * 100 <> " +
+          d.quote("amount_cents"),
+        expected: 0,
+      });
+  return {
+    setup,
+    checks,
+    manifest: {
+      ...fixture.manifest,
+      nativePrecision: native ? "decimal-12-2" : "scaled-integer-2",
+    },
+  };
+}
+export function compilePostgresCommerceFixture(input: unknown) {
+  const pg: Dialect = {
+    family: "postgresql",
+    quote: sqliteQuote,
+    type: mysqlType,
+    tableSuffix: "",
+    ddl: "transactional",
+    dropIndex: (_table, index) => "DROP INDEX " + sqliteQuote(index),
+  };
+  return nativeCommerce(relationalCommerceFixture(input), pg);
+}
+function commerceRejectionProbes(d: Dialect): CompiledRejection[] {
+  const native = d.family !== "sqlite";
+  const paymentColumns = [
+    "id",
+    "order_id",
+    "amount_cents",
+    ...(native ? ["amount_decimal"] : []),
+  ];
+  return [
+    {
+      id: "duplicate-primary",
+      sql: compileOperation(
+        { kind: "insert", table: "m3_tenants", columns: ["id"], values: [1] },
+        d,
+      ).sql,
+      expectedCode: native ? "23000" : "1555",
+      ...(native ? { engineCode: "1062" } : {}),
+    },
+    {
+      id: "foreign-key",
+      sql: compileOperation(
+        {
+          kind: "insert",
+          table: "m3_payments",
+          columns: paymentColumns,
+          values: [999, 999, 0, ...(native ? ["0.00"] : [])],
+        },
+        d,
+      ).sql,
+      expectedCode: native ? "23000" : "787",
+      ...(native ? { engineCode: "1452" } : {}),
+    },
+    {
+      id: "not-null",
+      sql: compileOperation(
+        {
+          kind: "insert",
+          table: "m3_payments",
+          columns: paymentColumns,
+          values: [999, 1, null, ...(native ? ["0.00"] : [])],
+        },
+        d,
+      ).sql,
+      expectedCode: native ? "23000" : "1299",
+      ...(native ? { engineCode: "1048" } : {}),
+    },
+  ];
+}
 export function compileRelationalPlan(input: unknown) {
   const r = record(
     input,
@@ -466,7 +604,7 @@ export function compileRelationalPlan(input: unknown) {
       "beforeChecks",
       "afterChecks",
     ],
-    ["journalMode"],
+    ["journalMode", "fixture"],
   );
   if (
     r.schemaVersion !== 1 ||
@@ -485,33 +623,71 @@ export function compileRelationalPlan(input: unknown) {
     throw Error("INVALID_JOURNAL_MODE");
   const journalMode =
     engine === "sqlite" ? (r.journalMode === "wal" ? "wal" : "delete") : null;
+  const fixture =
+    r.fixture === undefined
+      ? undefined
+      : nativeCommerce(relationalCommerceFixture(r.fixture), d);
   const compile = (v: unknown, min = 0) =>
     list(v, 64, min).map((x) => compileOperation(x, d));
   const checks = (v: unknown) => {
-    const c = list(v, 32, 1).map((x) => compileCheck(x, d));
+    const c = [
+      ...(fixture?.checks ?? []),
+      ...list(v, 32, fixture ? 0 : 1).map((x) => compileCheck(x, d)),
+    ];
+    if (!c.length || c.length > 32) throw Error("RELATIONAL_LIST_LIMIT");
     if (new Set(c.map((x) => x.id)).size !== c.length)
       throw Error("DUPLICATE_CHECK_ID");
     return c;
   };
-  const setup = compile(r.setup, 1),
+  const setup = [
+      ...(fixture?.setup ?? []),
+      ...compile(r.setup, fixture ? 0 : 1),
+    ],
     up = compile(r.up, 1),
     down = compile(r.down),
     forward = compile(r.forward);
   if (Boolean(down.length) !== Boolean(forward.length))
     throw Error("INCOMPLETE_RECOVERY_PLAN");
-  if (setup.length + up.length + down.length + forward.length > 128)
+  if (
+    setup.length > 64 ||
+    setup.length + up.length + down.length + forward.length > 128
+  )
     throw Error("RELATIONAL_STATEMENT_LIMIT");
   return {
     schemaVersion: 1 as const,
     engine,
     version: r.version,
     journalMode,
+    ...(fixture
+      ? {
+          fixture: fixture.manifest,
+          rejectionProbes: commerceRejectionProbes(d),
+        }
+      : {}),
     setup,
     up,
     down,
     forward,
     beforeChecks: checks(r.beforeChecks),
     afterChecks: checks(r.afterChecks),
+    risks: [
+      ...new Set(
+        [...setup, ...up, ...down, ...forward].flatMap((step) => [
+          ...(step.durability === "implicit-commit" ? ["IMPLICIT_COMMIT"] : []),
+          ...(/^(drop-|rename-)/.test(step.operation) ? ["SCHEMA_CHANGE"] : []),
+          ...(step.operation === "create-index"
+            ? ["INDEX_LOCK_OR_CONSTRAINT_REJECTION"]
+            : []),
+          ...(["insert", "update", "delete", "backfill"].some((kind) =>
+            step.operation.startsWith(kind),
+          )
+            ? ["DATA_CHANGE"]
+            : []),
+        ]),
+      ),
+    ].sort(),
+    cleanupPolicy: "exact-owned-identity-only" as const,
+    recoveryPolicy: "fresh-approval-no-replay" as const,
     policy: "typed-synthetic-v1" as const,
     source: "owned-synthetic-only" as const,
   };

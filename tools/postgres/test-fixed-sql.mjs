@@ -1,3 +1,5 @@
+import { runPostgresCommerce } from "../../dist/packages/adapters/src/postgres-commerce-fixture.js";
+import { persistWorkspaceRehearsalSnapshot, reviewWorkspaceRehearsalSnapshots } from "../../dist/packages/adapters/src/workspace-rehearsal-snapshot.js";
 // Real SQL semantics smoke on a trusted isolated Linux runner; no existing cluster or Docker qualification.
 import { execFileSync } from "node:child_process";
 import {
@@ -127,6 +129,11 @@ try {
   const version = sql(a, "SHOW server_version_num");
   assert.match(version, /^160\d{3}$/);
   runM2Semantics((statement) => sql(a, statement));
+  const commerceSpec = {schemaVersion: 1, seed: 123, rows: 8, clock: "2026-01-02T03:04:05.000Z", profile: "duplicate-reference"};
+  const commerceA = await runPostgresCommerce(commerceSpec, async (statement) => sql(a, statement));
+  const commerceB = await runPostgresCommerce(commerceSpec, async (statement) => sql(b, statement));
+  assert.deepEqual(commerceA, commerceB);
+  console.log("PASS PostgreSQL M3 commerce fixture FK, decimal, duplicate, rollback and reproducibility");
   for (const step of fixtureProgram)
     assert.equal(sql(a, step.sql), step.expected, step.id);
   const before = parseFixtureSnapshot(sql(a, independentProgram.snapshot));
@@ -176,6 +183,13 @@ try {
       "-c",
       statement,
     ]);
+  const snapshotBinding = {runId: "f".repeat(32), planSha256: workspacePlan.planSha256, targetSha256: "e".repeat(64)};
+  await persistWorkspaceRehearsalSnapshot(root, snapshotBinding, "before", async (q) => restricted(a, q));
+  await persistWorkspaceRehearsalSnapshot(root, snapshotBinding, "after", async (q) => restricted(a, q));
+  const snapshotReview = await reviewWorkspaceRehearsalSnapshots(root, snapshotBinding);
+  assert.equal(snapshotReview.effect, "UNCHANGED");
+  assert.equal(snapshotReview.completeness, "SUPPORTED_SUBSET");
+  console.log("PASS PostgreSQL M3 observed catalog and data snapshot");
   const expected = await independentWorkspaceSnapshot(
     workspacePlan,
     async (statement) => restricted(a, statement),

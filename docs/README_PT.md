@@ -71,3 +71,10 @@ Consulte os [contratos M2](https://github.com/Drako01/persistivo/blob/main/docs/
 
 [MIT](https://github.com/Drako01/persistivo/blob/main/LICENSE). Desenvolvido por **Alejandro Daniel Di Stefano** ·
 [ArmotuSitio](https://armotusitio.com.ar).
+
+
+### Ensaio isolado de migrações — M3 (0.3.0)
+
+O candidato 0.3.0 inclui autoridade separada para fontes somente leitura e execução descartável, aprovações em duas fases, ensaios sintéticos em quatro motores, snapshots limitados e drift, evidências duráveis de interrupções e limpeza com novo consentimento. PostgreSQL usa um workspace próprio restrito; MySQL, MariaDB e SQLite executam planos relacionais tipados. Sem replay de SQL produtivo nem recuperação automática. A limpeza interrompida no Windows permanece bloqueada sem prova privada equivalente de propriedade. Qualificação local aprovada no Windows e WSL; publicação condicionada ao pipeline protegido.
+
+[Contratos e qualificação M3](https://github.com/Drako01/persistivo/blob/main/docs/M3_ISOLATED_REHEARSAL.md).

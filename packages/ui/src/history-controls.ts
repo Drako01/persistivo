@@ -10,6 +10,9 @@ export const historyCopy = {
     pending: "Pending",
     corrupt: "Corrupt",
     unknown: "Unknown",
+    completed: "Completed",
+    interrupted: "Interrupted",
+    cleanupPending: "Cleanup pending",
   },
   "es-AR": {
     journal: "Revisar journal",
@@ -21,6 +24,9 @@ export const historyCopy = {
     pending: "Pendiente",
     corrupt: "Corrupto",
     unknown: "Desconocido",
+    completed: "Completado",
+    interrupted: "Interrumpido",
+    cleanupPending: "Limpieza pendiente",
   },
   "pt-BR": {
     journal: "Revisar journal",
@@ -32,6 +38,9 @@ export const historyCopy = {
     pending: "Pendente",
     corrupt: "Corrompido",
     unknown: "Desconhecido",
+    completed: "Concluído",
+    interrupted: "Interrompido",
+    cleanupPending: "Limpeza pendente",
   },
 } as const;
 export function parseHistoryMessage(

@@ -1,3 +1,5 @@
+import { ownershipRecorder } from "../../dist/packages/adapters/src/workspace-owned-recovery.js";
+import { withOwnedRun, verifyOwnedRun } from "../../dist/packages/adapters/src/owned-run.js";
 // Explicit interactive qualification only. Never used by the extension or offline CI.
 import { createInterface } from "node:readline/promises";
 import { loadRuntimeConfig } from "../../dist/packages/adapters/src/runtime-preflight.js";
@@ -29,8 +31,10 @@ if (
   rl.on("SIGINT", cancel);
   process.on("SIGINT", cancel);
   try {
+    await withOwnedRun(root, async () => {
     const { config, configSha256 } = await loadRuntimeConfig(root, file);
     const journal = await createRuntimeJournal(root);
+    const recordOwnership = await ownershipRecorder(root, journal.runId, configSha256);
     console.log(
       JSON.stringify({
         runId: journal.runId,
@@ -75,6 +79,7 @@ if (
             }
           },
           cancelled: () => stop.signal.aborted,
+          ownershipCurrent: () => verifyOwnedRun(root),
         },
         undefined,
         journal.append,
@@ -88,6 +93,9 @@ if (
               },
             }
           : undefined,
+        undefined,
+        undefined,
+        recordOwnership,
       ),
     );
     if (report.journalPersisted) {
@@ -117,6 +125,7 @@ if (
       : report.result === "PASS" && report.journalPersisted
         ? 0
         : 4;
+    });
   } catch {
     console.error("LOCAL_QUALIFICATION_BLOCKED");
     process.exitCode = 4;

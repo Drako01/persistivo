@@ -1,3 +1,6 @@
+import { sourceReadOnly, readSource } from "./runtime-authority.js";
+import { lstat, realpath } from "node:fs/promises";
+import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { readLocalJson } from "./local-file.js";
@@ -244,8 +247,41 @@ export async function reviewCatalogFiles(
 }
 export async function captureLocalSqliteCatalog(root: string, file: string) {
   const { inspectSqliteSource } = await import("./sqlite-catalog.js");
-  return normalizeSqliteCatalog(
-    inspectSqliteSource(root, file),
-    JSON.stringify([resolve(root), file]),
-  );
+  const guard = await rootGuard(root);
+  if (!/^[A-Za-z0-9_-]{1,80}\.(?:db|sqlite|sqlite3)$/.test(file))
+    throw Error("SQLITE_SOURCE_NAME");
+  const path = join(guard.selected, file),
+    original = await lstat(path, { bigint: true });
+  const verify = async () => {
+    await guard.verify();
+    const now = await lstat(path, { bigint: true });
+    if (
+      !now.isFile() ||
+      now.isSymbolicLink() ||
+      now.nlink !== 1n ||
+      (await realpath(path)) !== path ||
+      now.dev !== original.dev ||
+      now.ino !== original.ino ||
+      now.size !== original.size ||
+      now.mtimeNs !== original.mtimeNs ||
+      now.ctimeNs !== original.ctimeNs
+    )
+      throw Error("SQLITE_SOURCE_CHANGED");
+  };
+  const binding = hash([
+    guard.selected,
+    file,
+    String(original.dev),
+    String(original.ino),
+    String(original.mtimeNs),
+  ]);
+  const authority = await sourceReadOnly(binding, verify);
+  return readSource(authority, binding, async () => {
+    const snapshot = inspectSqliteSource(guard.selected, file);
+    await verify();
+    return normalizeSqliteCatalog(
+      snapshot,
+      JSON.stringify([resolve(root), file]),
+    );
+  });
 }

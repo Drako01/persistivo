@@ -1,6 +1,6 @@
 {
   "name": "persistivo",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": false,
   "preview": false,
   "type": "module",
@@ -23,6 +23,7 @@
     "test:host": "pnpm build && node tools/vscode/run-host-smoke.mjs",
     "test:release": "pnpm build && node tools/vscode/qualify-candidate.mjs",
     "test:coverage:gate": "pnpm build && node --test --experimental-test-coverage --test-coverage-include=dist/packages/core/src/*.js --test-coverage-branches=80 tests/*.test.mjs",
+    "test:m3:docker": "node tools/relational/qualify-m3-docker.mjs",
     "test:benchmark": "pnpm build && node tools/quality/benchmark-offline.mjs"
   },
   "devDependencies": {

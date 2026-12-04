@@ -1,3 +1,4 @@
+import { relationalTraceTargets } from "../../adapters/src/relational-trace-targets.js";
 import type { FindingTarget } from "../../adapters/src/finding-targets.js";
 import {
   relationalFailure,
@@ -377,7 +378,13 @@ export async function relationalCommand(
     }
     if (action === "relationalJournal") {
       const id = selectedRun ?? (await ask(t.run));
-      if (id && current()) await show(await reviewRelationalJournal(root, id));
+      if (id && current()) {
+        const { attachCleanupReview } = await import(
+          "../../adapters/src/cleanup-review-projection.js"
+        );
+        const report = await reviewRelationalJournal(root, id);
+        await show(await attachCleanupReview(root, report));
+      }
       return;
     }
     const file = await ask(t.file, "relational.json");
@@ -412,6 +419,7 @@ export async function relationalCommand(
               runId: id,
               current,
               signal: controller.signal,
+              observer: progress,
               approve: async (phase) => {
                 if (!current() || controller.signal.aborted) return false;
                 progress?.({ ...phase, phase: "cleanup" });
@@ -481,7 +489,16 @@ export async function relationalCommand(
         }
       },
     );
-    await show(report);
+    const targets = await relationalTraceTargets(
+      root,
+      file,
+      report.sourceTrace,
+    );
+    await show(
+      { ...report, traceSourceLinks: targets.map(Boolean) },
+      false,
+      targets,
+    );
   } catch (error) {
     if (current()) {
       const reason = relationalFailure(error);

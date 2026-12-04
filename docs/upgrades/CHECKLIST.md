@@ -61,26 +61,26 @@ Cada registro de evidencia: ID | estado | fecha UTC | SHA exacto | PR/issue | co
 - [ ] **RF-16.1** — Tipos separados SourceReadOnly y OwnedDisposable; offline default, fuente metadata-only opcional; ningún path de escritura a origen, producción o compartido. | Estado: POR_RECONCILIAR
 - [ ] **RF-16.2** — Perfiles por proyecto/engine, aliases SecretStorage, aprobación separada DNS/conexión y TLS; sin auto-red, no SQL arbitrario en fuente. | Estado: POR_RECONCILIAR
 - [ ] **RF-16.3** — Probar credenciales sin permiso de write, identidad equivocada, fuente caída, ACL parcial y rechazo de target/source interchange. | Estado: POR_RECONCILIAR
-- [ ] **RF-17.1** — PostgreSQL/MySQL/MariaDB: trusted local Docker, imagen/version/digest exactos, no descarga implícita, IDs/nonce/labels/receipt privado; SQLite: archivo nuevo propio y realpath/file identity. | Estado: POR_RECONCILIAR
+- [ ] **RF-17.1** — PostgreSQL/MySQL/MariaDB: trusted local Docker, imagen/version/digest exactos, no descarga implícita, IDs/nonce/labels/receipt privado; SQLite: archivo nuevo propio y realpath/file identity. | Estado: EN_CURSO
 - [ ] **RF-17.2** — Aislamiento sin host mounts, docker socket, privileged, host networking o egress no verificado; rol mínimo, límites CPU/RAM/disk/tiempo según capacidad real. | Estado: POR_RECONCILIAR
-- [ ] **RF-17.3** — Rechazar contexto remoto, imagen desconocida, permisos excesivos y recursos preexistentes; comprobar ownership antes de ejecutar y cleanup. Tests de colisión y target reemplazado. | Estado: POR_RECONCILIAR
-- [ ] **RF-18.1** — Plan canónico con proyecto, hashes, orden, statements tipados, engine, image digest, fixture/seed, límites, riesgos, cleanup y recovery; digest y expiry. | Estado: POR_RECONCILIAR
-- [ ] **RF-18.2** — Dos etapas: aprobar provisioning, verificar target concreto y aprobar ejecución ligada a su identidad. Mostrar plan exacto y cambios; rechazo o stale no ejecutan. | Estado: POR_RECONCILIAR
-- [ ] **RF-18.3** — Probar edición de SQL/config/target/policy, doble clic, expiración, cancelación y manipulación de plan; CLI no interactiva exige política explícita equivalente. | Estado: POR_RECONCILIAR
-- [ ] **RF-19.1** — Dataset determinista con seed/clock/hash, tenants, órdenes, pagos, FKs, nulls, precisión, duplicados y límites; baseline good y variantes negativas. | Estado: POR_RECONCILIAR
-- [ ] **RF-19.2** — Generar únicamente dentro del target verificado, registrar exclusiones y precondiciones, presupuesto de filas/bytes. No copiar dumps/PII; comprobar repetibilidad. | Estado: POR_RECONCILIAR
-- [ ] **RF-20.1** — Compilar solo subset tipado permitido, revalidar bytes/identidad/role antes de statements; ejecutar orden exacto y journal de intent/result por statement. | Estado: POR_RECONCILIAR
-- [ ] **RF-20.2** — Respetar transaction groups, savepoints, expected SQLSTATE, DDL no transaccional/concurrent index e implicit commit; detener ante error inesperado o estado incierto. | Estado: POR_RECONCILIAR
-- [ ] **RF-20.3** — Timeout, cancelación, bounded stdout/stderr, no shell/auto retry/replay. Distinguir error SQL, transporte, disconnect y unknown; pruebas reales de atomicidad y partial commit. | Estado: POR_RECONCILIAR
-- [ ] **RF-21.1** — Capturar schema e invariantes baseline, checkpoints y post; hashes, scope, adapter version, completeness y evidencia por fase. | Estado: POR_RECONCILIAR
-- [ ] **RF-21.2** — Reconciliar efectos esperados/observados, detectar no comparabilidad, registrar resultado parcial sin PASS. Probar estado alterado y snapshot fallido. | Estado: POR_RECONCILIAR
-- [ ] **RF-22.1** — Cancel propio por AbortSignal/timeout con exclusión de reentrada, conservar journal e identificar operación incierta; no matar procesos ajenos. | Estado: POR_RECONCILIAR
-- [ ] **RF-22.2** — Cleanup con identidad/ownership revalidado, solo recursos propios autorizados, no prune ni borrar por nombre; reportar residuos y acción segura. | Estado: POR_RECONCILIAR
-- [ ] **RF-22.3** — Pruebas cancel during provisioning, SQL y cleanup; disco lleno, fallo de Docker, proceso terminado y target reemplazado. UI mantiene cancel y estado real visible. | Estado: POR_RECONCILIAR
-- [ ] **RF-23.1** — Journal durable, chain/digests, intent antes del efecto y receipt host privado; distinguir interruption, cleanup pending, unknown y completed. | Estado: POR_RECONCILIAR
-- [ ] **RF-23.2** — Detectar run stale, comprobar proceso original muerto e identidad exacta, nuevo consentimiento para cleanup. Nunca ejecutar SQL de nuevo ni usar journal importado como autoridad. | Estado: POR_RECONCILIAR
-- [ ] **RF-23.3** — Probar abrupt exit y tampering por plataforma; Windows interrupted cleanup se mantiene bloqueado mientras no exista prueba segura equivalente. | Estado: POR_RECONCILIAR
-- [ ] **M3.G** — Salida: rehearsal real del subset calificado, approvals e isolation, journal y cleanup verificables; sin escritura a fuente incluso ante fallos. | Estado: POR_RECONCILIAR
+- [ ] **RF-17.3** — Rechazar contexto remoto, imagen desconocida, permisos excesivos y recursos preexistentes; comprobar ownership antes de ejecutar y cleanup. Tests de colisión y target reemplazado. | Estado: EN_CURSO
+- [ ] **RF-18.1** — Plan canónico con proyecto, hashes, orden, statements tipados, engine, image digest, fixture/seed, límites, riesgos, cleanup y recovery; digest y expiry. | Estado: EN_CURSO
+- [ ] **RF-18.2** — Dos etapas: aprobar provisioning, verificar target concreto y aprobar ejecución ligada a su identidad. Mostrar plan exacto y cambios; rechazo o stale no ejecutan. | Estado: EN_CURSO
+- [ ] **RF-18.3** — Probar edición de SQL/config/target/policy, doble clic, expiración, cancelación y manipulación de plan; CLI no interactiva exige política explícita equivalente. | Estado: EN_CURSO
+- [ ] **RF-19.1** — Dataset determinista con seed/clock/hash, tenants, órdenes, pagos, FKs, nulls, precisión, duplicados y límites; baseline good y variantes negativas. | Estado: EN_CURSO
+- [ ] **RF-19.2** — Generar únicamente dentro del target verificado, registrar exclusiones y precondiciones, presupuesto de filas/bytes. No copiar dumps/PII; comprobar repetibilidad. | Estado: EN_CURSO
+- [ ] **RF-20.1** — Compilar solo subset tipado permitido, revalidar bytes/identidad/role antes de statements; ejecutar orden exacto y journal de intent/result por statement. | Estado: EN_CURSO
+- [ ] **RF-20.2** — Respetar transaction groups, savepoints, expected SQLSTATE, DDL no transaccional/concurrent index e implicit commit; detener ante error inesperado o estado incierto. | Estado: EN_CURSO
+- [ ] **RF-20.3** — Timeout, cancelación, bounded stdout/stderr, no shell/auto retry/replay. Distinguir error SQL, transporte, disconnect y unknown; pruebas reales de atomicidad y partial commit. | Estado: EN_CURSO
+- [ ] **RF-21.1** — Capturar schema e invariantes baseline, checkpoints y post; hashes, scope, adapter version, completeness y evidencia por fase. | Estado: EN_CURSO
+- [ ] **RF-21.2** — Reconciliar efectos esperados/observados, detectar no comparabilidad, registrar resultado parcial sin PASS. Probar estado alterado y snapshot fallido. | Estado: EN_CURSO
+- [ ] **RF-22.1** — Cancel propio por AbortSignal/timeout con exclusión de reentrada, conservar journal e identificar operación incierta; no matar procesos ajenos. | Estado: EN_CURSO
+- [ ] **RF-22.2** — Cleanup con identidad/ownership revalidado, solo recursos propios autorizados, no prune ni borrar por nombre; reportar residuos y acción segura. | Estado: EN_CURSO
+- [ ] **RF-22.3** — Pruebas cancel during provisioning, SQL y cleanup; disco lleno, fallo de Docker, proceso terminado y target reemplazado. UI mantiene cancel y estado real visible. | Estado: EN_CURSO
+- [ ] **RF-23.1** — Journal durable, chain/digests, intent antes del efecto y receipt host privado; distinguir interruption, cleanup pending, unknown y completed. | Estado: EN_CURSO
+- [ ] **RF-23.2** — Detectar run stale, comprobar proceso original muerto e identidad exacta, nuevo consentimiento para cleanup. Nunca ejecutar SQL de nuevo ni usar journal importado como autoridad. | Estado: EN_CURSO
+- [ ] **RF-23.3** — Probar abrupt exit y tampering por plataforma; Windows interrupted cleanup se mantiene bloqueado mientras no exista prueba segura equivalente. | Estado: EN_CURSO
+- [x] **M3.G** — Salida: rehearsal real del subset calificado, approvals e isolation, journal y cleanup verificables; sin escritura a fuente incluso ante fallos. | Estado: CALIFICACIÓN LOCAL PASS; CI y publicación pendientes
 - [ ] **RF-24.1** — Schema versionado y tipado para rowCount, nullCount, uniqueness compuesta, FK violations, ranges, constraints, aggregate sum/min/max y requiredObject; NULL y decimal explícitos. | Estado: POR_RECONCILIAR
 - [ ] **RF-24.2** — Generar consultas allowlisted parametrizadas con identifiers validados; no eval, arbitrary SELECT o funciones del usuario; límites de datos y consultas. | Estado: POR_RECONCILIAR
 - [ ] **RF-24.3** — UI/CLI config, preview y resultados por ID; probar operador no soportado, datos truncados, absent vs null, coerción y comparación exacta. | Estado: POR_RECONCILIAR
@@ -421,3 +421,30 @@ Desde esa evidencia se incorporaron `f04ecee3` (policy v2 configurada, scope est
 | M2.G         | engine-project, engine-framework, static-review-evidence, CLI y Control Center; m2-integrated-review, m2-integrated-framework-matrix, installed host smoke                      |
 
 Estado IMPLEMENTADO para el alcance acotado de código y pruebas, no PASS de aceptación. No declarar M2_CODE_COMPLETE o PRODUCTION_GO acreditados por la mera presencia del candidato. Gate de publicación bloqueado por acceptance.status=pending. No PR parcial.
+
+
+## Registro M3 — 2026-12-03 UTC
+
+RF-17.1/17.3, RF-18.1–18.3, RF-19.1–19.2, RF-20.1–20.3, RF-21.1–21.2, RF-22.1–22.3 y RF-23.1–23.3 | EN_CURSO | 37da7d1d1497ff6bbbc44d20ecb172a822298268 | sin PR | tests/m3-*.test.mjs | cuatro engines, Windows/Linux: NOT_RUN | sin PASS ni artefacto calificado. Ver [checkpoint](../CONTINUITY_STATE.md) y [contratos M3](../M3_ISOLATED_REHEARSAL.md). RF-16 y M3.G permanecen sin cierre.
+
+## M3 — checkpoint posterior a validación local (2026-12-03)
+
+Código `00b76d031b37c1602a6af4c35232c9cf8254369e` (ver [continuidad](../CONTINUITY_STATE.md)): RF-16–23 EN_CURSO, incorporados autoridad separada, intents/receipts por recurso, fixtures cuatro motores con precisión decimal nativa en servidores, snapshots PostgreSQL enlazados, clasificación de errores, exclusión interproceso, recuperación y trazabilidad. Nuevas regresiones NOT_RUN. No marcar PASS ni cerrar M3.G, no incrementar manifest ni abrir PR parcial.
+
+
+## M3 — integración acumulativa posterior (2026-12-03)
+
+Rama `feat/m3-isolated-rehearsal-030`. Checkpoint previo a la actualización de documentación: `c17e7f69adccaabdf2d332cc3fb6462ca49f170f`. Desde 00b76d03 se incorporaron: binding de plan y orden observado; revalidación de fuente SQLite y publicación atómica; reconciliación PostgreSQL de snapshots y journal; cancelación de transporte; intent/result de cleanup aprobado; probes de constraints; snapshots fallidos persistidos; riesgos y estados en Control Center; CLI con challenge exacto; entrypoints de operador unificados; ENOSPC y harness real de interrupción post-provisioning para PostgreSQL/MySQL/MariaDB. La actualización posterior incluye correcciones al harness y documentación. Consultar HEAD exacto antes de validar.
+
+Las nuevas suites y harnesses están escritos pero NOT_RUN en este HEAD. No se transfiere el PASS del owner sobre el checkpoint anterior. No se afirma cierre integral de RF-16–23: falta demostrar cobertura completa de fallos durante create (antes de receipt final), equivalencia de los entrypoints y comportamiento instalado de Control Center. Windows interrupted cleanup sigue bloqueado por diseño. No se publicó 0.3.0, no se abrió PR ni se cambió manifest. No solicitar otra validación parcial al owner.
+
+M3_CODE_COMPLETE=NO; M3_IMPLEMENTATION_COMPLETE=NO; QUALIFICATION_GO=NO; RELEASE_CANDIDATE_READY_FOR_QUALIFICATION=NO; PRODUCTION_GO=NO; PUBLICATION_AUTHORIZED=NO.
+
+
+## M3 — candidato 0.3.0 para calificación del owner
+
+Checkpoint de código `8d8f4a3b895be494f211cf628f72fe62226b07d9`, rama `feat/m3-isolated-rehearsal-030`. El alcance de implementación RF-16 a RF-23 se encuentra incorporado en la rama; matriz de trazabilidad y límites en [contratos M3](../M3_ISOLATED_REHEARSAL.md). El manifest candidato es 0.3.0 y la aceptación queda pendiente. Las casillas de aceptación de RF y M3.G permanecen sin marcar porque no se ha ejecutado la calificación sobre este candidato. Los registros de checkpoints anteriores son históricos, no el estado vigente. No hay PR, merge ni publicación. Instrucciones: [M3-CANDIDATE.md](../tests/M3-CANDIDATE.md).
+
+## M3 — calificación local aceptada (0.3.0)
+
+RF-16–23: subset implementado y sometido a calificación local integral Windows/WSL más revalidación TLS/VSIX. M3.G local PASS. Referencia del candidato funcional y evidencias: [../CONTINUITY_STATE.md](../CONTINUITY_STATE.md). Las entradas anteriores NOT_RUN y pendientes son históricas. Se autoriza PR con AutoMerge condicionado a CI obligatorio; publicación todavía pendiente. Los límites funcionales del subset y el bloqueo de cleanup Windows interrumpido permanecen vigentes. No se declara producción general ni soporte ilimitado de SQL.

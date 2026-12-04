@@ -34,6 +34,7 @@ test("MySQL and MariaDB have separate versions, images, clients and startup prog
   );
   const args = serverCreateArgs(mysql, imageId, nonce);
   assert.ok(args.includes("--read-only"));
+  assert.equal(args[args.indexOf("--pull") + 1], "never");
   assert.ok(args.includes("--cap-drop"));
   assert.ok(args.includes("none"));
   assert.ok(args.includes("999:999"));
@@ -50,6 +51,7 @@ test("MySQL and MariaDB have separate versions, images, clients and startup prog
   );
   assert.ok(sql.includes("--protocol=socket"));
   assert.ok(sql.includes("--local-infile=0"));
+  assert.ok(sql.includes("--skip-reconnect"));
   assert.ok(sql.includes("persistivo_fixture"));
   assert.throws(
     () => serverClientArgs(maria, "name", "root", false, "SELECT 1"),
@@ -122,6 +124,22 @@ test("strict session policy and ambiguous disconnects fail closed", async () => 
   );
   assert.equal(
     serverSqlRejection("ERROR 1000 (08S01): disconnected"),
+    undefined,
+  );
+});
+
+test("server error evidence distinguishes native constraint classes with a shared SQLSTATE", async () => {
+  const { serverSqlRejectionDetails } = await import(
+    "../dist/packages/core/src/server-runtime-policy.js"
+  );
+  for (const code of ["1062", "1452", "1048"]) {
+    assert.deepEqual(
+      serverSqlRejectionDetails("ERROR " + code + " (23000): rejected"),
+      { sqlState: "23000", engineCode: code },
+    );
+  }
+  assert.equal(
+    serverSqlRejectionDetails("ERROR 2013 (HY000): lost connection"),
     undefined,
   );
 });

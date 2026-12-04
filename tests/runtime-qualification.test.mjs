@@ -78,11 +78,11 @@ test("target substitution prevents both start and cleanup", async () => {
   assert.equal(called(m, "start"), false);
   assert.equal(called(m, "rm"), false);
 });
-test("unsafe mount blocks start, removes only verified container and keeps residue unknown", async () => {
+test("unsafe mount blocks start and cleanup and keeps residue unknown", async () => {
   const m = await execute({ unsafeMount: true });
   assert.equal(m.report.cleanup, "UNKNOWN");
   assert.equal(called(m, "start"), false);
-  assert.equal(called(m, "rm"), true);
+  assert.equal(called(m, "rm"), false);
 });
 test("real isolation or resource observation failure prevents SQL", async () => {
   for (const options of [{ badNetwork: true }, { badBudget: true }]) {

@@ -1,3 +1,4 @@
+import { attachCleanupReview } from "./cleanup-review-projection.js";
 import { opendir } from "node:fs/promises";
 import { runtimeRunId } from "../../core/src/runtime-journal.js";
 import {
@@ -85,10 +86,13 @@ export async function runtimeHistory(root: string) {
       if (invalidIds.has(runId)) throw new Error("UNSAFE_ENTRY");
       const j = await readRuntimeJournal(selected, runId);
       if (evidenceIds.has(runId)) await readRuntimeEvidence(selected, runId);
+      const review = await attachCleanupReview(selected, j);
       runs.push({
         runId,
         status: j.interrupted ? "INTERRUPTED" : "TERMINAL",
         residual: j.residual,
+        cleanupAttempts: review.cleanupAttempts,
+        cleanupReviewStatus: review.cleanupReviewStatus,
         evidence: evidenceIds.has(runId),
         lastAt: j.lastAt,
         claimedResult: j.claimedResult,
@@ -98,6 +102,8 @@ export async function runtimeHistory(root: string) {
         runId,
         status: "CORRUPT",
         residual: null,
+        cleanupAttempts: null,
+        cleanupReviewStatus: "CORRUPT" as const,
         evidence: false,
         lastAt: null,
         claimedResult: "INCONCLUSIVE",

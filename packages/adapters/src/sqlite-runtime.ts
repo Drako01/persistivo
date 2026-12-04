@@ -1,6 +1,21 @@
+import { recordRelationalPlan } from "./relational-plan-evidence.js";
+import {
+  ownedDisposable,
+  useOwned,
+  type OwnedDisposable,
+} from "./runtime-authority.js";
+import { normalizeSqliteCatalog } from "./relational-catalog-service.js";
+import {
+  recordRehearsalSnapshot,
+  snapshotDigest,
+} from "./rehearsal-snapshot.js";
+import type { OperationFailure } from "../../core/src/operation-failure.js";
+import { withOwnedRun, verifyOwnedRun } from "./owned-run.js";
+import { ownedApproval } from "./owned-approval.js";
 import { progressCounter, type RuntimeObserver } from "./operation-progress.js";
 import {
   recordRelationalOwnership,
+  recordRelationalProvision,
   relationalSqliteDirectoryIdentity,
 } from "./relational-ownership.js";
 import { createHash } from "node:crypto";
@@ -30,6 +45,8 @@ import {
 import { rootGuard } from "./runtime-journal-store.js";
 import {
   createRelationalJournal,
+  relationalSourceRef,
+  type RelationalSourceRef,
   type RelationalEvent,
 } from "./relational-journal.js";
 import { readSqliteCatalog } from "./sqlite-catalog.js";
@@ -87,8 +104,11 @@ function metric(db: DatabaseSync, check: CompiledCheck) {
     result: actual === check.expected ? ("PASS" as const) : ("FAIL" as const),
   };
 }
-function snapshot(db: DatabaseSync) {
+function snapshot(db: DatabaseSync, identity?: string) {
   const catalog = readSqliteCatalog(db);
+  let totalRows = 0,
+    totalBytes = Buffer.byteLength(JSON.stringify(catalog));
+  if (totalBytes > 1048576) throw Error("SQLITE_SNAPSHOT_BUDGET");
   const rows = catalog.tables.map((t) => {
     if (
       !/^[a-z][a-z0-9_]{0,47}$/.test(t.name) ||
@@ -112,7 +132,10 @@ function snapshot(db: DatabaseSync) {
           " LIMIT 1025",
       )
       .all();
-    if (data.length > 1024) throw Error("SQLITE_TARGET_ROWS");
+    totalRows += data.length;
+    totalBytes += Buffer.byteLength(JSON.stringify(data));
+    if (totalRows > 1024 || totalBytes > 1048576)
+      throw Error("SQLITE_SNAPSHOT_BUDGET");
     return { table: t.name, count: data.length, digest: digest(data) };
   });
   // The compiler never creates triggers, virtual tables, CHECK expressions or expression indexes.
@@ -122,6 +145,7 @@ function snapshot(db: DatabaseSync) {
     dataSha256: digest(rows),
     tables: catalog.tables.length,
     rows: rows.reduce((n, t) => n + t.count, 0),
+    ...(identity ? { catalog: normalizeSqliteCatalog(catalog, identity) } : {}),
   };
 }
 function integrity(db: DatabaseSync) {
@@ -136,7 +160,7 @@ function checkPlan(plan: RelationalPlan) {
   if (plan.engine !== "sqlite" || !/^3\.(?:4[5-9]|5[0-9])\./.test(plan.version))
     throw Error("SQLITE_VERSION_UNSUPPORTED");
 }
-export async function rehearseSqlite(
+async function rehearseSqliteInternal(
   root: string,
   file: string,
   approve: Approve,
@@ -166,6 +190,7 @@ export async function rehearseSqlite(
     dir: string | undefined,
     dirGuard: Awaited<ReturnType<typeof rootGuard>> | undefined;
   const owned: FileIdentity[] = [];
+  let authority: OwnedDisposable | undefined;
   const stages: {
     stage: Stage;
     result: Outcome;
@@ -197,6 +222,7 @@ export async function rehearseSqlite(
     if (signal?.aborted || Date.now() >= deadline)
       throw Error("SQLITE_RUN_INTERRUPTED");
     await guard.verify();
+    await verifyOwnedRun(guard.selected);
     if (
       hash((await readLocalJson(guard.selected, file, 262144)).bytes) !==
       sourceSha256
@@ -207,31 +233,56 @@ export async function rehearseSqlite(
     if (signal?.aborted || Date.now() >= deadline)
       throw Error("SQLITE_RUN_INTERRUPTED");
   };
-  const review = async (phase: "provision" | "execute", details: unknown) => {
-    const sha256 = digest(details);
-    await active();
-    if (
-      !(await approve({ phase, digest: sha256, details, expiresAt: deadline }))
-    )
-      throw Error("SQLITE_APPROVAL_DENIED");
-    await active();
-    return sha256;
-  };
-  const statement = async (stage: Stage, sql: string, requireActive = true) => {
+  const review = ownedApproval(journal.runId, deadline, approve, active);
+  const statement = async (
+    stage: Stage,
+    sql: string,
+    requireActive = true,
+    sourceRef?: RelationalSourceRef,
+  ) => {
     const statementSha256 = hash(sql),
-      base = { stage, targetSha256, statementSha256 };
+      base = {
+        stage,
+        targetSha256,
+        statementSha256,
+        ...(sourceRef ? { sourceRef } : {}),
+      };
     if (requireActive) await active();
     await append({ ...base, phase: "intent", result: null });
     let outcome: "OK" | "FAIL" | "UNKNOWN" = "UNKNOWN";
+    let failure: OperationFailure | undefined;
     try {
       if (requireActive) await active();
-      db!.exec(sql);
+      else {
+        await guard.verify();
+        await dirGuard?.verify();
+        for (const file of owned) await verifyFile(file);
+      }
+      if (!authority || !targetSha256) throw Error("SQLITE_AUTHORITY_BLOCKED");
+      if (
+        requireActive &&
+        db!.prepare("PRAGMA foreign_keys").get()?.foreign_keys !== 1
+      )
+        throw Error("SQLITE_TARGET_PROFILE");
+      await useOwned(authority, targetSha256, async () => db!.exec(sql));
       outcome = "OK";
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === "ERR_SQLITE_ERROR")
+      if ((e as NodeJS.ErrnoException).code === "ERR_SQLITE_ERROR") {
         outcome = "FAIL";
+        failure = "SQL";
+      } else
+        failure = signal?.aborted
+          ? "CANCELLED"
+          : Date.now() >= deadline
+            ? "TIMEOUT"
+            : "UNKNOWN";
     }
-    await append({ ...base, phase: "observed", result: outcome });
+    await append({
+      ...base,
+      phase: "observed",
+      result: outcome,
+      ...(failure ? { failure } : {}),
+    });
     if (outcome !== "OK")
       throw Error(
         outcome === "FAIL"
@@ -239,36 +290,120 @@ export async function rehearseSqlite(
           : "SQLITE_STATEMENT_UNKNOWN",
       );
   };
+  const capture = (handle: DatabaseSync) => {
+    const s = snapshot(handle, targetSha256!);
+    if (!s.catalog) throw Error("SQLITE_SNAPSHOT_CATALOG");
+    return { ...s, catalog: s.catalog };
+  };
   const stage = async (
     stageName: Stage,
     steps: CompiledStatement[],
     checks: CompiledCheck[],
-    expected?: ReturnType<typeof snapshot>,
+    expected?: ReturnType<typeof capture>,
   ) => {
+    await active();
     const began = performance.now(),
-      before = snapshot(db!),
+      before = capture(db!),
       observations: ReturnType<typeof metric>[] = [];
+    const binding = {
+      runId: journal.runId,
+      planSha256,
+      targetSha256: targetSha256!,
+    };
+    await recordRehearsalSnapshot(
+      guard.selected,
+      binding,
+      stageName,
+      "snapshot-before",
+      before,
+      append,
+    );
     let stageResult: Outcome = "INCONCLUSIVE",
       rollbackVerified = false,
       transaction = false,
-      after: ReturnType<typeof snapshot> | null = null;
+      after: ReturnType<typeof capture> | null = null;
     try {
       await statement(stageName, "BEGIN IMMEDIATE;");
       transaction = true;
-      for (const s of steps) await statement(stageName, s.sql);
+      for (const [index, s] of steps.entries())
+        await statement(
+          stageName,
+          s.sql,
+          true,
+          relationalSourceRef(
+            sourceSha256,
+            stageName,
+            index,
+            stageName === "setup" && plan.fixture
+              ? plan.fixture.materializedRows + 3
+              : 0,
+          ),
+        );
       await active();
+      if (stageName === "setup")
+        for (const probe of plan.rejectionProbes ?? []) {
+          const before = capture(db!);
+          const base = {
+            stage: stageName,
+            targetSha256,
+            statementSha256: hash(probe.sql),
+            expectedRejection: probe.expectedCode,
+          };
+          await active();
+          await append({ ...base, phase: "intent", result: null });
+          let code: string | undefined;
+          let result: "OK" | "FAIL" | "UNKNOWN" = "UNKNOWN";
+          try {
+            await active();
+            if (!authority || !targetSha256)
+              throw Error("SQLITE_AUTHORITY_BLOCKED");
+            try {
+              await useOwned(authority, targetSha256, async () =>
+                db!.exec(probe.sql),
+              );
+              result = "FAIL";
+            } catch (error) {
+              const e = error as NodeJS.ErrnoException & { errcode?: number };
+              if (e.code !== "ERR_SQLITE_ERROR") throw error;
+              code = String(e.errcode);
+              result = "FAIL";
+            }
+            if (
+              code === probe.expectedCode &&
+              snapshotDigest(capture(db!)) === snapshotDigest(before)
+            )
+              result = "OK";
+          } catch {}
+          await append({
+            ...base,
+            phase: "observed",
+            result,
+            ...(result === "OK"
+              ? { observedRejection: code! }
+              : {
+                  failure:
+                    result === "FAIL" ? ("SQL" as const) : ("UNKNOWN" as const),
+                }),
+          });
+          if (result !== "OK") throw Error("SQLITE_STATEMENT_UNKNOWN");
+        }
       for (const c of checks) observations.push(metric(db!, c));
-      after = snapshot(db!);
+      after = capture(db!);
       if (
         observations.some((c) => c.result === "FAIL") ||
         !integrity(db!) ||
-        (expected && digest(after) !== digest(expected))
+        (expected && snapshotDigest(after) !== snapshotDigest(expected))
       ) {
         stageResult = "FAIL";
         throw Error("SQLITE_STAGE_MISMATCH");
       }
       await statement(stageName, "COMMIT;");
       transaction = false;
+      await active();
+      const committed = capture(db!);
+      if (snapshotDigest(committed) !== snapshotDigest(after))
+        throw Error("SQLITE_COMMIT_OBSERVATION_CHANGED");
+      after = committed;
       stageResult = "PASS";
     } catch (e) {
       if ((e as Error).message === "SQLITE_STATEMENT_FAILED")
@@ -277,12 +412,38 @@ export async function rehearseSqlite(
         // Rollback on the existing handle only; no automatic replay or reconnection.
         if (transaction) {
           if (persisted) await statement(stageName, "ROLLBACK;", false);
-          else db!.exec("ROLLBACK;");
+          else {
+            await guard.verify();
+            await verifyOwnedRun(guard.selected);
+            await dirGuard?.verify();
+            for (const file of owned) await verifyFile(file);
+            db!.exec("ROLLBACK;");
+          }
           rollbackVerified =
-            digest(snapshot(db!)) === digest(before) && integrity(db!);
+            snapshotDigest(capture(db!)) === snapshotDigest(before) &&
+            integrity(db!);
         }
       } catch {}
-      after = null;
+      // Preserve the observed post-failure state, not the uncommitted snapshot.
+      try {
+        await dirGuard?.verify();
+        for (const file of owned) await verifyFile(file);
+        after = capture(db!);
+      } catch {
+        after = null;
+      }
+    }
+    try {
+      await recordRehearsalSnapshot(
+        guard.selected,
+        binding,
+        stageName,
+        "snapshot-after",
+        after,
+        append,
+      );
+    } catch {
+      stageResult = "INCONCLUSIVE";
     }
     stages.push({
       stage: stageName,
@@ -300,9 +461,16 @@ export async function rehearseSqlite(
     return after!;
   };
   try {
+    const planArtifactSha256 = await recordRelationalPlan(
+      guard.selected,
+      { runId: journal.runId, planSha256, sourceSha256 },
+      plan,
+      null,
+    );
     await append({
       stage: "provision",
       phase: "start",
+      planArtifactSha256,
       targetSha256: null,
       statementSha256: null,
       result: null,
@@ -310,52 +478,104 @@ export async function rehearseSqlite(
     await review("provision", {
       planSha256,
       sourceSha256,
+      projectSha256: hash(guard.selected),
+      ...(plan.fixture ? { fixtureSha256: digest(plan.fixture) } : {}),
       engine: plan.engine,
       version: plan.version,
       policy: plan.policy,
       program: plan,
-      limits: { seconds: 60, diskBytes: 67108864 },
+      limits: {
+        seconds: 60,
+        diskBytes: 67108864,
+        maxStatements: 128,
+        maxRows: 1024,
+      },
       source: "synthetic-only",
     });
-    dir = await mkdtemp(join(guard.selected, ".persistivo-sqlite-"));
+    const provision = {
+      stage: "provision" as const,
+      targetSha256: null,
+      statementSha256: digest({
+        runId: journal.runId,
+        action: "create-owned-file-pair",
+      }),
+    };
+    await append({ ...provision, phase: "provision-intent", result: null });
     cleanup = "UNKNOWN";
+    await active();
+    dir = await mkdtemp(join(guard.selected, ".persistivo-sqlite-"));
     dirGuard = await rootGuard(dir);
+    const directory =
+      process.platform === "win32"
+        ? undefined
+        : await relationalSqliteDirectoryIdentity(dir);
+    const recordProvision = () =>
+      recordRelationalProvision(
+        guard.selected,
+        journal.runId,
+        sourceSha256,
+        planSha256,
+        {
+          kind: "sqlite",
+          directory: directory!,
+          targets: owned.map((o) => ({
+            name: o.path,
+            dev: String(o.dev),
+            ino: String(o.ino),
+          })),
+        },
+      );
+    if (process.platform !== "win32") await recordProvision();
+    await active();
     const origin = await ownFile(join(dir, "origin.db"));
     owned.push(origin);
+    if (process.platform !== "win32") await recordProvision();
+    await active();
     const destination = await ownFile(join(dir, "restored.db"));
     owned.push(destination);
+    if (process.platform !== "win32") await recordProvision();
+    await append({ ...provision, phase: "provision-result", result: "OK" });
     const identities = owned.map((o) => ({
       name: o.path,
       dev: String(o.dev),
       ino: String(o.ino),
     }));
-    targetSha256 = digest(identities);
+    const preparedTargetSha256 = digest(identities);
     if (process.platform !== "win32")
       interruptedRecoveryAvailable = await recordRelationalOwnership(
         guard.selected,
         journal.runId,
         sourceSha256,
         planSha256,
-        targetSha256,
+        preparedTargetSha256,
         {
           kind: "sqlite",
-          directory: await relationalSqliteDirectoryIdentity(dir),
+          directory: directory!,
           targets: identities,
         },
       );
     await append({
       stage: "provision",
       phase: "target",
-      targetSha256,
+      targetSha256: preparedTargetSha256,
       statementSha256: null,
       result: null,
     });
+    targetSha256 = preparedTargetSha256;
     executionSha256 = await review("execute", {
       planSha256,
+      sourceSha256,
+      projectSha256: hash(guard.selected),
       targetSha256,
       program: plan,
       cleanup: "exact-owned-files-only",
       deadline,
+    });
+    authority = await ownedDisposable(targetSha256, async () => {
+      await guard.verify();
+      await verifyOwnedRun(guard.selected);
+      await dirGuard!.verify();
+      for (const f of owned) await verifyFile(f);
     });
     db = new DatabaseSync(origin.path, {
       allowExtension: false,
@@ -423,7 +643,8 @@ export async function rehearseSqlite(
           throw Error("SQLITE_RESTORE_JOURNAL");
         restored.exec("PRAGMA query_only=ON;");
         backupVerified =
-          integrity(restored) && digest(snapshot(restored)) === digest(up);
+          integrity(restored) &&
+          snapshotDigest(capture(restored)) === snapshotDigest(up);
       } finally {
         restored.close();
       }
@@ -477,7 +698,17 @@ export async function rehearseSqlite(
     if (result === "BLOCKED" && executionSha256) result = "INCONCLUSIVE";
   } finally {
     try {
+      await append({
+        stage: "cleanup",
+        phase: "cleanup-start",
+        targetSha256,
+        statementSha256: null,
+        result: null,
+      });
+    } catch {}
+    try {
       if (db && plan.journalMode === "wal") {
+        await verifyOwnedRun(guard.selected);
         await dirGuard?.verify();
         for (const f of owned) await verifyFile(f);
         if (
@@ -500,10 +731,12 @@ export async function rehearseSqlite(
         await guard.verify();
         await dirGuard.verify();
         for (const f of owned) {
+          await verifyOwnedRun(guard.selected);
           await verifyFile(f);
           await unlink(f.path);
         }
         await dirGuard.verify();
+        await verifyOwnedRun(guard.selected);
         await rmdir(dir);
         cleanup = "CLEANED";
       } catch {
@@ -516,6 +749,18 @@ export async function rehearseSqlite(
     )
       result = "INCONCLUSIVE";
     try {
+      await append({
+        stage: "cleanup",
+        phase: "cleanup-result",
+        targetSha256,
+        statementSha256: null,
+        result:
+          cleanup === "CLEANED"
+            ? "OK"
+            : cleanup === "NOT_REQUIRED"
+              ? "BLOCKED"
+              : "UNKNOWN",
+      });
       await append({
         stage: "cleanup",
         phase: "terminal",
@@ -555,4 +800,10 @@ export async function rehearseSqlite(
     result,
     release: "INCONCLUSIVE" as const,
   };
+}
+
+export async function rehearseSqlite(
+  ...args: Parameters<typeof rehearseSqliteInternal>
+) {
+  return withOwnedRun(args[0], () => rehearseSqliteInternal(...args));
 }

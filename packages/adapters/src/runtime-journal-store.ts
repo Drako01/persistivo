@@ -119,11 +119,19 @@ export async function publishRuntimeArtifact(
   file: string,
   bytes: string,
 ) {
-  if (
-    !/^(?:relational-cleanup-[a-f0-9]{32}|relational-evidence-[a-f0-9]{32}|relational-[a-f0-9]{32}-\d{3}|runtime-[a-f0-9]{32}-\d{3}|runtime-evidence-[a-f0-9]{32}|independent-[a-f0-9]{32}-\d{3}|typed-[a-f0-9]{32}-\d{3}|statement-[a-f0-9]{32}-\d{3}|statement-binding-[a-f0-9]{32}|workspace-[a-f0-9]{32}-\d{3}|workspace-binding-[a-f0-9]{32}|workspace-evidence-[a-f0-9]{32}|workspace-independent-binding-[a-f0-9]{32}|workspace-independent-evidence-[a-f0-9]{32}|workspace-cleanup-[a-f0-9]{32}-(?:runtime|origin|destination))\.json$/.test(
+  const snapshot =
+    /^relational-snapshot-[a-f0-9]{32}-(?:setup|up|down|forward)-snapshot-(?:before|after)\.json$/.test(
       file,
-    ) ||
-    Buffer.byteLength(bytes) > 65536
+    ) || /^workspace-snapshot-[a-f0-9]{32}-(?:before|after)\.json$/.test(file);
+  const plan = /^relational-plan-[a-f0-9]{32}\.json$/.test(file);
+  const maxBytes = snapshot ? 1048576 : plan ? 262144 : 65536;
+  if (
+    (!snapshot &&
+      !plan &&
+      !/^(?:cleanup-[a-f0-9]{32}-[a-f0-9]{32}-\d{2}|relational-cleanup-[a-f0-9]{32}|relational-evidence-[a-f0-9]{32}|relational-[a-f0-9]{32}-\d{3}|runtime-[a-f0-9]{32}-\d{3}|runtime-evidence-[a-f0-9]{32}|independent-[a-f0-9]{32}-\d{3}|typed-[a-f0-9]{32}-\d{3}|statement-[a-f0-9]{32}-\d{3}|statement-binding-[a-f0-9]{32}|workspace-[a-f0-9]{32}-\d{3}|workspace-binding-[a-f0-9]{32}|workspace-evidence-[a-f0-9]{32}|workspace-independent-binding-[a-f0-9]{32}|workspace-independent-evidence-[a-f0-9]{32}|workspace-cleanup-[a-f0-9]{32}-(?:runtime|origin|destination))\.json$/.test(
+        file,
+      )) ||
+    Buffer.byteLength(bytes) > maxBytes
   )
     throw new Error("INVALID_RUNTIME_ARTIFACT");
   const { selected, verify } = await rootGuard(root),
@@ -134,48 +142,53 @@ export async function publishRuntimeArtifact(
       ".persistivo-runtime-" + randomBytes(16).toString("hex") + ".tmp",
     ),
     out = join(selected, file);
-  const h = await open(temp, "wx", 0o600),
-    identity = await h.stat({ bigint: true });
-  try {
-    await h.writeFile(bytes, "utf8");
-    await h.sync();
-  } finally {
-    await h.close();
-  }
-  await verify();
-  const check = await open(temp, "r");
-  try {
-    const s = await check.stat({ bigint: true });
+  const h = await open(temp, "wx", 0o600);
+  const identity = await h.stat({ bigint: true });
+  const verifyTemp = async (size?: number) => {
+    await verify();
+    const named = await lstat(temp, { bigint: true });
     if (
-      !s.isFile() ||
-      s.ino === 0n ||
-      s.dev !== identity.dev ||
-      s.ino !== identity.ino ||
-      s.size !== BigInt(Buffer.byteLength(bytes))
+      !named.isFile() ||
+      named.isSymbolicLink() ||
+      (await realpath(temp)) !== temp
     )
-      throw new Error("JOURNAL_TEMP_CHANGED");
-  } finally {
-    await check.close();
-  }
-  const tempStat = await lstat(temp);
-  if (!tempStat.isFile() || tempStat.isSymbolicLink())
-    throw new Error("JOURNAL_TEMP_CHANGED");
-  await link(temp, out); // immutable publish: never overwrite
-  const actual = await readLocalJson(selected, file, 65536);
-  if (hash(actual.bytes) !== digest) throw new Error("JOURNAL_PUBLISH_CHANGED");
-  await syncDirectory(selected);
-  await verify();
-  const cleanup = await open(temp, "r");
+      throw Error("JOURNAL_TEMP_CHANGED");
+    const check = await open(temp, "r");
+    try {
+      const actual = await check.stat({ bigint: true });
+      if (
+        !actual.isFile() ||
+        actual.ino === 0n ||
+        actual.dev !== identity.dev ||
+        actual.ino !== identity.ino ||
+        (size !== undefined && actual.size !== BigInt(size)) ||
+        (process.platform !== "win32" &&
+          (actual.dev !== named.dev || actual.ino !== named.ino))
+      )
+        throw Error("JOURNAL_TEMP_CHANGED");
+    } finally {
+      await check.close();
+    }
+  };
   try {
-    const s = await cleanup.stat({ bigint: true });
-    if (s.dev !== identity.dev || s.ino !== identity.ino || s.ino === 0n)
-      throw new Error("JOURNAL_TEMP_RESIDUAL");
+    try {
+      await h.writeFile(bytes, "utf8");
+      await h.sync();
+    } finally {
+      await h.close();
+    }
+    await verifyTemp(Buffer.byteLength(bytes));
+    await link(temp, out); // immutable publish: never overwrite
+    const actual = await readLocalJson(selected, file, maxBytes);
+    if (hash(actual.bytes) !== digest) throw Error("JOURNAL_PUBLISH_CHANGED");
+    await syncDirectory(selected);
+    await verify();
+    return digest;
   } finally {
-    await cleanup.close();
+    // A failed append does not grant permission to delete a replaced temp or
+    // an existing final artifact. Only our exact temporary inode is removed.
+    await verifyTemp();
+    await unlink(temp);
+    await syncDirectory(selected);
   }
-  if ((await lstat(temp)).isSymbolicLink())
-    throw new Error("JOURNAL_TEMP_RESIDUAL");
-  await unlink(temp);
-  await syncDirectory(selected);
-  return digest;
 }

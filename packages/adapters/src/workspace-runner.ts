@@ -1,3 +1,7 @@
+import {
+  OperationError,
+  type OperationFailure,
+} from "../../core/src/operation-failure.js";
 import type { buildWorkspacePlan } from "./workspace-plan.js";
 import type { BoundedPsqlSession } from "./fixed-psql-session.js";
 import type { WorkspaceEvent } from "../../core/src/workspace-journal.js";
@@ -95,6 +99,7 @@ export async function runWorkspaceStatements(
       await emit({ ...base, phase: "intent", result: null, sqlState: null });
       let outcome: WorkspaceEvent["result"] = "UNKNOWN",
         sqlState: string | null = null;
+      let failure: OperationFailure | undefined;
       try {
         const timeout = Math.min(
           transport.remaining(),
@@ -117,8 +122,9 @@ export async function runWorkspaceStatements(
             if (r.kind === "success") outcome = "OK";
             else if (r.kind === "sql-error") {
               outcome = "FAIL";
+              failure = "SQL";
               sqlState = /^[0-9A-Z]{5}$/.test(r.sqlState) ? r.sqlState : null;
-            }
+            } else failure = active.failureReason?.() ?? "UNKNOWN";
           } finally {
             clearInterval(watcher);
             timings.push({
@@ -127,10 +133,23 @@ export async function runWorkspaceStatements(
             });
           }
         }
-      } catch {}
+      } catch (e) {
+        failure = e instanceof OperationError ? e.failure : "UNKNOWN";
+      }
+      if (outcome === "UNKNOWN") {
+        if (transport.cancelled()) failure = "CANCELLED";
+        else if (transport.remaining() < 1) failure = "TIMEOUT";
+        else if (!failure || failure === "SQL") failure = "UNKNOWN";
+      }
       lastUncertain = outcome === "UNKNOWN";
       lastFailed = outcome === "FAIL";
-      await emit({ ...base, phase: "observed", result: outcome, sqlState });
+      await emit({
+        ...base,
+        phase: "observed",
+        result: outcome,
+        sqlState,
+        ...(failure ? { failure } : {}),
+      });
       if (outcome !== "OK") {
         result = outcome === "FAIL" ? "FAIL" : "INCONCLUSIVE";
         break;

@@ -1,3 +1,4 @@
+import { attachCleanupReview } from "../../adapters/src/cleanup-review-projection.js";
 import { analyzeEngineDirectory } from "../../adapters/src/engine-analysis.js";
 import { resolveEngine } from "../../core/src/engine-registry.js";
 import {
@@ -103,10 +104,28 @@ const invalid = (): CliResult => ({
   code: 2,
   stdout: "",
   stderr:
-    "Usage: persistivo engine-capabilities ENGINE VERSION | engine-analyze ROOT ENGINE VERSION DIRECTORY | sqlite-catalog ROOT FILE | sqlite-snapshot ROOT FILE | relational-catalog ROOT FILE | relational-drift ROOT BEFORE AFTER | engine-ledger ROOT ENGINE VERSION DIRECTORY LEDGER | relational-evidence ROOT RUNID [json|markdown|junit] | relational-compare ROOT LEFT_RUN RIGHT_RUN | relational-history ROOT all | relational-gate ROOT RUNID | relational-source ROOT PROFILE CLIENT | relational-cleanup ROOT PLAN RUNID | engine-project ROOT CONFIG | engine-policy ROOT CONFIG WAIVERS | engine-static-gate ROOT CONFIG [POLICY] | engine-framework ROOT MANIFEST [LEDGER] | engine-framework-gate ROOT MANIFEST | relational-plan ROOT FILE | relational-journal ROOT RUNID | relational-rehearse ROOT FILE [IMAGE_DIGEST] | validate ROOT CONFIG | analyze ROOT CONFIG | report ROOT CONFIG json|markdown|junit | gate ROOT CONFIG | policy-review ROOT CONFIG WAIVERS | catalog ROOT FILE | compare ROOT BEFORE AFTER | ledger ROOT CONFIG FILE | evidence ROOT FILE [SHA256] | baseline ROOT BEFORE AFTER | capture ROOT FILE [SHA256] | plan ROOT CONFIG DRAFT | journal ROOT FILE [SHA256] | journal-archive ROOT FILE | archive-removal-preview ROOT FILE | integrity ROOT FILE [SHA256] | recovery ROOT FILE [SHA256] | runtime-preflight ROOT DRAFT | execution-manifest ROOT CONFIG DRAFT | workspace-plan ROOT CONFIG | workspace-recovery-plan ROOT CONFIG SELECTION | workspace-recovery-review ROOT CONFIG SELECTION RUNID | workspace-independent-review ROOT CONFIG RUNID | workspace-review ROOT CONFIG RUNID | workspace-bound-review ROOT CONFIG RUNID | runtime-journal ROOT RUNID | runtime-evidence ROOT RUNID [json|markdown|junit] | runtime-compare ROOT BEFORE AFTER | runtime-history ROOT all | independent-plan ROOT DRAFT | independent-review ROOT RUNID | typed-migration ROOT FILE | typed-review ROOT RUNID | release-prepare ROOT SELECTION | release-review ROOT DOSSIER [json|markdown|junit] | qualification-history ROOT all | statement-compare ROOT BEFORE AFTER | statement-review ROOT RUNID [json|markdown|junit] | bound-statement-review ROOT RUNID | qualification-suite-review ROOT FILE | framework-analyze ROOT MANIFEST | framework-ledger ROOT MANIFEST LEDGER | exchange-export ROOT MANIFEST CONSUMER | exchange-import ROOT FILE [SHA256] | exchange-compare ROOT BEFORE AFTER | exchange-bundle ROOT MANIFEST TARGETS | exchange-bundle-review ROOT FILE | liquibase-manifest ROOT CHANGELOG VERSION | native-manifest ROOT SELECTION | native-compare ROOT BEFORE AFTER | native-ledger ROOT MANIFEST PROJECTION | native-state ROOT MANIFEST PROJECTION | goose-review ROOT SELECTION | project-portfolio ROOT INDEX | project-review ROOT INDEX ID | project-compare ROOT INDEX BEFORE:AFTER | retention ROOT POLICY\n",
+    "Usage: persistivo engine-capabilities ENGINE VERSION | engine-analyze ROOT ENGINE VERSION DIRECTORY | sqlite-catalog ROOT FILE | sqlite-snapshot ROOT FILE | relational-catalog ROOT FILE | relational-drift ROOT BEFORE AFTER | engine-ledger ROOT ENGINE VERSION DIRECTORY LEDGER | relational-evidence ROOT RUNID [json|markdown|junit] | relational-compare ROOT LEFT_RUN RIGHT_RUN | relational-history ROOT all | relational-gate ROOT RUNID | relational-source ROOT PROFILE CLIENT | relational-cleanup ROOT PLAN RUNID [--approval-stdin] | cleanup-review ROOT RUNID [ATTEMPTID] | engine-project ROOT CONFIG | engine-policy ROOT CONFIG WAIVERS | engine-static-gate ROOT CONFIG [POLICY] | engine-framework ROOT MANIFEST [LEDGER] | engine-framework-gate ROOT MANIFEST | relational-plan ROOT FILE | relational-journal ROOT RUNID | relational-rehearse ROOT FILE [IMAGE_DIGEST] [--approval-stdin] | validate ROOT CONFIG | analyze ROOT CONFIG | report ROOT CONFIG json|markdown|junit | gate ROOT CONFIG | policy-review ROOT CONFIG WAIVERS | catalog ROOT FILE | compare ROOT BEFORE AFTER | ledger ROOT CONFIG FILE | evidence ROOT FILE [SHA256] | baseline ROOT BEFORE AFTER | capture ROOT FILE [SHA256] | plan ROOT CONFIG DRAFT | journal ROOT FILE [SHA256] | journal-archive ROOT FILE | archive-removal-preview ROOT FILE | integrity ROOT FILE [SHA256] | recovery ROOT FILE [SHA256] | runtime-preflight ROOT DRAFT | execution-manifest ROOT CONFIG DRAFT | workspace-rehearse ROOT CONFIG DRAFT [SELECTION] [--approval-stdin] | workspace-rehearse-independent ROOT CONFIG DRAFT [--approval-stdin] | workspace-cleanup ROOT DRAFT RUNID runtime|origin|destination [--approval-stdin] | workspace-plan ROOT CONFIG | workspace-recovery-plan ROOT CONFIG SELECTION | workspace-recovery-review ROOT CONFIG SELECTION RUNID | workspace-independent-review ROOT CONFIG RUNID | workspace-review ROOT CONFIG RUNID | workspace-bound-review ROOT CONFIG RUNID | runtime-journal ROOT RUNID | runtime-evidence ROOT RUNID [json|markdown|junit] | runtime-compare ROOT BEFORE AFTER | runtime-history ROOT all | independent-plan ROOT DRAFT | independent-review ROOT RUNID | typed-migration ROOT FILE | typed-review ROOT RUNID | release-prepare ROOT SELECTION | release-review ROOT DOSSIER [json|markdown|junit] | qualification-history ROOT all | statement-compare ROOT BEFORE AFTER | statement-review ROOT RUNID [json|markdown|junit] | bound-statement-review ROOT RUNID | qualification-suite-review ROOT FILE | framework-analyze ROOT MANIFEST | framework-ledger ROOT MANIFEST LEDGER | exchange-export ROOT MANIFEST CONSUMER | exchange-import ROOT FILE [SHA256] | exchange-compare ROOT BEFORE AFTER | exchange-bundle ROOT MANIFEST TARGETS | exchange-bundle-review ROOT FILE | liquibase-manifest ROOT CHANGELOG VERSION | native-manifest ROOT SELECTION | native-compare ROOT BEFORE AFTER | native-ledger ROOT MANIFEST PROJECTION | native-state ROOT MANIFEST PROJECTION | goose-review ROOT SELECTION | project-portfolio ROOT INDEX | project-review ROOT INDEX ID | project-compare ROOT INDEX BEFORE:AFTER | retention ROOT POLICY\n",
 });
 export async function dispatch(args: readonly string[]): Promise<CliResult> {
   const [command, root, file, extra, runId] = args;
+  if (command === "cleanup-review") {
+    if (!root || !file || args.length < 3 || args.length > 4) return invalid();
+    try {
+      const { reviewCleanupAttempt, reviewCleanupAttempts } = await import(
+        "../../adapters/src/cleanup-attempt.js"
+      );
+      return success(
+        json(
+          extra
+            ? await reviewCleanupAttempt(root, file, extra)
+            : await reviewCleanupAttempts(root, file),
+        ),
+        3,
+      );
+    } catch {
+      return { code: 4, stdout: "", stderr: "CLEANUP_REVIEW_BLOCKED\n" };
+    }
+  }
   if (command === "engine-framework-gate") {
     if (!root || !file || args.length !== 3) return invalid();
     try {
@@ -249,7 +268,15 @@ export async function dispatch(args: readonly string[]): Promise<CliResult> {
       const { reviewRelationalJournal } = await import(
         "../../adapters/src/relational-journal.js"
       );
-      return success(json(await reviewRelationalJournal(root, file)), 4);
+      return success(
+        json(
+          await attachCleanupReview(
+            root,
+            await reviewRelationalJournal(root, file),
+          ),
+        ),
+        4,
+      );
     } catch {
       return { code: 4, stdout: "", stderr: "RELATIONAL_OPERATION_BLOCKED\n" };
     }
@@ -569,11 +596,24 @@ export async function dispatch(args: readonly string[]): Promise<CliResult> {
     if (command === "independent-plan")
       return success(json(await independentPlan(root, file)), 4);
     if (command === "independent-review")
-      return success(json(await readIndependentJournal(root, file)), 4);
+      return success(
+        json(
+          await attachCleanupReview(
+            root,
+            await readIndependentJournal(root, file),
+          ),
+        ),
+        4,
+      );
     if (command === "runtime-history")
       return success(json(await runtimeHistory(root)), 4);
     if (command === "runtime-journal")
-      return success(json(await readRuntimeJournal(root, file)), 4);
+      return success(
+        json(
+          await attachCleanupReview(root, await readRuntimeJournal(root, file)),
+        ),
+        4,
+      );
     if (command === "runtime-preflight")
       return success(json(await runtimePreflight(root, file)), 4);
     if (command === "recovery")

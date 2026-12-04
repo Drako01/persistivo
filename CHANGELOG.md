@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.3.0] — 2026-12-03
+
+- Bind rehearsal evidence to the reviewed plan and observed statement order.
+- Persist incomplete snapshots and separately approved cleanup attempts.
+- Reconcile PostgreSQL evidence with exact journal chains; unify operator entrypoints.
+- Add constraint rejection observations, cancellation, disk-full and abrupt provisioning regression coverage.
+
+- Harden disposable rehearsal approvals, local reentry exclusion and provisioning intents.
+- Extend journal lifecycle and owned cleanup observations while retaining historical journal review.
+- Add deterministic commerce fixtures for SQLite, MySQL and MariaDB.
+- Add explicit digest challenges for CLI rehearsals, including PostgreSQL workspace execution.
+- Persist bounded per-stage schema snapshots and reconcile observed drift with M2.
+- Separate opaque source and disposable authorities; exclude same-host concurrent processes.
+- Persist per-resource private provisioning intents and recover exact nonce-bound targets only with fresh consent.
+- Extend commerce fixtures to PostgreSQL and use native decimal checks on server engines.
+- Bind PostgreSQL stage snapshots to statement journal chains and trace relational statements to source pointers.
+- Add adversarial recovery, concurrency and tampering regressions.
+- Add exact engine constraint codes, durable recovery of interrupted private receipts and source-linked migration evidence.
+- Add a real PostgreSQL workspace service harness and one owner Docker qualification matrix for all three server engines.
+- Qualify the supported rehearsal subset on Windows and WSL, including four real engines, interrupted provisioning, native TLS and installed VS Code 1.147.0/1.149.0. Publication remains conditional on required CI checks.
+
 ## [0.2.0] — 2026-12-03
 
 - Add integrated offline risk, ledger, schema drift and dependency review for four engine profiles.

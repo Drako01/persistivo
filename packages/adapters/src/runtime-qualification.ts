@@ -1,3 +1,15 @@
+import { provisionOwnedTarget } from "./provision-owned-target.js";
+import { abortableDockerCommand } from "./abortable-docker.js";
+import {
+  ownedDisposable,
+  useOwned,
+  type OwnedDisposable,
+} from "./runtime-authority.js";
+import type { RecordOwnership } from "./workspace-owned-recovery.js";
+import {
+  postgresCommerceProgram,
+  runPostgresCommerce,
+} from "./postgres-commerce-fixture.js";
 import {
   executeWorkspaceRuntime,
   workspaceRuntimeReview,
@@ -17,10 +29,8 @@ import { randomBytes } from "node:crypto";
 import { parseStrictJson } from "../../core/src/strict-json.js";
 import { sha256 } from "../../core/src/rehearsal-contract.js";
 import {
-  exactContainerId,
   runtimePolicyVersion,
   versionNumber,
-  runtimeMounts,
   socketMount,
   type RuntimeConfig,
 } from "../../core/src/runtime-contract.js";
@@ -28,9 +38,6 @@ import {
   inspectContainer,
   inspectLiveIsolation,
   inspectLiveBudgets,
-  ownsContainer,
-  one,
-  record,
   type OwnedTarget,
 } from "../../core/src/docker-inspection.js";
 import { DockerSqlError, type DockerCommand } from "./docker-local.js";
@@ -67,6 +74,7 @@ type Outcome = "NOT_RUN" | "PASS" | "FAIL" | "BLOCKED" | "INCONCLUSIVE";
 export type RuntimeGuard = {
   current: () => Promise<boolean>;
   cancelled: () => boolean;
+  ownershipCurrent?: () => Promise<void>;
 };
 
 export type StatementRuntimeOptions = {
@@ -93,10 +101,17 @@ export async function qualifyRuntime(
   },
   statement?: StatementRuntimeOptions,
   workspace?: WorkspaceRuntimeOptions,
+  ownership?: RecordOwnership,
 ) {
+  const receipt = workspace?.recordOwnership ?? ownership;
   sha256(configSha256);
   if (Number(!!typed) + Number(!!statement) + Number(!!workspace) > 1)
     throw Error("FIXTURE_MODE_CONFLICT");
+  const commerceProgram = config.commerceFixture
+    ? postgresCommerceProgram(config.commerceFixture)
+    : null;
+  let commerceEvidence: Awaited<ReturnType<typeof runPostgresCommerce>> | null =
+    null;
   const workspaceReview = workspace
     ? workspaceRuntimeReview(workspace, config)
     : null;
@@ -111,6 +126,7 @@ export async function qualifyRuntime(
     deadline = start + config.budgets.runSeconds * 1000;
   const checks: { id: string; result: Outcome }[] = [];
   const journal: { phase: string; elapsedMs: number }[] = [];
+  let authority: OwnedDisposable | undefined;
   let target: OwnedTarget | undefined,
     daemonId = "",
     attempted = false,
@@ -152,17 +168,18 @@ export async function qualifyRuntime(
     await persist(next);
   };
   const remaining = () => Math.max(0, deadline - now());
-  const call: DockerCommand = (args, timeout) => {
+  const call: DockerCommand = (args, timeout, input) => {
     const ms = Math.min(timeout, remaining());
     if (ms < 1 || guard.cancelled())
       throw new Error("RUN_CANCELLED_OR_EXPIRED");
-    return run(args, ms);
+    return abortableDockerCommand(run, args, ms, guard.cancelled, input);
   };
   const assertDaemon = async (command: DockerCommand) => {
     const d = await daemonObservation(command);
     if (!d.ready || d.id !== daemonId) throw new Error("DAEMON_CHANGED");
   };
   const assertConfig = async () => {
+    await guard.ownershipCurrent?.();
     if (!(await guard.current())) throw new Error("CONFIG_CHANGED");
   };
   const inspect = async (command: DockerCommand) =>
@@ -179,16 +196,38 @@ export async function qualifyRuntime(
     if (!v.ready || v.running !== running)
       throw new Error("TARGET_ISOLATION_BLOCKED");
   };
+  const ownedCall: DockerCommand = async (args, timeout, input) => {
+    if (
+      !authority ||
+      !target ||
+      args[0] !== "container" ||
+      args[1] !== "exec" ||
+      args[args[2] === "-i" ? 3 : 2] !== target.id
+    )
+      throw Error("WORKSPACE_AUTHORITY_BLOCKED");
+    return useOwned(authority, hash(target.id), () =>
+      call(args, timeout, input),
+    );
+  };
   const review = async (phase: Review["phase"], details: unknown) => {
-    const digest = hash(JSON.stringify(details));
+    const reviewed = structuredClone(details);
+    const digest = hash(JSON.stringify(reviewed));
     if (phase === "provision") planSha256 = digest;
     else executionSha256 = digest;
     return (
       remaining() > 0 &&
       !guard.cancelled() &&
-      (await approve({ phase, digest, details, expiresAt: deadline })) &&
+      (await guard.current()) &&
+      (await approve({
+        phase,
+        digest,
+        details: reviewed,
+        expiresAt: deadline,
+      })) &&
+      hash(JSON.stringify(reviewed)) === digest &&
       remaining() > 0 &&
-      !guard.cancelled()
+      !guard.cancelled() &&
+      (await guard.current())
     );
   };
   try {
@@ -209,6 +248,7 @@ export async function qualifyRuntime(
       imageId: image.id,
       create: args,
       program: fixtureProgram,
+      ...(commerceProgram ? { commerceProgram } : {}),
       backupProgram,
       ...(typed ? { typedProgram: typedReviewProgram() } : {}),
       ...(statementReview ? { statementProgram: statementReview } : {}),
@@ -222,19 +262,39 @@ export async function qualifyRuntime(
     const again = await imageObservation(call, config);
     if (!again.ready || again.id !== image.id) throw new Error("IMAGE_CHANGED");
     await mark("create");
-    attempted = true;
-    cleanup = "UNKNOWN";
-    const id = exactContainerId((await call(args, 30000)).trim());
-    target = { id, imageId: image.id, nonce };
-    await mark("inspect-created");
-    await verify(false);
-    if (workspace?.recordOwnership)
-      await workspace.recordOwnership(
-        "runtime",
-        target,
-        hash(daemonId),
-        planSha256,
-      );
+    const created = await provisionOwnedTarget({
+      imageId: image.id,
+      nonce,
+      intent: async () => {
+        attempted = true;
+        cleanup = "UNKNOWN";
+        await receipt?.intent?.(
+          "runtime",
+          { imageId: image.id, nonce },
+          hash(daemonId),
+          planSha256,
+        );
+      },
+      current: async () => {
+        await assertConfig();
+        await assertDaemon(call);
+        const fresh = await imageObservation(call, config);
+        if (!fresh.ready || fresh.id !== image.id) throw Error("IMAGE_CHANGED");
+      },
+      create: () => call(args, 30000),
+      observed: (value) => {
+        target = value;
+      },
+      verify: async () => {
+        await mark("inspect-created");
+        await verify(false);
+      },
+      receipt: async (value) => {
+        await receipt?.("runtime", value, hash(daemonId), planSha256);
+      },
+    });
+    target = created;
+    const id = created.id;
     await mark("execution-approval");
     if (
       !(await review("execute", {
@@ -244,6 +304,7 @@ export async function qualifyRuntime(
         expiresAt: deadline,
         command: startupCommand(config),
         program: fixtureProgram,
+        ...(commerceProgram ? { commerceProgram } : {}),
         backupProgram,
         ...(typed ? { typedProgram: typedReviewProgram() } : {}),
         ...(statementReview ? { statementProgram: statementReview } : {}),
@@ -335,10 +396,11 @@ export async function qualifyRuntime(
     )
       throw new Error("SERVER_PROFILE_MISMATCH");
     checks.push({ id: "server-profile", result: "PASS" });
+    authority = await ownedDisposable(hash(id), () => verify(true));
     for (const step of fixtureProgram) {
       await mark(step.id);
       await verify(true);
-      const actual = await call(
+      const actual = await ownedCall(
         psqlArguments(id, step.sql),
         config.budgets.statementSeconds * 1000,
       );
@@ -349,10 +411,21 @@ export async function qualifyRuntime(
       }
       checks.push({ id: step.id, result: "PASS" });
     }
+    if (config.commerceFixture)
+      commerceEvidence = await runPostgresCommerce(
+        config.commerceFixture,
+        async (sql) => {
+          await verify(true);
+          return ownedCall(
+            psqlArguments(id, sql),
+            config.budgets.statementSeconds * 1000,
+          );
+        },
+      );
     for (const step of backupProgram) {
       await mark(step.id);
       await verify(true);
-      const actual = await call(
+      const actual = await ownedCall(
         ["container", "exec", id, ...step.argv],
         config.budgets.statementSeconds * 1000,
       );
@@ -379,7 +452,7 @@ export async function qualifyRuntime(
         const argv = psqlArguments(id, statement);
         argv.splice(argv.length - 2, 0, "-v", "VERBOSITY=verbose");
         return (
-          await call(argv, config.budgets.statementSeconds * 1000)
+          await ownedCall(argv, config.budgets.statementSeconds * 1000)
         ).trim();
       };
       typedResult = await qualifyTypedFixture(
@@ -416,7 +489,11 @@ export async function qualifyRuntime(
           cancelled: () => guard.cancelled() || remaining() < 1,
           open: async () => {
             await verify(true);
-            const session = await statement.session(id);
+            if (!authority) throw Error("WORKSPACE_AUTHORITY_BLOCKED");
+            const token = authority;
+            const session = await useOwned(token, hash(id), () =>
+              statement.session(id),
+            );
             return {
               execute: async (sql) => {
                 await verify(true);
@@ -426,7 +503,9 @@ export async function qualifyRuntime(
                 );
                 if (timeout < 1 || guard.cancelled())
                   return { kind: "unknown" };
-                return session.execute(sql, timeout);
+                return useOwned(token, hash(id), () =>
+                  session.execute(sql, timeout),
+                );
               },
               close: () => session.close(),
             };
@@ -434,7 +513,7 @@ export async function qualifyRuntime(
           snapshot: async (sql) => {
             await verify(true);
             return (
-              await call(
+              await ownedCall(
                 psqlArguments(id, sql),
                 config.budgets.statementSeconds * 1000,
               )
@@ -457,7 +536,7 @@ export async function qualifyRuntime(
         executionSha256,
         configSha256,
         config,
-        run: call,
+        run: ownedCall,
         verify: () => verify(true),
         remaining,
         cancelled: guard.cancelled,
@@ -480,7 +559,8 @@ export async function qualifyRuntime(
         /* verified cleanup still attempted */
       }
       const cleanupDeadline = now() + 20000;
-      const clean: DockerCommand = (args, timeout) => {
+      const clean: DockerCommand = async (args, timeout) => {
+        await guard.ownershipCurrent?.();
         const ms = Math.min(timeout, cleanupDeadline - now());
         if (ms < 1) throw new Error("CLEANUP_EXPIRED");
         return run(args, ms);
@@ -488,18 +568,11 @@ export async function qualifyRuntime(
       try {
         await assertDaemon(clean);
         const inspected = await inspect(clean);
-        if (!ownsContainer(inspected, target))
+        if (
+          !inspectContainer(inspected, target, config, startupCommand(config))
+            .ready
+        )
           throw new Error("CLEANUP_OWNERSHIP_UNVERIFIED");
-        const mounts = one(inspected).Mounts;
-        const knownMounts =
-          Array.isArray(mounts) &&
-          mounts.every((v) => {
-            const m = record(v);
-            return (
-              m.Type === "tmpfs" &&
-              runtimeMounts.some((path) => path === m.Destination)
-            );
-          });
         await clean(["container", "rm", "-f", target.id], 10000);
         await assertDaemon(clean);
         const left = await clean(
@@ -513,7 +586,7 @@ export async function qualifyRuntime(
           ],
           5000,
         );
-        if (left.trim() === "" && knownMounts) cleanup = "CLEANED";
+        if (left.trim() === "") cleanup = "CLEANED";
       } catch {
         cleanup = "UNKNOWN";
       }
@@ -554,5 +627,6 @@ export async function qualifyRuntime(
     userMigrationsExecuted:
       workspaceResult !== null && workspaceResult.execution.attempted > 0,
     ...(workspace ? { workspaceResult } : {}),
+    ...(commerceProgram ? { commerceEvidence } : {}),
   };
 }

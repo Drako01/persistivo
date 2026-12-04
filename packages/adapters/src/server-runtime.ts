@@ -1,5 +1,26 @@
+import { provisionOwnedTarget } from "./provision-owned-target.js";
+import { recordRelationalPlan } from "./relational-plan-evidence.js";
+import {
+  ownedDisposable,
+  useOwned,
+  type OwnedDisposable,
+} from "./runtime-authority.js";
+import {
+  recordRehearsalSnapshot,
+  snapshotDigest,
+} from "./rehearsal-snapshot.js";
+import {
+  OperationError,
+  type OperationFailure,
+} from "../../core/src/operation-failure.js";
+import { withOwnedRun, verifyOwnedRun } from "./owned-run.js";
+import { ownedApproval } from "./owned-approval.js";
 import { progressCounter, type RuntimeObserver } from "./operation-progress.js";
-import { recordRelationalOwnership } from "./relational-ownership.js";
+import {
+  recordRelationalOwnership,
+  recordRelationalProvision,
+  recordRelationalServerIntent,
+} from "./relational-ownership.js";
 import { createHash, randomBytes } from "node:crypto";
 import {
   compileRelationalPlan,
@@ -16,10 +37,7 @@ import {
   verifyServerLive,
   verifyServerSessionPolicy,
 } from "../../core/src/server-runtime-policy.js";
-import {
-  ownsContainer,
-  type OwnedTarget,
-} from "../../core/src/docker-inspection.js";
+import { type OwnedTarget } from "../../core/src/docker-inspection.js";
 import {
   withLocalDocker,
   DockerSqlError,
@@ -31,6 +49,8 @@ import { readLocalJson } from "./local-file.js";
 import { rootGuard } from "./runtime-journal-store.js";
 import {
   createRelationalJournal,
+  relationalSourceRef,
+  type RelationalSourceRef,
   type RelationalEvent,
 } from "./relational-journal.js";
 import type { Approve } from "./runtime-qualification.js";
@@ -45,7 +65,7 @@ const session =
   "SET SESSION sql_mode='STRICT_ALL_TABLES,NO_BACKSLASH_ESCAPES,NO_ENGINE_SUBSTITUTION'; SET SESSION foreign_key_checks=1; SET SESSION autocommit=1; ";
 const provision =
   "CREATE DATABASE persistivo_fixture CHARACTER SET utf8mb4 COLLATE utf8mb4_bin; CREATE USER 'persistivo_runner'@'localhost'; GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES ON persistivo_fixture.* TO 'persistivo_runner'@'localhost';";
-export async function rehearseServer(
+async function rehearseServerInternal(
   root: string,
   file: string,
   imageDigest: string,
@@ -79,6 +99,8 @@ export async function rehearseServer(
     backupVerified = false,
     backupSha256: string | null = null;
   const targets: OwnedTarget[] = [];
+  let createUncertain = false;
+  let cleanupStarted = false;
   const stages: {
     stage: Stage;
     result: Result;
@@ -111,25 +133,26 @@ export async function rehearseServer(
     if (signal?.aborted || Date.now() >= deadline)
       throw Error("SERVER_INTERRUPTED");
     await guard.verify();
+    await verifyOwnedRun(guard.selected);
     if (
       hash((await readLocalJson(guard.selected, file, 262144)).bytes) !==
       sourceSha256
     )
       throw Error("SERVER_PLAN_CHANGED");
+    if (signal?.aborted || Date.now() >= deadline)
+      throw Error("SERVER_INTERRUPTED");
   };
-  const review = async (phase: "provision" | "execute", details: unknown) => {
-    await active();
-    const sha256 = digest(details);
-    if (
-      !(await approve({ phase, digest: sha256, details, expiresAt: deadline }))
-    )
-      throw Error("SERVER_APPROVAL_DENIED");
-    await active();
-    return sha256;
-  };
+  const review = ownedApproval(journal.runId, deadline, approve, active);
+  const planArtifactSha256 = await recordRelationalPlan(
+    guard.selected,
+    { runId: journal.runId, planSha256, sourceSha256 },
+    plan,
+    p.image,
+  );
   await append({
     stage: "provision",
     phase: "start",
+    planArtifactSha256,
     targetSha256: null,
     statementSha256: null,
     result: null,
@@ -158,17 +181,53 @@ export async function rehearseServer(
         if (verifyServerTarget(await inspect(t), t, p) !== running)
           throw Error("SERVER_TARGET_STATE");
       };
+      const authority = new Map<string, OwnedDisposable>();
       const sql = async (
         t: OwnedTarget,
         statement: string,
         role: "root" | "persistivo_runner" = "persistivo_runner",
         database = true,
       ) => {
-        await verify(t);
-        return call(
-          serverClientArgs(p, t.id, role, database, session + statement),
-          15000,
+        const token = authority.get(t.id);
+        if (!token) throw Error("SERVER_AUTHORITY_BLOCKED");
+        return useOwned(token, digest(t), () =>
+          call(
+            serverClientArgs(p, t.id, role, database, session + statement),
+            15000,
+          ),
         );
+      };
+      const verifyRole = async (t: OwnedTarget) => {
+        if (
+          (await sql(t, "SELECT CURRENT_USER();")).trim() !==
+          "persistivo_runner@localhost"
+        )
+          throw Error("SERVER_ROLE_MISMATCH");
+        verifyServerSessionPolicy(
+          await sql(
+            t,
+            "SELECT @@session.sql_mode,@@session.foreign_key_checks,@@session.innodb_lock_wait_timeout,@@session.lock_wait_timeout,@@session.autocommit;",
+          ),
+        );
+        const grants = (await sql(t, "SHOW GRANTS FOR CURRENT_USER();"))
+          .trim()
+          .split("\n");
+        if (
+          grants.length !== 2 ||
+          !grants.some((g) => /^GRANT USAGE ON \*\.\* TO /.test(g)) ||
+          !grants.some((g) => {
+            const match =
+              /^GRANT ([A-Z ,]+) ON [`]?persistivo_fixture[`]?\.\* TO [`\']?persistivo_runner[`\']?@[`\']?localhost[`\']?$/.exec(
+                g,
+              );
+            return (
+              !!match &&
+              match[1]!.split(", ").sort().join(",") ===
+                "ALTER,CREATE,DELETE,DROP,INDEX,INSERT,REFERENCES,SELECT,UPDATE"
+            );
+          })
+        )
+          throw Error("SERVER_ROLE_GRANTS");
       };
       try {
         const imageId = inspectServerImage(
@@ -183,6 +242,15 @@ export async function rehearseServer(
         await review("provision", {
           planSha256,
           sourceSha256,
+          projectSha256: hash(guard.selected),
+          ...(plan.fixture ? { fixtureSha256: digest(plan.fixture) } : {}),
+          limits: {
+            seconds: 180,
+            diskBytes: 536870912,
+            memoryBytes: 805306368,
+            maxStatements: 128,
+            maxRows: 1024,
+          },
           image: p.image,
           imageId,
           daemon: daemon.id,
@@ -192,20 +260,99 @@ export async function rehearseServer(
           deadline,
         });
         for (let i = 0; i < 2; i++) {
+          const freshDaemon = await daemonObservation(call);
+          const freshImage = inspectServerImage(
+            JSON.parse(await call(["image", "inspect", p.image], 10000)),
+            p,
+          );
+          if (!freshDaemon.ready || freshDaemon.id !== daemon.id)
+            throw Error("SERVER_DAEMON_CHANGED");
+          if (freshImage !== imageId) throw Error("SERVER_IMAGE_UNVERIFIED");
+          const provision = {
+            stage: "provision" as const,
+            targetSha256: null,
+            statementSha256: digest(commands[i]!),
+          };
+          await append({
+            ...provision,
+            phase: "provision-intent",
+            result: null,
+          });
           cleanup = "UNKNOWN";
-          const id = (await call(commands[i]!, 15000)).trim();
-          if (!/^[a-f0-9]{64}$/.test(id)) throw Error("SERVER_CREATE_ID");
-          const t = { id, imageId, nonce: nonces[i]! };
-          targets.push(t);
-          await verify(t, false);
+          createUncertain = true;
+          try {
+            await provisionOwnedTarget({
+              imageId,
+              nonce: nonces[i]!,
+              intent: async () => {
+                await recordRelationalServerIntent(
+                  guard.selected,
+                  journal.runId,
+                  sourceSha256,
+                  planSha256,
+                  {
+                    kind: "server",
+                    daemonSha256: hash(daemon.id),
+                    imageDigest,
+                    targets,
+                    pending: { imageId, nonce: nonces[i]! },
+                  },
+                );
+              },
+              current: async () => {
+                await active();
+                const d = await daemonObservation(call);
+                const img = inspectServerImage(
+                  JSON.parse(await call(["image", "inspect", p.image], 10000)),
+                  p,
+                );
+                if (!d.ready || d.id !== daemon.id || img !== imageId)
+                  throw Error("SERVER_PROVISION_CHANGED");
+              },
+              create: () => call(commands[i]!, 15000),
+              observed: (t) => {
+                if (targets.some((known) => known.id === t.id))
+                  throw Error("DUPLICATE_TARGET");
+                targets.push(t);
+                createUncertain = false;
+              },
+              verify: (t) => verify(t, false),
+              receipt: async () => {
+                await recordRelationalProvision(
+                  guard.selected,
+                  journal.runId,
+                  sourceSha256,
+                  planSha256,
+                  {
+                    kind: "server",
+                    daemonSha256: hash(daemon.id),
+                    imageDigest,
+                    targets,
+                  },
+                );
+              },
+            });
+          } catch (error) {
+            await append({
+              ...provision,
+              phase: "provision-result",
+              result: "UNKNOWN",
+            });
+            throw error;
+          }
+          await append({
+            ...provision,
+            phase: "provision-result",
+            result: "OK",
+          });
         }
-        targetSha256 = digest(targets);
+        const preparedTargetSha256 = digest(targets);
         await recordRelationalOwnership(
           guard.selected,
           journal.runId,
           sourceSha256,
           planSha256,
-          targetSha256,
+          preparedTargetSha256,
           {
             kind: "server",
             daemonSha256: hash(daemon.id),
@@ -216,12 +363,15 @@ export async function rehearseServer(
         await append({
           stage: "provision",
           phase: "target",
-          targetSha256,
+          targetSha256: preparedTargetSha256,
           statementSha256: null,
           result: null,
         });
+        targetSha256 = preparedTargetSha256;
         executionSha256 = await review("execute", {
           planSha256,
+          sourceSha256,
+          projectSha256: hash(guard.selected),
           targetSha256,
           targets,
           plan,
@@ -231,6 +381,10 @@ export async function rehearseServer(
         for (const t of targets) {
           await verify(t, false);
           await call(["container", "start", t.id], 10000);
+          authority.set(
+            t.id,
+            await ownedDisposable(digest(t), () => verify(t)),
+          );
           let ready = false;
           for (let attempt = 0; attempt < 40 && !ready; attempt++) {
             await active();
@@ -288,57 +442,68 @@ export async function rehearseServer(
           )
             throw Error("SERVER_LIVE_ISOLATION");
           await sql(t, provision, "root", false);
-          if (
-            (await sql(t, "SELECT CURRENT_USER();")).trim() !==
-            "persistivo_runner@localhost"
-          )
-            throw Error("SERVER_ROLE_MISMATCH");
-          verifyServerSessionPolicy(
-            await sql(
-              t,
-              "SELECT @@session.sql_mode,@@session.foreign_key_checks,@@session.innodb_lock_wait_timeout,@@session.lock_wait_timeout,@@session.autocommit;",
-            ),
-          );
-          const grants = (await sql(t, "SHOW GRANTS FOR CURRENT_USER();"))
-            .trim()
-            .split("\n");
-          if (
-            grants.length !== 2 ||
-            !grants.some((g) => /^GRANT USAGE ON \*\.\* TO /.test(g)) ||
-            !grants.some((g) => {
-              const match =
-                /^GRANT ([A-Z ,]+) ON [`]?persistivo_fixture[`]?\.\* TO [`\']?persistivo_runner[`\']?@[`\']?localhost[`\']?$/.exec(
-                  g,
-                );
-              return (
-                !!match &&
-                match[1]!.split(", ").sort().join(",") ===
-                  "ALTER,CREATE,DELETE,DROP,INDEX,INSERT,REFERENCES,SELECT,UPDATE"
-              );
-            })
-          )
-            throw Error("SERVER_ROLE_GRANTS");
+          await verifyRole(t);
         }
         const origin = targets[0]!,
           destination = targets[1]!;
         const query = (s: string) => sql(origin, s);
+        const capture = async (q = query) => {
+          const s = await ownedServerSnapshot(q, p.family, {
+            version: plan.version,
+            identity: targetSha256!,
+          });
+          if (!s.catalog) throw Error("SERVER_SNAPSHOT_CATALOG");
+          return { ...s, catalog: s.catalog };
+        };
+        const snapshotBinding = {
+          runId: journal.runId,
+          planSha256,
+          targetSha256: targetSha256!,
+        };
         const execute = async (
           stage: Stage,
           statement: string,
           operation: () => Promise<void>,
+          sourceRef?: RelationalSourceRef,
         ) => {
           const statementSha256 = hash(statement),
-            base = { stage, targetSha256, statementSha256 };
+            base = {
+              stage,
+              targetSha256,
+              statementSha256,
+              ...(sourceRef ? { sourceRef } : {}),
+            };
           await active();
+          await verifyRole(origin);
           await append({ ...base, phase: "intent", result: null });
           let outcome: "OK" | "FAIL" | "UNKNOWN" = "UNKNOWN";
+          let failure: OperationFailure | undefined,
+            sqlState: string | undefined;
           try {
+            await active();
             await operation();
             outcome = "OK";
           } catch (e) {
-            if (e instanceof DockerSqlError) outcome = "FAIL";
+            if (e instanceof DockerSqlError) {
+              outcome = "FAIL";
+              failure = "SQL";
+              if (/^[0-9A-Z]{5}$/.test(e.sqlState)) sqlState = e.sqlState;
+            } else
+              failure = signal?.aborted
+                ? "CANCELLED"
+                : Date.now() >= deadline
+                  ? "TIMEOUT"
+                  : e instanceof OperationError
+                    ? e.failure
+                    : "UNKNOWN";
           }
-          await append({ ...base, phase: "observed", result: outcome });
+          await append({
+            ...base,
+            phase: "observed",
+            result: outcome,
+            ...(failure ? { failure } : {}),
+            ...(sqlState ? { sqlState } : {}),
+          });
           if (outcome !== "OK")
             throw Error(
               outcome === "FAIL"
@@ -350,15 +515,22 @@ export async function rehearseServer(
           name: Stage,
           steps: CompiledStatement[],
           checks: CompiledCheck[],
-          expected?: Awaited<ReturnType<typeof ownedServerSnapshot>>,
+          expected?: Awaited<ReturnType<typeof capture>>,
         ) => {
           const began = performance.now(),
-            prior = await ownedServerSnapshot(query, p.family);
+            prior = await capture();
+          await recordRehearsalSnapshot(
+            guard.selected,
+            snapshotBinding,
+            name,
+            "snapshot-before",
+            prior,
+            append,
+          );
           let acknowledged = 0,
             implicitCommits = 0,
             groupRollbacks = 0,
-            snapshot: Awaited<ReturnType<typeof ownedServerSnapshot>> | null =
-              null,
+            snapshot: Awaited<ReturnType<typeof capture>> | null = null,
             stageResult: Result = "INCONCLUSIVE",
             rollbackVerified = false,
             partialEffects = false;
@@ -384,6 +556,15 @@ export async function rehearseServer(
                 lockSamples.push(Number(raw));
             } catch {}
           };
+          const trace = (index: number) =>
+            relationalSourceRef(
+              sourceSha256,
+              name,
+              index,
+              name === "setup" && plan.fixture
+                ? plan.fixture.materializedRows + 3
+                : 0,
+            );
           const preamble = session
             .trim()
             .split("; ")
@@ -393,21 +574,27 @@ export async function rehearseServer(
               await sample();
               const step = steps[i]!;
               if (step.durability === "implicit-commit") {
-                await execute(name, step.sql, async () => {
-                  await query(step.sql);
-                });
+                await execute(
+                  name,
+                  step.sql,
+                  async () => {
+                    await query(step.sql);
+                  },
+                  trace(i),
+                );
                 acknowledged++;
                 implicitCommits++;
                 i++;
                 continue;
               }
+              const groupStart = i;
               const group: CompiledStatement[] = [];
               while (
                 i < steps.length &&
                 steps[i]!.durability === "transactional"
               )
                 group.push(steps[i++]!);
-              const groupBefore = await ownedServerSnapshot(query, p.family);
+              const groupBefore = await capture();
               await verify(origin);
               const transaction = [
                 "START TRANSACTION",
@@ -415,11 +602,15 @@ export async function rehearseServer(
                 "RELEASE SAVEPOINT persistivo_group",
                 "COMMIT",
               ];
-              const handle = await openServer(p, origin.id, [
-                ...preamble,
-                ...transaction,
-                ...group.map((x) => x.sql),
-              ]);
+              const token = authority.get(origin.id);
+              if (!token) throw Error("SERVER_AUTHORITY_BLOCKED");
+              const handle = await useOwned(token, digest(origin), () =>
+                openServer(p, origin.id, [
+                  ...preamble,
+                  ...transaction,
+                  ...group.map((x) => x.sql),
+                ]),
+              );
               let closed = false,
                 committed = false;
               const runStatement = async (statement: string) => {
@@ -429,14 +620,18 @@ export async function rehearseServer(
                 signal?.addEventListener("abort", abort, { once: true });
                 if (signal?.aborted) abort();
                 try {
-                  const r = await handle.execute(
-                    statement,
-                    Math.max(1, Math.min(15000, deadline - Date.now())),
+                  const r = await useOwned(token, digest(origin), () =>
+                    handle.execute(
+                      statement,
+                      Math.max(1, Math.min(15000, deadline - Date.now())),
+                    ),
                   );
                   if (r.kind === "sql-error")
                     throw new DockerSqlError(r.sqlState);
                   if (r.kind !== "success")
-                    throw Error("SERVER_SESSION_UNCERTAIN");
+                    throw new OperationError(
+                      handle.failureReason?.() ?? "UNKNOWN",
+                    );
                 } finally {
                   signal?.removeEventListener("abort", abort);
                 }
@@ -449,8 +644,13 @@ export async function rehearseServer(
                 await execute(name, transaction[1]!, () =>
                   runStatement(transaction[1]!),
                 );
-                for (const item of group) {
-                  await execute(name, item.sql, () => runStatement(item.sql));
+                for (const [offset, item] of group.entries()) {
+                  await execute(
+                    name,
+                    item.sql,
+                    () => runStatement(item.sql),
+                    trace(groupStart + offset),
+                  );
                   acknowledged++;
                 }
                 await execute(name, transaction[2]!, () =>
@@ -464,14 +664,71 @@ export async function rehearseServer(
                 closed = await handle.close().catch(() => false);
                 if (!committed && closed) {
                   try {
-                    const after = await ownedServerSnapshot(query, p.family);
-                    if (digest(after) === digest(groupBefore)) groupRollbacks++;
+                    const after = await capture();
+                    if (snapshotDigest(after) === snapshotDigest(groupBefore))
+                      groupRollbacks++;
                   } catch {}
                 }
               }
               if (!closed || !committed)
                 throw Error("SERVER_SESSION_UNCERTAIN");
             }
+            if (name === "setup")
+              for (const probe of plan.rejectionProbes ?? []) {
+                await verifyRole(origin);
+                const before = await capture();
+                const base = {
+                  stage: name,
+                  targetSha256,
+                  statementSha256: hash(probe.sql),
+                  expectedRejection: probe.expectedCode,
+                  ...(probe.engineCode
+                    ? { expectedEngineCode: probe.engineCode }
+                    : {}),
+                };
+                await active();
+                await append({ ...base, phase: "intent", result: null });
+                let code: string | undefined, engineCode: string | undefined;
+                let result: "OK" | "FAIL" | "UNKNOWN" = "UNKNOWN";
+                try {
+                  await active();
+                  try {
+                    await query(probe.sql);
+                    result = "FAIL";
+                  } catch (error) {
+                    if (error instanceof DockerSqlError) {
+                      code = error.sqlState;
+                      engineCode = error.engineCode;
+                      result = "FAIL";
+                    } else throw error;
+                  }
+                  if (
+                    code === probe.expectedCode &&
+                    engineCode === probe.engineCode &&
+                    snapshotDigest(await capture()) === snapshotDigest(before)
+                  )
+                    result = "OK";
+                } catch {}
+                await append({
+                  ...base,
+                  phase: "observed",
+                  result,
+                  ...(result === "OK"
+                    ? {
+                        observedRejection: code!,
+                        ...(engineCode
+                          ? { observedEngineCode: engineCode }
+                          : {}),
+                      }
+                    : {
+                        failure:
+                          result === "FAIL"
+                            ? ("SQL" as const)
+                            : ("UNKNOWN" as const),
+                      }),
+                });
+                if (result !== "OK") throw Error("SERVER_STATEMENT_UNCERTAIN");
+              }
             for (const check of checks) {
               const raw = (await query(check.sql)).trim();
               const actual =
@@ -491,29 +748,45 @@ export async function rehearseServer(
                 result: outcome,
               });
             }
-            snapshot = await ownedServerSnapshot(query, p.family);
+            snapshot = await capture();
             stageResult =
               observations.some((c) => c.result === "FAIL") ||
-              (expected && digest(expected) !== digest(snapshot))
+              (expected &&
+                snapshotDigest(expected) !== snapshotDigest(snapshot))
                 ? "FAIL"
                 : observations.some((c) => c.result === "INCONCLUSIVE") ||
                     lockSamples.length === 0
                   ? "INCONCLUSIVE"
                   : "PASS";
             partialEffects =
-              stageResult !== "PASS" && digest(snapshot) !== digest(prior);
+              stageResult !== "PASS" &&
+              snapshotDigest(snapshot) !== snapshotDigest(prior);
           } catch (e) {
             if ((e as Error).message === "SERVER_STATEMENT_FAILED")
               stageResult = "FAIL";
             try {
-              snapshot = await ownedServerSnapshot(query, p.family);
-              partialEffects = digest(snapshot) !== digest(prior);
+              snapshot = await capture();
+              partialEffects =
+                snapshotDigest(snapshot) !== snapshotDigest(prior);
               rollbackVerified =
                 groupRollbacks > 0 && !partialEffects && implicitCommits === 0;
             } catch {
-              partialEffects = acknowledged > 0 || implicitCommits > 0;
+              // Missing observations cannot prove an unsuccessful statement had no effect.
+              partialEffects = true;
             }
           } finally {
+            try {
+              await recordRehearsalSnapshot(
+                guard.selected,
+                snapshotBinding,
+                name,
+                "snapshot-after",
+                snapshot,
+                append,
+              );
+            } catch {
+              stageResult = "INCONCLUSIVE";
+            }
             stages.push({
               stage: name,
               result: stageResult,
@@ -577,11 +850,8 @@ export async function rehearseServer(
             30000,
             dump,
           );
-          const restored = await ownedServerSnapshot(
-            (s) => sql(destination, s),
-            p.family,
-          );
-          backupVerified = digest(restored) === digest(up);
+          const restored = await capture((s) => sql(destination, s));
+          backupVerified = snapshotDigest(restored) === snapshotDigest(up);
           await append({
             ...base,
             phase: "observed",
@@ -596,17 +866,29 @@ export async function rehearseServer(
         }
       } finally {
         // Cleanup is independent of cancellation and never acts on imported journal identifiers.
-        let clean = targets.length === 2;
+        cleanupStarted = true;
+        try {
+          await append({
+            stage: "cleanup",
+            phase: "cleanup-start",
+            targetSha256,
+            statementSha256: null,
+            result: null,
+          });
+        } catch {}
+        let clean = targets.length > 0 && !createUncertain;
         for (const t of targets) {
           try {
-            if (
-              (await daemonObservation(run)).id !== daemon.id ||
-              !ownsContainer(
-                JSON.parse(await run(["container", "inspect", t.id], 10000)),
-                t,
-              )
-            )
+            await verifyOwnedRun(guard.selected);
+            const cleanupDaemon = await daemonObservation(run);
+            if (!cleanupDaemon.ready || cleanupDaemon.id !== daemon.id)
               throw Error("SERVER_CLEANUP_OWNERSHIP");
+            // The validator throws on changed isolation; both running and stopped are eligible.
+            verifyServerTarget(
+              JSON.parse(await run(["container", "inspect", t.id], 10000)),
+              t,
+              p,
+            );
             await run(["container", "rm", "-f", t.id], 15000);
             if (
               (
@@ -642,6 +924,26 @@ export async function rehearseServer(
   )
     result = "INCONCLUSIVE";
   try {
+    if (!cleanupStarted)
+      await append({
+        stage: "cleanup",
+        phase: "cleanup-start",
+        targetSha256,
+        statementSha256: null,
+        result: null,
+      });
+    await append({
+      stage: "cleanup",
+      phase: "cleanup-result",
+      targetSha256,
+      statementSha256: null,
+      result:
+        cleanupOutcome() === "CLEANED"
+          ? "OK"
+          : cleanupOutcome() === "NOT_REQUIRED"
+            ? "BLOCKED"
+            : "UNKNOWN",
+    });
     await append({
       stage: "cleanup",
       phase: "terminal",
@@ -678,4 +980,10 @@ export async function rehearseServer(
     result: outcome(),
     release: "INCONCLUSIVE" as const,
   };
+}
+
+export async function rehearseServer(
+  ...args: Parameters<typeof rehearseServerInternal>
+) {
+  return withOwnedRun(args[0], () => rehearseServerInternal(...args));
 }

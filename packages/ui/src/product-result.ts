@@ -686,15 +686,23 @@ export function projectProductResult(
         x.engine ?? (action === "runtimeHistory" ? "postgresql" : undefined),
         engines,
       ),
-      allowed(
-        x.status ??
-          (x.terminal === true
-            ? "TERMINAL"
-            : x.pending === true
-              ? "INTERRUPTED"
-              : "UNKNOWN"),
-        ["TERMINAL", "INTERRUPTED", "CORRUPT", "UNKNOWN"],
-      ),
+      x.lifecycle === "COMPLETED"
+        ? hc.completed
+        : x.lifecycle === "INTERRUPTED"
+          ? hc.interrupted
+          : x.lifecycle === "CLEANUP_PENDING"
+            ? hc.cleanupPending
+            : x.lifecycle === "UNKNOWN"
+              ? hc.unknown
+              : allowed(
+                  x.status ??
+                    (x.terminal === true
+                      ? "TERMINAL"
+                      : x.pending === true
+                        ? "INTERRUPTED"
+                        : "UNKNOWN"),
+                  ["TERMINAL", "INTERRUPTED", "CORRUPT", "UNKNOWN"],
+                ),
       allowed(x.result ?? x.claimedResult, outcomes),
       bounded(x.evidence),
       bounded(x.residual),

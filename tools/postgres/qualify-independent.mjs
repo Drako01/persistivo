@@ -1,3 +1,5 @@
+import { interactiveRelational } from "../../dist/packages/cli/src/relational-command.js";
+import { withOwnedRun, verifyOwnedRun } from "../../dist/packages/adapters/src/owned-run.js";
 import { ownershipRecorder } from "../../dist/packages/adapters/src/workspace-owned-recovery.js";
 import { reviewIndependentWorkspace } from "../../dist/packages/adapters/src/workspace-runtime-store.js";
 import { buildWorkspacePlan } from "../../dist/packages/adapters/src/workspace-plan.js";
@@ -27,6 +29,8 @@ if (
     "Usage (interactive Linux only): node tools/postgres/qualify-independent.mjs ROOT DRAFT [WORKSPACE_CONFIG]",
   );
   process.exitCode = 2;
+} else if (project) {
+  process.exitCode = await interactiveRelational(["workspace-rehearse-independent", root, project, file]);
 } else {
   const rl = createInterface({ input: process.stdin, output: process.stdout }),
     stop = new AbortController(),
@@ -34,12 +38,11 @@ if (
   rl.on("SIGINT", cancel);
   process.on("SIGINT", cancel);
   try {
+    await withOwnedRun(root, async () => {
     const { config, configSha256 } = await loadRuntimeConfig(root, file),
       journal = await createIndependentJournal(root),
       plan = project ? await buildWorkspacePlan(root, project) : null;
-    const recordOwnership = plan
-      ? await ownershipRecorder(root, journal.runId, configSha256)
-      : undefined;
+    const recordOwnership = await ownershipRecorder(root, journal.runId, configSha256);
     console.log(
       JSON.stringify({
         runId: journal.runId,
@@ -90,6 +93,7 @@ if (
             }
           },
           cancelled: () => stop.signal.aborted,
+          ownershipCurrent: () => verifyOwnedRun(root),
         },
         journal.append,
         undefined,
@@ -119,6 +123,7 @@ if (
               },
             }
           : undefined,
+        recordOwnership,
       ),
     );
     console.log(JSON.stringify(report, null, 2));
@@ -153,6 +158,7 @@ if (
               child.snapshotsMatch))
         ? 0
         : 4;
+    });
   } catch {
     console.error("INDEPENDENT_QUALIFICATION_BLOCKED");
     process.exitCode = 4;

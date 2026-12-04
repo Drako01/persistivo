@@ -11,12 +11,19 @@ import {
   realpath,
   chmod,
   mkdir,
+  stat,
 } from "node:fs/promises";
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { captureServerSource } from "../../dist/packages/adapters/src/server-source.js";
+import {
+  captureServerSource,
+  parseServerSource,
+  serverSourceArguments,
+  serverSourceOptions,
+  serverClientFailure,
+} from "../../dist/packages/adapters/src/server-source.js";
 import { waitForServerSource } from "./server-source-readiness.mjs";
 const exec = promisify(execFile),
   hash = (b) => createHash("sha256").update(b).digest("hex");
@@ -70,6 +77,11 @@ try {
     "/CN=Persistivo CI CA",
     "-addext",
     "basicConstraints=critical,CA:TRUE",
+    "-addext",
+    "keyUsage=critical,keyCertSign,cRLSign",
+    "-addext",
+    "subjectKeyIdentifier=hash",
+    "-sha256",
     "-keyout",
     join(root, "ca.key"),
     "-out",
@@ -89,7 +101,10 @@ try {
   ]);
   await writeFile(
     join(root, "extensions.cnf"),
-    "subjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth\n",
+    "basicConstraints=critical,CA:FALSE\n" +
+      "keyUsage=critical,digitalSignature,keyEncipherment\n" +
+      "subjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid,issuer\n" +
+      "subjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth\n",
   );
   await openssl([
     "x509",
@@ -101,6 +116,7 @@ try {
     "-CAkey",
     join(root, "ca.key"),
     "-CAcreateserial",
+    "-sha256",
     "-days",
     "1",
     "-extfile",
@@ -108,13 +124,38 @@ try {
     "-out",
     join(tls, "server.pem"),
   ]);
-  await chmod(join(tls, "server.key"), 0o644);
+  // Qualify the generated certificate before connecting, never lower client policy.
+  console.log("TLS_FIXTURE_OPENSSL " + (await openssl(["version"])));
+  await openssl([
+    "verify", "-x509_strict", "-purpose", "sslserver",
+    "-verify_ip", "127.0.0.1", "-CAfile", join(tls, "ca.pem"),
+    join(tls, "server.pem"),
+  ]);
+  await assert.rejects(openssl([
+    "verify", "-x509_strict", "-purpose", "sslserver",
+    "-verify_ip", "127.0.0.2", "-CAfile", join(tls, "ca.pem"),
+    join(tls, "server.pem"),
+  ]), /TLS_FIXTURE_COMMAND_FAILED/);
+  console.log("TLS_FIXTURE_CERTIFICATE_CHAIN_AND_IP=PASS");
+  // The qualification logger deliberately sets umask 077. mkdir(mode) and
+  // OpenSSL certificate output inherit it, otherwise the server's mysql user
+  // cannot traverse the directory or read the CA and leaf certificate.
+  // Only the isolated fixture is affected; its host parent remains private.
+  await chmod(root, 0o700);
+  await chmod(tls, 0o755);
+  for (const file of ["ca.pem", "server.pem", "server.key"]) {
+    await chmod(join(tls, file), 0o644);
+    assert.equal((await stat(join(tls, file))).mode & 0o777, 0o644);
+  }
+  assert.equal((await stat(root)).mode & 0o777, 0o700);
+  assert.equal((await stat(tls)).mode & 0o777, 0o755);
+  console.log("TLS_FIXTURE_EXPLICIT_PERMISSIONS=PASS");
   await writeFile(join(root, "root.pem"), await readFile(join(tls, "ca.pem")));
   const env =
     engine === "mysql" ? "MYSQL_ROOT_PASSWORD" : "MARIADB_ROOT_PASSWORD";
+  const serverTls = "/tmp/persistivo-tls";
   id = await docker([
-    "run",
-    "-d",
+    "create",
     "--name",
     name,
     "--label",
@@ -124,16 +165,20 @@ try {
     "127.0.0.1:" + port + ":" + port,
     "-e",
     env + "=" + secret,
-    "--mount",
-    "type=bind,src=" + tls + ",dst=/tls,readonly",
     "docker.io/library/" + engine + "@" + digest,
     "--port=" + port,
     "--bind-address=0.0.0.0",
-    "--ssl-ca=/tls/ca.pem",
-    "--ssl-cert=/tls/server.pem",
-    "--ssl-key=/tls/server.key",
+    "--ssl-ca=" + serverTls + "/ca.pem",
+    "--ssl-cert=" + serverTls + "/server.pem",
+    "--ssl-key=" + serverTls + "/server.key",
+    "--require-secure-transport=ON",
+    "--tls-version=TLSv1.2,TLSv1.3",
   ]);
   assert.match(id, /^[a-f0-9]{64}$/);
+  // Copy fixture certificates into the exact newly owned container before start.
+  // Avoid Docker Desktop/WSL bind-mount translation and stale mounted bytes.
+  await docker(["cp", tls, id + ":" + serverTls]);
+  await docker(["start", id]);
   const admin = (sql, timeout) =>
     docker(
       [
@@ -157,6 +202,15 @@ try {
     port,
   );
   console.log("TLS_FIXTURE_FINAL_SERVER_READY " + engine + " " + version);
+  for (const file of ["ca.pem", "server.pem", "server.key"]) {
+    const inside = await docker(["exec", "--user", "mysql", id, "sha256sum", serverTls + "/" + file]);
+    assert.equal(inside.split(/\s+/)[0], hash(await readFile(join(tls, file))), "container TLS file identity");
+  }
+  assert.equal(
+    await admin("SELECT @@GLOBAL.ssl_ca,@@GLOBAL.ssl_cert,@@GLOBAL.ssl_key,@@GLOBAL.require_secure_transport"),
+    [serverTls+"/ca.pem",serverTls+"/server.pem",serverTls+"/server.key","1"].join("\t"),
+  );
+  console.log("TLS_FIXTURE_CONTAINER_CERTIFICATES_AND_POLICY=PASS");
   await admin(
     "CREATE DATABASE fixture; CREATE TABLE fixture.parent(id BIGINT PRIMARY KEY); CREATE TABLE fixture.child(id BIGINT PRIMARY KEY,parent_id BIGINT, CONSTRAINT fk FOREIGN KEY(parent_id) REFERENCES fixture.parent(id)); INSERT INTO fixture.parent VALUES(1); CREATE USER 'metadata'@'%' IDENTIFIED BY '" +
       secret +
@@ -288,7 +342,88 @@ try {
     },
     password: async () => secret,
   };
-  const result = await captureServerSource(opts);
+  // The production adapter intentionally redacts native stderr. On failure only,
+  // diagnose the synthetic fixture with the same client, options and pinned CA.
+  // This is not a retry that can turn a failed acceptance into PASS.
+  let result;
+  try {
+    result = await captureServerSource(opts);
+  } catch (error) {
+    if (error?.message === "SERVER_METADATA_BLOCKED_TLS") {
+      const diagnostic = join(root, "diagnostic");
+      await mkdir(diagnostic, { mode: 0o700 });
+      try {
+        const parsed = parseServerSource(profile);
+        await writeFile(join(diagnostic, "root.pem"), await readFile(join(root, "root.pem")), {flag:"wx", mode:0o600});
+        await writeFile(join(diagnostic, "client.cnf"), serverSourceOptions(parsed, secret), {flag:"wx", mode:0o600});
+        try {
+          const probe = await exec(client, [
+            ...serverSourceArguments(parsed, diagnostic),
+            "-e", "SHOW SESSION STATUS WHERE Variable_name IN ('Ssl_cipher','Ssl_version');",
+          ], {
+            cwd: diagnostic,
+            env: {PATH:"",HOME:diagnostic,USERPROFILE:diagnostic,APPDATA:diagnostic,
+              MYSQL_TEST_LOGIN_FILE:join(diagnostic,"absent-login.cnf"),LANG:"C",LC_ALL:"C"},
+            timeout: 10000, maxBuffer: 65536,
+          });
+          if (probe.stderr.trim()) throw Object.assign(Error("TLS_PROBE_STDERR"), {stderr:probe.stderr});
+          console.log("TLS_FIXTURE_NATIVE_PROBE=PASS_ORIGINAL_FAILURE_PRESERVED");
+        } catch (native) {
+          const stderr = String(native?.stderr ?? "").slice(0,65536);
+          const code = /^ERROR (\d{4})\b/m.exec(stderr)?.[1] ?? "UNKNOWN";
+          const reason =
+            /not yet valid|not valid yet/i.test(stderr) ? "CERTIFICATE_NOT_YET_VALID" :
+            /expired/i.test(stderr) ? "CERTIFICATE_EXPIRED" :
+            /ip address mismatch|hostname mismatch|identity|does not match/i.test(stderr) ? "CERTIFICATE_IDENTITY" :
+            /unable to get.*issuer|self.signed|unknown ca|not trusted/i.test(stderr) ? "CERTIFICATE_CHAIN" :
+            /certificate verify|certificate verification|certificate validation/i.test(stderr) ? "CERTIFICATE_VERIFY" :
+            /protocol version|wrong version number|no shared cipher|handshake failure/i.test(stderr) ? "TLS_PROTOCOL_OR_CIPHER" :
+            /secure connection|authentication plugin/i.test(stderr) ? "TLS_AUTHENTICATION" :
+            "TLS_REASON_UNCLASSIFIED";
+          // Only this disposable fixture owns the input and account. Preserve the
+          // native TLS error line, not argv, full environment, credentials or SQL.
+          const detail = (stderr.split(/\r?\n/).find(line=>/^ERROR (2026|2061)\b/.test(line)) ?? "")
+            .replaceAll(secret,"[REDACTED]").replaceAll(root,"[FIXTURE]")
+            .replaceAll(diagnostic,"[FIXTURE]").replace(/[\x00-\x1f\x7f]/g," ").slice(0,768);
+          console.log(JSON.stringify({kind:"TLS_FIXTURE_NATIVE_DIAGNOSTIC",engine,version,code,reason,detail,category:serverClientFailure(stderr,native?.code)}));
+          // Compare native TCP inside the container to the published loopback
+          // connection. This never substitutes for the production host client.
+          const tlsFlags=engine==="mysql"
+            ? ["--ssl-mode=VERIFY_IDENTITY"]
+            : ["--ssl","--ssl-verify-server-cert"];
+          try {
+            const inside=await docker(["exec","-e","MYSQL_PWD="+secret,id,engine,
+              "--protocol=TCP","--host=127.0.0.1","--port="+port,
+              "--ssl-ca="+serverTls+"/ca.pem",...tlsFlags,
+              "--tls-version=TLSv1.2,TLSv1.3","--user=metadata","--batch","--skip-column-names",
+              "-e","SHOW SESSION STATUS WHERE Variable_name IN ('Ssl_cipher','Ssl_version');"],10000);
+            console.log("TLS_FIXTURE_CONTAINER_NATIVE_PROBE="+(/Ssl_cipher\t[^\r\n]+/.test(inside)&&/Ssl_version\tTLSv1\.[23]/.test(inside)?"PASS":"UNVERIFIED"));
+          } catch (inside) {
+            const detail=String(inside?.stderr??"").split(/\r?\n/).find(line=>/^ERROR (2026|2061)\b/.test(line))??"";
+            console.log(JSON.stringify({kind:"TLS_FIXTURE_CONTAINER_NATIVE_PROBE",result:"FAIL",detail:detail.replaceAll(secret,"[REDACTED]").slice(0,768)}));
+          }
+          // OpenSSL negotiates the actual MySQL protocol TLS upgrade with IP/CA
+          // verification. No credentials or SQL are sent by this probe.
+          try {
+            const peer=await new Promise((ok,no)=>{
+              const child=execFile("openssl",["s_client","-starttls","mysql","-connect","127.0.0.1:"+port,
+                "-verify_ip","127.0.0.1","-verify_return_error","-CAfile",join(root,"root.pem"),"-brief"],
+                {timeout:10000,maxBuffer:65536},(err,stdout,stderr)=>err?no(Object.assign(Error("PEER_TLS_FAILED"),{stderr})):ok(stdout+"\n"+stderr));
+              child.stdin?.on("error",()=>{});
+              child.stdin?.end();
+            });
+            console.log("TLS_FIXTURE_PEER_OPENSSL="+(/Verification: OK/.test(peer)?"PASS":"UNVERIFIED"));
+          } catch (peer) {
+            const detail=String(peer?.stderr??"").split(/\r?\n/).filter(line=>/error:|verify error:|Verification error:/.test(line)).slice(0,3).join(" | ");
+            console.log(JSON.stringify({kind:"TLS_FIXTURE_PEER_OPENSSL",result:"FAIL",detail:detail.replaceAll(secret,"[REDACTED]").replaceAll(root,"[FIXTURE]").slice(0,768)}));
+          }
+        }
+      } finally {
+        await rm(diagnostic, {recursive:true,force:true});
+      }
+    }
+    throw error;
+  }
   assert.equal(result.readOnlyVerified, true);
   assert.equal(result.tls, "ip-identity-verified");
   assert.deepEqual(phases, ["dns", "connect"]);

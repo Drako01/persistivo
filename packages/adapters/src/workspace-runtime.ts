@@ -1,3 +1,8 @@
+import {
+  workspaceCatalogQuery,
+  type persistWorkspaceRehearsalSnapshot,
+} from "./workspace-rehearsal-snapshot.js";
+import { ownedDisposable, useOwned } from "./runtime-authority.js";
 import type { RecordOwnership } from "./workspace-owned-recovery.js";
 import {
   workspaceLockQuery,
@@ -31,6 +36,11 @@ export type WorkspaceRuntimeOptions = {
   plan: WorkspacePlan;
   recovery?: Awaited<ReturnType<typeof buildWorkspaceRecovery>>;
   recordOwnership?: RecordOwnership;
+  snapshot?: (
+    binding: { runId: string; planSha256: string; targetSha256: string },
+    point: "before" | "after",
+    query: (sql: string) => Promise<string>,
+  ) => ReturnType<typeof persistWorkspaceRehearsalSnapshot>;
   session: DockerWorkspaceOpen;
   current: () => Promise<boolean>;
   open: (
@@ -68,12 +78,28 @@ export function workspaceReviewProgram(
   }
   return {
     policy: workspaceRuntimePolicy,
+    risks: [
+      ...new Set(
+        plan.steps.flatMap((step) => [
+          ...(/\bCONCURRENTLY\b/.test(step.sql)
+            ? ["NONTRANSACTIONAL_DDL", "PARTIAL_COMMIT"]
+            : []),
+          ...(/^(ALTER|DROP|CREATE)\b/.test(step.sql)
+            ? ["SCHEMA_CHANGE", "LOCK_OR_CONSTRAINT_REJECTION"]
+            : []),
+          ...(/^(INSERT|UPDATE|DELETE)\b/.test(step.sql)
+            ? ["DATA_CHANGE"]
+            : []),
+        ]),
+      ),
+    ].sort(),
     planSha256: plan.planSha256,
     manifest: plan.manifest,
     statements: plan.steps.map((s) => s.sql),
     setup: plan.manifest.stage === "up" ? workspaceSetup : [],
     roleProbe: workspaceRoleProbe,
     snapshot: workspaceSnapshotQuery,
+    catalogSnapshot: workspaceCatalogQuery,
     baselineDataQueries: plan.baseline.data.map(workspaceDataQuery),
     dataQueries: plan.data.map(workspaceDataQuery),
     lockProbe: workspaceLockQuery,
@@ -149,7 +175,14 @@ export async function executeWorkspaceRuntime(
       throw Error("WORKSPACE_RUNTIME_EXPIRED");
     return (await ctx.run(args, timeout)).trim();
   };
-  const query = (sql: string) => call(restrictedWorkspaceArgs(ctx.id, sql));
+  const binding = hash(ctx.id);
+  const authority = await ownedDisposable(binding, async () => {
+    if (!(await current())) throw Error("WORKSPACE_RUNTIME_STALE");
+  });
+  const query = (sql: string) =>
+    useOwned(authority, binding, () =>
+      call(restrictedWorkspaceArgs(ctx.id, sql)),
+    );
   const role = async () =>
     (await query(workspaceRoleProbe)) === workspaceRoleExpected;
   if (!(await current())) throw Error("WORKSPACE_RUNTIME_STALE");
@@ -175,6 +208,22 @@ export async function executeWorkspaceRuntime(
       },
       plan,
     );
+    const snapshotBinding = {
+      runId: child.runId,
+      planSha256: plan.planSha256,
+      targetSha256: binding,
+    };
+    const ownedBefore = options.snapshot
+      ? await options.snapshot(snapshotBinding, "before", query)
+      : null;
+    if (ownedBefore && !ownedBefore.complete) {
+      await options
+        .snapshot?.(snapshotBinding, "after", async () => {
+          throw Error("WORKSPACE_BASELINE_INCOMPLETE");
+        })
+        .catch(() => null);
+      throw Error("WORKSPACE_SNAPSHOT_INCOMPLETE");
+    }
     const locks: { total: number; waiting: number }[] = [];
     let lockObservationIncomplete = false,
       extraSamples = 0;
@@ -214,9 +263,8 @@ export async function executeWorkspaceRuntime(
                   });
               }, 250);
               try {
-                return await session.execute(
-                  sql,
-                  Math.min(ms, ctx.remaining()),
+                return await useOwned(authority, binding, () =>
+                  session.execute(sql, Math.min(ms, ctx.remaining())),
                 );
               } finally {
                 done = true;
@@ -225,6 +273,7 @@ export async function executeWorkspaceRuntime(
               }
             },
             abort: () => session.abort?.(),
+            failureReason: () => session.failureReason?.(),
             close: () => session.close(),
           };
         },
@@ -255,8 +304,25 @@ export async function executeWorkspaceRuntime(
       if (after.matched && execution.result === "PASS")
         data = await observeWorkspaceData(plan.data, query);
     } catch {}
+    const ownedAfter = options.snapshot
+      ? await options
+          .snapshot(snapshotBinding, "after", query)
+          .catch(() => null)
+      : null;
+    const evidenceComplete =
+      !options.snapshot || !!(ownedBefore?.complete && ownedAfter?.complete);
+    const observedEffect =
+      !ownedBefore?.complete || !ownedAfter?.complete
+        ? "UNKNOWN"
+        : ownedBefore.schemaSha256 === ownedAfter.schemaSha256 &&
+            ownedBefore.dataSha256 === ownedAfter.dataSha256
+          ? "UNCHANGED"
+          : "CHANGED";
     const result =
-      execution.result === "PASS" && after?.matched && data?.matched
+      execution.result === "PASS" &&
+      after?.matched &&
+      data?.matched &&
+      evidenceComplete
         ? ("PASS" as const)
         : execution.result === "FAIL" ||
             (execution.result === "PASS" &&
@@ -274,6 +340,9 @@ export async function executeWorkspaceRuntime(
       locks,
       lockObservationIncomplete,
       rollbackVerified,
+      ownedBefore,
+      ownedAfter,
+      observedEffect,
       execution,
       result,
       release: "INCONCLUSIVE" as const,

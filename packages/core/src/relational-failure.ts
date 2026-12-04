@@ -46,6 +46,10 @@ export function relationalFailure(error: unknown): RelationalFailure {
       "CATALOG_CHANGED",
       "FINDING_SOURCE_CHANGED",
       "WORKSPACE_STALE",
+      "OWNED_APPROVAL_STALE",
+      "CLEANUP_STALE",
+      "WORKSPACE_RUNTIME_STALE",
+      "SQLITE_SOURCE_CHANGED",
     ].includes(m)
   )
     return "STALE";
@@ -54,6 +58,8 @@ export function relationalFailure(error: unknown): RelationalFailure {
       "SERVER_APPROVAL_DENIED",
       "SQLITE_APPROVAL_DENIED",
       "OWNERSHIP_RECOVERY_DENIED",
+      "OWNED_APPROVAL_DENIED",
+      "CLEANUP_NOT_APPROVED",
     ].includes(m)
   )
     return "APPROVAL_DENIED";
@@ -68,6 +74,9 @@ export function relationalFailure(error: unknown): RelationalFailure {
   if (
     [
       "SERVER_TARGET_ISOLATION",
+      "RUNTIME_AUTHORITY_MISMATCH",
+      "OWNED_RUN_CLAIM_CHANGED",
+      "CLEANUP_OWNERSHIP_UNVERIFIED",
       "SERVER_TARGET_STATE",
       "SERVER_IMAGE_UNVERIFIED",
       "SERVER_DAEMON_CHANGED",
@@ -121,6 +130,10 @@ export function relationalFailure(error: unknown): RelationalFailure {
   if (
     [
       "RELATIONAL_EVIDENCE_UNBOUND",
+      "RELATIONAL_PLAN_EVIDENCE_UNBOUND",
+      "RELATIONAL_PLAN_TRACE_MISMATCH",
+      "REHEARSAL_SNAPSHOT_DISCONTINUITY",
+      "WORKSPACE_SNAPSHOT_CHAIN",
       "RELATIONAL_JOURNAL_CHAIN",
       "RELATIONAL_EVIDENCE_CHECK",
       "RELATIONAL_EVIDENCE_CONTRADICTION",
@@ -130,6 +143,9 @@ export function relationalFailure(error: unknown): RelationalFailure {
   if (
     [
       "SERVER_STATEMENT_UNCERTAIN",
+      "WORKSPACE_SNAPSHOT_INCOMPLETE",
+      "CLEANUP_INTENT_UNRESOLVED",
+      "CLEANUP_RESIDUAL",
       "SERVER_SESSION_UNCERTAIN",
       "SQLITE_STATEMENT_UNKNOWN",
       "SQLITE_CLEANUP_CHECKPOINT",
