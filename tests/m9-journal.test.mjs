@@ -42,3 +42,18 @@ test("M9 journal chain records incomplete statements without granting cleanup au
     await assert.rejects(()=>reviewM9Journal(root,"mongodb",runId));
   }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test("M9 journal rejects forged early PASS and skipped approval",async()=>{
+  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-m9-journal-")));
+  const review={phase:"review",sourceSha256:d("b"),version:"8.0.0",imageDigest:"sha256:"+d("c")};
+  const entry=(seq,previousSha256,event)=>JSON.stringify({schemaVersion:1,kind:"mongodb-owned-checkpoint",runId,seq,previousSha256,planSha256:d("2"),at:new Date(1760000000000+seq).toISOString(),event});
+  const path=seq=>join(root,"m9-mongo-"+runId+"-"+String(seq).padStart(3,"0")+".json");
+  try{
+    const first=entry(1,null,review);
+    await writeFile(path(1),first);
+    await writeFile(path(2),entry(2,hash(first),{phase:"create-intent",imageSha256:d("e")}));
+    await assert.rejects(()=>reviewM9Journal(root,"mongodb",runId),/PRELUDE/);
+    await writeFile(path(2),entry(2,hash(first),{phase:"terminal",result:"PASS",cleanup:"CLEANED",cancelled:false}));
+    await assert.rejects(()=>reviewM9Journal(root,"mongodb",runId),/TERMINAL/);
+  }finally{await rm(root,{recursive:true,force:true});}
+});

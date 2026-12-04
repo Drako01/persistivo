@@ -70,6 +70,13 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
   let intents=0,observed=0,checks=0,failed=0,started=false;
   let pending:Record<string,unknown>|null=null;
   let lastTime=0;
+  const prelude=["review","provision-approved","create-intent","created","execute-approved","bootstrap-intent","bootstrap-observed"];
+  let preludeIndex=0,stageIndex=0,ordinal=0;
+  const stageChecks=new Set<string>();
+  const expectedChecks=(index:number)=>family==="mongodb"?["row-count","missing-currency","amount-sum"]:
+    index%2===0?["row-count","amount-sum","currency-column"]:
+      ["row-count","amount-sum","missing-currency","nullable-currency","currency-index"];
+  const completeStage=()=>ordinal>0&&expectedChecks(stageIndex).every(id=>stageChecks.has(id));
   for(const [i,file] of files.entries()){
     if(file!==prefix+String(i+1).padStart(3,"0")+".json"||terminal)throw Error("M9_JOURNAL_SEQUENCE");
     await guard.verify();
@@ -88,6 +95,30 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
       if(event.phase!=="review")throw Error("M9_JOURNAL_REVIEW");
       sourceSha256=sha256(event.sourceSha256);imageDigest=String(event.imageDigest);version=String(event.version);
     }else if(event.phase==="review")throw Error("M9_JOURNAL_REVIEW");
+    if(event.phase!=="terminal"){
+      if(preludeIndex<prelude.length){
+        if(event.phase!==prelude[preludeIndex++])throw Error("M9_JOURNAL_PRELUDE");
+      }else{
+        if(!["statement-intent","statement-observed","check-observed"].includes(String(event.phase)))
+          throw Error("M9_JOURNAL_PRELUDE");
+        if(event.stage!==stages[stageIndex]){
+          if(stageIndex>=stages.length-1||!completeStage()||pending||
+            event.stage!==stages[stageIndex+1]||event.phase!=="statement-intent")
+            throw Error("M9_JOURNAL_STAGE_ORDER");
+          stageIndex++;ordinal=0;stageChecks.clear();
+        }
+        if(event.phase==="statement-intent"){
+          if(stageChecks.size||event.ordinal!==ordinal+1)throw Error("M9_JOURNAL_ORDINAL");
+          ordinal++;
+        }
+        if(event.phase==="check-observed"){
+          const id=String(event.id);
+          if(!ordinal||!expectedChecks(stageIndex).includes(id)||stageChecks.has(id))
+            throw Error("M9_JOURNAL_CHECK_ORDER");
+          stageChecks.add(id);
+        }
+      }
+    }
     if(event.phase==="create-intent")started=true;
     if(event.phase==="created"){
       if(!started||targetSha256!==null)throw Error("M9_JOURNAL_TARGET");
@@ -107,7 +138,7 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
       checks++;if(event.result==="FAIL")failed++;
     }
     if(event.phase==="terminal"){
-      if(event.result==="PASS"&&(pending||failed||!checks||!targetSha256||event.cleanup!=="CLEANED"||event.cancelled!==false))
+      if(event.result==="PASS"&&(pending||failed||!checks||!targetSha256||event.cleanup!=="CLEANED"||event.cancelled!==false||preludeIndex!==prelude.length||stageIndex!==stages.length-1||!completeStage()))
         throw Error("M9_JOURNAL_TERMINAL");
       terminal=event;
     }
