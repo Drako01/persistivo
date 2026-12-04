@@ -70,7 +70,9 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
   let intents=0,observed=0,checks=0,failed=0,started=false;
   let pending:Record<string,unknown>|null=null;
   let lastTime=0;
-  const prelude=["review","provision-approved","create-intent","created","execute-approved","bootstrap-intent","bootstrap-observed"];
+  const prelude=["review","provision-approved","create-intent","created",
+    ...(family==="sqlserver"?["bootstrap-intent","execute-approved"]:["execute-approved","bootstrap-intent"]),
+    "bootstrap-observed"];
   let preludeIndex=0,stageIndex=0,ordinal=0;
   const stageChecks=new Set<string>();
   const expectedChecks=(index:number)=>family==="mongodb"?["row-count","missing-currency","amount-sum"]:
