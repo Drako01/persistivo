@@ -11,7 +11,7 @@ const maxFiles = 100, maxBytes = 16 * 1024 * 1024, reportLimit = 262144;
 const archivePattern = /^m5-report-([a-f0-9]{64})\.json$/;
 const archiveName = (digest: string) => "m5-report-" + sha256(digest) + ".json";
 
-export async function m5History(root: string, filter?: string) {
+async function scanM5History(root: string, filter?: string, ownsLock=false) {
   if (filter !== undefined && !/^[a-f0-9]{1,64}$/.test(filter)) throw Error("M5_INVALID_FILTER");
   const guard = await rootGuard(root);
   const projectSha256 = hash(guard.selected);
@@ -19,7 +19,7 @@ export async function m5History(root: string, filter?: string) {
   let totalBytes = 0, count = 0, scanned = 0, partial = false;
   for await (const entry of await opendir(guard.selected)) {
     if (++scanned > 10000) { partial = true; break; }
-    if(entry.name===".persistivo-m5-archive-lock"||/^\.persistivo-runtime-[a-f0-9]{32}\.tmp$/.test(entry.name)) {if(entry.name!==".persistivo-m5-archive-lock") partial=true;continue;}
+    if(entry.name===".persistivo-m5-archive-lock"||/^\.persistivo-runtime-[a-f0-9]{32}\.tmp$/.test(entry.name)) {if(entry.name!==".persistivo-m5-archive-lock"||!ownsLock) partial=true;continue;}
     const match = archivePattern.exec(entry.name);
     if (!match) continue;
     if (++count > maxFiles) { partial = true; break; }
@@ -45,6 +45,8 @@ export async function m5History(root: string, filter?: string) {
   rows.sort((a,b)=>a.digest.localeCompare(b.digest));
   return {kind:"m5-history",projectSha256,rows,count,totalBytes,partial,limits:{maxFiles,maxBytes,reportLimit},automaticDeletion:false as const,provenance:"local-unverified" as const,release:"INCONCLUSIVE" as const};
 }
+
+export async function m5History(root:string,filter?:string){return scanM5History(root,filter);}
 
 export async function previewM5Archive(root: string, input: unknown) {
   const guard = await rootGuard(root), e = importM5Report(input);
@@ -75,7 +77,7 @@ export async function storeM5Archive(root:string,input:unknown,approval:string,c
   const e=importM5Report(input),preview=await previewM5Archive(root,input);
   if(preview.approvalSha256!==sha256(approval)||!current()) throw Error("M5_ARCHIVE_APPROVAL_REQUIRED");
   return withArchiveLock(root,async(guard,verifyLock)=>{
-    const history=await m5History(guard.selected);
+    const history=await scanM5History(guard.selected,undefined,true);
     if(history.partial||history.count>=maxFiles||history.totalBytes+preview.bytes>maxBytes) throw Error("M5_ARCHIVE_RETENTION_BLOCKED");
     await verifyLock();
     if(!current()) throw Error("M5_ARCHIVE_CANCELLED");
