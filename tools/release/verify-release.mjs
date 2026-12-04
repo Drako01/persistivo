@@ -1,7 +1,19 @@
-import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
+import { parseStrictJson } from "../../dist/packages/core/src/strict-json.js";
+import { readExactLocal } from "./installed-integrity.mjs";
+import { compareCandidateBuild } from "./build-inventory.mjs";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { inspectFile } from "./inspect-vsix.mjs";
+import { inspectFile, createSbom } from "./inspect-vsix.mjs";
+
+const hash = (value) => createHash("sha256").update(value).digest("hex");
+const digest = (value) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+const fail = () => { throw Error("RELEASE_ARTIFACT_MISMATCH"); };
+const readText = async (path, limit) =>
+  new TextDecoder("utf-8", { fatal: true }).decode(await readExactLocal(path, limit));
+const readJson = async (directory, name) =>
+  parseStrictJson(await readText(join(directory, name), 1024 * 1024));
 
 export async function verifyRelease(directory, version, sourceSha) {
   if (
@@ -11,10 +23,50 @@ export async function verifyRelease(directory, version, sourceSha) {
     throw Error("INVALID_RELEASE_BINDING");
   const file = `persistivo-${version}.vsix`,
     report = await inspectFile(join(directory, file));
-  const checksum = await readFile(join(directory, "SHA256SUMS"), "utf8");
-  const evidence = JSON.parse(
-    await readFile(join(directory, "qualification.json"), "utf8"),
-  );
+  const checksum = await readText(join(directory, "SHA256SUMS"), 512);
+  const evidence = await readJson(directory, "qualification.json");
+  const inspection = await readJson(directory, "inspection.json");
+  const sbom = await readJson(directory, "sbom.cdx.json");
+  const build = await readJson(directory, "build-inventory.json");
+  const inventory = build?.inventory;
+  if (
+    !isDeepStrictEqual(inspection, { ...report, vsceVersion: "4.1.1" }) ||
+    !isDeepStrictEqual(sbom, createSbom(report)) ||
+    inventory?.kind !== "build-file-inventory" ||
+    !Array.isArray(inventory.files) ||
+    inventory.files.length < 1 ||
+    inventory.files.length > 500 ||
+    !digest(inventory.lockfileSha256) ||
+    !digest(inventory.packageManifestSha256) ||
+    inventory.scope !== "local unsigned build bytes; no source revision authenticity"
+  ) fail();
+  let total = 0;
+  const seen = new Set();
+  let previous = "";
+  for (const entry of inventory.files) {
+    if (
+      !entry ||
+      typeof entry.path !== "string" ||
+      !/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(entry.path) ||
+      entry.path.split("/").some((p) => p === "." || p === "..") ||
+      entry.path <= previous ||
+      seen.has(entry.path.toLowerCase()) ||
+      !digest(entry.sha256) ||
+      !Number.isSafeInteger(entry.bytes) ||
+      entry.bytes < 0 ||
+      entry.bytes > 5 * 1024 * 1024
+    ) fail();
+    previous = entry.path;
+    seen.add(entry.path.toLowerCase());
+    total += entry.bytes;
+  }
+  if (
+    total > 20 * 1024 * 1024 ||
+    total !== inventory.totalBytes ||
+    hash(JSON.stringify(inventory.files)) !== inventory.inventorySha256 ||
+    !isDeepStrictEqual(build.comparison, compareCandidateBuild(report, inventory))
+  ) fail();
+  const verifiedFiles = report.files.filter((f) => f.path.startsWith("extension/")).length;
   if (
     report.version !== version ||
     checksum !== `${report.artifactSha256}  ${file}\n` ||
@@ -33,11 +85,13 @@ export async function verifyRelease(directory, version, sourceSha) {
           result.qualification?.editor === version &&
           result.qualification.runtime === "PASS" &&
           result.artifactSha256 === report.artifactSha256 &&
-          result.hostSmoke === "PASS",
+          result.hostSmoke === "PASS" &&
+          result.manifestMatched === true &&
+          result.verifiedFiles === verifiedFiles,
       ),
     ) ||
-    evidence.installed.verifiedFiles !==
-      report.files.filter((f) => f.path.startsWith("extension/")).length
+    evidence.installed.verifiedFiles !== verifiedFiles ||
+    !isDeepStrictEqual(evidence.installed, evidence.installations[0])
   )
     throw Error("RELEASE_ARTIFACT_MISMATCH");
   return {
