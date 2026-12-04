@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased] — M5 candidate (development incomplete)
+
+- Add canonical redacted evidence, explicit baseline comparison, conservative gates and bounded archives.
+- Add M5 CLI review commands and Control Center views in three locales.
+- Prepare local qualification scripts preserving M3/M4 regressions; qualification NOT_RUN.
+
 ## [0.4.0] — 2026-12-04
 
 - Add typed, bounded integrity checks, canonical selected-value projections and exact aggregates.

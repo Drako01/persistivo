@@ -1,5 +1,7 @@
 # Persistivo — Checklist integral de implementación y aceptación
 
+**Actualización M5 (2026-12-04):** M4 mergeado y publicado; M5 en desarrollo sobre `feat/m5-evidence-quality-gates-050`. Los criterios RF-33–38 se conservan abiertos: implementación parcial, pruebas NOT_RUN. [Trazabilidad de código y pendientes](../M5_EVIDENCE_QUALITY.md). Sin PR ni avance a M6.
+
 **Revisión:** 2026-12-03 | **Roadmap:** [ROADMAP.md](ROADMAP.md) | **Mandato:** [PROMPT_MAESTRO.md](PROMPT_MAESTRO.md).
 
 Esta matriz contiene 167 criterios del roadmap. El estado inicial es **POR_RECONCILIAR**, no significa que el código falte: existen capacidades y evidencia previa en main/PRs #29–33. No marcar nada automáticamente. El baseline del 03/12/2026 es main fe6bfe6b820147ef972f71a323d69c029c13d005, release v0.1.1 y cuatro checks Quality SUCCESS. Consultar HEAD real, documentación, test y artefacto antes de acreditar.

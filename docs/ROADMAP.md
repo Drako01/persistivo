@@ -1,5 +1,9 @@
 # Roadmap — Persistivo
 
+## M5 — implementación en curso
+
+M4 mergeado (#38) y v0.4.0 publicado. Rama M5 desde el último main, alcance RF-33–38. Código parcial acumulado, validaciones NOT_RUN. No PR ni candidato calificado. Ver [M5_EVIDENCE_QUALITY.md](M5_EVIDENCE_QUALITY.md) y [CONTINUITY_STATE.md](CONTINUITY_STATE.md).
+
 ## M4 — candidato 0.4.0 calificado localmente
 
 Rama `feat/m4-integrity-rollback-040`; RF-24–32 con calificación local acumulativa del subset soportado. Ver [M4_INTEGRITY_RECOVERY.md](M4_INTEGRITY_RECOVERY.md) y [CONTINUITY_STATE.md](CONTINUITY_STATE.md). CI y publicación pendientes; no M5.

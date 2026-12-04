@@ -1,5 +1,7 @@
 # Persistivo — Roadmap maestro de desarrollo y cierre productivo
 
+**Actualización M5 (2026-12-04):** M4 mergeado y publicado; M5 en desarrollo sobre `feat/m5-evidence-quality-gates-050`. Los criterios RF-33–38 se conservan abiertos: implementación parcial, pruebas NOT_RUN. [Trazabilidad de código y pendientes](../M5_EVIDENCE_QUALITY.md). Sin PR ni avance a M6.
+
 **Actualización M4:** candidato 0.4.0 con calificación local acumulativa PASS en `feat/m4-integrity-rollback-040`. [Evidencia](../CONTINUITY_STATE.md) y [alcance y límites](../M4_INTEGRITY_RECOVERY.md). CI y publicación pendientes; criterios originales conservados.
 
 **Revisión:** 2026-12-03 | **Repositorio:** https://github.com/Drako01/persistivo | **Owner:** ArmoTuSitio
