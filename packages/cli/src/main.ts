@@ -12,6 +12,8 @@ if (args[0] === "relational-source") {
     });
 } else if (
   args[0] === "mongodb-rehearse" ||
+  args[0] === "mongodb-rehearse-independent" ||
+  args[0] === "sqlserver-rehearse-independent" ||
   args[0] === "m9-cleanup" ||
   args[0] === "sqlserver-rehearse" ||
   args[0] === "relational-rehearse" ||

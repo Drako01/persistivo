@@ -7,8 +7,9 @@ export async function interactiveRelational(args: readonly string[]) {
   const [command, root, file, digest, selection] = positional;
   const cleanupWorkspace = command === "workspace-cleanup";
   const cleanupM9 = command === "m9-cleanup";
-  const mongo = command === "mongodb-rehearse";
-  const sqlServer = command === "sqlserver-rehearse";
+  const mongo = command === "mongodb-rehearse" || command === "mongodb-rehearse-independent";
+  const sqlServer = command === "sqlserver-rehearse" || command === "sqlserver-rehearse-independent";
+  const independent = command?.endsWith("-independent");
   const postgres =
     command === "workspace-rehearse" ||
     command === "workspace-rehearse-independent";
@@ -83,14 +84,14 @@ export async function interactiveRelational(args: readonly string[]) {
       return 3;
     }
     if (sqlServer) {
-      const { rehearseSqlServerFixture } = await import("../../adapters/src/m9-sqlserver-runtime.js");
-      const result = await rehearseSqlServerFixture(root, file, digest!, approve, cancel.signal);
+      const m = await import("../../adapters/src/m9-sqlserver-runtime.js");
+      const result = await (independent?m.rehearseSqlServerFixtureIndependent:m.rehearseSqlServerFixture)(root, file, digest!, approve, cancel.signal);
       process.stdout.write(JSON.stringify(result, null, 2) + "\n");
       return result.result === "PASS" ? 0 : 4;
     }
     if (mongo) {
-      const { rehearseMongoFixture } = await import("../../adapters/src/m9-mongo-runtime.js");
-      const result = await rehearseMongoFixture(root, file, digest!, approve, cancel.signal);
+      const m = await import("../../adapters/src/m9-mongo-runtime.js");
+      const result = await (independent?m.rehearseMongoFixtureIndependent:m.rehearseMongoFixture)(root, file, digest!, approve, cancel.signal);
       process.stdout.write(JSON.stringify(result, null, 2) + "\n");
       return result.result === "PASS" ? 0 : 4;
     }

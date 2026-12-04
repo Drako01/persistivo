@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { realpath, mkdtemp, writeFile, readFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { rehearseMongoFixture } from "../../dist/packages/adapters/src/m9-mongo-runtime.js";
+import { rehearseMongoFixture, rehearseMongoFixtureIndependent } from "../../dist/packages/adapters/src/m9-mongo-runtime.js";
 
 const [version, digest, approval, ...rest] = process.argv.slice(2);
 if (!/^8\.0\.\d{1,3}$/.test(version ?? "") ||
@@ -23,7 +23,7 @@ const approve = async (review) => {
     assert.equal(review.details.network, "none");
     assert.equal(review.details.syntheticOnly, true);
   } else {
-    assert.deepEqual(review.details.phases, ["setup","up","down","forward"]);
+    assert.deepEqual(review.details.phases, review.details.transfer==="destination"?["restore"]:["setup","up","down","forward"]);
     assert.match(review.details.targetSha256,/^[a-f0-9]{64}$/);
   }
   return true;
@@ -56,4 +56,20 @@ const cancelled=await rehearseMongoFixture(root,"safe.json",digest,async phase=>
 assert.notEqual(cancelled.result,"PASS");
 assert.equal(cancelled.cleanup,"CLEANED");
 console.log("M9_MONGO_STANDALONE_FIXTURE=PASS");
-console.log("M9_MONGO_INDEPENDENT_RESTORE=NOT_RUN");
+const independent=await rehearseMongoFixtureIndependent(root,"safe.json",digest,approve);
+console.log(JSON.stringify(independent,null,2));
+assert.equal(independent.result,"PASS");
+assert.equal(independent.independentRestore,true);
+assert.equal(independent.cleanup,"CLEANED");
+assert.match(independent.archiveSha256,/^[a-f0-9]{64}$/);
+assert.notEqual(independent.restoreRunId,independent.runId);
+const {reviewM9Journal}=await import("../../dist/packages/adapters/src/m9-journal.js");
+const origin=await reviewM9Journal(root,"mongodb",independent.runId);
+const destination=await reviewM9Journal(root,"mongodb",independent.restoreRunId);
+assert.equal(origin.backupObserved,true);
+assert.equal(origin.archiveSha256,destination.archiveSha256);
+assert.equal(origin.targetSha256,destination.originTargetSha256);
+assert.notEqual(origin.targetSha256,destination.targetSha256);
+assert.equal(destination.claimedResult,"PASS");
+assert.equal(destination.cleanup,"CLEANED");
+console.log("M9_MONGO_INDEPENDENT_RESTORE=PASS");

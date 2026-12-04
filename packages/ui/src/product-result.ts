@@ -348,14 +348,15 @@ export function projectProductResult(
       [t.cleanup, allowed(r.cleanup, outcomes)],
       [t.digest, hash(r.planSha256)],
     );
-    const stages = list(r.stages);
+    const stages = [...list(r.stages),...list(record(r.restore).stages)];
+    if (r.archiveSha256) metrics.push([t.digest,hash(r.archiveSha256)]);
     metric(t.stages, stages.length);
     table(t.checks, [t.stage, t.id, t.observed, t.result],
       stages.flatMap((stage) => {
         const row = record(stage);
         return list(row.checks).map((check) => ({ ...record(check), stage: row.name }));
       }),
-      (v) => [allowed(v.stage, ["setup","up","down","forward"]),
+      (v) => [allowed(v.stage, ["setup","up","down","forward","restore"]),
         allowed(v.id, ["row-count","missing-currency","amount-sum","currency-column","nullable-currency","currency-index"]),
         bounded(v.actual), allowed(v.result, outcomes)],
     );

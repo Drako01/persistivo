@@ -195,15 +195,17 @@ export async function relationalCommand(
       if(current())await show(result);
       return;
     }
-    if (action === "mongoRehearse" || action === "sqlServerRehearse") {
-      const mongo = action === "mongoRehearse";
+    if (action === "mongoRehearse" || action === "sqlServerRehearse" || action === "mongoIndependent" || action === "sqlServerIndependent") {
+      const mongo = action === "mongoRehearse" || action === "mongoIndependent";
+      const independent=action==="mongoIndependent"||action==="sqlServerIndependent";
       const file = await ask(t.file, mongo ? "mongo-plan.json" : "sqlserver-plan.json");
       if (!file || !current()) return;
       const digest = await ask(t.digest);
       if (!digest || !current()) return;
-      const rehearse = mongo
-        ? (await import("../../adapters/src/m9-mongo-runtime.js")).rehearseMongoFixture
-        : (await import("../../adapters/src/m9-sqlserver-runtime.js")).rehearseSqlServerFixture;
+      const m=await import("../../adapters/src/m9-mongo-runtime.js");
+      const s=await import("../../adapters/src/m9-sqlserver-runtime.js");
+      const rehearse=mongo?(independent?m.rehearseMongoFixtureIndependent:m.rehearseMongoFixture):
+        (independent?s.rehearseSqlServerFixtureIndependent:s.rehearseSqlServerFixture);
       const result = await vscode.window.withProgress(
         { location: vscode.ProgressLocation.Notification, title: t.title, cancellable: true },
         async (_progress, token) => {
