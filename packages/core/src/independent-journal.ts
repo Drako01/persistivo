@@ -297,6 +297,8 @@ export function inspectIndependentJournal(
     chainSha256: previous!,
     configSha256: c.configSha256,
     entries: visited.length,
+    startedAt: parseIndependentEntry(records[0]!.entry).checkpoint.at,
+    lastAt: c.at,
     lastPhase: c.phase,
     originSha256: c.originSha256,
     destinationSha256: c.destinationSha256,

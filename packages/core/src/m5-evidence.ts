@@ -48,6 +48,7 @@ export function parseM5Report(input: unknown) {
   }).sort((a,b) => a.identitySha256.localeCompare(b.identitySha256));
   if (new Set(assertions.map(a => a.identitySha256)).size !== assertions.length) throw Error("M5_DUPLICATE_ASSERTION");
   if (!Array.isArray(r.findings) || r.findings.length > 256 || !Array.isArray(r.observations) || r.observations.length > 256) throw Error("M5_REPORT_LIMIT");
+  if (executionStatus === "COMPLETED" && assertions.some(a => a.verdict !== "PASS" && a.verdict !== "FAIL")) throw Error("M5_INCOMPLETE_ASSERTIONS");
   const findings = r.findings.map(v => {
     const f = exactRecord(v, ["kind","sourceSha256","identitySha256","id","severity","rationale","ruleVersion","line","column"]);
     const descriptor = riskDescriptor(f);
@@ -90,6 +91,7 @@ export function compareM5Reports(beforeInput: unknown, afterInput: unknown, base
   if (before.sha256 !== sha256(baselineSha256)) throw Error("M5_BASELINE_DIGEST_MISMATCH");
   const a = before.report, b = after.report;
   const reasons: string[] = comparableFields.filter(k => a[k] === null || a[k] !== b[k]);
+  if (a.cleanup !== "CLEANED" || b.cleanup !== "CLEANED") reasons.push("CLEANUP_UNVERIFIED");
   if (a.executionStatus !== "COMPLETED" || b.executionStatus !== "COMPLETED") reasons.push("PARTIAL_RUN");
   if (!a.configSha256 || !b.configSha256 || !a.sourceSha256 || !b.sourceSha256 || !a.planSha256 || !b.planSha256) reasons.push("MISSING_BINDING");
   if (!a.journalSha256 || !b.journalSha256) reasons.push("JOURNAL_UNBOUND");
@@ -111,7 +113,13 @@ export function compareM5Reports(beforeInput: unknown, afterInput: unknown, base
     const before=oldFindings.get(identitySha256),after=newFindings.get(identitySha256);
     return {identitySha256,sourceSha256:after?.sourceSha256??before?.sourceSha256,rule:after?.id??before?.id,change:!staticComparable?"unknown":before&&after?"existing":after?"new-finding":"unknown"};
   });
-  return { kind: "m5-comparison" as const, staticComparable, findingChanges, baselineSha256: before.sha256, currentSha256: after.sha256, comparable: reasons.length === 0, reasons, rows, release: "INCONCLUSIVE" as const, provenance: "external-unverified" as const, causalAttribution: false as const };
+  const beforeObjects=new Map(a.observations.filter(o=>o.metric==="schema-digest"||o.metric==="data-digest").map(o=>[o.identitySha256,o]));
+  const afterObjects=new Map(b.observations.filter(o=>o.metric==="schema-digest"||o.metric==="data-digest").map(o=>[o.identitySha256,o]));
+  const observationChanges=[...new Set([...beforeObjects.keys(),...afterObjects.keys()])].sort().map(identitySha256=>{
+    const x=beforeObjects.get(identitySha256),y=afterObjects.get(identitySha256);
+    return {identitySha256,metric:y?.metric??x?.metric,before:x?.value??null,after:y?.value??null,change:reasons.length||!x||!y||x.metric!==y.metric?"unknown":x.value===y.value?"stable":"changed"};
+  });
+  return { kind: "m5-comparison" as const, observationChanges, staticComparable, findingChanges, baselineSha256: before.sha256, currentSha256: after.sha256, comparable: reasons.length === 0, reasons, rows, release: "INCONCLUSIVE" as const, provenance: "external-unverified" as const, causalAttribution: false as const };
 }
 export function evaluateM5Gate(current: unknown, mode: "strict" | "regression-only", baseline?: unknown, baselineSha256?: string) {
   const e = importM5Report(current), r = e.report;
