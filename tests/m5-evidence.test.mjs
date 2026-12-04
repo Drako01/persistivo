@@ -1,0 +1,58 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { sealM5Report, importM5Report, compareM5Reports, evaluateM5Gate, formatM5Report } from "../dist/packages/core/src/m5-evidence.js";
+const h = c => c.repeat(64);
+const make = (options = {}) => {
+  const base = {schemaVersion:2,kind:"persistivo-run-evidence",runId:"a".repeat(32),projectSha256:h("a"),engine:"sqlite",version:"3.49.1",configSha256:h("b"),sourceSha256:h("c"),fixtureSha256:h("d"),planSha256:h("e"),scopeSha256:h("f"),policySha256:h("0"),adapterVersion:"m5-v1",targetKind:"owned-disposable",startedAt:"2026-12-04T10:00:00.000Z",finishedAt:"2026-12-04T10:01:00.000Z",journalSha256:h("1"),executionStatus:"COMPLETED",outcome:"PASS",cleanup:"CLEANED",recovery:"VERIFIED",assertions:[{identitySha256:h("2"),semanticSha256:h("3"),sourceSha256:h("c"),expected:1,actual:1,verdict:"PASS"}],omissions:[]};
+  return {...base,...options};
+};
+test("canonical sealed report, import never authenticates",()=>{
+  const a=sealM5Report(make()), b=sealM5Report({...make(),assertions:[...make().assertions]});
+  assert.equal(a.sha256,b.sha256);
+  assert.equal(importM5Report(a).provenance,"external-unverified");
+  assert.throws(()=>importM5Report({...a,sha256:h("0")}),/DIGEST/);
+  assert.throws(()=>sealM5Report({...make(),secret:"CANARY"}));
+  assert.throws(()=>sealM5Report(make({configSha256:null})),/OMISSION/);
+  assert.throws(()=>sealM5Report(make({startedAt:"2026-02-30T10:00:00.000Z"})),/TIME/);
+});
+test("false pass, malformed verdict and duplicates rejected",()=>{
+  const a=make().assertions[0];
+  assert.throws(()=>sealM5Report(make({assertions:[{...a,actual:0}]})),/CONTRADICTION/);
+  assert.throws(()=>sealM5Report(make({assertions:[a,a]})),/DUPLICATE/);
+  assert.throws(()=>sealM5Report(make({cleanup:"UNKNOWN"})),/FALSE_PASS/);
+  assert.throws(()=>sealM5Report(make({assertions:[{...a,actual:null}]})),/MISSING/);
+});
+test("explicit digest, regressions and preexisting failures",()=>{
+  const a=sealM5Report(make());
+  const failure={...make().assertions[0],actual:0,verdict:"FAIL"};
+  const b=sealM5Report(make({outcome:"FAIL",assertions:[failure]}));
+  assert.equal(compareM5Reports(a,b,a.sha256).rows[0].change,"introduced");
+  assert.equal(compareM5Reports(b,b,b.sha256).rows[0].change,"existing");
+  assert.equal(compareM5Reports(b,a,b.sha256).rows[0].change,"resolved");
+  assert.equal(compareM5Reports(a,a,a.sha256).rows[0].change,"stable");
+  assert.throws(()=>compareM5Reports(a,b,b.sha256),/BASELINE/);
+  const c=sealM5Report(make({scopeSha256:h("7")}));
+  assert.equal(compareM5Reports(a,c,a.sha256).comparable,false);
+  assert.equal(compareM5Reports(a,c,a.sha256).rows[0].change,"unknown");
+  const d=sealM5Report(make({assertions:[{...make().assertions[0],expected:2,actual:2}]}));
+  assert.equal(compareM5Reports(a,d,a.sha256).rows[0].change,"changed-expectation");
+});
+test("gate cannot turn an imported claim into authorization",()=>{
+  const a=sealM5Report(make());
+  const b=sealM5Report(make({outcome:"FAIL",assertions:[{...make().assertions[0],actual:0,verdict:"FAIL"}]}));
+  assert.equal(evaluateM5Gate(a,"strict").verdict,"BLOCKED");
+  assert.equal(evaluateM5Gate(b,"strict").verdict,"FAIL");
+  assert.equal(evaluateM5Gate(b,"regression-only",b,b.sha256).verdict,"BLOCKED");
+  assert.equal(evaluateM5Gate(b,"regression-only",a,a.sha256).verdict,"FAIL");
+  assert.ok(evaluateM5Gate(a,"regression-only").reasons.includes("BASELINE_REQUIRED"));
+  assert.equal(evaluateM5Gate(a,"strict").publicationAuthorized,false);
+  const partial=sealM5Report(make({executionStatus:"PARTIAL",outcome:"INCONCLUSIVE",omissions:["PARTIAL_RUN"]}));
+  assert.ok(evaluateM5Gate(partial,"strict").reasons.includes("REQUIRED_EVIDENCE_MISSING"));
+});
+test("report JUnit never creates green release",()=>{
+  const a=sealM5Report(make());
+  assert.match(formatM5Report(a,"junit"),/errors="1"/);
+  assert.match(formatM5Report(a,"junit"),/skipped="1"/);
+  assert.deepEqual(JSON.parse(formatM5Report(a,"json")),a);
+  assert.match(formatM5Report(a,"markdown"),/INCONCLUSIVE/);
+});
