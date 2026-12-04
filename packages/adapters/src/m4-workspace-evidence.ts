@@ -13,7 +13,7 @@ function name(id:string,check:string,phase:string) {
 }
 async function journalAt(root:string,binding:Binding,plan:WorkspacePlan,after:number) {
   if (binding.planSha256!==plan.planSha256) throw Error("M4_PG_CHECKPOINT_PLAN");
-  const ordinal=plan.checkpointOrdinals?.find(x=>x.after===after)?.ordinal;
+  const ordinal=plan.checkpointOrdinals?.find(x=>x.after===after)?.ordinal ?? (after===plan.operations.length?plan.steps.length:undefined);
   if (ordinal===undefined) throw Error("M4_PG_CHECKPOINT_POSITION");
   if (ordinal===0) return null;
   const file="workspace-"+binding.runId+"-"+String(ordinal*2).padStart(3,"0")+".json";
@@ -30,7 +30,8 @@ export async function persistM4WorkspaceCheck(root:string,binding:Binding,event:
 }
 export async function reviewM4WorkspaceChecks(root:string,binding:Binding,plan:WorkspacePlan) {
   const checks = [];
-  for (const point of plan.m4?.checkpoints ?? []) {
+  const points=[...(plan.m4?.checkpoints??[]),...(plan.invariants?[{id:"final",stage:plan.manifest.stage,after:plan.operations.length,checks:plan.invariants,comparison:undefined}]:[])];
+  for (const point of points) {
     const specs = [...point.checks.map(check=>({...check,checkpoint:{id:point.id,after:point.after}})),
       ...(point.comparison?[{id:point.comparison.id,expected:0,sql:"m4-idempotence-snapshot-comparison",checkpoint:{id:point.id,after:point.after,baseline:point.comparison.baseline}}]:[])];
     for (const spec of specs) {
@@ -41,7 +42,7 @@ export async function reviewM4WorkspaceChecks(root:string,binding:Binding,plan:W
       const journalSha256=await journalAt(root,binding,plan,point.after);
       if(a.journalSha256!==journalSha256||b.journalSha256!==journalSha256)throw Error("M4_PG_CHECKPOINT_JOURNAL");
       if ([a,b].some(r=>r.schemaVersion!==1||r.runId!==binding.runId||r.planSha256!==binding.planSha256||r.targetSha256!==binding.targetSha256||r.event.targetSha256!==binding.targetSha256||r.event.stage!==plan.manifest.stage||r.event.statementSha256!==hash(JSON.stringify(spec))||r.event.check?.id!==spec.id||r.event.check?.after!==point.after||r.event.check?.expected!==spec.expected) || a.intentSha256!==null||b.intentSha256!==hash(i.bytes)||a.event.phase!=="intent"||a.event.result!==null||b.event.phase!=="observed"||b.event.result!=="OK"||b.event.check?.actual!==spec.expected) throw Error("M4_PG_CHECKPOINT_UNBOUND");
-      checks.push({id:spec.id,expected:spec.expected,actual:b.event.check?.actual,result:"PASS" as const});
+      checks.push({id:spec.id,expected:spec.expected,actual:spec.expected,result:"PASS" as const});
     }
   }
   return checks;

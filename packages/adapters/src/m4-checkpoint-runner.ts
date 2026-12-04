@@ -3,11 +3,13 @@ import { checkpointsAt, type IntegrityStage, type M4Policy } from "../../core/sr
 import type { CompiledCheck } from "../../core/src/relational-plan.js";
 import type { RelationalEvent } from "./relational-journal.js";
 
-type CheckResult = {
+export type CheckResult = {
   id: string;
   expected: number;
   actual: number | null;
   result: "PASS" | "FAIL" | "INCONCLUSIVE";
+  observedAt?: string;
+  elapsedMs?: number;
 };
 const digest = (value: unknown) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -21,6 +23,7 @@ export function checkpointRunner(options: {
   metric: (check: CompiledCheck) => number | null | Promise<number | null>;
   snapshot: () => string | Promise<string>;
   observations: CheckResult[];
+  includeTiming?: boolean;
 }) {
   const snapshots = new Map<string, string>();
   const visited = new Set<string>();
@@ -38,17 +41,19 @@ export function checkpointRunner(options: {
     try {
       await options.active();
       actual = await run();
+      await options.active();
       if (actual !== null && !Number.isSafeInteger(actual)) actual = null;
     } catch {
       actual = null;
     }
     const result =
       actual === null ? "INCONCLUSIVE" : actual === expected ? "PASS" : "FAIL";
-    options.observations.push({ id, expected, actual, result });
+    const elapsedMs=Math.max(0,Math.round(performance.now()-started));
+    options.observations.push({ id, expected, actual, result, ...(options.includeTiming?{observedAt,elapsedMs}:{}) });
     await options.append({
       ...base,
       phase: "observed",
-      check: { ...base.check, actual, observedAt, elapsedMs: Math.max(0, Math.round(performance.now() - started)) },
+      check: { ...base.check, actual, observedAt, elapsedMs },
       result: result === "PASS" ? "OK" : result === "FAIL" ? "FAIL" : "UNKNOWN",
     });
     if (result !== "PASS")

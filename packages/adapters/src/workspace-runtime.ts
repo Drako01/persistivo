@@ -1,4 +1,4 @@
-import { checkpointRunner } from "./m4-checkpoint-runner.js";
+import { checkpointRunner, type CheckResult } from "./m4-checkpoint-runner.js";
 import { captureWorkspaceRehearsal, comparableWorkspaceSnapshot } from "./workspace-rehearsal-snapshot.js";
 import type { RelationalEvent } from "./relational-journal.js";
 import { observePostgresInvariants } from "./postgres-invariants.js";
@@ -15,8 +15,8 @@ import {
 import { workspaceDataQuery } from "../../core/src/workspace-sql.js";
 import { observeWorkspaceData } from "./workspace-data-evidence.js";
 import type { RuntimeConfig } from "../../core/src/runtime-contract.js";
-import { DockerSqlError, type DockerCommand, type DockerWorkspaceOpen } from "./docker-local.js";
-import { serverCheckMetric } from "./integrity-projection.js";
+import type { DockerCommand, DockerWorkspaceOpen } from "./docker-local.js";
+import { postgresLockProbe } from "./m4-postgres-lock.js";
 import type {
   buildWorkspacePlan,
   buildWorkspaceRecovery,
@@ -237,12 +237,15 @@ export async function executeWorkspaceRuntime(
     const locks: { total: number; waiting: number }[] = [];
     let lockObservationIncomplete = false,
       extraSamples = 0;
-    const checkpointObservations: {id:string;expected:number;actual:number|null;result:"PASS"|"FAIL"|"INCONCLUSIVE"}[] = [];
+    const checkpointObservations: CheckResult[] = [];
+    const active=async()=>{if(!(await current())||!(await role()))throw Error("WORKSPACE_RUNTIME_STALE");};
+    const lockProbe=(check:Parameters<typeof postgresLockProbe>[0])=>postgresLockProbe(check,{query,open:(allowed)=>useOwned(authority,binding,()=>options.session(ctx.id,allowed)),active,remaining:ctx.remaining,cancelled:ctx.cancelled});
     const runner = checkpointRunner({
       policy: plan.m4, stage:plan.manifest.stage, targetSha256:binding,
-      active:async()=>{ if (!(await current()) || !(await role())) throw Error("WORKSPACE_RUNTIME_STALE"); },
+      active,
+      includeTiming:true,
       append:async(event)=>{ if (!options.checkpoint) throw Error("M4_PG_CHECKPOINT_SINK_MISSING"); await options.checkpoint(snapshotBinding,event); },
-      metric:async(check)=> check.sql==="m4-compensation-baseline" && plan.compensation ? (comparableWorkspaceSnapshot(await captureWorkspaceRehearsal(snapshotBinding,query),snapshotBinding)===plan.compensation.snapshotSha256?0:1) : (await observePostgresInvariants([check],query)).observations[0]!.actual,
+      metric:async(check)=> check.sql==="m4-compensation-baseline" && plan.compensation ? (comparableWorkspaceSnapshot(await captureWorkspaceRehearsal(snapshotBinding,query),snapshotBinding)===plan.compensation.snapshotSha256?0:1) : (await observePostgresInvariants([check],query,lockProbe)).observations[0]!.actual,
       snapshot:async()=>digest(await captureWorkspaceRehearsal(snapshotBinding,query)),
       observations:checkpointObservations,
     });
@@ -329,28 +332,14 @@ export async function executeWorkspaceRuntime(
           .snapshot(snapshotBinding, "after", query)
           .catch(() => null)
       : null;
-    const invariants = execution.result === "PASS" && plan.invariants ? await observePostgresInvariants(plan.invariants, query, async (check) => {
-      if (!check.lockProbe || serverCheckMetric(check, await query(check.sql), "|") !== 1 || !(await current())) return null;
-      const lock = check.lockProbe.sql, hold = check.lockProbe.holdSql;
-      const handle = await useOwned(authority, binding, () => options.session(ctx.id, ["BEGIN", hold, "ROLLBACK"]));
-      let actual: number | null = null;
-      try {
-        for (const sql of ["BEGIN", hold]) {
-          if (!(await current())) return null;
-          if ((await handle.execute(sql, Math.min(5000, ctx.remaining()))).kind !== "success") return null;
-        }
-        try {
-          await query("SET lock_timeout='1000ms'; " + lock);
-          actual = 0;
-        } catch (error) {
-          if (error instanceof DockerSqlError && error.sqlState === "55P03") actual = 1;
-        }
-        if ((await handle.execute("ROLLBACK", Math.min(5000, ctx.remaining()))).kind !== "success") actual = null;
-      } finally {
-        if (!(await handle.close().catch(() => false))) actual = null;
-      }
-      return (await current()) ? actual : null;
-    }) : null;
+    let invariants:{observations:CheckResult[];result:"PASS"|"FAIL"|"INCONCLUSIVE"}|null=null;
+    if(execution.result==="PASS"&&plan.invariants){
+      const start=checkpointObservations.length;
+      let outcome:"PASS"|"FAIL"|"INCONCLUSIVE"="PASS";
+      try{await runner.finish(plan.invariants,plan.operations.length);}
+      catch(error){outcome=error instanceof Error&&error.message==="M4_CHECKPOINT_FAILED"?"FAIL":"INCONCLUSIVE";}
+      invariants={observations:checkpointObservations.slice(start),result:outcome};
+    }
     const evidenceComplete =
       !options.snapshot || !!(ownedBefore?.complete && ownedAfter?.complete);
     const observedEffect =
@@ -380,7 +369,7 @@ export async function executeWorkspaceRuntime(
       after,
       data,
       ...(plan.invariants ? { invariants } : {}),
-      ...(plan.m4 ? { checks:checkpointObservations } : {}),
+      ...(plan.m4 || plan.invariants ? { checks:checkpointObservations } : {}),
       locks,
       lockObservationIncomplete,
       rollbackVerified,

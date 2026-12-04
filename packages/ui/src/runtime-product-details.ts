@@ -478,6 +478,7 @@ export function runtimeProductDetails(locale: Locale, input: unknown) {
             {
               stage: "up",
               execution: r.workspaceExecution,
+              checks:r.workspaceChecks,
               ownedBefore: r.ownedBefore,
               ownedAfter: r.ownedAfter,
             },
@@ -580,7 +581,7 @@ export function runtimeProductDetails(locale: Locale, input: unknown) {
   table(
     t.checks,
     [t.stage, t.check, t.expected, t.actual, t.result],
-    [...observedStages, ...executionStages.filter((raw) => Array.isArray(obj(obj(raw).invariants).observations))].flatMap((raw) => {
+    [...observedStages, ...executionStages.filter((raw) => Array.isArray(obj(raw).checks)||Array.isArray(obj(obj(raw).invariants).observations))].flatMap((raw) => {
       const s = obj(raw);
       return arr(s.checks ?? obj(s.invariants).observations)
         .slice(0, 32)

@@ -1,6 +1,7 @@
 import {
   workspaceDataQuery,
   workspaceLimits,
+  isWorkspaceDecimal,
   type WorkspaceDataModel,
   type WorkspaceValue,
 } from "../../core/src/workspace-sql.js";
@@ -32,9 +33,10 @@ export async function observeWorkspaceData(
           !Array.isArray(r) ||
           r.length !== t.columns.length ||
           r.some(
-            (v) =>
+            (v,i) =>
               v !== null &&
               typeof v !== "boolean" &&
+              !(t.decimalColumns?.includes(t.columns[i]!)&&isWorkspaceDecimal(v)) &&
               !(
                 typeof v === "number" &&
                 Number.isSafeInteger(v) &&

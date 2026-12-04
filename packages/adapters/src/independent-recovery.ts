@@ -1,4 +1,5 @@
-import { checkpointRunner } from "./m4-checkpoint-runner.js";
+import { postgresLockProbe } from "./m4-postgres-lock.js";
+import { checkpointRunner, type CheckResult } from "./m4-checkpoint-runner.js";
 import { captureWorkspaceRehearsal, comparableWorkspaceSnapshot } from "./workspace-rehearsal-snapshot.js";
 import { observePostgresInvariants } from "./postgres-invariants.js";
 import type { RelationalEvent } from "./relational-journal.js";
@@ -150,6 +151,7 @@ export async function qualifyIndependentRecovery(
     result: RecoveryResult = "BLOCKED",
     journalPersisted = true;
   let workspaceRunId: string | null = null;
+  const workspaceChecks:CheckResult[]=[];
   let ownedBefore: Awaited<
     ReturnType<typeof persistWorkspaceRehearsalSnapshot>
   > | null = null;
@@ -516,14 +518,16 @@ export async function qualifyIndependentRecovery(
           throw Error("WORKSPACE_SNAPSHOT_INCOMPLETE");
         }
       }
-      const observations: {id:string;expected:number;actual:number|null;result:"PASS"|"FAIL"|"INCONCLUSIVE"}[]=[];
+      const active=async()=>{await verify("origin",true);if(!(await role())||guard.cancelled()||remaining()<1)throw Error("WORKSPACE_ROLE_BLOCKED");};
+      const lockProbe=(check:Parameters<typeof postgresLockProbe>[0])=>postgresLockProbe(check,{query,open:(allowed)=>useOwned(authority,binding.targetSha256,()=>workspace.session(target,allowed)),active,remaining,cancelled:guard.cancelled});
       const runner = checkpointRunner({
         policy:workspace.plan.m4,stage:"up",targetSha256:binding.targetSha256,
-        active:async()=>{await current();if (!(await role())) throw Error("WORKSPACE_ROLE_BLOCKED");},
+        active,
+        includeTiming:true,
         append:async(event)=>{if(!workspace.checkpoint)throw Error("M4_PG_CHECKPOINT_SINK_MISSING");await workspace.checkpoint(binding,event);},
-        metric:async(check)=>check.sql==="m4-compensation-baseline"&&workspace.plan.compensation?(comparableWorkspaceSnapshot(await captureWorkspaceRehearsal(binding,query),binding)===workspace.plan.compensation.snapshotSha256?0:1):(await observePostgresInvariants([check],query)).observations[0]!.actual,
+        metric:async(check)=>check.sql==="m4-compensation-baseline"&&workspace.plan.compensation?(comparableWorkspaceSnapshot(await captureWorkspaceRehearsal(binding,query),binding)===workspace.plan.compensation.snapshotSha256?0:1):(await observePostgresInvariants([check],query,lockProbe)).observations[0]!.actual,
         snapshot:async()=>hash(JSON.stringify(await captureWorkspaceRehearsal(binding,query))),
-        observations,
+        observations:workspaceChecks,
       });
       workspaceExecution = await runWorkspaceStatements(
         workspace.plan,
@@ -560,6 +564,10 @@ export async function qualifyIndependentRecovery(
       if (workspaceExecution.result !== "PASS") {
         if (workspaceExecution.result === "FAIL") result = "FAIL";
         throw Error("WORKSPACE_BACKUP_EXECUTION_FAILED");
+      }
+      if(workspace.plan.invariants){
+        try{await runner.finish(workspace.plan.invariants,workspace.plan.operations.length);}
+        catch(error){if(error instanceof Error&&error.message==="M4_CHECKPOINT_FAILED")result="FAIL";throw error;}
       }
       if (workspace.snapshot && !ownedAfter?.complete)
         throw Error("WORKSPACE_SNAPSHOT_INCOMPLETE");
@@ -773,6 +781,7 @@ export async function qualifyIndependentRecovery(
       ? {
           workspaceRunId,
           workspaceExecution,
+          ...(workspace.plan.invariants||workspace.plan.m4?{workspaceChecks}:{}),
           ownedBefore,
           ownedAfter,
           workspacePlanSha256: workspace.plan.planSha256,
