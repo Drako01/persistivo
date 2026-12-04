@@ -1,3 +1,9 @@
+## M4 — tercera calificación local y corrección de evidencia PostgreSQL (2026-12-03 ART)
+
+Windows PASS y WSL suite PASS sobre `fa1e7a3ba0e44053dd1d0d0c723a07efef3c8ba4`; regresiones M4 69/71 PASS, 0 FAIL, skips de plataforma 3/1. WSL se detuvo en etapa 14, PostgreSQL M4: tres checkpoints PASS y 11/17 operaciones durables observadas; el ID generado m4_idempotence_backfill produce nombres de evidencia de 82/84 caracteres antes de .json. El publicador admite esa gramática, pero su verificación de lectura rechazaba todo nombre superior a 80. Se admite únicamente la gramática reservada de checkpoints M4 y se agregan regresiones del round-trip y del sink/review. No se amplía el límite genérico ni se desactiva la comparación. Nueva calificación pendiente; no PR ni release.
+
+---
+
 ## M4 — segunda calificación local (2026-12-03 ART)
 
 Windows y WSL sobre `bb2b6994a3dc6cd1386bbfa397663d3a10744fdc`: Prettier, TypeScript y build PASS. Regresiones selectivas: Windows 67 PASS / 2 FAIL / 3 SKIP; WSL 69 PASS / 2 FAIL / 1 SKIP. Ambas fallas derivan de alias mutables en fixtures: el test de índices mutaba el mismo objeto compartido entre motores y el plan de backfill reutilizaba una referencia para ambos pases (structuredClone preserva alias internos). Se independizan las referencias y se agregan aserciones de aislamiento; no se alteran validadores ni expectativas negativas. Pendiente repetir gates en el SHA corregido; matriz real de servidores, suite integral y VSIX NOT_RUN en esta calificación.
