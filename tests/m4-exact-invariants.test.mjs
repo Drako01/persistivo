@@ -1,3 +1,4 @@
+import { sqliteInvariantMetric, boundServerInvariant } from "../dist/packages/adapters/src/m4-bound-query.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
@@ -50,7 +51,7 @@ test("exact integer aggregates distinguish absent, NULL, type mismatch and chang
   const db = new DatabaseSync(":memory:");
   try {
     db.exec("CREATE TABLE orders(amount ANY) STRICT");
-    const run = (check) => db.prepare(compile(check).sql).get().metric;
+    const run = (check) => sqliteInvariantMetric(db, compile(check));
     assert.equal(run(aggregate), null);
     assert.equal(run(required), 1);
     assert.equal(run({ ...required, table: "missing", expected: 0 }), 0);
@@ -91,6 +92,8 @@ test("exact aggregate syntax is allowlisted and native decimals do not use binar
     );
     assert.match(check.sql, /SUM\(v\)=-123456789\.01/);
     assert.match(check.sql, /numeric_scale=2/);
+    assert.match(boundServerInvariant(check), /EXECUTE persistivo_m4_check USING @persistivo_m4_0/);
+    assert.match(boundServerInvariant(check, true), /PREPARE persistivo_m4_check \(numeric\)/);
     assert.match(check.sql, /LIMIT 1025/);
     assert.match(compile(required, { engine, version }).sql, /table_schema=DATABASE\(\)/);
   }

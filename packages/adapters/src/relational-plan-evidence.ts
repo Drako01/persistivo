@@ -41,7 +41,7 @@ const makeStage = (plan: RelationalPlan, binding: Binding, stage: Stage) => ({
   ).map((c) => ({
     id: c.id,
     expected: c.expected,
-    statementSha256: hash("checkpoint" in c || ("projection" in c && c.projection) ? JSON.stringify(c) : c.sql),
+    statementSha256: hash("checkpoint" in c || ("projection" in c && c.projection) || ("bound" in c && c.bound) ? JSON.stringify(c) : c.sql),
     ...("checkpoint" in c ? { after: c.checkpoint.after } : {}),
   })),
 });

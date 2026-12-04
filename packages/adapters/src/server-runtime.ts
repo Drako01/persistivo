@@ -1,3 +1,4 @@
+import { boundServerInvariant } from "./m4-bound-query.js";
 import { verifyM4Dependencies, verifyCompensationBaseline } from "./m4-dependencies.js";
 import { approveIndependentRestore } from "./m4-restore-approval.js";
 import { provisionOwnedTarget } from "./provision-owned-target.js";
@@ -584,8 +585,8 @@ async function rehearseServerInternal(
               append,
               observations,
               metric: async (check) => {
-                if (!check.lockProbe) return serverCheckMetric(check, await query(check.sql));
-                if (serverCheckMetric(check, await query(check.sql)) !== 1) return null;
+                if (!check.lockProbe) return serverCheckMetric(check, await query(boundServerInvariant(check)));
+                if (serverCheckMetric(check, await query(boundServerInvariant(check))) !== 1) return null;
                 const token = authority.get(origin.id);
                 if (!token) return null;
                 const lock = check.lockProbe.sql, hold = check.lockProbe.holdSql;
@@ -782,7 +783,7 @@ async function rehearseServerInternal(
               }
             if (plan.m4) await finish(checks, steps.length);
             else for (const check of checks) {
-              const actual = serverCheckMetric(check, await query(check.sql));
+              const actual = serverCheckMetric(check, await query(boundServerInvariant(check)));
               const outcome =
                 actual === null
                   ? "INCONCLUSIVE"
@@ -914,7 +915,7 @@ async function rehearseServerInternal(
           for (const check of plan.afterChecks) {
             const actual = serverCheckMetric(
               check,
-              await sql(destination, check.sql),
+              await sql(destination, boundServerInvariant(check)),
             );
             if (actual === null)
               throw Error("SERVER_RESTORE_INVARIANT_UNKNOWN");

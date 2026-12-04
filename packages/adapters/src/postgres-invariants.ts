@@ -1,3 +1,4 @@
+import { boundServerInvariant } from "./m4-bound-query.js";
 import type { CompiledCheck } from "../../core/src/relational-plan.js";
 import { serverCheckMetric } from "./integrity-projection.js";
 export async function observePostgresInvariants(
@@ -10,7 +11,7 @@ export async function observePostgresInvariants(
     let actual: number | null = null;
     const observedAt = new Date().toISOString(), started = performance.now();
     try {
-      actual = check.lockProbe ? await lockProbe?.(check) ?? null : serverCheckMetric(check, await query(check.sql), "|");
+      actual = check.lockProbe ? await lockProbe?.(check) ?? null : serverCheckMetric(check, await query(boundServerInvariant(check, true)), "|");
     } catch {}
     observations.push({
       id: check.id, expected: check.expected, actual,

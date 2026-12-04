@@ -21,6 +21,7 @@ export type CompiledCheck = {
   sql: string;
   expected: number;
   projection?: ProjectionScope;
+  bound?: { sql: string; parameters: { type: "integer" | "decimal" | "text"; value: string }[] };
   lockProbe?: { sql: string; holdSql: string; timeoutMs: number };
 };
 type Field = {
@@ -426,6 +427,7 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
   const exact = (optional: string[]) =>
     record(value, ["id", "kind", "table", "expected", ...optional]);
   let sql: string;
+  let bound: CompiledCheck["bound"];
   if (r.kind === "lock-contention") {
     exact(["column", "value", "timeoutMs"]);
     const col = d.quote(name(r.column)), key = number(r.value);
@@ -561,6 +563,9 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
     } else throw Error("INVALID_REQUIRED_OBJECT");
     if (expected !== 0 && expected !== 1)
       throw Error("INVALID_CHECK_EXPECTATION");
+    const parameters: NonNullable<CompiledCheck["bound"]>["parameters"] = [];
+    const template = sql.replace(/\x27([a-z][a-z0-9_]{0,47})\x27/g, (_match, value: string) => { parameters.push({ type: "text", value }); return "?"; });
+    if (parameters.length) bound = { sql: template, parameters };
   } else if (r.kind === "exact-aggregate") {
     exact(["column", "aggregate", "precision", "value", "nulls"]);
     if (
@@ -617,6 +622,9 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
       " AS v FROM " +
       table +
       " LIMIT 1025) AS bounded";
+    const template = sql.replace("(" + "v)=" + value + " THEN", "(v)=? THEN");
+    if (template === sql) throw Error("M4_PARAMETER_TEMPLATE");
+    bound = { sql: template, parameters: [{ type: native ? "decimal" : "integer", value }] };
   } else if (r.kind === "out-of-range") {
     exact(["column", "min", "max"]);
     const col = d.quote(name(r.column)),
@@ -634,6 +642,7 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
       col +
       ">" +
       hi;
+    bound = { sql: "SELECT COUNT(*) AS metric FROM " + table + " WHERE " + col + "<? OR " + col + ">?", parameters: [{ type: "integer", value: String(lo) }, { type: "integer", value: String(hi) }] };
   } else if (r.kind === "sum") {
     exact(["column"]);
     sql =
@@ -661,7 +670,7 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
   } else throw Error("UNSUPPORTED_RELATIONAL_CHECK");
   if (r.kind !== "sum" && expected < 0)
     throw Error("INVALID_CHECK_EXPECTATION");
-  return { id, sql, expected };
+  return { id, sql, expected, ...(bound ? { bound } : {}) };
 }
 
 // The workspace role has pg_catalog-only search_path. All user table names

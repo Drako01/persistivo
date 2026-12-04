@@ -110,7 +110,7 @@ NODE
   check_head
   clean_tree
   git status --short
-  printf 'SOURCE_SHA=%s\\nM4_WSL=PASS\\n' "$PERSISTIVO_SOURCE_SHA"
+  printf 'SOURCE_SHA=%s\nM4_WSL=PASS\n' "$PERSISTIVO_SOURCE_SHA"
 }
 
 run_logged wsl "$@"

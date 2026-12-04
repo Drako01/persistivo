@@ -1,3 +1,4 @@
+import { sqliteInvariantMetric } from "./m4-bound-query.js";
 import { verifyM4Dependencies, verifyCompensationBaseline } from "./m4-dependencies.js";
 import { approveIndependentRestore } from "./m4-restore-approval.js";
 import { recordRelationalPlan } from "./relational-plan-evidence.js";
@@ -103,7 +104,7 @@ function metric(db: DatabaseSync, check: CompiledCheck) {
         check.projection,
         db.prepare(check.sql).all().map((row) => Object.values(row)),
       )
-    : db.prepare(check.sql).get()?.metric;
+    : sqliteInvariantMetric(db, check);
   const actual =
     typeof raw === "number" && Number.isSafeInteger(raw) ? raw : null;
   return {
