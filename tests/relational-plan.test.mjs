@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
 import { compileRelationalPlan } from "../dist/packages/core/src/relational-plan.js";
 
 const field = (name, type = "integer", nullable = false, primary = false) => ({
@@ -177,4 +178,67 @@ test("typed invariant compiler supports counts, uniqueness, ranges, sums and FK 
       }),
     /DUPLICATE_CHECK_ID/,
   );
+});
+
+test("composite integrity checks observe native tuple and NULL semantics", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec(`
+      CREATE TABLE orders (tenant INTEGER, code INTEGER) STRICT;
+      CREATE TABLE customers (tenant INTEGER, code INTEGER) STRICT;
+      INSERT INTO customers VALUES (1, 1), (2, 2);
+      INSERT INTO orders VALUES (1, 1), (1, 1), (2, 1), (2, 2),
+        (1, NULL), (1, NULL), (NULL, 2), (NULL, 2);
+    `);
+    const duplicate = {
+      id: "unique_tuple",
+      kind: "tuple-duplicate-count",
+      table: "orders",
+      columns: ["tenant", "code"],
+      nulls: "distinct",
+      expected: 1,
+    };
+    const orphan = {
+      id: "orphan_tuple",
+      kind: "tuple-orphan-count",
+      table: "orders",
+      columns: ["tenant", "code"],
+      targetTable: "customers",
+      targetColumns: ["tenant", "code"],
+      expected: 1,
+    };
+    const checks = [
+      duplicate,
+      { ...duplicate, id: "unique_null_equal", nulls: "equal", expected: 3 },
+      orphan,
+    ];
+    for (const check of compileRelationalPlan({
+      ...fixture(),
+      afterChecks: checks,
+    }).afterChecks)
+      assert.equal(db.prepare(check.sql).get().metric, check.expected);
+    for (const engine of ["mysql", "mariadb"]) {
+      const p = compileRelationalPlan({
+        ...fixture(engine),
+        afterChecks: checks,
+      });
+      assert.match(p.afterChecks[0].sql, /GROUP BY `tenant`, `code`/);
+      assert.match(p.afterChecks[2].sql, /parent\.`code`=child\.`code`/);
+    }
+    for (const check of [
+      { ...duplicate, nulls: "implicit" },
+      { ...duplicate, columns: ["tenant"] },
+      { ...duplicate, columns: ["tenant", "tenant"] },
+      { ...duplicate, columns: ["tenant", "code;DROP"] },
+      { ...duplicate, sql: "SELECT 1" },
+      { ...orphan, targetColumns: ["tenant"] },
+      { ...orphan, nulls: "equal" },
+      { ...orphan, expected: -1 },
+    ])
+      assert.throws(() =>
+        compileRelationalPlan({ ...fixture(), afterChecks: [check] }),
+      );
+  } finally {
+    db.close();
+  }
 });

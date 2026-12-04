@@ -389,7 +389,16 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
   const r = record(
     value,
     ["id", "kind", "table", "expected"],
-    ["column", "min", "max", "targetTable", "targetColumn"],
+    [
+      "column",
+      "min",
+      "max",
+      "targetTable",
+      "targetColumn",
+      "columns",
+      "targetColumns",
+      "nulls",
+    ],
   );
   const id = name(r.id),
     table = d.quote(name(r.table)),
@@ -421,6 +430,47 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
       " IS NOT NULL GROUP BY " +
       col +
       " HAVING COUNT(*)>1) AS duplicates";
+  } else if (r.kind === "tuple-duplicate-count") {
+    exact(["columns", "nulls"]);
+    const cols = names(r.columns, 8).map(d.quote);
+    if (cols.length < 2 || (r.nulls !== "distinct" && r.nulls !== "equal"))
+      throw Error("INVALID_TUPLE_CHECK");
+    const group = cols.join(", ");
+    const where =
+      r.nulls === "distinct"
+        ? " WHERE " + cols.map((col) => col + " IS NOT NULL").join(" AND ")
+        : "";
+    sql =
+      "SELECT COUNT(*) AS metric FROM (SELECT " +
+      group +
+      " FROM " +
+      table +
+      where +
+      " GROUP BY " +
+      group +
+      " HAVING COUNT(*)>1) AS duplicates";
+  } else if (r.kind === "tuple-orphan-count") {
+    exact(["columns", "targetTable", "targetColumns"]);
+    const cols = names(r.columns, 8).map(d.quote),
+      targetCols = names(r.targetColumns, 8).map(d.quote),
+      target = d.quote(name(r.targetTable));
+    if (cols.length < 2 || cols.length !== targetCols.length)
+      throw Error("INVALID_TUPLE_CHECK");
+    // MATCH SIMPLE: a child key with any NULL component is not an orphan.
+    const present = cols.map((col) => "child." + col + " IS NOT NULL"),
+      matches = cols.map(
+        (col, i) => "parent." + targetCols[i]! + "=child." + col,
+      );
+    sql =
+      "SELECT COUNT(*) AS metric FROM " +
+      table +
+      " AS child WHERE " +
+      present.join(" AND ") +
+      " AND NOT EXISTS (SELECT 1 FROM " +
+      target +
+      " AS parent WHERE " +
+      matches.join(" AND ") +
+      ")";
   } else if (r.kind === "out-of-range") {
     exact(["column", "min", "max"]);
     const col = d.quote(name(r.column)),
