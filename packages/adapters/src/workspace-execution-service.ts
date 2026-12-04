@@ -1,3 +1,4 @@
+import { persistM4WorkspaceCheck } from "./m4-workspace-evidence.js";
 import { reconcileWorkspaceObservations } from "./workspace-evidence-reconciliation.js";
 import { persistWorkspaceRehearsalSnapshot } from "./workspace-rehearsal-snapshot.js";
 import { withOwnedRun, verifyOwnedRun } from "./owned-run.js";
@@ -131,6 +132,7 @@ async function executeOwnedWorkspaceInternal(o: Options) {
             chain,
           );
         },
+        checkpoint: (binding,event)=>persistM4WorkspaceCheck(o.root,binding,event),
         open: (binding, stage) =>
           bindWorkspaceRuntime(o.root, parent.runId, stage, binding),
       },
@@ -267,6 +269,7 @@ async function executeIndependentWorkspaceInternal(o: Options) {
             chain,
           );
         },
+        checkpoint: (binding,event)=>persistM4WorkspaceCheck(o.root,binding,event),
         open: async (binding) => {
           const j = await createWorkspaceJournal(
             o.root,

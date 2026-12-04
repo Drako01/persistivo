@@ -1,3 +1,5 @@
+import { compileM4Policy } from "../../core/src/m4-policy.js";
+import { compilePostgresInvariantChecks } from "../../core/src/relational-plan.js";
 import type { CompiledCheck } from "../../core/src/relational-plan.js";
 import { join } from "node:path";
 import { realpath } from "node:fs/promises";
@@ -40,6 +42,7 @@ function stagePlan(
   parentPlanSha256: string | null,
   operations: WorkspaceOperation[],
   invariants?: CompiledCheck[],
+  policy?: unknown,
 ) {
   if (!steps.length || steps.length > workspaceLimits.statements - 2)
     throw Error("WORKSPACE_STATEMENT_LIMIT");
@@ -51,7 +54,22 @@ function stagePlan(
     compiledSha256: hash(sql),
     sql,
   });
+  // Each checkpoint is evaluated after a committed prefix, never by a second
+  // connection reading uncommitted work. Explicit boundaries are hash-bound.
+  const m4 = policy === undefined ? undefined : compileM4Policy(
+    policy,
+    { setup: [], up: stage === "up" ? steps.map((s,i)=>({sql:s.sql, operation:operations[i]!.kind, durability:"transactional" as const})) : [],
+      down: stage === "down" ? steps.map((s,i)=>({sql:s.sql, operation:operations[i]!.kind, durability:"transactional" as const})) : [],
+      forward: stage === "forward" ? steps.map((s,i)=>({sql:s.sql, operation:operations[i]!.kind, durability:"transactional" as const})) : [] },
+    (value) => compilePostgresInvariantChecks([value])[0]!,
+    { before: invariants ?? [], after: invariants ?? [] },
+  );
+  if (m4?.compensation) throw Error("M4_PG_COMPENSATION_REQUIRES_SELECTION");
+  const cuts = new Set(m4?.checkpoints.map((p) => p.after) ?? []);
   const ordered: Step[] = [];
+  const checkpointOrdinals: { after: number; ordinal: number }[] = [];
+  if (cuts.has(0)) checkpointOrdinals.push({ after: 0, ordinal: 0 });
+  let sourceIndex = 0;
   let open = false;
   for (const step of steps) {
     if (workspaceNontransactional(step.sql)) {
@@ -66,6 +84,11 @@ function stagePlan(
         open = true;
       }
       ordered.push(step);
+    }
+    sourceIndex++;
+    if (cuts.has(sourceIndex)) {
+      if (open) { ordered.push(boundary("COMMIT")); open = false; }
+      checkpointOrdinals.push({ after: sourceIndex, ordinal: ordered.length });
     }
   }
   if (open) ordered.push(boundary("COMMIT"));
@@ -88,6 +111,7 @@ function stagePlan(
     modelSha256: hash(JSON.stringify(state.schema)),
     dataSha256: hash(JSON.stringify(state.data)),
     ...(invariants ? { invariantsSha256: hash(JSON.stringify(invariants)) } : {}),
+    ...(m4 ? { m4Sha256: hash(JSON.stringify({ m4, checkpointOrdinals })) } : {}),
   };
   return {
     manifest,
@@ -98,6 +122,7 @@ function stagePlan(
     baseline,
     operations,
     ...(invariants ? { invariants } : {}),
+    ...(m4 ? { m4, checkpointOrdinals } : {}),
   };
 }
 export async function buildWorkspacePlan(root: string, projectFile: string) {
@@ -174,6 +199,7 @@ export async function buildWorkspacePlan(root: string, projectFile: string) {
     null,
     operations,
     project.config.integrity?.up,
+    project.config.integrity?.policy,
   );
 }
 export async function workspacePlanSummary(root: string, projectFile: string) {
@@ -188,6 +214,7 @@ export async function workspacePlanSummary(root: string, projectFile: string) {
     tables: p.model.tables.length,
     indexes: p.model.indexes.length,
     ...(p.invariants ? { invariants: p.invariants.map(({ id, expected }) => ({ id, expected })) } : {}),
+    ...(p.m4 ? { checkpoints: p.m4.checkpoints.map(({id, after, checks})=>({id, after, checks: checks.map(({id,expected})=>({id,expected}))})) } : {}),
     verdict: "BLOCKED" as const,
     release: "INCONCLUSIVE" as const,
     executable: false as const,

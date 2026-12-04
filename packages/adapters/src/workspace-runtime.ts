@@ -1,3 +1,6 @@
+import { checkpointRunner } from "./m4-checkpoint-runner.js";
+import { captureWorkspaceRehearsal } from "./workspace-rehearsal-snapshot.js";
+import type { RelationalEvent } from "./relational-journal.js";
 import { observePostgresInvariants } from "./postgres-invariants.js";
 import {
   workspaceCatalogQuery,
@@ -44,6 +47,7 @@ export type WorkspaceRuntimeOptions = {
     query: (sql: string) => Promise<string>,
   ) => ReturnType<typeof persistWorkspaceRehearsalSnapshot>;
   session: DockerWorkspaceOpen;
+  checkpoint?: (binding: { runId: string; planSha256: string; targetSha256: string }, event: RelationalEvent) => Promise<void>;
   current: () => Promise<boolean>;
   open: (
     binding: {
@@ -67,6 +71,7 @@ export function workspaceReviewProgram(
     digest(plan.data) !== plan.manifest.dataSha256 ||
     digest(plan.baseline) !== plan.manifest.baselineSha256 ||
     (plan.invariants ? digest(plan.invariants) : undefined) !== plan.manifest.invariantsSha256 ||
+    (plan.m4 ? digest({m4:plan.m4,checkpointOrdinals:plan.checkpointOrdinals}) : undefined) !== plan.manifest.m4Sha256 ||
     !plan.steps.length ||
     plan.steps.length !== plan.manifest.steps.length
   )
@@ -106,6 +111,7 @@ export function workspaceReviewProgram(
     baselineDataQueries: plan.baseline.data.map(workspaceDataQuery),
     dataQueries: plan.data.map(workspaceDataQuery),
     ...(plan.invariants ? { invariants: plan.invariants } : {}),
+    ...(plan.m4 ? {m4:plan.m4, checkpointOrdinals:plan.checkpointOrdinals} : {}),
     lockProbe: workspaceLockQuery,
     recovery:
       "atomic groups plus explicitly supported standalone concurrent index DDL; verify baseline on failure; no automatic retry",
@@ -231,6 +237,15 @@ export async function executeWorkspaceRuntime(
     const locks: { total: number; waiting: number }[] = [];
     let lockObservationIncomplete = false,
       extraSamples = 0;
+    const checkpointObservations: {id:string;expected:number;actual:number|null;result:"PASS"|"FAIL"|"INCONCLUSIVE"}[] = [];
+    const runner = checkpointRunner({
+      policy: plan.m4, stage:plan.manifest.stage, targetSha256:binding,
+      active:async()=>{ if (!(await current()) || !(await role())) throw Error("WORKSPACE_RUNTIME_STALE"); },
+      append:async(event)=>{ if (!options.checkpoint) throw Error("M4_PG_CHECKPOINT_SINK_MISSING"); await options.checkpoint(snapshotBinding,event); },
+      metric:async(check)=> (await observePostgresInvariants([check],query)).observations[0]!.actual,
+      snapshot:async()=>digest(await captureWorkspaceRehearsal(snapshotBinding,query)),
+      observations:checkpointObservations,
+    });
     const execution = await runWorkspaceStatements(
       plan,
       {
@@ -285,6 +300,7 @@ export async function executeWorkspaceRuntime(
         cancelled: ctx.cancelled,
         remaining: ctx.remaining,
         statementTimeoutMs: ctx.config.budgets.statementSeconds * 1000,
+        ...(plan.m4 ? { boundary: runner.checkpoint } : {}),
       },
       child.append,
     );
@@ -364,6 +380,7 @@ export async function executeWorkspaceRuntime(
       after,
       data,
       ...(plan.invariants ? { invariants } : {}),
+      ...(plan.m4 ? { checks:checkpointObservations } : {}),
       locks,
       lockObservationIncomplete,
       rollbackVerified,

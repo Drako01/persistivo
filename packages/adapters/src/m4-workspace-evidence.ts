@@ -1,0 +1,34 @@
+import type { RelationalEvent } from "./relational-journal.js";
+import { publishRuntimeArtifact } from "./runtime-journal-store.js";
+import { readLocalJson } from "./local-file.js";
+import { hash } from "./runtime-preflight.js";
+import { runtimeRunId } from "../../core/src/runtime-journal.js";
+import type { WorkspacePlan } from "./workspace-runtime.js";
+
+type Binding = {runId:string;planSha256:string;targetSha256:string};
+function name(id:string,check:string,phase:string) {
+  runtimeRunId(id);
+  if (!/^[a-z][a-z0-9_]{0,63}$/.test(check) || !["intent","observed"].includes(phase)) throw Error("M4_PG_CHECKPOINT_SHAPE");
+  return "m4-workspace-check-"+id+"-"+check+"-"+phase+".json";
+}
+export async function persistM4WorkspaceCheck(root:string,binding:Binding,event:RelationalEvent) {
+  if (!event.check || !["intent","observed"].includes(event.phase) || event.targetSha256!==binding.targetSha256) throw Error("M4_PG_CHECKPOINT_SHAPE");
+  const intentSha256 = event.phase==="observed" ? hash((await readLocalJson(root,name(binding.runId,event.check.id,"intent"),8192)).bytes) : null;
+  await publishRuntimeArtifact(root,name(binding.runId,event.check.id,event.phase),JSON.stringify({schemaVersion:1,...binding,intentSha256,event})+"\n");
+}
+export async function reviewM4WorkspaceChecks(root:string,binding:Binding,plan:WorkspacePlan) {
+  const checks = [];
+  for (const point of plan.m4?.checkpoints ?? []) {
+    const specs = [...point.checks.map(check=>({...check,checkpoint:{id:point.id,after:point.after}})),
+      ...(point.comparison?[{id:point.comparison.id,expected:0,sql:"m4-idempotence-snapshot-comparison",checkpoint:{id:point.id,after:point.after,baseline:point.comparison.baseline}}]:[])];
+    for (const spec of specs) {
+      const i=await readLocalJson(root,name(binding.runId,spec.id,"intent"),8192);
+      const o=await readLocalJson(root,name(binding.runId,spec.id,"observed"),8192);
+      const a=i.value as {schemaVersion:number;runId:string;planSha256:string;targetSha256:string;intentSha256:string|null;event:RelationalEvent};
+      const b=o.value as typeof a;
+      if ([a,b].some(r=>r.schemaVersion!==1||r.runId!==binding.runId||r.planSha256!==binding.planSha256||r.targetSha256!==binding.targetSha256||r.event.targetSha256!==binding.targetSha256||r.event.stage!==plan.manifest.stage||r.event.statementSha256!==hash(JSON.stringify(spec))||r.event.check?.id!==spec.id||r.event.check?.after!==point.after||r.event.check?.expected!==spec.expected) || a.intentSha256!==null||b.intentSha256!==hash(i.bytes)||a.event.phase!=="intent"||a.event.result!==null||b.event.phase!=="observed"||b.event.result!=="OK"||b.event.check?.actual!==spec.expected) throw Error("M4_PG_CHECKPOINT_UNBOUND");
+      checks.push({id:spec.id,expected:spec.expected,actual:b.event.check.actual,result:"PASS" as const});
+    }
+  }
+  return checks;
+}

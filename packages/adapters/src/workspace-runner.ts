@@ -18,6 +18,7 @@ export type WorkspaceTransport = {
   cancelled: () => boolean;
   remaining: () => number;
   statementTimeoutMs: number;
+  boundary?: (after: number) => Promise<void>;
 };
 // Internal runner only: caller must supply a freshly owned, isolated and approved
 // target, with a dedicated non-superuser LOGIN role; never a source connection.
@@ -89,8 +90,9 @@ export async function runWorkspaceStatements(
         ),
         release: "INCONCLUSIVE" as const,
       };
-    session = await transport.open(steps.map((s) => s.sql));
+    if (transport.boundary && plan.checkpointOrdinals?.some((x)=>x.ordinal===0)) await transport.boundary(0);
     for (const s of steps) {
+      if (!session) session = await transport.open(steps.map((s) => s.sql));
       if (!(await current())) {
         result = attempted ? "INCONCLUSIVE" : "BLOCKED";
         break;
@@ -155,10 +157,18 @@ export async function runWorkspaceStatements(
         break;
       }
       completed++;
+      const checkpoint = plan.checkpointOrdinals?.find((x)=>x.ordinal===completed);
+      if (checkpoint) {
+        if (!transport.boundary) throw Error("M4_PG_CHECKPOINT_SINK_MISSING");
+        sessionClosed = await session.close();
+        session = undefined;
+        if (!sessionClosed) throw Error("M4_PG_SESSION_UNCERTAIN");
+        await transport.boundary(checkpoint.after);
+      }
     }
     if (completed === steps.length && (await current())) result = "PASS";
-  } catch {
-    result = "INCONCLUSIVE";
+  } catch (error) {
+    result = error instanceof Error && error.message === "M4_CHECKPOINT_FAILED" ? "FAIL" : "INCONCLUSIVE";
   } finally {
     if (session) {
       try {

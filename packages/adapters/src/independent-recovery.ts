@@ -1,3 +1,7 @@
+import { checkpointRunner } from "./m4-checkpoint-runner.js";
+import { captureWorkspaceRehearsal } from "./workspace-rehearsal-snapshot.js";
+import { observePostgresInvariants } from "./postgres-invariants.js";
+import type { RelationalEvent } from "./relational-journal.js";
 import { provisionOwnedTarget } from "./provision-owned-target.js";
 import { abortableDockerCommand } from "./abortable-docker.js";
 import {
@@ -88,6 +92,8 @@ export type IndependentWorkspace = {
     query: (sql: string) => Promise<string>,
   ) => ReturnType<typeof persistWorkspaceRehearsalSnapshot>;
   session: DockerWorkspaceOpen;
+  checkpoint?: (binding:{runId:string;planSha256:string;targetSha256:string},event:RelationalEvent)=>Promise<void>;
+  restoreApproval?: (binding:{planSha256:string;executionSha256:string;baselineSha256:string;originSha256:string;destinationSha256:string}, expiresAt:number)=>Promise<string>;
   open: (binding: {
     planSha256: string;
     targetSha256: string;
@@ -508,6 +514,15 @@ export async function qualifyIndependentRecovery(
           throw Error("WORKSPACE_SNAPSHOT_INCOMPLETE");
         }
       }
+      const observations: {id:string;expected:number;actual:number|null;result:"PASS"|"FAIL"|"INCONCLUSIVE"}[]=[];
+      const runner = checkpointRunner({
+        policy:workspace.plan.m4,stage:"up",targetSha256:binding.targetSha256,
+        active:async()=>{await current();if (!(await role())) throw Error("WORKSPACE_ROLE_BLOCKED");},
+        append:async(event)=>{if(!workspace.checkpoint)throw Error("M4_PG_CHECKPOINT_SINK_MISSING");await workspace.checkpoint(binding,event);},
+        metric:async(check)=>(await observePostgresInvariants([check],query)).observations[0]!.actual,
+        snapshot:async()=>hash(JSON.stringify(await captureWorkspaceRehearsal(binding,query))),
+        observations,
+      });
       workspaceExecution = await runWorkspaceStatements(
         workspace.plan,
         {
@@ -532,6 +547,7 @@ export async function qualifyIndependentRecovery(
           remaining,
           cancelled: guard.cancelled,
           statementTimeoutMs: config.budgets.statementSeconds * 1000,
+          ...(workspace.plan.m4 ? {boundary:runner.checkpoint} : {}),
         },
         child.append,
       );

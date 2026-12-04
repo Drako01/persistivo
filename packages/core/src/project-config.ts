@@ -7,7 +7,7 @@ export type ProjectConfig = {
   version: string;
   directory: string;
   mode: "offline";
-  integrity?: { up: CompiledCheck[]; down?: CompiledCheck[]; forward?: CompiledCheck[] };
+  integrity?: { up: CompiledCheck[]; down?: CompiledCheck[]; forward?: CompiledCheck[]; policy?: unknown };
 };
 export function parseProjectConfig(input: unknown): ProjectConfig {
   if (
@@ -38,10 +38,11 @@ export function parseProjectConfig(input: unknown): ProjectConfig {
   if (row.integrity !== undefined) {
     if (!row.integrity || typeof row.integrity !== "object") throw Error("INVALID_POSTGRES_INTEGRITY");
     const recovery = Object.hasOwn(row.integrity, "down") || Object.hasOwn(row.integrity, "forward");
-    const spec = exactRecord(row.integrity, ["schemaVersion", "up", ...(recovery ? ["down", "forward"] : [])]);
+    const spec = exactRecord(row.integrity, ["schemaVersion", "up", ...(recovery ? ["down", "forward"] : []), ...(Object.hasOwn(row.integrity, "policy") ? ["policy"] : [])]);
     if (spec.schemaVersion !== 1) throw Error("INVALID_POSTGRES_INTEGRITY");
     integrity = {
       up: compilePostgresInvariantChecks(spec.up),
+      ...(Object.hasOwn(spec, "policy") ? { policy: spec.policy } : {}),
       ...(recovery ? { down: compilePostgresInvariantChecks(spec.down), forward: compilePostgresInvariantChecks(spec.forward) } : {}),
     };
   }
