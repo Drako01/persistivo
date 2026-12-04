@@ -135,8 +135,7 @@ function snapshot(db: DatabaseSync, identity?: string) {
       .sort((a, b) => a.primaryOrdinal - b.primaryOrdinal);
     if (pk.length !== 1) throw Error("SQLITE_TARGET_PRIMARY");
     const quote = (v: string) => '"' + v + '"';
-    const data = db
-      .prepare(
+    const read = db.prepare(
         "SELECT " +
           t.columns.map((c) => quote(c.name)).join(",") +
           " FROM " +
@@ -144,8 +143,9 @@ function snapshot(db: DatabaseSync, identity?: string) {
           " ORDER BY " +
           quote(pk[0]!.name) +
           " LIMIT 1025",
-      )
-      .all();
+      );
+    read.setReadBigInts(true);
+    const data = read.all().map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, typeof value === "bigint" ? { integer: String(value) } : value])));
     totalRows += data.length;
     totalBytes += Buffer.byteLength(JSON.stringify(data));
     if (totalRows > 1024 || totalBytes > 1048576)
@@ -347,7 +347,25 @@ async function rehearseSqliteInternal(
         active,
         append,
         observations,
-        metric: (check) => metric(db!, check).actual,
+        metric: async (check) => {
+          if (!check.lockProbe) return metric(db!, check).actual;
+          if (metric(db!, check).actual !== 1) return null;
+          await active();
+          const file = owned[0]!;
+          await verifyFile(file);
+          const contender = new DatabaseSync(file.path);
+          try {
+            contender.exec("PRAGMA busy_timeout=" + check.lockProbe.timeoutMs);
+            try {
+              contender.exec("BEGIN IMMEDIATE;");
+              contender.exec("ROLLBACK;");
+              return 0;
+            } catch (error) {
+              const err = error as { errcode?: number };
+              return err.errcode === 5 ? 1 : null;
+            }
+          } finally { contender.close(); await verifyFile(file); }
+        },
         snapshot: () => digest(snapshotDigest(capture(db!))),
       });
       await checkpoint(0);

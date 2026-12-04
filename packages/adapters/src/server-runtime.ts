@@ -583,7 +583,38 @@ async function rehearseServerInternal(
               active,
               append,
               observations,
-              metric: async (check) => serverCheckMetric(check, await query(check.sql)),
+              metric: async (check) => {
+                if (!check.lockProbe) return serverCheckMetric(check, await query(check.sql));
+                if (serverCheckMetric(check, await query(check.sql)) !== 1) return null;
+                const token = authority.get(origin.id);
+                if (!token) return null;
+                const lock = check.lockProbe.sql;
+                const handle = await useOwned(token, digest(origin), () =>
+                  openServer(p, origin.id, [...preamble, "START TRANSACTION", lock, "ROLLBACK"]));
+                const abort = () => handle.abort?.();
+                signal?.addEventListener("abort", abort, { once: true });
+                let actual: number | null = null;
+                try {
+                  for (const statement of [...preamble, "START TRANSACTION", lock]) {
+                    await active();
+                    const response = await handle.execute(statement, Math.min(5000, deadline - Date.now()));
+                    if (response.kind !== "success") return null;
+                  }
+                  try {
+                    await query("SET SESSION innodb_lock_wait_timeout=1; " + lock);
+                    actual = 0;
+                  } catch (error) {
+                    if (error instanceof DockerSqlError && error.engineCode === "1205") actual = 1;
+                  }
+                  const rolled = await handle.execute("ROLLBACK", Math.min(5000, deadline - Date.now()));
+                  if (rolled.kind !== "success") actual = null;
+                } finally {
+                  signal?.removeEventListener("abort", abort);
+                  if (!(await handle.close().catch(() => false))) actual = null;
+                }
+                await active();
+                return actual;
+              },
               snapshot: async () => digest(snapshotDigest(await capture())),
             });
             await checkpoint(0);
@@ -877,6 +908,7 @@ async function rehearseServerInternal(
             30000,
             dump,
           );
+          await verifyRole(destination);
           const restored = await capture((s) => sql(destination, s));
           backupVerified = snapshotDigest(restored) === snapshotDigest(up);
           for (const check of plan.afterChecks) {

@@ -12,7 +12,8 @@ import {
 import { workspaceDataQuery } from "../../core/src/workspace-sql.js";
 import { observeWorkspaceData } from "./workspace-data-evidence.js";
 import type { RuntimeConfig } from "../../core/src/runtime-contract.js";
-import type { DockerCommand, DockerWorkspaceOpen } from "./docker-local.js";
+import { DockerSqlError, type DockerCommand, type DockerWorkspaceOpen } from "./docker-local.js";
+import { serverCheckMetric } from "./integrity-projection.js";
 import type {
   buildWorkspacePlan,
   buildWorkspaceRecovery,
@@ -312,7 +313,28 @@ export async function executeWorkspaceRuntime(
           .snapshot(snapshotBinding, "after", query)
           .catch(() => null)
       : null;
-    const invariants = execution.result === "PASS" && plan.invariants ? await observePostgresInvariants(plan.invariants, query) : null;
+    const invariants = execution.result === "PASS" && plan.invariants ? await observePostgresInvariants(plan.invariants, query, async (check) => {
+      if (!check.lockProbe || serverCheckMetric(check, await query(check.sql), "|") !== 1 || !(await current())) return null;
+      const lock = check.lockProbe.sql;
+      const handle = await useOwned(authority, binding, () => options.session(ctx.id, ["BEGIN", lock, "ROLLBACK"]));
+      let actual: number | null = null;
+      try {
+        for (const sql of ["BEGIN", lock]) {
+          if (!(await current())) return null;
+          if ((await handle.execute(sql, Math.min(5000, ctx.remaining()))).kind !== "success") return null;
+        }
+        try {
+          await query("SET lock_timeout='1000ms'; " + lock);
+          actual = 0;
+        } catch (error) {
+          if (error instanceof DockerSqlError && error.sqlState === "55P03") actual = 1;
+        }
+        if ((await handle.execute("ROLLBACK", Math.min(5000, ctx.remaining()))).kind !== "success") actual = null;
+      } finally {
+        if (!(await handle.close().catch(() => false))) actual = null;
+      }
+      return (await current()) ? actual : null;
+    }) : null;
     const evidenceComplete =
       !options.snapshot || !!(ownedBefore?.complete && ownedAfter?.complete);
     const observedEffect =

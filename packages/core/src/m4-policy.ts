@@ -189,7 +189,7 @@ export function compileM4Policy(
       modern,
       windowSeconds: integer(spec.windowSeconds, 1, 31536000),
       externalContractivoSha256: external ?? null,
-      externalContractivoFile: externalFile as string | undefined ?? null,
+      externalContractivoFile: (externalFile as string | undefined) ?? null,
     };
   }
   let compensation: {

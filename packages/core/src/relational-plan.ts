@@ -21,6 +21,7 @@ export type CompiledCheck = {
   sql: string;
   expected: number;
   projection?: ProjectionScope;
+  lockProbe?: { sql: string; timeoutMs: number };
 };
 type Field = {
   name: string;
@@ -413,6 +414,8 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
       "keys",
       "fields",
       "expectedSha256",
+      "constraint",
+      "timeoutMs",
     ],
   );
   const tableName = (v: unknown) => (d.schema ? d.quote(d.schema) + "." : "") + d.quote(name(v));
@@ -423,7 +426,16 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
   const exact = (optional: string[]) =>
     record(value, ["id", "kind", "table", "expected", ...optional]);
   let sql: string;
-  if (r.kind === "projection-digest") {
+  if (r.kind === "lock-contention") {
+    exact(["column", "value", "timeoutMs"]);
+    const col = d.quote(name(r.column)), key = number(r.value);
+    const timeoutMs = number(r.timeoutMs, 100, 2000);
+    if (expected !== 1 || (d.family !== "sqlite" && timeoutMs !== 1000))
+      throw Error("INVALID_LOCK_PROBE");
+    const where = table + " WHERE " + col + "=" + key;
+    return { id, expected, sql: "SELECT COUNT(*) AS metric FROM " + where,
+      lockProbe: { sql: d.family === "sqlite" ? "BEGIN IMMEDIATE;" : "SELECT " + col + " FROM " + where + " FOR UPDATE", timeoutMs } };
+  } else if (r.kind === "projection-digest") {
     exact(["keys", "fields", "expectedSha256"]);
     if (expected !== 0) throw Error("INVALID_CHECK_EXPECTATION");
     const compiled = compileProjection(
@@ -529,6 +541,23 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
             t +
             " AND column_name=" +
             col;
+    } else if (r.object === "unique-index" || r.object === "primary-key" || r.object === "foreign-key" || r.object === "check-constraint") {
+      const t = literal(name(r.table));
+      if (r.object === "unique-index" && d.family === "sqlite") {
+        exact(["object", "constraint"]);
+        sql = "SELECT COUNT(*) AS metric FROM pragma_index_list(" + t + ") WHERE name=" +
+          literal(name(r.constraint)) + ' AND "unique"=1 AND partial=0';
+      } else if (r.object === "primary-key" && d.family === "sqlite") {
+        exact(["object"]);
+        sql = "SELECT CASE WHEN COUNT(*)>0 THEN 1 ELSE 0 END AS metric FROM pragma_table_info(" + t + ") WHERE pk>0";
+      } else {
+        if (d.family === "sqlite" || r.object === "unique-index")
+          throw Error("UNSUPPORTED_REQUIRED_OBJECT");
+        const type = r.object === "primary-key" ? "PRIMARY KEY" : r.object === "foreign-key" ? "FOREIGN KEY" : "CHECK";
+        exact(["object", "constraint"]);
+        sql = "SELECT COUNT(*) AS metric FROM information_schema.table_constraints WHERE table_schema=" + scope +
+          " AND table_name=" + t + " AND constraint_type=" + literal(type) + " AND constraint_name=" + literal(name(r.constraint));
+      }
     } else throw Error("INVALID_REQUIRED_OBJECT");
     if (expected !== 0 && expected !== 1)
       throw Error("INVALID_CHECK_EXPECTATION");
@@ -820,6 +849,7 @@ export function compileRelationalPlan(input: unknown) {
       ...list(v, 32, fixture ? 0 : 1).map((x) => compileCheck(x, d)),
     ];
     if (!c.length || c.length > 32) throw Error("RELATIONAL_LIST_LIMIT");
+    if (c.some((check) => check.lockProbe)) throw Error("LOCK_PROBE_REQUIRES_CHECKPOINT");
     if (new Set(c.map((x) => x.id)).size !== c.length)
       throw Error("DUPLICATE_CHECK_ID");
     return c;

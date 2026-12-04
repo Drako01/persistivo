@@ -34,6 +34,7 @@ export function checkpointRunner(options: {
     await options.active();
     await options.append({ ...base, phase: "intent", result: null });
     let actual: number | null = null;
+    const observedAt = new Date().toISOString(), started = performance.now();
     try {
       await options.active();
       actual = await run();
@@ -47,7 +48,7 @@ export function checkpointRunner(options: {
     await options.append({
       ...base,
       phase: "observed",
-      check: { ...base.check, actual },
+      check: { ...base.check, actual, observedAt, elapsedMs: Math.max(0, Math.round(performance.now() - started)) },
       result: result === "PASS" ? "OK" : result === "FAIL" ? "FAIL" : "UNKNOWN",
     });
     if (result !== "PASS")
