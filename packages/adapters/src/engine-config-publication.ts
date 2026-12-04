@@ -1,3 +1,4 @@
+import { parseEngineFramework } from "./engine-framework.js";
 import { parseSourceProfile } from "./postgres-source.js";
 import { parseServerSource } from "./server-source.js";
 import { createHash, randomBytes } from "node:crypto";
@@ -26,7 +27,8 @@ export async function saveNewReviewedConfiguration(
   file:
     | "persistivo-engine.json"
     | "postgres-source.json"
-    | "server-source.json",
+    | "server-source.json"
+    | "framework.json",
   config: unknown,
   current: () => boolean = () => true,
 ) {
@@ -35,11 +37,13 @@ export async function saveNewReviewedConfiguration(
       "persistivo-engine.json",
       "postgres-source.json",
       "server-source.json",
+      "framework.json",
     ].includes(file)
   )
     throw Error("INVALID_CONFIG_NAME");
   if (file === "persistivo-engine.json") parseEngineProjectConfig(config, true);
   else if (file === "postgres-source.json") parseSourceProfile(config);
+  else if (file === "framework.json") parseEngineFramework(config);
   else parseServerSource(config);
   const guard = await rootGuard(root);
   const bytes = JSON.stringify(config, null, 2) + "\n",
@@ -48,7 +52,8 @@ export async function saveNewReviewedConfiguration(
     guard.selected,
     ".persistivo-config-" + randomBytes(16).toString("hex") + ".tmp",
   );
-  if (Buffer.byteLength(bytes) > 16384) throw Error("CONFIG_BYTE_LIMIT");
+  const maxBytes = file === "framework.json" ? 262144 : 16384;
+  if (Buffer.byteLength(bytes) > maxBytes) throw Error("CONFIG_BYTE_LIMIT");
   const target = join(guard.selected, file);
   await guard.verify();
   if (!current()) throw Error("ENGINE_CONFIG_CANCELLED");
@@ -81,7 +86,7 @@ export async function saveNewReviewedConfiguration(
     await guard.verify();
     if (!current()) throw Error("ENGINE_CONFIG_CANCELLED");
     await link(temp, target);
-    const written = await readLocalJson(guard.selected, file, 16384);
+    const written = await readLocalJson(guard.selected, file, maxBytes);
     if (createHash("sha256").update(written.bytes).digest("hex") !== sha256)
       throw Error("ENGINE_CONFIG_PUBLISH_CHANGED");
     await guard.verify();

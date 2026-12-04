@@ -18,15 +18,16 @@ export function parseScopedExchangePayload(value: unknown) {
     "limitations",
     "evidence",
   ]);
+  const limitations = r.limitations;
   if (
     typeof r.producerVersion !== "string" ||
     !/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(r.producerVersion) ||
     typeof r.engineVersion !== "string" ||
     typeof r.createdAt !== "string" ||
     !/^20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(r.createdAt) ||
-    !Array.isArray(r.limitations) ||
-    r.limitations.length !== exchangeLimitations.length ||
-    exchangeLimitations.some((item, i) => r.limitations[i] !== item)
+    !Array.isArray(limitations) ||
+    limitations.length !== exchangeLimitations.length ||
+    exchangeLimitations.some((item, i) => limitations[i] !== item)
   )
     throw Error("INVALID_SCOPED_EXCHANGE");
   const createdAt = new Date(r.createdAt);

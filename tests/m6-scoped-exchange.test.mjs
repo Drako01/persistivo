@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, writeFile, rm, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { dispatch } from "../dist/packages/cli/src/commands.js";
@@ -10,7 +10,9 @@ import { parseScopedExchange } from "../dist/packages/core/src/m6-exchange.js";
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 
 test("scoped exchange binds four engine profiles and detects tampering", async () => {
-  const root = await mkdtemp(join(tmpdir(), "persistivo-exchange-"));
+  const root = await realpath(
+    await mkdtemp(join(tmpdir(), "persistivo-exchange-")),
+  );
   try {
     const sql = "CREATE TABLE sample (id INTEGER PRIMARY KEY);";
     await writeFile(join(root, "V1__sample.sql"), sql);

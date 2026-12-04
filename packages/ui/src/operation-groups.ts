@@ -25,6 +25,8 @@ export const operationGroups: readonly {
       "engineProject",
       "enginePolicy",
       "engineFramework",
+      "engineFrameworkSetup",
+      "scopedExchangeExport",
     ],
   },
   {

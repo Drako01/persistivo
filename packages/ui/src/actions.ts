@@ -69,6 +69,8 @@ export const operationActions = [
   "engineProject",
   "enginePolicy",
   "engineFramework",
+  "engineFrameworkSetup",
+  "scopedExchangeExport",
 ] as const;
 export const previewActions = [
   "previewJson",
@@ -139,6 +141,8 @@ export const relationalActions = [
   "engineProject",
   "enginePolicy",
   "engineFramework",
+  "engineFrameworkSetup",
+  "scopedExchangeExport",
 ] as const;
 export type RelationalAction = (typeof relationalActions)[number];
 export function isRelationalAction(action: Action): action is RelationalAction {

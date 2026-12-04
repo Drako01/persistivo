@@ -45,6 +45,10 @@ const copy = {
     config: "Engine configuration or manifest JSON",
     optionalLedger: "Optional engine-bound ledger JSON (leave blank to skip)",
     waiver: "Engine-bound risk waiver JSON",
+    selection: "Framework selection JSON with ordered SQL exports",
+    createFramework: "Create framework.json without replacing existing files?",
+    create: "Create",
+    consumer: "Select evidence consumer (file exchange only)",
   },
   "es-AR": {
     engine: "Motor de base de datos",
@@ -72,6 +76,10 @@ const copy = {
     config: "Configuración o manifiesto del motor (JSON)",
     optionalLedger: "Ledger opcional vinculado al motor (vacío para omitir)",
     waiver: "Política de excepciones del motor (JSON)",
+    selection: "JSON de selección de framework con exportaciones SQL ordenadas",
+    createFramework: "¿Crear framework.json sin reemplazar archivos existentes?",
+    create: "Crear",
+    consumer: "Seleccioná el consumidor (solo intercambio de archivos)",
   },
   "pt-BR": {
     engine: "Motor de banco de dados",
@@ -99,6 +107,10 @@ const copy = {
     config: "Configuração ou manifesto do motor (JSON)",
     optionalLedger: "Ledger opcional vinculado ao motor (vazio para omitir)",
     waiver: "Política de exceções do motor (JSON)",
+    selection: "JSON de seleção de framework com exportações SQL ordenadas",
+    createFramework: "Criar framework.json sem substituir arquivos existentes?",
+    create: "Criar",
+    consumer: "Selecione o consumidor (somente intercâmbio de arquivos)",
   },
 } as const;
 export async function relationalCommand(
@@ -140,6 +152,71 @@ export async function relationalCommand(
       });
   };
   try {
+    if (action === "scopedExchangeExport") {
+      const file = await ask(t.config, "framework.json");
+      if (!file || !current()) return;
+      const { consumers } = await import(
+        "../../core/src/ecosystem-evidence.js"
+      );
+      const consumer = await vscode.window.showQuickPick([...consumers], {
+        placeHolder: t.consumer,
+      });
+      if (!consumer || !current()) return;
+      const { exportScopedExchange } = await import(
+        "../../adapters/src/m6-exchange.js"
+      );
+      const envelope = await exportScopedExchange(root, file, consumer);
+      if (current()) await show(envelope, true);
+      return;
+    }
+    if (action === "engineFrameworkSetup") {
+      const file = await ask(t.selection, "framework-selection.json");
+      if (!file || !current()) return;
+      const { previewFrameworkSelection } = await import(
+        "../../adapters/src/m6-framework-selection.js"
+      );
+      const preview = await previewFrameworkSelection(root, file);
+      if (!current()) return;
+      await show(preview.manifest, true);
+      if (!current()) return;
+      const approval = await vscode.window.showInformationMessage(
+        t.createFramework,
+        { modal: true },
+        t.create,
+      );
+      if (approval !== t.create || !current()) return;
+      const verified = await previewFrameworkSelection(root, file);
+      if (
+        verified.selectionSha256 !== preview.selectionSha256 ||
+        verified.manifestSha256 !== preview.manifestSha256
+      )
+        throw Error("FRAMEWORK_SELECTION_CHANGED");
+      if (!current()) return;
+      const { saveNewReviewedConfiguration } = await import(
+        "../../adapters/src/engine-config-publication.js"
+      );
+      await saveNewReviewedConfiguration(
+        root,
+        "framework.json",
+        verified.manifest,
+        current,
+      );
+      if (!current()) return;
+      const { analyzeEngineFramework } = await import(
+        "../../adapters/src/engine-framework.js"
+      );
+      let targets: readonly (FindingTarget | null)[] | undefined;
+      const result = await analyzeEngineFramework(
+        root,
+        "framework.json",
+        undefined,
+        (value) => {
+          targets = value;
+        },
+      );
+      if (current()) await show(result, false, targets);
+      return;
+    }
     if (action === "m5Review") {
       const { m5Command } = await import("./m5-command.js");
       await m5Command(vscode, locale, root, current, publish);
