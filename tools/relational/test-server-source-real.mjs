@@ -140,9 +140,9 @@ try {
   await writeFile(join(root, "root.pem"), await readFile(join(tls, "ca.pem")));
   const env =
     engine === "mysql" ? "MYSQL_ROOT_PASSWORD" : "MARIADB_ROOT_PASSWORD";
+  const serverTls = "/tmp/persistivo-tls";
   id = await docker([
-    "run",
-    "-d",
+    "create",
     "--name",
     name,
     "--label",
@@ -152,16 +152,20 @@ try {
     "127.0.0.1:" + port + ":" + port,
     "-e",
     env + "=" + secret,
-    "--mount",
-    "type=bind,src=" + tls + ",dst=/tls,readonly",
     "docker.io/library/" + engine + "@" + digest,
     "--port=" + port,
     "--bind-address=0.0.0.0",
-    "--ssl-ca=/tls/ca.pem",
-    "--ssl-cert=/tls/server.pem",
-    "--ssl-key=/tls/server.key",
+    "--ssl-ca=" + serverTls + "/ca.pem",
+    "--ssl-cert=" + serverTls + "/server.pem",
+    "--ssl-key=" + serverTls + "/server.key",
+    "--require-secure-transport=ON",
+    "--tls-version=TLSv1.2,TLSv1.3",
   ]);
   assert.match(id, /^[a-f0-9]{64}$/);
+  // Copy fixture certificates into the exact newly owned container before start.
+  // Avoid Docker Desktop/WSL bind-mount translation and stale mounted bytes.
+  await docker(["cp", tls, id + ":" + serverTls]);
+  await docker(["start", id]);
   const admin = (sql, timeout) =>
     docker(
       [
@@ -185,6 +189,15 @@ try {
     port,
   );
   console.log("TLS_FIXTURE_FINAL_SERVER_READY " + engine + " " + version);
+  for (const file of ["ca.pem", "server.pem", "server.key"]) {
+    const inside = await docker(["exec", "--user", "mysql", id, "sha256sum", serverTls + "/" + file]);
+    assert.equal(inside.split(/\s+/)[0], hash(await readFile(join(tls, file))), "container TLS file identity");
+  }
+  assert.equal(
+    await admin("SELECT @@GLOBAL.ssl_ca,@@GLOBAL.ssl_cert,@@GLOBAL.ssl_key,@@GLOBAL.require_secure_transport"),
+    [serverTls+"/ca.pem",serverTls+"/server.pem",serverTls+"/server.key","1"].join("\t"),
+  );
+  console.log("TLS_FIXTURE_CONTAINER_CERTIFICATES_AND_POLICY=PASS");
   await admin(
     "CREATE DATABASE fixture; CREATE TABLE fixture.parent(id BIGINT PRIMARY KEY); CREATE TABLE fixture.child(id BIGINT PRIMARY KEY,parent_id BIGINT, CONSTRAINT fk FOREIGN KEY(parent_id) REFERENCES fixture.parent(id)); INSERT INTO fixture.parent VALUES(1); CREATE USER 'metadata'@'%' IDENTIFIED BY '" +
       secret +
@@ -354,7 +367,43 @@ try {
             /protocol version|wrong version number|no shared cipher|handshake failure/i.test(stderr) ? "TLS_PROTOCOL_OR_CIPHER" :
             /secure connection|authentication plugin/i.test(stderr) ? "TLS_AUTHENTICATION" :
             "TLS_REASON_UNCLASSIFIED";
-          console.log(JSON.stringify({kind:"TLS_FIXTURE_NATIVE_DIAGNOSTIC",engine,version,code,reason,category:serverClientFailure(stderr,native?.code)}));
+          // Only this disposable fixture owns the input and account. Preserve the
+          // native TLS error line, not argv, full environment, credentials or SQL.
+          const detail = (stderr.split(/\r?\n/).find(line=>/^ERROR (2026|2061)\b/.test(line)) ?? "")
+            .replaceAll(secret,"[REDACTED]").replaceAll(root,"[FIXTURE]")
+            .replaceAll(diagnostic,"[FIXTURE]").replace(/[\x00-\x1f\x7f]/g," ").slice(0,768);
+          console.log(JSON.stringify({kind:"TLS_FIXTURE_NATIVE_DIAGNOSTIC",engine,version,code,reason,detail,category:serverClientFailure(stderr,native?.code)}));
+          // Compare native TCP inside the container to the published loopback
+          // connection. This never substitutes for the production host client.
+          const tlsFlags=engine==="mysql"
+            ? ["--ssl-mode=VERIFY_IDENTITY"]
+            : ["--ssl","--ssl-verify-server-cert"];
+          try {
+            const inside=await docker(["exec","-e","MYSQL_PWD="+secret,id,engine,
+              "--protocol=TCP","--host=127.0.0.1","--port="+port,
+              "--ssl-ca="+serverTls+"/ca.pem",...tlsFlags,
+              "--tls-version=TLSv1.2,TLSv1.3","--user=metadata","--batch","--skip-column-names",
+              "-e","SHOW SESSION STATUS WHERE Variable_name IN ('Ssl_cipher','Ssl_version');"],10000);
+            console.log("TLS_FIXTURE_CONTAINER_NATIVE_PROBE="+(/Ssl_cipher\t[^\r\n]+/.test(inside)&&/Ssl_version\tTLSv1\.[23]/.test(inside)?"PASS":"UNVERIFIED"));
+          } catch (inside) {
+            const detail=String(inside?.stderr??"").split(/\r?\n/).find(line=>/^ERROR (2026|2061)\b/.test(line))??"";
+            console.log(JSON.stringify({kind:"TLS_FIXTURE_CONTAINER_NATIVE_PROBE",result:"FAIL",detail:detail.replaceAll(secret,"[REDACTED]").slice(0,768)}));
+          }
+          // OpenSSL negotiates the actual MySQL protocol TLS upgrade with IP/CA
+          // verification. No credentials or SQL are sent by this probe.
+          try {
+            const peer=await new Promise((ok,no)=>{
+              const child=execFile("openssl",["s_client","-starttls","mysql","-connect","127.0.0.1:"+port,
+                "-verify_ip","127.0.0.1","-verify_return_error","-CAfile",join(root,"root.pem"),"-brief"],
+                {timeout:10000,maxBuffer:65536},(err,stdout,stderr)=>err?no(Object.assign(Error("PEER_TLS_FAILED"),{stderr})):ok(stdout+"\n"+stderr));
+              child.stdin?.on("error",()=>{});
+              child.stdin?.end();
+            });
+            console.log("TLS_FIXTURE_PEER_OPENSSL="+(/Verification: OK/.test(peer)?"PASS":"UNVERIFIED"));
+          } catch (peer) {
+            const detail=String(peer?.stderr??"").split(/\r?\n/).filter(line=>/error:|verify error:|Verification error:/.test(line)).slice(0,3).join(" | ");
+            console.log(JSON.stringify({kind:"TLS_FIXTURE_PEER_OPENSSL",result:"FAIL",detail:detail.replaceAll(secret,"[REDACTED]").replaceAll(root,"[FIXTURE]").slice(0,768)}));
+          }
         }
       } finally {
         await rm(diagnostic, {recursive:true,force:true});

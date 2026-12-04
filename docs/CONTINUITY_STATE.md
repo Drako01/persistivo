@@ -1,3 +1,11 @@
+## M3 — revalidación TLS y fixture sin bind mount (2026-12-03)
+
+SHA ddc799db6bf32c844e56a88f9e2a65d667480a7b: revalidación selectiva con formato/typecheck/build y Docker PASS, cadena e IP X.509 PASS; MySQL 8.4.4, cliente 8.4.13, OpenSSL 3.5.5. Native error 2026 persiste; categoría TLS_REASON_UNCLASSIFIED. No se conoce la causa exacta. MariaDB TLS y VSIX WSL NOT_RUN. No aceptación.
+
+El fixture elimina la dependencia del bind mount de Docker Desktop/WSL, crea el contenedor detenido, copia los certificados al filesystem del contenedor antes del inicio y verifica hashes desde el usuario mysql y configuración de TLS efectiva. Exige transporte seguro y TLS 1.2/1.3. En caso de fallo, se conserva la línea de error TLS del cliente exclusivamente sintético, sanitizada/acotada, y se contrastan conexión TCP nativa desde el contenedor y negociación OpenSSL por loopback con CA/IP estrictas. No se sustituye el cliente host ni se rebaja VERIFY_IDENTITY. El fallo original no se transforma en PASS. No se cambia código del producto. Repetir --resume-tls sobre el SHA de calificación completa 76fbe7690b42e47e056dfe0de52ea3d40750d589. No PR hasta PASS.
+
+---
+
 ## M3 — segunda calificación local y bloqueo TLS (2026-12-03)
 
 SHA evaluado: `76fbe7690b42e47e056dfe0de52ea3d40750d589`. Evidencia del owner: Windows 1040 tests (1035 PASS, 0 FAIL, 5 SKIP), regresiones M3 41 PASS/3 SKIP, cobertura gate 97.90/92.22/97.14, benchmark mediana 359.47 ms, SQLite 3.49.1 PASS, VSIX 0.3.0 calificado 1.147.0/1.149.0, sha256 cb1cd502bd5f8b57e2338b9c66d1b0f002cb6a2c1aa158761ae88b9d903606c8. M3_WINDOWS=PASS. WSL 1040 tests (1037 PASS, 0 FAIL, 3 SKIP), regresiones M3 43 PASS/1 SKIP, cobertura 97.91/92.24/97.14, benchmark mediana 358.21 ms, SQLite real PASS, PostgreSQL 16.16, MySQL 8.4.4 y MariaDB 11.4.5 y recuperación real (incluyendo los dos límites de create) PASS. M3_DOCKER_MATRIX=PASS. MySQL TLS: servidor definitivo y constraints PASS, captureServerSource bloqueó con SERVER_METADATA_BLOCKED_TLS, cliente 8.4.13-0ubuntu0.26.04.2. El log no contiene la razón nativa exacta; no se atribuye causa definitiva. MariaDB TLS y VSIX WSL NOT_RUN.
