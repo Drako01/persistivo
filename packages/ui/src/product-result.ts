@@ -328,6 +328,26 @@ export function projectProductResult(
         truncated: items.length > 200,
       });
   };
+  if (r.kind === "sqlserver-batch-review" || r.kind === "mongodb-metadata-comparison") {
+    const sqlServer = r.kind === "sqlserver-batch-review";
+    metrics.push([t.engine, sqlServer ? "SQL Server" : "MongoDB"], [t.release, "INCONCLUSIVE"]);
+    if (sqlServer) {
+      metrics.push([t.digest, hash(r.sourceSha256)]);
+      metric(t.count, list(r.batches).length);
+      table(t.migrations, [t.ordinal, t.line, t.digest], list(r.batches), (b) => [
+        bounded(b.ordinal), bounded(b.firstLine), hash(b.sha256),
+      ]);
+    } else {
+      metrics.push([t.digest, hash(r.beforeSha256)], [t.digest, hash(r.afterSha256)]);
+      metric(t.count, list(r.changes).length);
+      table(t.drift, [t.digest, t.kind, t.component], list(r.changes), (b) => [
+        hash(b.identitySha256),
+        allowed(b.kind, ["UNKNOWN", "DECLARED_ADDED", "DECLARED_REMOVED", "DECLARED_CHANGED"]),
+        list(b.components).slice(0, 3).map((v) => allowed(v, ["VALIDATOR", "OPTIONS", "INDEX_METADATA"])).join(", "),
+      ]);
+    }
+    return { locale, action, metrics, tables };
+  }
   const m5 = m5Copy[locale];
   const m5Outcomes = [...outcomes, "NOT_RUN", "SKIP", "CANCELLED"];
   const changes = [

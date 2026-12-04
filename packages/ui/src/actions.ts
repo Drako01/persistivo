@@ -70,6 +70,8 @@ export const operationActions = [
   "enginePolicy",
   "engineFramework",
   "engineFrameworkSetup",
+  "sqlServerBatches",
+  "mongoMetadataCompare",
   "scopedExchangeExport",
 ] as const;
 export const previewActions = [
@@ -142,6 +144,8 @@ export const relationalActions = [
   "enginePolicy",
   "engineFramework",
   "engineFrameworkSetup",
+  "sqlServerBatches",
+  "mongoMetadataCompare",
   "scopedExchangeExport",
 ] as const;
 export type RelationalAction = (typeof relationalActions)[number];

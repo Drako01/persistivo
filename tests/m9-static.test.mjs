@@ -51,3 +51,23 @@ test("M9 CLI is local, read-only and fails closed on invalid input", async () =>
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("M9 review operations are integrated in all Control Center locales", async () => {
+  const { projectProductResult } = await import("../dist/packages/ui/src/product-result.js");
+  const { render } = await import("../dist/packages/ui/src/panel.js");
+  for (const locale of ["en", "es-AR", "pt-BR"]) {
+    const html = render(locale, { kind: "idle" }, "a".repeat(32));
+    assert.match(html, /data-action="sqlServerBatches"/);
+    assert.match(html, /data-action="mongoMetadataCompare"/);
+    const review = projectProductResult(locale, "sqlServerBatches", {
+      kind: "sqlserver-batch-review",
+      sourceSha256: d("a"),
+      batches: [{ ordinal: 1, firstLine: 2, sha256: d("b"), sql: "secret-canary" }],
+    });
+    assert.equal(review.tables[0].rows[0][0], 1);
+    assert.doesNotMatch(JSON.stringify(review), /secret-canary/);
+    const mongo = projectProductResult(locale, "mongoMetadataCompare",
+      compareMongoMetadata(snapshot, { ...snapshot, collections: [] }));
+    assert.equal(mongo.tables[0].rows[0][1], "DECLARED_REMOVED");
+  }
+});

@@ -51,6 +51,7 @@ const copy = {
     consumer: "Select evidence consumer (file exchange only)",
     sarifConfirm: "Include relative SQL file paths and line numbers for Probato PR SARIF? No SQL text is exported.",
     exportPaths: "Include paths",
+    sqlServerFile: "Project-relative T-SQL file",
   },
   "es-AR": {
     engine: "Motor de base de datos",
@@ -84,6 +85,7 @@ const copy = {
     consumer: "Seleccioná el consumidor (solo intercambio de archivos)",
     sarifConfirm: "¿Incluir rutas SQL relativas y líneas para SARIF de Probato PR? No se exporta texto SQL.",
     exportPaths: "Incluir rutas",
+    sqlServerFile: "Archivo T-SQL relativo al proyecto",
   },
   "pt-BR": {
     engine: "Motor de banco de dados",
@@ -117,6 +119,7 @@ const copy = {
     consumer: "Selecione o consumidor (somente intercâmbio de arquivos)",
     sarifConfirm: "Incluir caminhos SQL relativos e linhas para SARIF do Probato PR? Nenhum texto SQL é exportado.",
     exportPaths: "Incluir caminhos",
+    sqlServerFile: "Arquivo T-SQL relativo ao projeto",
   },
 } as const;
 export async function relationalCommand(
@@ -158,6 +161,26 @@ export async function relationalCommand(
       });
   };
   try {
+    if (action === "sqlServerBatches" || action === "mongoMetadataCompare") {
+      const file = await ask(
+        action === "sqlServerBatches" ? t.sqlServerFile : t.snapshot,
+        action === "sqlServerBatches" ? "migration.sql" : "before.json",
+      );
+      if (!file || !current()) return;
+      const { reviewSqlServerBatches, reviewMongoMetadata } = await import(
+        "../../adapters/src/m9-static.js"
+      );
+      if (action === "sqlServerBatches") {
+        const result = await reviewSqlServerBatches(root, file);
+        if (current()) await show(result);
+      } else {
+        const after = await ask(t.after, "after.json");
+        if (!after || !current()) return;
+        const result = await reviewMongoMetadata(root, file, after);
+        if (current()) await show(result);
+      }
+      return;
+    }
     if (action === "scopedExchangeExport") {
       const file = await ask(t.config, "framework.json");
       if (!file || !current()) return;
