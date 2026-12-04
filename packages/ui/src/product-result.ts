@@ -311,7 +311,7 @@ export function projectProductResult(
       table(t.findings,[t.rule,t.severity,t.source,t.line,t.column],staticFindings,f=>[riskDescriptor(f)?.id??"—",riskDescriptor(f)?.severity??"—",hash(f.sourceSha256),bounded(f.line),bounded(f.column)]);
       if(staticFindings.length){
         const ft=tables[tables.length-1]!;
-        ft.sourceLinked=action==="engineAnalyze";
+        ft.sourceLinked=action==="engineAnalyze"||action==="m5Review";
         ft.sourceIndexes=staticFindings.slice(0,200).map((_,i)=>i<maxReviewSources?i:null);
         ft.rowFilters=staticFindings.slice(0,200).map(f=>allowed(record(f).severity,riskLevels));
         const guidance=riskGuidanceCopy[locale];
