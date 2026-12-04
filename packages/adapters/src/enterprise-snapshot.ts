@@ -10,9 +10,17 @@ import { readLocalJson } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
 
 const digest=(v:unknown)=>hash(JSON.stringify(v));
-export function projectEnterpriseCatalog(input:unknown,projectSha256:string,environment:string,capturedAt:string){
+export function projectEnterpriseCatalog(input:unknown,projectSha256:string,environment:string,capturedAt:string):ReturnType<typeof parseEnterpriseSnapshot>{
   if(!input||typeof input!=="object"||Array.isArray(input))throw Error("ENTERPRISE_CATALOG");
   const r=input as Record<string,unknown>;
+  if(r.kind==="m9-source-capture"){
+    const optional=Object.hasOwn(r,"documentAnalysis")?["documentAnalysis"]:[];
+    const wrapped=exactRecord(input,["kind","engine","version","profileSha256","snapshot","readOnlyVerified","tls","coverage","release","executable",...optional]);
+    if(wrapped.readOnlyVerified!==true||wrapped.executable!==false||wrapped.release!=="INCONCLUSIVE"||wrapped.coverage!=="partial")throw Error("ENTERPRISE_CAPTURE");
+    const projected=projectEnterpriseCatalog(wrapped.snapshot,projectSha256,environment,capturedAt);
+    if(projected.engine!==wrapped.engine||projected.version!==wrapped.version||!["mongodb","sqlserver"].includes(projected.engine))throw Error("ENTERPRISE_CAPTURE");
+    return projected;
+  }
   let engine:string,version:string,scopeSha256:string,objects:{identitySha256:string;definitionSha256:string;dependencies:readonly string[]}[];
   if(r.kind==="mongodb-metadata-projection"){
     const s=parseMongoMetadata(input);engine="mongodb";version=s.version;scopeSha256=s.scopeSha256;
@@ -23,7 +31,10 @@ export function projectEnterpriseCatalog(input:unknown,projectSha256:string,envi
     const s=parseRelationalCatalog(input);engine=s.family;version=s.version;scopeSha256=s.scopeSha256;
     objects=s.objects.map(o=>({identitySha256:o.key,definitionSha256:digest([o.digest,o.components??null]),dependencies:o.dependencies}));
   }else{
-    const s=r.kind==="postgresql-catalog-capture"?importCatalogCapture(input).snapshot:normalizeCatalog(input);
+    const normalized=r.engine!==undefined?exactRecord(input,["schemaVersion","engine","scope","provenance","completeness","omissions","tables",...(Object.hasOwn(r,"sourceSha256")?["sourceSha256"]:[])]):null;
+    const pg=normalized?exactRecord(normalized.engine,["family","version"]):null;
+    if(normalized&&(normalized.schemaVersion!==1||normalized.provenance!=="declared-metadata"||normalized.completeness!=="partial"||pg?.family!=="postgresql"))throw Error("ENTERPRISE_CAPTURE");
+    const s=r.kind==="postgresql-catalog-capture"?importCatalogCapture(input).snapshot:normalizeCatalog(normalized?{version:pg?.version,scope:normalized.scope,tables:normalized.tables,...(Object.hasOwn(normalized,"sourceSha256")?{sourceSha256:normalized.sourceSha256}:{})}:input);
     engine="postgresql";version=s.engine.version;scopeSha256=digest(s.scope);
     objects=s.tables.map(t=>({identitySha256:digest([t.namespace,t.name]),definitionSha256:digest(t),
       dependencies:[...new Set(t.constraints.flatMap(c=>c.references?[digest([c.references.namespace,c.references.table])]:[]))].sort()}));

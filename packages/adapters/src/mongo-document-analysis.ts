@@ -1,0 +1,88 @@
+import { hash } from "./runtime-preflight.js";
+import { exactRecord } from "../../core/src/rehearsal-contract.js";
+
+const digest = (v: unknown) => hash(JSON.stringify(v));
+const bsonTypes = new Set(["double","string","object","array","binData","undefined","objectId","bool","date","null","regex","dbPointer","javascript","symbol","javascriptWithScope","int","timestamp","long","decimal","minKey","maxKey","number"]);
+function record(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value) ||
+    ![Object.prototype,null].includes(Object.getPrototypeOf(value))) return null;
+  return value as Record<string,unknown>;
+}
+function identifier(value:unknown):string {
+  if (typeof value!=="string" || !value.length || value.length>255 || /[\u0000-\u001f]/.test(value)) throw Error("MONGO_DOCUMENT_IDENTIFIER");
+  return value;
+}
+function number(value:unknown):number|null {
+  const r=record(value);
+  if(r&&Object.keys(r).length===1){
+    const v=r.$numberInt??r.$numberLong??r.$numberDouble;
+    if(typeof v==="string"&&/^-?\d{1,16}$/.test(v))value=Number(v);
+  }
+  return typeof value==="number"&&Number.isSafeInteger(value)?value:null;
+}
+export function analyzeMongoDocuments(raw:unknown, scopeSha256:string) {
+  if(!/^[a-f0-9]{64}$/.test(scopeSha256))throw Error("MONGO_DOCUMENT_SCOPE");
+  const r=exactRecord(raw,["version","collections"]);
+  if(typeof r.version!=="string"||!/^\d{1,2}\.\d{1,3}\.\d{1,3}$/.test(r.version)||!Array.isArray(r.collections)||r.collections.length>100)throw Error("MONGO_DOCUMENT_LIMIT");
+  let nodes=0;
+  const collections=r.collections.map(value=>{
+    const row=exactRecord(value,["name","options","indexes"]), id=identifier(row.name);
+    const identitySha256=digest([scopeSha256,id]);
+    const options=record(row.options);
+    if(!options||!Array.isArray(row.indexes)||row.indexes.length>64)throw Error("MONGO_DOCUMENT_LIMIT");
+    const fields:{identitySha256:string;required:boolean;bsonTypes:string[];constraintsSha256:string}[]=[];
+    let unsupported=false;
+    const visit=(schema:unknown,path:string[],required:boolean)=>{
+      if(++nodes>10000||path.length>16)throw Error("MONGO_DOCUMENT_LIMIT");
+      const s=record(schema);
+      if(!s){unsupported=true;return;}
+      const keys=Object.keys(s);
+      if(keys.some(k=>!["bsonType","properties","required","additionalProperties","description","title","enum","minimum","maximum","minLength","maxLength","pattern","minItems","maxItems","uniqueItems","items"].includes(k)))unsupported=true;
+      const types=s.bsonType===undefined?[]:Array.isArray(s.bsonType)?s.bsonType:[s.bsonType];
+      if(types.length>32||types.some(t=>typeof t!=="string"||!bsonTypes.has(t)))unsupported=true;
+      const normalizedTypes=[...new Set(types.filter((t):t is string=>typeof t==="string"&&bsonTypes.has(t)))].sort();
+      const properties=record(s.properties);
+      const requiredNames=s.required===undefined?[]:Array.isArray(s.required)?s.required.map(identifier):null;
+      if(requiredNames===null||requiredNames.length>256||new Set(requiredNames).size!==requiredNames.length)throw Error("MONGO_DOCUMENT_REQUIRED");
+      const constraints=Object.fromEntries(Object.entries(s).filter(([k])=>!["bsonType","properties","required","items","description","title"].includes(k)));
+      fields.push({identitySha256:digest([identitySha256,path]),required,bsonTypes:normalizedTypes,constraintsSha256:digest(constraints)});
+      if(s.properties!==undefined&&!properties)unsupported=true;
+      if(properties){
+        const names=Object.keys(properties);
+        if(names.length>256)throw Error("MONGO_DOCUMENT_LIMIT");
+        for(const key of names.sort())visit(properties[key],[...path,identifier(key)],requiredNames.includes(key));
+        if(requiredNames.some(key=>!Object.hasOwn(properties,key)))unsupported=true;
+      }else if(requiredNames.length)unsupported=true;
+      if(s.items!==undefined)unsupported=true; // item schemas are not claimed as field coverage
+    };
+    const validator=record(options.validator);
+    if(options.validator!==undefined){
+      if(!validator||Object.keys(validator).some(k=>k!=="$jsonSchema")||!Object.hasOwn(validator,"$jsonSchema"))unsupported=true;
+      if(validator&&Object.hasOwn(validator,"$jsonSchema"))visit(validator.$jsonSchema,[],true);
+    }
+    const indexes=row.indexes.map(v=>{
+      const index=record(v);if(!index)throw Error("MONGO_DOCUMENT_INDEX");
+      const key=record(index.key);
+      if(!key||!Object.keys(key).length||Object.keys(key).length>32)throw Error("MONGO_DOCUMENT_INDEX");
+      const columns=Object.entries(key).map(([name,direction])=>{
+        const n=number(direction);
+        const kind=n===1?"ASC":n===-1?"DESC":typeof direction==="string"&&["hashed","text","2d","2dsphere","wildcard"].includes(direction)?direction:"UNKNOWN";
+        if(kind==="UNKNOWN")unsupported=true;
+        return {identitySha256:digest([identitySha256,identifier(name).split(".")]),kind};
+      });
+      const ttl=index.expireAfterSeconds===undefined?null:number(index.expireAfterSeconds);
+      if(index.expireAfterSeconds!==undefined&&(ttl===null||ttl<0))unsupported=true;
+      return {identitySha256:digest([identitySha256,identifier(index.name)]),columns,
+        unique:index.unique===true,sparse:index.sparse===true,partial:index.partialFilterExpression!==undefined,
+        ttlSeconds:ttl!==null&&ttl>=0?ttl:null};
+    });
+    if(new Set(indexes.map(i=>i.identitySha256)).size!==indexes.length)throw Error("MONGO_DOCUMENT_DUPLICATE_INDEX");
+    const action=options.validationAction==="warn"?"warn":options.validationAction==="error"||options.validationAction===undefined?"error":"unknown";
+    const level=options.validationLevel==="off"?"off":options.validationLevel==="moderate"?"moderate":options.validationLevel==="strict"||options.validationLevel===undefined?"strict":"unknown";
+    return {identitySha256,validator:options.validator===undefined?"absent":unsupported?"partial":"declared-subset",validationAction:action,validationLevel:level,fields,indexes,
+      findings:[...(action==="warn"||level==="off"?["VALIDATION_NOT_ENFORCED"]:[]),...(level==="moderate"?["VALIDATION_PARTIAL"]:[]),
+        ...(indexes.some(i=>i.ttlSeconds!==null)?["TTL_DELETION_POLICY"]:[]),...(unsupported?["UNSUPPORTED_METADATA"]:[])]};
+  });
+  if(new Set(collections.map(c=>c.identitySha256)).size!==collections.length)throw Error("MONGO_DOCUMENT_DUPLICATE_COLLECTION");
+  return {kind:"mongodb-document-analysis",version:r.version,scopeSha256,coverage:"partial",collections,executable:false};
+}

@@ -13,6 +13,7 @@ import { readBounded,readLocalJson } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
 import { mongoMetadataProgram,sqlServerMetadataProgram,sqlServerMetadataArgs } from "./m9-source-program.js";
 import { normalizeM9Mongo,normalizeM9SqlServer } from "./m9-source-normalize.js";
+import { analyzeMongoDocuments } from "./mongo-document-analysis.js";
 
 export function m9CredentialKey(root:string,p:M9Source){
  return "persistivo.m9."+hash(JSON.stringify([root,p.engine,p.ip,p.port,p.database,p.scope,p.role,p.certificateSha256]));
@@ -106,6 +107,7 @@ export async function captureM9Source(o:Options){
   const value=parseStrictJson(p.engine==="mongodb"?payload[0]!.slice("PERSISTIVO_M9 ".length):payload[0]!);
   const snapshot=p.engine==="mongodb"?normalizeM9Mongo(value,p):normalizeM9SqlServer(value,p);
   return {kind:"m9-source-capture",engine:p.engine,version:p.version,profileSha256,snapshot,
-    readOnlyVerified:true,tls:details.tls,coverage:"partial",release:"INCONCLUSIVE",executable:false};
+    readOnlyVerified:true,tls:details.tls,coverage:"partial",release:"INCONCLUSIVE",executable:false,
+    ...(p.engine==="mongodb"?{documentAnalysis:analyzeMongoDocuments(value,snapshot.scopeSha256)}:{})};
  }finally{cert.fill(0);await rm(dir,{recursive:true,force:true});}
 }
