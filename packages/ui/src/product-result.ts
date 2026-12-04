@@ -327,6 +327,9 @@ export function projectProductResult(
       if(list(outer.findingChanges).length && action==="m5Review"){tables[tables.length-1]!.sourceLinked=true;tables[tables.length-1]!.sourceIndexes=list(outer.findingChanges).slice(0,200).map((_,i)=>i<maxReviewSources?i:null);tables[tables.length-1]!.rowFilters=list(outer.findingChanges).slice(0,200).map(v=>record(v).change==="new-finding"?"added":record(v).change==="resolved"?"removed":record(v).change==="existing"?"stable":"unknown");}
     } else if(outer.kind==="m5-gate") {
       metrics.push([m5.claimed,allowed(outer.claimedVerdict,m5Outcomes)],[t.result,allowed(outer.verdict,m5Outcomes)],[riskGuidanceCopy[locale].mode,allowed(outer.mode,["strict","regression-only"])]);
+      if(outer.scope!==undefined)metrics.push([riskGuidanceCopy[locale].scope,allowed(outer.scope,["static-review","owned-rehearsal"])]);
+      const dossier=record(outer.dossier);
+      table(t.release,[t.id,t.status],list(dossier.checks),v=>[allowed(v.id,["source","static-risk","waiver-policy","runtime-draft","docker-suite","statement-runtime","installed-vsix","extension-host","ux-accessibility","coverage","performance","engine-parity","signed-provenance","owner-release-approval"]),allowed(v.state,["MATCHED","BLOCKED","INCONSISTENT","NOT_RUN","UNVERIFIED"])]);
     } else {
       metrics.push([m5.partial,bounded(outer.partial)],[t.bytes,bounded(outer.totalBytes)]);
       table(t.history,[t.id,t.engine,t.digest,t.status,t.result],list(outer.rows),a=>[typeof a.runId==="string"&&/^[a-f0-9]{32}$/.test(a.runId)?a.runId:"—",allowed(a.engine,engines),hash(a.digest),allowed(a.status,["VALID","CORRUPT"]),allowed(a.outcome,m5Outcomes)]);
