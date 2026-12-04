@@ -267,6 +267,7 @@ export const tableCopy = {
     backup: "Backup verificado",
   },
 } as const;
+const m5Copy={en:{baseline:"Baseline digest",change:"Regression classification",reason:"Reasons / omissions",claimed:"Claimed verdict",partial:"Partial history",expected:"Expected",actual:"Actual",metric:"Metric"}, "es-AR":{baseline:"Digest de referencia",change:"Clasificación de regresión",reason:"Motivos / omisiones",claimed:"Veredicto declarado",partial:"Historial parcial",expected:"Esperado",actual:"Observado",metric:"Métrica"}, "pt-BR":{baseline:"Digest de referência",change:"Classificação de regressão",reason:"Motivos / omissões",claimed:"Veredito declarado",partial:"Histórico parcial",expected:"Esperado",actual:"Observado",metric:"Métrica"}} as const;
 export function projectProductResult(
   locale: Locale,
   action: ProductResult["action"],
@@ -296,7 +297,7 @@ export function projectProductResult(
         truncated: items.length > 200,
       });
   };
-  const m5=({en:{baseline:"Baseline digest",change:"Regression classification",reason:"Reasons / omissions",claimed:"Claimed verdict",partial:"Partial history",expected:"Expected",actual:"Actual",metric:"Metric"}, "es-AR":{baseline:"Digest de referencia",change:"Clasificación de regresión",reason:"Motivos / omisiones",claimed:"Veredicto declarado",partial:"Historial parcial",expected:"Esperado",actual:"Observado",metric:"Métrica"}, "pt-BR":{baseline:"Digest de referência",change:"Classificação de regressão",reason:"Motivos / omissões",claimed:"Veredito declarado",partial:"Histórico parcial",expected:"Esperado",actual:"Observado",metric:"Métrica"}} as const)[locale];
+  const m5=m5Copy[locale];
   const m5Outcomes=[...outcomes,"NOT_RUN","SKIP","CANCELLED"];
   const changes=["introduced","existing","resolved","stable","new-finding","changed-expectation","unknown"];
   if(r.kind==="persistivo-run-evidence" || ["m5-comparison","m5-history","m5-gate"].includes(String(outer.kind))) {
@@ -1537,6 +1538,7 @@ export function localizeProductResult(
     detailCopy,
     runtimeDetailCopy,
     riskGuidanceCopy,
+    m5Copy,
   ] as const;
   const pairs: readonly (readonly [
     Readonly<Record<string, string>>,

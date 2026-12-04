@@ -39,6 +39,7 @@ const copy = {
     saveJUnit:"Save M5 JUnit with approval",
     baseline:"Baseline report SHA-256",
     history:"Review format",
+    policyFile:"Policy file (JSON)",
     filter:"Optional archive or run digest prefix",
     profile: "Metadata-only source profile (JSON)",
     client: "Absolute path of trusted engine client",
@@ -72,6 +73,7 @@ const copy = {
     saveJUnit:"Guardar JUnit M5 con aprobación",
     baseline:"SHA-256 del informe de referencia",
     history:"Formato de revisión",
+    policyFile:"Archivo de política (JSON)",
     filter:"Prefijo opcional del digest de archivo o ejecución",
     profile: "Perfil de fuente metadata-only (JSON)",
     client: "Ruta absoluta al cliente confiable del motor",
@@ -105,6 +107,7 @@ const copy = {
     saveJUnit:"Salvar JUnit M5 com aprovação",
     baseline:"SHA-256 do relatório de referência",
     history:"Formato de revisão",
+    policyFile:"Arquivo de política (JSON)",
     filter:"Prefixo opcional do digest de arquivo ou execução",
     profile: "Perfil de fonte somente metadados (JSON)",
     client: "Caminho absoluto do cliente confiável do motor",
@@ -314,9 +317,15 @@ export async function relationalCommand(
         return;
       }
       if (action === "relationalGate") {
-        const mode=await vscode.window.showQuickPick(["legacy","strict","regression-only"] as const,{placeHolder:t.history});
+        const mode=await vscode.window.showQuickPick(["legacy","strict","regression-only","policy"] as const,{placeHolder:t.history});
         if(!mode||!current()) return;
-        if(mode==="legacy") await show(await e.relationalGate(root,id));
+        if(mode==="policy") {
+          const file=await ask(t.policyFile,"m5-policy.json");
+          if(!file||!current()) return;
+          const {reviewM5Policy}=await import("../../adapters/src/m5-policy-review.js");
+          const report=await reviewM5Policy(root,file);
+          if(current()) await show(report);
+        } else if(mode==="legacy") await show(await e.relationalGate(root,id));
         else {
           const {reviewM5RelationalRun}=await import("../../adapters/src/m5-evidence-review.js");
           const {evaluateM5Gate}=await import("../../core/src/m5-evidence.js");

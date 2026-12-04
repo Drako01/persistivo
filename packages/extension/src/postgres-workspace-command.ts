@@ -29,6 +29,7 @@ const copy = {
     optional:
       "Optional down/forward selection (leave empty to rehearse up only)",
     run: "Journal run ID",
+    reviewFormat: "Evidence review format",
     parent: "Parent journal run ID",
     side: "Exact owned container side",
     approve: "Type the exact SHA-256 shown in the review to approve",
@@ -41,6 +42,7 @@ const copy = {
     selection: "Selección down/forward (archivo JSON)",
     optional: "Selección down/forward opcional (vacío: solo up)",
     run: "ID de ejecución del journal",
+    reviewFormat: "Formato de revisión de evidencia",
     parent: "ID de ejecución del journal padre",
     side: "Lado del contenedor propio exacto",
     approve: "Escribí el SHA-256 exacto mostrado en la revisión para aprobar",
@@ -53,6 +55,7 @@ const copy = {
     selection: "Seleção down/forward (arquivo JSON)",
     optional: "Seleção down/forward opcional (vazio: somente up)",
     run: "ID da execução do journal",
+    reviewFormat: "Formato de revisão de evidência",
     parent: "ID da execução do journal pai",
     side: "Lado do contêiner próprio exato",
     approve: "Digite o SHA-256 exato exibido na revisão para autorizar",
@@ -200,6 +203,16 @@ export async function postgresWorkspaceCommand(
     ) {
       const id = await ask(t.run);
       if (!id || !current()) return;
+      const mode=await vscode.window.showQuickPick(["legacy","M5"],{placeHolder:t.reviewFormat});
+      if(!mode||!current()) return;
+      if(mode==="M5"){
+        const draft=await ask(t.draft,"runtime.json");
+        if(!draft||!current()) return;
+        const {reviewM5Workspace}=await import("../../adapters/src/m5-workspace-evidence.js");
+        const report=await reviewM5Workspace(root,project,draft,id,action==="workspaceIndependentReview");
+        if(current()) await show(report);
+        return;
+      }
       await show(
         action === "workspaceBoundReview"
           ? await reviewBoundWorkspace(

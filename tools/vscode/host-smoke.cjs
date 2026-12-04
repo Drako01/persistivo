@@ -237,6 +237,27 @@ exports.run = async () => {
   assert.equal(evidence.planBinding.bound,true);
   assert.ok(evidence.sourceTrace.length>=4);
   assert.equal(evidence.rehearsalSnapshots.length,4);
+  const { reviewM5RelationalRun } = await installed("adapters/src/m5-evidence-review.js");
+  const { formatM5Report, importM5Report, compareM5Reports, evaluateM5Gate } = await installed("core/src/m5-evidence.js");
+  const m5=await reviewM5RelationalRun(workspace,result.runId);
+  assert.equal(m5.report.engine,"sqlite");
+  assert.ok(m5.report.startedAt && m5.report.finishedAt);
+  assert.equal(importM5Report(m5).sha256,m5.sha256);
+  assert.ok(m5.report.observations.length>0);
+  assert.equal(compareM5Reports(m5,m5,m5.sha256).causalAttribution,false);
+  assert.equal(evaluateM5Gate(m5,"strict").publicationAuthorized,false);
+  for(const locale of ["en","es-AR","pt-BR"]){
+    const projection=projectProductResult(locale,"relationalEvidence",m5);
+    const html=render(locale,{kind:"product",result:projection},"a".repeat(32));
+    assert.match(html,/INCONCLUSIVE/);
+    assert.doesNotMatch(html,/CREATE TABLE|INSERT INTO/);
+    for(const format of ["json","markdown","junit"]){
+      const output=exportProductResult(projection,locale,format).content;
+      assert.doesNotMatch(output,/CREATE TABLE|INSERT INTO/);
+      assert.doesNotMatch(formatM5Report(m5,format),/CREATE TABLE|INSERT INTO/);
+    }
+  }
+
   for (const format of ["json", "markdown", "junit"]) {
     const report = formatRelationalEvidence(evidence, format);
     assert.equal(typeof report, "string");
