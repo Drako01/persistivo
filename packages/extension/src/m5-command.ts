@@ -69,7 +69,8 @@ export async function m5Command(vscode:typeof VSCode,locale:Locale,root:string,c
   const before=await readM5Selection(root,baseline);
   const comparison=compareM5Reports(before,selected,expected);
   if((await readM5Selection(root,file)).sha256!==selected.sha256||(await readM5Selection(root,baseline)).sha256!==before.sha256)throw Error("M5_SELECTION_CHANGED");
-  if(current())await show(comparison,targets);
+  const byId=new Map(selected.report.findings.map((f,i)=>[f.identitySha256,targets[i]??null]));
+  if(current())await show(comparison,comparison.findingChanges.map(f=>f.currentIdentitySha256?byId.get(f.currentIdentitySha256)??null:null));
   return;
  }
  if(action!==t.review)return;

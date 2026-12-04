@@ -14,7 +14,7 @@ test("four engine reports: canonical CLI/core parity, strict import, redacted di
  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-m5-golden-")));
  try{
   await mkdir(join(root,"migrations"));
-  await writeFile(join(root,"migrations","001.sql"),"DROP TABLE canary_private_table;");
+  await writeFile(join(root,"migrations","001_drop.sql"),"DROP TABLE canary_private_table;");
   for(const [engine,version] of [["postgresql","16.16"],["mysql","8.4.4"],["mariadb","11.4.5"],["sqlite","3.49.1"]]){
    const report=await reviewM5StaticProject(root,engine,version,"migrations");
    const result=await dispatch(["m5-static-report",root,engine,version,"migrations","json"]);
@@ -29,7 +29,7 @@ test("four engine reports: canonical CLI/core parity, strict import, redacted di
     const projection=projectProductResult(locale,"engineAnalyze",report);
     for(const format of ["json","markdown","junit"]){
      const text=exportProductResult(projection,locale,format).content;
-     assert.doesNotMatch(text,/canary_private_table|DROP TABLE|migrations\/001.sql/);
+     assert.doesNotMatch(text,/canary_private_table|DROP TABLE|migrations\/001_drop.sql/);
      assert.ok(!text.includes(root));
     }
    }
@@ -49,7 +49,7 @@ test("concurrent archive writers never overwrite and stale lock preserves files"
  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-m5-concurrent-")));
  try{
   await mkdir(join(root,"migrations"));
-  await writeFile(join(root,"migrations","001.sql"),"DROP TABLE canary_private_table;");
+  await writeFile(join(root,"migrations","001_drop.sql"),"DROP TABLE canary_private_table;");
   const report=await reviewM5StaticProject(root,"sqlite","3.49.1","migrations");
   const p=await previewM5Archive(root,report);
   const attempts=await Promise.allSettled([storeM5Archive(root,report,p.approvalSha256),storeM5Archive(root,report,p.approvalSha256)]);

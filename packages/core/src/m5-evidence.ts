@@ -22,7 +22,7 @@ const id = (value: unknown) => {
 };
 const numberOrNull = (value: unknown) => value === null ? null : boundedInteger(value, -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER);
 
-export const omissions = ["CONFIG_UNKNOWN", "FIXTURE_UNKNOWN", "SCOPE_UNKNOWN", "POLICY_UNKNOWN", "TIME_UNKNOWN", "SOURCE_UNKNOWN", "PLAN_UNKNOWN", "PARTIAL_RUN", "JOURNAL_UNBOUND", "LEGACY_VERSION", "STATIC_FINDINGS_OMITTED", "OBSERVATIONS_OMITTED"] as const;
+export const omissions = ["CONFIG_UNKNOWN", "FIXTURE_UNKNOWN", "SCOPE_UNKNOWN", "POLICY_UNKNOWN", "TIME_UNKNOWN", "SOURCE_UNKNOWN", "PLAN_UNKNOWN", "PARTIAL_RUN", "JOURNAL_UNBOUND", "LEGACY_VERSION", "STATIC_FINDINGS_OMITTED", "OBSERVATIONS_OMITTED", "STATIC_SCOPE_INCOMPLETE", "TERMINAL_EVIDENCE_MISSING", "VERSION_UNKNOWN"] as const;
 type Omission = (typeof omissions)[number];
 export function parseM5Report(input: unknown) {
   const r = exactRecord(input, ["schemaVersion", "kind", "runId", "projectSha256", "engine", "version", "configSha256", "sourceSha256", "fixtureSha256", "planSha256", "scopeSha256", "policySha256", "adapterVersion", "targetKind", "startedAt", "finishedAt", "journalSha256", "executionStatus", "outcome", "cleanup", "recovery", "assertions", "findings", "observations", "omissions", ...(input && typeof input==="object" && Object.hasOwn(input,"summary")?["summary"]:[])]);
@@ -50,10 +50,10 @@ export function parseM5Report(input: unknown) {
   if (!Array.isArray(r.findings) || r.findings.length > 256 || !Array.isArray(r.observations) || r.observations.length > 256) throw Error("M5_REPORT_LIMIT");
   if (executionStatus === "COMPLETED" && assertions.some(a => a.verdict !== "PASS" && a.verdict !== "FAIL")) throw Error("M5_INCOMPLETE_ASSERTIONS");
   const findings = r.findings.map(v => {
-    const f = exactRecord(v, ["kind","sourceSha256","identitySha256","id","severity","rationale","ruleVersion","line","column"]);
+    const f = exactRecord(v, ["kind","sourceSha256","identitySha256","id","severity","rationale","ruleVersion","line","column",...(v&&typeof v==="object"&&Object.hasOwn(v,"sourceIdentitySha256")?["sourceIdentitySha256"]:[]),...(v&&typeof v==="object"&&Object.hasOwn(v,"semanticSha256")?["semanticSha256"]:[])]);
     const descriptor = riskDescriptor(f);
     if (f.kind !== "STATIC_RISK" || !descriptor) throw Error("M5_INVALID_FINDING");
-    return {kind:"STATIC_RISK" as const,sourceSha256:sha256(f.sourceSha256),identitySha256:sha256(f.identitySha256),id:descriptor.id,severity:descriptor.severity,rationale:descriptor.rationale,ruleVersion:descriptor.ruleVersion,line:boundedInteger(f.line,1,10000000),column:boundedInteger(f.column,1,10000000)};
+    return {kind:"STATIC_RISK" as const,sourceSha256:sha256(f.sourceSha256),identitySha256:sha256(f.identitySha256),sourceIdentitySha256:nullableHash(f.sourceIdentitySha256??null),semanticSha256:nullableHash(f.semanticSha256??null),id:descriptor.id,severity:descriptor.severity,rationale:descriptor.rationale,ruleVersion:descriptor.ruleVersion,line:boundedInteger(f.line,1,10000000),column:boundedInteger(f.column,1,10000000)};
   }).sort((a,b)=>a.identitySha256.localeCompare(b.identitySha256));
   const observations = r.observations.map(v=>{
     const o=exactRecord(v,["kind","identitySha256","metric","value"]);
@@ -66,7 +66,7 @@ export function parseM5Report(input: unknown) {
   const missing = r.omissions.map(v => choose(v, omissions)).sort();
   if (new Set(missing).size !== missing.length) throw Error("M5_DUPLICATE_OMISSION");
   const configSha256 = nullableHash(r.configSha256), sourceSha256 = nullableHash(r.sourceSha256), fixtureSha256 = nullableHash(r.fixtureSha256), planSha256 = nullableHash(r.planSha256), scopeSha256 = nullableHash(r.scopeSha256), policySha256 = nullableHash(r.policySha256), journalSha256 = nullableHash(r.journalSha256);
-  const required: [unknown, Omission][] = [[configSha256,"CONFIG_UNKNOWN"],[sourceSha256,"SOURCE_UNKNOWN"],[fixtureSha256,"FIXTURE_UNKNOWN"],[planSha256,"PLAN_UNKNOWN"],[scopeSha256,"SCOPE_UNKNOWN"],[policySha256,"POLICY_UNKNOWN"],[startedAt,"TIME_UNKNOWN"],[journalSha256,"JOURNAL_UNBOUND"]];
+  const required: [unknown, Omission][] = [[configSha256,"CONFIG_UNKNOWN"],[sourceSha256,"SOURCE_UNKNOWN"],[fixtureSha256,"FIXTURE_UNKNOWN"],[planSha256,"PLAN_UNKNOWN"],[scopeSha256,"SCOPE_UNKNOWN"],[policySha256,"POLICY_UNKNOWN"],[startedAt,"TIME_UNKNOWN"],[journalSha256,"JOURNAL_UNBOUND"],[r.version,"VERSION_UNKNOWN"]];
   if (required.some(([v,code]) => v === null && !missing.includes(code)) || (executionStatus !== "COMPLETED" && !missing.includes("PARTIAL_RUN"))) throw Error("M5_UNDECLARED_OMISSION");
   if (outcome === "PASS" && (executionStatus !== "COMPLETED" || cleanup !== "CLEANED" || !assertions.length || assertions.some(a => a.verdict !== "PASS"))) throw Error("M5_FALSE_PASS");
   if ((executionStatus === "CANCELLED") !== (outcome === "CANCELLED")) throw Error("M5_CANCELLED_CONTRADICTION");
@@ -119,11 +119,22 @@ export function compareM5Reports(beforeInput: unknown, afterInput: unknown, base
     } else if (!reasons.length && !old && current?.verdict === "FAIL") change = "new-finding";
     return {identitySha256, before: old?.verdict ?? "NOT_RUN", after: current?.verdict ?? "NOT_RUN", change};
   });
-  const staticComparable=a.projectSha256===b.projectSha256 && a.engine===b.engine && a.version===b.version && !!a.scopeSha256 && a.scopeSha256===b.scopeSha256 && !!a.policySha256 && a.policySha256===b.policySha256 && !!a.sourceSha256 && !!b.sourceSha256 && !a.omissions.includes("STATIC_FINDINGS_OMITTED") && !b.omissions.includes("STATIC_FINDINGS_OMITTED") && !a.omissions.includes("LEGACY_VERSION") && !b.omissions.includes("LEGACY_VERSION");
-  const oldFindings=new Map(a.findings.map(f=>[f.identitySha256,f])),newFindings=new Map(b.findings.map(f=>[f.identitySha256,f]));
-  const findingChanges=[...new Set([...oldFindings.keys(),...newFindings.keys()])].sort().map(identitySha256=>{
-    const before=oldFindings.get(identitySha256),after=newFindings.get(identitySha256);
-    return {identitySha256,sourceSha256:after?.sourceSha256??before?.sourceSha256,rule:after?.id??before?.id,change:!staticComparable?"unknown":before&&after?"existing":after?"new-finding":"unknown"};
+  const staticComparable=a.projectSha256===b.projectSha256 && a.engine===b.engine && a.version===b.version && !!a.scopeSha256 && a.scopeSha256===b.scopeSha256 && !!a.policySha256 && a.policySha256===b.policySha256 && !!a.sourceSha256 && !!b.sourceSha256 && !a.omissions.includes("STATIC_FINDINGS_OMITTED") && !b.omissions.includes("STATIC_FINDINGS_OMITTED") && !a.omissions.includes("STATIC_SCOPE_INCOMPLETE") && !b.omissions.includes("STATIC_SCOPE_INCOMPLETE") && !a.omissions.includes("LEGACY_VERSION") && !b.omissions.includes("LEGACY_VERSION");
+  const group=(rows:M5Report["findings"])=>{
+    const groups=new Map<string,M5Report["findings"]>();
+    for(const f of rows){
+      const key=f.sourceIdentitySha256&&f.semanticSha256?digest([f.sourceIdentitySha256,f.semanticSha256,f.id,f.rationale,f.ruleVersion]):f.identitySha256;
+      groups.set(key,[...(groups.get(key)??[]),f]);
+    }
+    return groups;
+  };
+  const oldFindings=group(a.findings),newFindings=group(b.findings);
+  const findingChanges=[...new Set([...oldFindings.keys(),...newFindings.keys()])].sort().flatMap(key=>{
+    const prior=oldFindings.get(key)??[],next=newFindings.get(key)??[];
+    if(prior.length>1||next.length>1)return [...prior,...next].map(f=>({identitySha256:f.identitySha256,sourceSha256:f.sourceSha256,rule:f.id,change:"unknown",currentIdentitySha256:null}));
+    const before=prior[0],after=next[0];
+    const change=!staticComparable?"unknown":before&&after?"existing":after?"new-finding":before?.semanticSha256&&before.sourceIdentitySha256?"resolved":"unknown";
+    return [{identitySha256:(after??before)!.identitySha256,sourceSha256:(after??before)!.sourceSha256,rule:(after??before)!.id,change,currentIdentitySha256:after?.identitySha256??null}];
   });
   const beforeObjects=new Map(a.observations.filter(o=>o.metric==="schema-digest"||o.metric==="data-digest").map(o=>[o.identitySha256,o]));
   const afterObjects=new Map(b.observations.filter(o=>o.metric==="schema-digest"||o.metric==="data-digest").map(o=>[o.identitySha256,o]));
