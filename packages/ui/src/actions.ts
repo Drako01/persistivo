@@ -80,6 +80,8 @@ export const operationActions = [
   "sqlServerIndependent",
   "m9Journal",
   "enterpriseReview",
+  "nativeConsumerImport",
+  "nativeConsumerExport",
   "m9Cleanup",
   "scopedExchangeExport",
 ] as const;
@@ -163,6 +165,8 @@ export const relationalActions = [
   "sqlServerIndependent",
   "m9Journal",
   "enterpriseReview",
+  "nativeConsumerImport",
+  "nativeConsumerExport",
   "m9Cleanup",
   "scopedExchangeExport",
 ] as const;

@@ -771,7 +771,10 @@ export async function dispatch(args: readonly string[]): Promise<CliResult> {
         root &&
         file
       )
-        return success(json(resolveEngine(root).describe(file)), 3);
+        {
+          const {describeProductEngine}=await import("../../core/src/product-engine-registry.js");
+          return success(json(describeProductEngine(root,file)),3);
+        }
       if (
         command === "engine-analyze" &&
         args.length === 5 &&

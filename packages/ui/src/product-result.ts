@@ -83,7 +83,7 @@ const outcomes = [
   "CLEANED",
   "NOT_REQUIRED",
 ] as const;
-const engines = ["postgresql", "mysql", "mariadb", "sqlite"] as const;
+const engines = ["postgresql", "mysql", "mariadb", "sqlite", "sqlserver", "mongodb"] as const;
 const stages = [
   "provision",
   "setup",
@@ -328,6 +328,13 @@ export function projectProductResult(
         truncated: items.length > 200,
       });
   };
+  if(r.kind==="persistivo-native-consumer-review"){
+    metrics.push([t.kind,allowed(r.consumer,["noditrivo","contractivo"])],[t.digest,hash(r.nativeDigest)],[t.release,"INCONCLUSIVE"]);
+    const counters=record(r.metrics);
+    const keys=["findings","breaking","potential","PASS","FAIL","INCONCLUSIVE","BLOCKED","SKIP","CANCELLED","UNSUPPORTED"];
+    table(t.evidence,[t.kind,t.count],keys.filter(k=>Object.hasOwn(counters,k)),k=>[allowed(k,keys),bounded(counters[String(k)])]);
+    return {locale,action,metrics,tables};
+  }
   if(r.kind==="persistivo-enterprise-review"){
     metrics.push([t.release,"INCONCLUSIVE"],[t.result,allowed(r.verdict,outcomes)],[t.digest,hash(r.policySha256)]);
     metric(t.records,r.projects);

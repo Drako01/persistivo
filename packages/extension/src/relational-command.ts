@@ -161,6 +161,26 @@ export async function relationalCommand(
       });
   };
   try {
+    if(action==="nativeConsumerImport"||action==="nativeConsumerExport"){
+      if(action==="nativeConsumerImport"){
+        const consumer=await vscode.window.showQuickPick(["noditrivo","contractivo"],{placeHolder:t.consumer});
+        if(!consumer||!current())return;
+        const file=await ask(t.file,"consumer-evidence.json");
+        if(!file||!current())return;
+        const {importNativeConsumerEvidence}=await import("../../adapters/src/m6-native-contracts.js");
+        const result=await importNativeConsumerEvidence(root,file,consumer);
+        if(current())await show(result);
+      }else{
+        const consumer=await vscode.window.showQuickPick(["orquestivo","vivativo"],{placeHolder:t.consumer});
+        if(!consumer||!current())return;
+        const m=await import("../../core/src/m6-native-contracts.js");
+        if(consumer==="orquestivo"){await show(m.orquestivoIntent());return;}
+        const engine=await vscode.window.showQuickPick(["postgresql","mysql","mariadb","sqlserver","mongodb"],{placeHolder:t.engine});
+        if(!engine||!current())return;
+        await show(m.vivativoAttachManifest(engine,null));
+      }
+      return;
+    }
     if (action === "enterpriseReview") {
       const portfolio=await ask(t.file,"enterprise-portfolio.json");
       if(!portfolio||!current())return;
@@ -415,16 +435,18 @@ export async function relationalCommand(
       action === "engineAnalyze" ||
       action === "engineLedger"
     ) {
-      const engine = await vscode.window.showQuickPick(engineFamilies(), {
+      const {productEngineFamilies,describeProductEngine}=await import("../../core/src/product-engine-registry.js");
+      const engine = await vscode.window.showQuickPick(action==="engineCapabilities"?productEngineFamilies():engineFamilies(), {
         placeHolder: t.engine,
       });
       if (!engine || !current()) return;
       const version = await ask(t.version);
       if (!version || !current()) return;
       if (action === "engineCapabilities") {
-        await show(resolveEngine(engine).describe(version));
+        await show(describeProductEngine(engine,version));
         return;
       }
+      if(engine==="mongodb"||engine==="sqlserver")return;
       const dir = await ask(t.dir, "migrations");
       if (!dir || !current()) return;
       if (action === "engineLedger") {
