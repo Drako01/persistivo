@@ -1,3 +1,13 @@
+## M4 — inicio autorizado y CI exclusivamente pre-merge (2026-12-03 ART)
+
+Base mergeada: `a9f89dfb0a489d43273156acf93ad33159fdb4f2` (PR #37). Rama acumulativa: `feat/m4-integrity-rollback-040`. El owner autorizó comenzar desarrollo mientras M3 se publicaba; regla de continuidad actualizada sin desactivar gates. Publish M3 run 47235644728 completó los cinco jobs con SUCCESS; GitHub Release v0.3.0 contiene los seis assets requeridos.
+
+Commits de referencia: `732d344393cba690664ec349838613da879a3b0d` continuidad; `0fba6e9f58292df70d091833b4e703033916852c` Quality exclusivo de PR a main, sin repetición post-merge, con regresiones de triggers y reutilización del VSIX exacto; `b2016ceb6c189f78e211805eb629ce277d6711a2` checks de integridad compuesta y FK por tuplas para el compiler relacional existente. PostgreSQL parity, DSL completo, integración y calificación M4 siguen pendientes. Diez comprobaciones estáticas de los workflows sobre los archivos remotos coinciden; suite completa NOT_RUN en esta sesión. No se abrió PR; no se inició M5.
+
+M4_CODE_COMPLETE=NO; M4_QUALIFICATION_GO=NO; PRODUCTION_GO=NO. Continuar RF-24–32 en la misma rama antes de solicitar validación local. No actualizar aceptación de release a qualified sin evidencia.
+
+---
+
 ## M3 — aceptación local del candidato 0.3.0 (2026-12-03)
 
 Owner autorizó PR con AutoMerge y publicación condicionada a los gates. Se revisaron los logs completos de calificación:
