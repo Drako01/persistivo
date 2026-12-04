@@ -415,6 +415,9 @@ export function projectProductResult(
         v=>[bounded(v.ordinal),allowed(v.kind,["create-table","create-index","alter-table","drop-table","drop-index","truncate-table","insert","update","delete","transaction-control","unknown","unsupported"]),
           allowed(v.risk,["unknown","potentially-destructive","schema-change","data-change"]),
           list(v.features).slice(0,10).map(f=>allowed(f,["PRIMARY","FOREIGN","UNIQUE","CHECK","DEFAULT","IDENTITY","REFERENCES","NULL","ONLINE","TRANSACTION"])).join(", ")]);
+      table(t.components,[t.ordinal,t.kind,t.count,t.status],
+        list(r.batches).flatMap(b=>list(record(b).statements).flatMap(s=>list(record(s).columns).map(c=>({...record(c),ordinal:record(b).ordinal})))),
+        v=>[bounded(v.ordinal),allowed(v.type,["BIGINT","INT","SMALLINT","TINYINT","BIT","DECIMAL","NUMERIC","MONEY","SMALLMONEY","FLOAT","REAL","DATE","DATETIME","DATETIME2","DATETIMEOFFSET","TIME","CHAR","VARCHAR","NCHAR","NVARCHAR","BINARY","VARBINARY","UNIQUEIDENTIFIER","XML","ROWVERSION"]),v.max===true?"MAX":list(v.parameters).map(bounded).join(", "),allowed(v.nullable,["yes","no","unspecified"])]);
     } else {
       metrics.push([t.digest, hash(r.beforeSha256)], [t.digest, hash(r.afterSha256)]);
       metric(t.count, list(r.changes).length);

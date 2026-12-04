@@ -81,3 +81,14 @@ test("T-SQL classification is conservative and never returns raw identifiers or 
   assert.doesNotMatch(JSON.stringify(results), /private-name|SELECT 1/);
   assert.throws(() => inspectSqlServerStatic("CREATE TABLE a (id INT;"));
 });
+
+test("bounded T-SQL column projection preserves type dimensions and omits identifiers",async()=>{
+ const {inspectSqlServerStatic}=await import("../dist/packages/core/src/sqlserver-static.js");
+ const row=inspectSqlServerStatic("CREATE TABLE [private-table] ([secret] DECIMAL(12,2) NOT NULL, [description] NVARCHAR(MAX) NULL, id INT PRIMARY KEY);")[0].statements[0];
+ assert.equal(row.semantic,"typed-column-projection");
+ assert.deepEqual(row.columns.map(c=>[c.type,c.parameters,c.max,c.nullable]),[["DECIMAL",[12,2],false,"no"],["NVARCHAR",[],true,"yes"],["INT",[],false,"unspecified"]]);
+ assert.doesNotMatch(JSON.stringify(row),/private-table|secret|description/);
+ assert.equal(inspectSqlServerStatic("CREATE TABLE a (id DECIMAL(2,9));")[0].statements[0].semantic,"lexical-only");
+ assert.equal(inspectSqlServerStatic("ALTER TABLE dbo.a ADD b INT;")[0].statements[0].risk,"schema-change");
+ assert.equal(inspectSqlServerStatic("ALTER TABLE dbo.a ALTER COLUMN b VARCHAR(20) NOT NULL;")[0].statements[0].columns[0].parameters[0],20);
+});
