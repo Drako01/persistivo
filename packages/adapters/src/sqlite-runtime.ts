@@ -1,4 +1,5 @@
 import { recordRelationalPlan } from "./relational-plan-evidence.js";
+import { projectionMetric } from "./integrity-projection.js";
 import {
   ownedDisposable,
   useOwned,
@@ -94,7 +95,12 @@ async function verifyFile(file: FileIdentity) {
   }
 }
 function metric(db: DatabaseSync, check: CompiledCheck) {
-  const raw = db.prepare(check.sql).get()?.metric;
+  const raw = check.projection
+    ? projectionMetric(
+        check.projection,
+        db.prepare(check.sql).all().map((row) => Object.values(row)),
+      )
+    : db.prepare(check.sql).get()?.metric;
   const actual =
     typeof raw === "number" && Number.isSafeInteger(raw) ? raw : null;
   return {

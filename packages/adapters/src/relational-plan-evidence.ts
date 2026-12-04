@@ -36,7 +36,7 @@ const makeStage = (plan: RelationalPlan, binding: Binding, stage: Stage) => ({
   ).map((c) => ({
     id: c.id,
     expected: c.expected,
-    statementSha256: hash(c.sql),
+    statementSha256: hash(c.projection ? JSON.stringify(c) : c.sql),
   })),
 });
 export async function recordRelationalPlan(

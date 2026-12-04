@@ -22,6 +22,7 @@ import {
   recordRelationalServerIntent,
 } from "./relational-ownership.js";
 import { createHash, randomBytes } from "node:crypto";
+import { serverCheckMetric } from "./integrity-projection.js";
 import {
   compileRelationalPlan,
   type CompiledCheck,
@@ -730,11 +731,7 @@ async function rehearseServerInternal(
                 if (result !== "OK") throw Error("SERVER_STATEMENT_UNCERTAIN");
               }
             for (const check of checks) {
-              const raw = (await query(check.sql)).trim();
-              const actual =
-                /^-?\d+$/.test(raw) && Number.isSafeInteger(Number(raw))
-                  ? Number(raw)
-                  : null;
+              const actual = serverCheckMetric(check, await query(check.sql));
               const outcome =
                 actual === null
                   ? "INCONCLUSIVE"
@@ -853,10 +850,13 @@ async function rehearseServerInternal(
           const restored = await capture((s) => sql(destination, s));
           backupVerified = snapshotDigest(restored) === snapshotDigest(up);
           for (const check of plan.afterChecks) {
-            const raw = (await sql(destination, check.sql)).trim();
-            if (!/^-?\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)))
+            const actual = serverCheckMetric(
+              check,
+              await sql(destination, check.sql),
+            );
+            if (actual === null)
               throw Error("SERVER_RESTORE_INVARIANT_UNKNOWN");
-            if (Number(raw) !== check.expected) backupVerified = false;
+            if (actual !== check.expected) backupVerified = false;
           }
           await append({
             ...base,

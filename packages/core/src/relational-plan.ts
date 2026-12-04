@@ -1,5 +1,6 @@
 import type { EngineFamily } from "./engine-registry.js";
 import { relationalCommerceFixture } from "./relational-commerce-fixture.js";
+import { compileProjection, type ProjectionScope } from "./integrity-projection.js";
 
 export type RelationalFamily = Exclude<EngineFamily, "postgresql">;
 export type Scalar = number | string | null;
@@ -14,7 +15,12 @@ export type CompiledRejection = {
   expectedCode: string;
   engineCode?: string;
 };
-export type CompiledCheck = { id: string; sql: string; expected: number };
+export type CompiledCheck = {
+  id: string;
+  sql: string;
+  expected: number;
+  projection?: ProjectionScope;
+};
 type Field = {
   name: string;
   type: "integer" | "text" | "decimal";
@@ -402,6 +408,9 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
       "precision",
       "value",
       "object",
+      "keys",
+      "fields",
+      "expectedSha256",
     ],
   );
   const id = name(r.id),
@@ -410,7 +419,19 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
   const exact = (optional: string[]) =>
     record(value, ["id", "kind", "table", "expected", ...optional]);
   let sql: string;
-  if (r.kind === "count") {
+  if (r.kind === "projection-digest") {
+    exact(["keys", "fields", "expectedSha256"]);
+    if (expected !== 0) throw Error("INVALID_CHECK_EXPECTATION");
+    const compiled = compileProjection(
+      d.family,
+      name(r.table),
+      r.keys,
+      r.fields,
+      r.expectedSha256,
+      d.quote,
+    );
+    return { id, expected, ...compiled };
+  } else if (r.kind === "count") {
     exact([]);
     sql = "SELECT COUNT(*) AS metric FROM " + table;
   } else if (r.kind === "null-count") {
