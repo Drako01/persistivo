@@ -852,6 +852,12 @@ async function rehearseServerInternal(
           );
           const restored = await capture((s) => sql(destination, s));
           backupVerified = snapshotDigest(restored) === snapshotDigest(up);
+          for (const check of plan.afterChecks) {
+            const raw = (await sql(destination, check.sql)).trim();
+            if (!/^-?\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)))
+              throw Error("SERVER_RESTORE_INVARIANT_UNKNOWN");
+            if (Number(raw) !== check.expected) backupVerified = false;
+          }
           await append({
             ...base,
             phase: "observed",

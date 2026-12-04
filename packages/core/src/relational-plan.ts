@@ -398,6 +398,10 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
       "columns",
       "targetColumns",
       "nulls",
+      "aggregate",
+      "precision",
+      "value",
+      "object",
     ],
   );
   const id = name(r.id),
@@ -471,6 +475,94 @@ function compileCheck(value: unknown, d: Dialect): CompiledCheck {
       " AS parent WHERE " +
       matches.join(" AND ") +
       ")";
+  } else if (r.kind === "required-object") {
+    if (r.object === "table") {
+      exact(["object"]);
+      const t = literal(name(r.table));
+      sql =
+        d.family === "sqlite"
+          ? "SELECT COUNT(*) AS metric FROM sqlite_schema WHERE type='table' AND name=" +
+            t
+          : "SELECT COUNT(*) AS metric FROM information_schema.tables WHERE table_schema=" +
+            (d.family === "postgresql" ? "current_schema()" : "DATABASE()") +
+            " AND table_type='BASE TABLE' AND table_name=" +
+            t;
+    } else if (r.object === "column") {
+      exact(["object", "column"]);
+      const t = literal(name(r.table)),
+        col = literal(name(r.column));
+      sql =
+        d.family === "sqlite"
+          ? "SELECT COUNT(*) AS metric FROM pragma_table_info(" +
+            t +
+            ") WHERE name=" +
+            col
+          : "SELECT COUNT(*) AS metric FROM information_schema.columns WHERE table_schema=" +
+            (d.family === "postgresql" ? "current_schema()" : "DATABASE()") +
+            " AND table_name=" +
+            t +
+            " AND column_name=" +
+            col;
+    } else throw Error("INVALID_REQUIRED_OBJECT");
+    if (expected !== 0 && expected !== 1)
+      throw Error("INVALID_CHECK_EXPECTATION");
+  } else if (r.kind === "exact-aggregate") {
+    exact(["column", "aggregate", "precision", "value", "nulls"]);
+    if (
+      (r.aggregate !== "sum" &&
+        r.aggregate !== "min" &&
+        r.aggregate !== "max") ||
+      (r.nulls !== "ignore" && r.nulls !== "reject") ||
+      (r.precision !== "integer" &&
+        r.precision !== "minor-units-2" &&
+        r.precision !== "decimal-2") ||
+      expected !== 0
+    )
+      throw Error("INVALID_EXACT_AGGREGATE");
+    const col = d.quote(name(r.column));
+    const native = r.precision === "decimal-2";
+    if (native && d.family === "sqlite")
+      throw Error("SQLITE_DECIMAL_UNSUPPORTED");
+    const value = r.value;
+    if (
+      typeof value !== "string" ||
+      !(native ? /^-?(?:0|[1-9]\d{0,11})\.\d{2}$/ : /^-?(?:0|[1-9]\d{0,14})$/).test(
+        value,
+      )
+    )
+      throw Error("INVALID_EXACT_AGGREGATE_VALUE");
+    // Compare inside the database using exact native arithmetic. No float or
+    // string coercion is accepted. NULL/empty/truncated observations stay unknown.
+    const t = literal(name(r.table)),
+      c = literal(name(r.column)),
+      schema =
+        d.family === "postgresql" ? "current_schema()" : "DATABASE()";
+    const typeGuard =
+      d.family === "sqlite"
+        ? "COUNT(*) FILTER (WHERE v IS NOT NULL AND typeof(v)<>'integer')=0"
+        : "EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=" +
+          schema +
+          " AND table_name=" +
+          t +
+          " AND column_name=" +
+          c +
+          (native
+            ? " AND data_type IN ('decimal','numeric') AND numeric_scale=2)"
+            : " AND data_type IN ('bigint','integer','int','smallint','tinyint'))");
+    const nullGuard = r.nulls === "reject" ? " AND COUNT(v)=COUNT(*)" : "";
+    sql =
+      "SELECT CASE WHEN COUNT(*)<=1024 AND COUNT(v)>0 AND " +
+      typeGuard +
+      nullGuard +
+      " THEN CASE WHEN " +
+      r.aggregate.toUpperCase() +
+      "(v)=" +
+      value +
+      " THEN 0 ELSE 1 END ELSE NULL END AS metric FROM (SELECT " +
+      col +
+      " AS v FROM " +
+      table +
+      " LIMIT 1025) AS bounded";
   } else if (r.kind === "out-of-range") {
     exact(["column", "min", "max"]);
     const col = d.quote(name(r.column)),

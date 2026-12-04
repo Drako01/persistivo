@@ -94,14 +94,19 @@ async function verifyFile(file: FileIdentity) {
   }
 }
 function metric(db: DatabaseSync, check: CompiledCheck) {
-  const actual = db.prepare(check.sql).get()?.metric;
-  if (typeof actual !== "number" || !Number.isSafeInteger(actual))
-    throw Error("SQLITE_METRIC_INVALID");
+  const raw = db.prepare(check.sql).get()?.metric;
+  const actual =
+    typeof raw === "number" && Number.isSafeInteger(raw) ? raw : null;
   return {
     id: check.id,
     expected: check.expected,
     actual,
-    result: actual === check.expected ? ("PASS" as const) : ("FAIL" as const),
+    result:
+      actual === null
+        ? ("INCONCLUSIVE" as const)
+        : actual === check.expected
+          ? ("PASS" as const)
+          : ("FAIL" as const),
   };
 }
 function snapshot(db: DatabaseSync, identity?: string) {
@@ -397,6 +402,8 @@ async function rehearseSqliteInternal(
         stageResult = "FAIL";
         throw Error("SQLITE_STAGE_MISMATCH");
       }
+      if (observations.some((c) => c.result === "INCONCLUSIVE"))
+        throw Error("SQLITE_METRIC_INCONCLUSIVE");
       await statement(stageName, "COMMIT;");
       transaction = false;
       await active();
@@ -644,7 +651,8 @@ async function rehearseSqliteInternal(
         restored.exec("PRAGMA query_only=ON;");
         backupVerified =
           integrity(restored) &&
-          snapshotDigest(capture(restored)) === snapshotDigest(up);
+          snapshotDigest(capture(restored)) === snapshotDigest(up) &&
+          plan.afterChecks.every((c) => metric(restored, c).result === "PASS");
       } finally {
         restored.close();
       }
