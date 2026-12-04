@@ -1,6 +1,6 @@
 # M4 — Integridad, rollback y restauración (0.4.0)
 
-Estado: candidato en desarrollo. No es un release ni una certificación de producción. Los cuatro motores conservan perfiles y límites independientes. La ejecución solo opera sobre fixtures propias; no se hacen backups, locks ni DDL sobre bases fuente.
+Estado: candidato entregado para validación local; sin calificación acreditada. No es un release ni una certificación de producción. Los cuatro motores conservan perfiles y límites independientes. La ejecución solo opera sobre fixtures propias; no se hacen backups, locks ni DDL sobre bases fuente.
 
 ## Contratos incorporados
 
@@ -8,8 +8,8 @@ Estado: candidato en desarrollo. No es un release ni una certificación de produ
 - `projection-digest`: selección explícita de columnas y claves, valores tipados y orden canónico independiente del orden de retorno, texto UTF8 binario. Compara el digest esperado; detecta claves duplicadas/nulas o cambios con igual conteo. No garantiza integridad de datos fuera de la proyección.
 - `m4`: objeto de política versionado con checkpoints por etapa, checks identificados, idempotencia declarada, gates expand/contract y compensación explícita. Repetir un backfill exige comparar los checkpoints seleccionados, no inferir éxito de un exit code. El journal registra intención y observación; estados desconocidos no se consideran PASS.
 - Compensación: referencia exacta de un predecesor parcial, terminado y limpiado, con hashes de fuente, plan, evidencia, schema y datos. La nueva fixture debe reproducir su estado observado; el plan y su journal son independientes. No se reintenta el run anterior ni se inventa SQL inverso.
-- Restore relacional: un segundo target propio y vacío, aprobación separada ligada a la identidad y baseline, recibo persistente y comparación posterior de invariantes. PostgreSQL tiene aprobación separada y comparación de invariantes en el camino independiente; falta la paridad del recibo durable.
-- PostgreSQL: `persistivo.json` admite `integrity` versionado con checks de etapa `up`, `down` y `forward`; las consultas usan el workspace fijo. Los checks intermedios todavía requieren integración.
+- Restore relacional: un segundo target propio y vacío, aprobación separada ligada a la identidad y baseline, recibo persistente y comparación posterior de invariantes. PostgreSQL incorpora aprobación separada, recibo durable vinculado y comparación de invariantes.
+- PostgreSQL: `persistivo.json` admite `integrity` versionado con checks de etapa `up`, `down` y `forward`; las consultas usan el workspace fijo. Se incorporaron checkpoints intermedios, efectos comprometidos, compensación y gates expand/contract.
 - `lock-contention`: dos conexiones propias y timeout limitado, con resultado real del motor y medición UTC/monotónica en el registro. No se proyectan SLA, downtime ni RPO/RTO de producción.
 - Evidencia de consumidor opcional: recibo local ligado a hash, veredicto y IDs de consumidores, además de checks propios. No constituye integración certificada con Contractivo.
 
@@ -21,6 +21,28 @@ Estado: candidato en desarrollo. No es un release ni una certificación de produ
 
 La suite no se ejecutó en esta sesión. Los scripts no deben utilizarse como aceptación anticipada del hito.
 
-## Cierre de implementación aún pendiente
+## Calificación local y límites
 
-Paridad PostgreSQL de checkpoints intermedios, compensación y expand/contract; recibo independiente PG durable; escenarios negativos completos de restore e inyección de fallos por motor; interoperabilidad verificable con Contractivo y revisión de paridad UI/CLI. Los criterios originales del [checklist](upgrades/CHECKLIST.md) se mantienen abiertos hasta acreditar su aceptación. No se abre PR ni se comienza M5.
+El candidato RF-24–32 incorpora pruebas negativas de backup corrupto/truncado, destino incorrecto, restauración incompleta y presupuesto de bytes excedido (sin llenar el disco del host). Evidencia durable de transferencia esperada/observada. Fallos por ordinal DML, pérdida de respuesta, timeout, desconexión de cliente servidor, cancelación de contención y salida abrupta. SQLite embebido no tiene desconexión de red; se inyecta pérdida de respuesta local y se prueba contención nativa cancelable. Cleanup interrumpido con recibo privado solo Linux; SQLite usa unidades menores enteras para exactitud monetaria. Contractivo importa reportes externos v1 ligados a dos consumidores, sin ejecutar ni certificar el productor. Checks locales obligatorios. UI localizada con preview, resultados por ID, timing y transferencia.
+
+### Validación owner
+
+Windows Git Bash:
+
+```bash
+git fetch origin
+git switch feat/m4-integrity-rollback-040
+git pull --ff-only origin feat/m4-integrity-rollback-040
+bash tools/validation/validate-m4-windows.sh --normalize-format
+```
+
+WSL, después de Windows:
+
+```bash
+git fetch origin
+git switch feat/m4-integrity-rollback-040
+git pull --ff-only origin feat/m4-integrity-rollback-040
+bash tools/validation/validate-m4-wsl.sh SHA_WINDOWS
+```
+
+Reemplazar SHA_WINDOWS por el SOURCE_SHA final de Windows. La opción explícita de normalización puede publicar un commit mecánico de formato. Logs privados en home. Formato, typecheck, build, tests y gates NOT_RUN en el entorno de desarrollo. No PR, release ni M5 hasta revisión de evidencia.
