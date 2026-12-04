@@ -85,3 +85,20 @@ export async function reviewM5StaticProject(root:string,engine:string,version:st
   await guard.verify();
   return envelope;
 }
+
+/** Migration of a validated legacy offline report. It has no historical project or runtime binding. */
+export async function migrateM5OfflineReport(root:string,file:string,expectedSha256:string) {
+  const guard=await rootGuard(root);
+  const {loadOfflineEvidence}=await import("./evidence-analysis.js");
+  const {evidence:e,inputSha256}=await loadOfflineEvidence(guard.selected,file,sha256(expectedSha256));
+  const findings=e.sources.flatMap(s=>s.staticFindings.map(f=>{
+    const descriptor=riskDescriptor({...f,ruleVersion:e.ruleVersion});
+    if(!descriptor) throw Error("M5_UNKNOWN_LEGACY_RULE");
+    return {kind:"STATIC_RISK",identitySha256:evidenceDigest([s.sourceId,s.sha256,f.id,f.rationale,f.line,f.column]),sourceSha256:s.sha256,id:descriptor.id,severity:descriptor.severity,rationale:descriptor.rationale,ruleVersion:descriptor.ruleVersion,line:f.line,column:f.column};
+  }));
+  const unique=[...new Map(findings.map(f=>[f.identitySha256,f])).values()];
+  const result=sealM5Report({schemaVersion:2,kind:"persistivo-run-evidence",runId:inputSha256.slice(0,32),projectSha256:hash(guard.selected),engine:e.engine.family,version:e.engine.version,configSha256:null,sourceSha256:evidenceDigest(e.sources.map(s=>[s.ordinal,s.sha256])),fixtureSha256:null,planSha256:null,scopeSha256:null,policySha256:evidenceDigest(e.ruleVersion),adapterVersion:"m5-v1",targetKind:"none",startedAt:null,finishedAt:null,journalSha256:null,executionStatus:"NOT_RUN",outcome:"INCONCLUSIVE",cleanup:"NOT_REQUIRED",recovery:"NOT_REQUIRED",assertions:[],findings:unique.slice(0,256),observations:[],omissions:["LEGACY_VERSION","CONFIG_UNKNOWN","FIXTURE_UNKNOWN","PLAN_UNKNOWN","SCOPE_UNKNOWN","TIME_UNKNOWN","JOURNAL_UNBOUND","PARTIAL_RUN",...(findings.length>256||unique.length!==findings.length?["STATIC_FINDINGS_OMITTED"]:[])]});
+  await loadOfflineEvidence(guard.selected,file,expectedSha256);
+  await guard.verify();
+  return result;
+}
