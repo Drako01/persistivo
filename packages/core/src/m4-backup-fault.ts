@@ -1,4 +1,4 @@
-import { exactRecord } from "./rehearsal-contract.js";
+import { boundedInteger, exactRecord, sha256 } from "./rehearsal-contract.js";
 
 export type BackupFault =
   | { kind: "archive-corruption" | "archive-truncation" | "storage-budget" | "target-mismatch" }
@@ -25,4 +25,18 @@ export function incompleteRestoreSql(fault: Extract<BackupFault,{kind:"restore-i
   const table=(engine==="postgresql"?'"persistivo_workspace".':"")+quote(checked.table);
   const where=" FROM "+table+" WHERE "+quote(checked.key)+"="+checked.value;
   return {count:"SELECT COUNT(*)"+where,remove:"DELETE"+where};
+}
+
+export type BackupTransferEvidence = {
+  expectedSha256:string; observedSha256:string;
+  expectedBytes:number; observedBytes:number; limitBytes:number;
+  result:"PASS"|"FAIL";
+};
+export function parseBackupTransfer(value:unknown):BackupTransferEvidence {
+  const r=exactRecord(value,["expectedSha256","observedSha256","expectedBytes","observedBytes","limitBytes","result"]);
+  const expectedSha256=sha256(r.expectedSha256),observedSha256=sha256(r.observedSha256);
+  const expectedBytes=boundedInteger(r.expectedBytes,1,67108864),observedBytes=boundedInteger(r.observedBytes,0,67108864),limitBytes=boundedInteger(r.limitBytes,1,67108864);
+  const result=expectedBytes===observedBytes&&observedBytes<=limitBytes&&expectedSha256===observedSha256?"PASS":"FAIL";
+  if(r.result!==result)throw Error("M4_BACKUP_EVIDENCE_CONTRADICTION");
+  return {expectedSha256,observedSha256,expectedBytes,observedBytes,limitBytes,result};
 }

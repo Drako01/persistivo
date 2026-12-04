@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { incompleteRestoreSql, type BackupFault } from "../../core/src/m4-backup-fault.js";
+import { incompleteRestoreSql, parseBackupTransfer, type BackupFault, type BackupTransferEvidence } from "../../core/src/m4-backup-fault.js";
 
 const digest=(b:Buffer)=>createHash("sha256").update(b).digest("hex");
 export function corruptArchive(bytes:Buffer) {
@@ -11,6 +11,10 @@ export function corruptArchive(bytes:Buffer) {
 export function truncateArchive(bytes:Buffer) {
   if(bytes.length<2)throw Error("M4_BACKUP_EMPTY");
   return Buffer.from(bytes.subarray(0,Math.floor(bytes.length/2)));
+}
+export function observeBackupTransfer(bytes:Buffer,expected:string,limit:number,expectedBytes:number):BackupTransferEvidence {
+  const observedSha256=digest(bytes);
+  return parseBackupTransfer({expectedSha256:expected,observedSha256,expectedBytes,observedBytes:bytes.length,limitBytes:limit,result:bytes.length===expectedBytes&&bytes.length<=limit&&observedSha256===expected?"PASS":"FAIL"});
 }
 export function checkBackupTransfer(bytes:Buffer,expected:string,limit:number,expectedBytes?:number) {
   if(!bytes.length||bytes.length>limit)throw Error("M4_BACKUP_STORAGE_BUDGET");

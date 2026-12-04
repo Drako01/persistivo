@@ -1,3 +1,4 @@
+import { parseBackupTransfer, type BackupTransferEvidence } from "../../core/src/m4-backup-fault.js";
 import {
   operationFailures,
   type OperationFailure,
@@ -74,6 +75,7 @@ export type RelationalEvent = {
   observedEngineCode?: string;
   check?: { id: string; expected: number; after: number; actual?: number | null; observedAt?: string; elapsedMs?: number };
   recoveryApprovalSha256?: string;
+  backupTransfer?: BackupTransferEvidence;
 };
 type Entry = RelationalEvent & {
   schemaVersion: 1 | 2;
@@ -128,6 +130,7 @@ function validate(raw: unknown): Entry {
             "observedEngineCode",
             "check",
             "recoveryApprovalSha256",
+            "backupTransfer",
           ].includes(k)
         ),
     ) ||
@@ -292,6 +295,10 @@ function validate(raw: unknown): Entry {
       !hex(r.recoveryApprovalSha256))
   )
     throw Error("RELATIONAL_RECOVERY_APPROVAL_BINDING");
+  if(Object.hasOwn(r,"backupTransfer")){
+    const t=parseBackupTransfer(r.backupTransfer);
+    if(r.stage!=="backup"||r.phase!=="observed"||!r.recoveryApprovalSha256||(r.result==="OK"&&t.result!=="PASS"))throw Error("M4_BACKUP_EVIDENCE_CONTRADICTION");
+  }
   return raw as Entry;
 }
 function inspect(records: readonly { entry: Entry; sha256: string }[]) {
@@ -338,6 +345,7 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
   }[] = [];
   const checkIds = new Set<string>();
   let recoveryApprovalSha256: string | null = null;
+  let backupTransfer:BackupTransferEvidence|null=null;
   const pointers = new Set<string>();
   let sourceSha256: string | undefined;
   const failures: Partial<Record<OperationFailure, number>> = {};
@@ -542,6 +550,7 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
           sourceRef: e.sourceRef,
           result: e.result,
         });
+      if(e.backupTransfer)backupTransfer=e.backupTransfer;
       if (e.check)
         checkTrace.push({
           stage: e.stage,
@@ -661,6 +670,7 @@ function inspect(records: readonly { entry: Entry; sha256: string }[]) {
     sourceTrace,
     checkTrace,
     recoveryApprovalSha256,
+    backupTransfer,
     rejectionProbes,
     failures,
     snapshotRefs,

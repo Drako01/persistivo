@@ -48,6 +48,7 @@ export async function rehearseRelational(
   });
   let evidencePersisted = false;
   let recoveryApprovalSha256: string | null = null;
+  let backupTransfer:Awaited<ReturnType<typeof readRelationalEvidence>>["backupTransfer"]=null;
   let checkTrace: Awaited<ReturnType<typeof readRelationalEvidence>>["checkTrace"] = [];
   let planBinding:
     | Awaited<ReturnType<typeof readRelationalEvidence>>["planBinding"]
@@ -71,6 +72,7 @@ export async function rehearseRelational(
       rejectionProbes = evidence.rejectionProbes;
       checkTrace = evidence.checkTrace;
       recoveryApprovalSha256 = evidence.recoveryApprovalSha256;
+      backupTransfer=evidence.backupTransfer;
       evidencePersisted = true;
     } catch {}
   }
@@ -83,6 +85,7 @@ export async function rehearseRelational(
     rehearsalSnapshots,
     checkTrace,
     recoveryApprovalSha256,
+    backupTransfer,
     result:
       report.result === "PASS" && !evidencePersisted
         ? ("INCONCLUSIVE" as const)

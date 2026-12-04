@@ -1,4 +1,5 @@
-import { checkBackupTransfer, checkRestoreTarget, corruptArchive, truncateArchive, injectIncompleteRestore, knownBackupFault } from "./m4-backup-fault.js";
+import type { BackupTransferEvidence } from "../../core/src/m4-backup-fault.js";
+import { checkBackupTransfer, observeBackupTransfer, checkRestoreTarget, corruptArchive, truncateArchive, injectIncompleteRestore, knownBackupFault } from "./m4-backup-fault.js";
 import { sqliteInvariantMetric } from "./m4-bound-query.js";
 import { verifyM4Dependencies, verifyCompensationBaseline } from "./m4-dependencies.js";
 import { approveIndependentRestore } from "./m4-restore-approval.js";
@@ -677,6 +678,7 @@ async function rehearseSqliteInternal(
         destinationSha256: digest({ path: destination.path, dev: String(destination.dev), ino: String(destination.ino) }),
       }, approve, active, deadline),
     } : {};
+    let backupTransfer:BackupTransferEvidence|undefined;
     const backupSha = hash("sqlite-native-backup-v1");
     await append({
       stage: "backup",
@@ -696,20 +698,22 @@ async function rehearseSqliteInternal(
       checkRestoreTarget(identity,identity,fault);
       await nativeBackup(db, destination.path);
       await active();
-      if(fault?.kind==="archive-corruption"||fault?.kind==="archive-truncation"||fault?.kind==="storage-budget") {
+      if(plan.m4) {
         const h=await open(destination.path,"r+");
         try {
           const stat=await h.stat({bigint:true});
           if(stat.dev!==destination.dev||stat.ino!==destination.ino||stat.nlink!==1n||stat.size>67108864n)throw Error("SQLITE_TARGET_CHANGED");
           const bytes=await h.readFile(),expected=hash(bytes);
           backupSha256=expected;
-          const transferred=fault.kind==="archive-corruption"?corruptArchive(bytes):fault.kind==="archive-truncation"?truncateArchive(bytes):bytes;
-          if(fault.kind==="archive-corruption"||fault.kind==="archive-truncation") {
+          const transferred=fault?.kind==="archive-corruption"?corruptArchive(bytes):fault?.kind==="archive-truncation"?truncateArchive(bytes):bytes;
+          if(fault?.kind==="archive-corruption"||fault?.kind==="archive-truncation") {
             await h.write(transferred,0,transferred.length,0);
             await h.truncate(transferred.length);
             await h.sync();
           }
-          checkBackupTransfer(transferred,expected,fault.kind==="storage-budget"?1:67108864,bytes.length);
+          const limit=fault?.kind==="storage-budget"?1:67108864;
+          backupTransfer=observeBackupTransfer(transferred,expected,limit,bytes.length);
+          checkBackupTransfer(transferred,expected,limit,bytes.length);
         } finally {await h.close();}
       }
       // The native backup can preserve WAL in the restored file header. Open only the
@@ -756,7 +760,7 @@ async function rehearseSqliteInternal(
           after.ctimeNs !== before.ctimeNs
         )
           throw Error("SQLITE_BACKUP_CHANGED");
-        backupSha256 = hash(bytes);
+        if(!plan.m4)backupSha256 = hash(bytes);
       } finally {
         await backupHandle.close();
       }
@@ -767,6 +771,7 @@ async function rehearseSqliteInternal(
         targetSha256,
         statementSha256: backupSha,
         ...recoveryBinding,
+        ...(backupTransfer?{backupTransfer}:{}),
         result: backupVerified ? "OK" : "FAIL",
       });
       result = backupVerified ? "PASS" : "FAIL";
@@ -779,6 +784,7 @@ async function rehearseSqliteInternal(
           targetSha256,
           statementSha256: backupSha,
           ...recoveryBinding,
+          ...(backupTransfer?{backupTransfer}:{}),
           result: result==="FAIL"?"FAIL":"UNKNOWN",
         });
       } catch {}

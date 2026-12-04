@@ -1,4 +1,5 @@
-import { checkBackupTransfer, checkRestoreTarget, corruptArchive, truncateArchive, injectIncompleteRestore, knownBackupFault } from "./m4-backup-fault.js";
+import type { BackupTransferEvidence } from "../../core/src/m4-backup-fault.js";
+import { checkBackupTransfer, observeBackupTransfer, checkRestoreTarget, corruptArchive, truncateArchive, injectIncompleteRestore, knownBackupFault } from "./m4-backup-fault.js";
 import { postgresLockProbe } from "./m4-postgres-lock.js";
 import { checkpointRunner, type CheckResult } from "./m4-checkpoint-runner.js";
 import { captureWorkspaceRehearsal, comparableWorkspaceSnapshot } from "./workspace-rehearsal-snapshot.js";
@@ -163,6 +164,7 @@ export async function qualifyIndependentRecovery(
     ReturnType<typeof runWorkspaceStatements>
   > | null = null;
   let restoreApprovalSha256: string | undefined;
+  let backupTransfer:BackupTransferEvidence|undefined;
   let archive: ReturnType<typeof validateArchive> | null = null,
     originSnapshot: Snapshot | null = null,
     destinationSnapshot: Snapshot | null = null;
@@ -262,6 +264,7 @@ export async function qualifyIndependentRecovery(
           : null,
         archiveSha256: archive?.sha256 ?? null,
         ...(restoreApprovalSha256 ? {restoreApprovalSha256} : {}),
+        ...(backupTransfer?{backupTransfer}:{}),
         originSnapshotSha256: originSnapshot?.sha256 ?? null,
         destinationSnapshotSha256: destinationSnapshot?.sha256 ?? null,
         result: terminal ? result : null,
@@ -619,7 +622,10 @@ export async function qualifyIndependentRecovery(
       const fault=workspace?.plan.m4?.backupFault;
       const bytes=Buffer.from(encoded.trim(),"base64");
       try {
-        checkBackupTransfer(fault?.kind==="archive-corruption"?corruptArchive(bytes):fault?.kind==="archive-truncation"?truncateArchive(bytes):bytes,archive.sha256,fault?.kind==="storage-budget"?1:384*1024,archive.bytes);
+        const transferred=fault?.kind==="archive-corruption"?corruptArchive(bytes):fault?.kind==="archive-truncation"?truncateArchive(bytes):bytes;
+        const limit=fault?.kind==="storage-budget"?1:384*1024;
+        if(workspace?.plan.invariants)backupTransfer=observeBackupTransfer(transferred,archive.sha256,limit,archive.bytes);
+        checkBackupTransfer(transferred,archive.sha256,limit,archive.bytes);
       } finally {bytes.fill(0);}
       if(fault) checkRestoreTarget(hash(targets.destination!.id),hash(targets.destination!.id),fault);
       if (
@@ -779,6 +785,7 @@ export async function qualifyIndependentRecovery(
     journalPersisted,
     archive,
     ...(restoreApprovalSha256 ? {restoreApprovalSha256} : {}),
+    ...(backupTransfer?{backupTransfer}:{}),
     originSnapshot,
     destinationSnapshot,
     ...(commerceProgram ? { commerceEvidence } : {}),
