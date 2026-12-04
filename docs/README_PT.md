@@ -11,7 +11,7 @@ principal do VS Code. PostgreSQL, MySQL, MariaDB e SQLite têm capacidades indep
 
 ## Integridade e recuperação — candidato M4
 
-O ramo de desenvolvimento 0.4.0 incorpora invariantes tipadas, digests de valores selecionados, checkpoints, restauração com aprovação independente e testes de contenção limitados em fixtures próprias. Paridade e qualificação pendentes. Consulte [integridade e recuperação M4](https://github.com/Drako01/persistivo/blob/main/docs/M4_INTEGRITY_RECOVERY.md).
+O ramo de desenvolvimento 0.4.0 incorpora invariantes tipadas, digests de valores selecionados, checkpoints, restauração com aprovação independente e testes de contenção limitados em fixtures próprias. Candidato dos quatro motores para validação local; qualificação pendente. Consulte [integridade e recuperação M4](https://github.com/Drako01/persistivo/blob/main/docs/M4_INTEGRITY_RECOVERY.md).
 
 
 ## Primeiros passos
