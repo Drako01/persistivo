@@ -12,7 +12,7 @@ Control Center in VS Code. PostgreSQL, MySQL, MariaDB and SQLite have independen
 
 ## Integrity and recovery — M4 candidate
 
-The 0.4.0 development branch adds typed integrity checks, selected-value digests, phase checkpoints, separately approved restore and bounded lock probes on owned fixtures. Engine parity and qualification are pending. See [M4 integrity and recovery](https://github.com/Drako01/persistivo/blob/main/docs/M4_INTEGRITY_RECOVERY.md).
+The 0.4.0 development branch adds typed integrity checks, selected-value digests, phase checkpoints, separately approved restore and bounded lock probes on owned fixtures. Four-engine candidate with phase checks, compensation, restore evidence and negative tests; local qualification pending. See [M4 integrity and recovery](https://github.com/Drako01/persistivo/blob/main/docs/M4_INTEGRITY_RECOVERY.md).
 
 
 ## Review before running
