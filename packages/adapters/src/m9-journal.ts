@@ -14,7 +14,7 @@ export function m9RunId(value:unknown){
   return value;
 }
 export const m9Prefix=(family:M9Family)=>family==="mongodb"?"m9-mongo-":"m9-mssql-";
-const stages=["setup","up","down","forward"];
+const stages=["setup","up","down","forward","restore"];
 const phaseKeys:Readonly<Record<string,readonly string[]>>={
   review:["sourceSha256","version","imageDigest"],
   "provision-approved":["approvalSha256"],
@@ -23,6 +23,10 @@ const phaseKeys:Readonly<Record<string,readonly string[]>>={
   "execute-approved":["approvalSha256"],
   "bootstrap-intent":[],
   "bootstrap-observed":["roleVerified","versionVerified"],
+  "restore-intent":["archiveSha256"],
+  "restore-observed":["archiveSha256"],
+  "backup-intent":[],
+  "backup-observed":["archiveSha256","bytes"],
   "statement-intent":["stage","ordinal","statementSha256"],
   "statement-observed":["stage","ordinal","statementSha256"],
   "check-observed":["stage","id","expected","actual","result"],
@@ -33,9 +37,16 @@ function validateEvent(input:unknown){
   if(!input||typeof input!=="object"||Array.isArray(input))throw Error("M9_EVENT_INVALID");
   const phase=(input as Record<string,unknown>).phase;
   if(typeof phase!=="string"||!Object.hasOwn(phaseKeys,phase))throw Error("M9_EVENT_INVALID");
-  const event=exactRecord(input,["phase",...phaseKeys[phase]!]);
+  const transferFields=phase==="review"&&Object.hasOwn(input,"transfer")?["transfer","archiveSha256","originTargetSha256"]:[];
+  const event=exactRecord(input,["phase",...phaseKeys[phase]!,...transferFields]);
+  if(transferFields.length){
+    if(!["none","origin","destination"].includes(String(event.transfer)))throw Error("M9_TRANSFER_INVALID");
+    if(event.transfer==="destination"){sha256(event.archiveSha256);sha256(event.originTargetSha256);}
+    else if(event.archiveSha256!==null||event.originTargetSha256!==null)throw Error("M9_TRANSFER_INVALID");
+  }
   for(const [key,value] of Object.entries(event)){
-    if(key.endsWith("Sha256"))sha256(value);
+    if(key.endsWith("Sha256")&&!(phase==="review"&&transferFields.includes(key)&&value===null))sha256(value);
+    else if(key==="bytes")boundedInteger(value,1,16*1024*1024);
     else if(key==="imageDigest"&&(typeof value!=="string"||!/^sha256:[a-f0-9]{64}$/.test(value)))throw Error("M9_EVENT_DIGEST");
     else if(key==="version"&&(typeof value!=="string"||!/^(?:8\.0\.\d{1,3}|16\.0\.\d{1,6}\.\d{1,5})$/.test(value)))throw Error("M9_EVENT_VERSION");
     else if(key==="stage"&&!stages.includes(String(value)))throw Error("M9_EVENT_STAGE");
@@ -70,13 +81,16 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
   let intents=0,observed=0,checks=0,failed=0,started=false;
   let pending:Record<string,unknown>|null=null;
   let lastTime=0;
+  let transfer="none",archiveSha256:string|null=null,originTargetSha256:string|null=null;
+  let backupState:0|1|2=0;
+  let activeStages=stages.slice(0,4);
   const prelude=["review","provision-approved","create-intent","created",
     ...(family==="sqlserver"?["bootstrap-intent","execute-approved"]:["execute-approved","bootstrap-intent"]),
     "bootstrap-observed"];
   let preludeIndex=0,stageIndex=0,ordinal=0;
   const stageChecks=new Set<string>();
   const expectedChecks=(index:number)=>family==="mongodb"?["row-count","missing-currency","amount-sum"]:
-    index%2===0?["row-count","amount-sum","currency-column"]:
+    transfer!=="destination"&&index%2===0?["row-count","amount-sum","currency-column"]:
       ["row-count","amount-sum","missing-currency","nullable-currency","currency-index"];
   const completeStage=()=>ordinal>0&&expectedChecks(stageIndex).every(id=>stageChecks.has(id));
   for(const [i,file] of files.entries()){
@@ -96,16 +110,31 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
     if(i===0){
       if(event.phase!=="review")throw Error("M9_JOURNAL_REVIEW");
       sourceSha256=sha256(event.sourceSha256);imageDigest=String(event.imageDigest);version=String(event.version);
+      if(event.transfer!==undefined)transfer=String(event.transfer);
+      if(transfer==="destination"){
+        archiveSha256=sha256(event.archiveSha256);originTargetSha256=sha256(event.originTargetSha256);
+        activeStages=["restore"];
+        prelude.splice(family==="sqlserver"?prelude.length-1:prelude.length,0,"restore-intent","restore-observed");
+      }
     }else if(event.phase==="review")throw Error("M9_JOURNAL_REVIEW");
     if(event.phase!=="terminal"){
       if(preludeIndex<prelude.length){
         if(event.phase!==prelude[preludeIndex++])throw Error("M9_JOURNAL_PRELUDE");
+        if(event.phase==="restore-intent"||event.phase==="restore-observed"){
+          if(event.archiveSha256!==archiveSha256||!targetSha256||targetSha256===originTargetSha256)throw Error("M9_RESTORE_BINDING");
+          if(event.phase==="restore-observed"){ordinal=1;observed++;}else intents++;
+        }
+      }else if(event.phase==="backup-intent"||event.phase==="backup-observed"){
+        if(transfer!=="origin"||stageIndex!==activeStages.length-1||!completeStage()||failed||pending)throw Error("M9_BACKUP_ORDER");
+        if(event.phase==="backup-intent"){if(backupState!==0)throw Error("M9_BACKUP_ORDER");backupState=1;}
+        else{if(backupState!==1)throw Error("M9_BACKUP_ORDER");backupState=2;archiveSha256=sha256(event.archiveSha256);}
       }else{
+        if(backupState!==0||transfer==="destination"&&event.phase!=="check-observed")throw Error("M9_JOURNAL_STAGE_ORDER");
         if(!["statement-intent","statement-observed","check-observed"].includes(String(event.phase)))
           throw Error("M9_JOURNAL_PRELUDE");
-        if(event.stage!==stages[stageIndex]){
-          if(stageIndex>=stages.length-1||!completeStage()||pending||
-            event.stage!==stages[stageIndex+1]||event.phase!=="statement-intent")
+        if(event.stage!==activeStages[stageIndex]){
+          if(stageIndex>=activeStages.length-1||!completeStage()||pending||
+            event.stage!==activeStages[stageIndex+1]||event.phase!=="statement-intent")
             throw Error("M9_JOURNAL_STAGE_ORDER");
           stageIndex++;ordinal=0;stageChecks.clear();
         }
@@ -140,7 +169,7 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
       checks++;if(event.result==="FAIL")failed++;
     }
     if(event.phase==="terminal"){
-      if(event.result==="PASS"&&(pending||failed||!checks||!targetSha256||event.cleanup!=="CLEANED"||event.cancelled!==false||preludeIndex!==prelude.length||stageIndex!==stages.length-1||!completeStage()))
+      if(event.result==="PASS"&&(pending||failed||!checks||!targetSha256||event.cleanup!=="CLEANED"||event.cancelled!==false||preludeIndex!==prelude.length||stageIndex!==activeStages.length-1||!completeStage()||(transfer==="origin"&&backupState!==2)))
         throw Error("M9_JOURNAL_TERMINAL");
       terminal=event;
     }
@@ -148,6 +177,7 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
   }
   await guard.verify();
   return {kind:"m9-journal-review",family,runId,planSha256,sourceSha256,imageDigest,version,targetSha256,
+    transfer,archiveSha256,originTargetSha256,backupObserved:backupState===2,
     chainSha256:previousSha256,records:files.length,intents,observed,checks,failed,
     provisionAttempted:started,claimedResult:terminal?.result??"INCONCLUSIVE",
     cleanup:terminal?.cleanup??"UNKNOWN",complete:terminal!==null,

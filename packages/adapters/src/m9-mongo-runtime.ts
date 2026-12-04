@@ -210,14 +210,14 @@ async function runMongoFixture(
                 ?' --db persistivo_fixture --collection orders --archive=/tmp/persistivo-fixture.archive --gzip'
                 :' --nsInclude=persistivo_fixture.orders --archive=/tmp/persistivo-fixture.archive --gzip --stopOnError');
             await archiveCall(["container","exec","-i",t.id,"/bin/sh","-ec",script],45000,
-              "password: "+JSON.stringify(runnerPassword)+"\\n");
+              "password: "+JSON.stringify(runnerPassword)+"\n");
           };
           if(mode.kind==="destination"){
             const archive=mode.captured.archive;
-            await append({phase:"statement-intent",stage:"restore",ordinal:1,statementSha256:archive.sha256});
+            await append({phase:"restore-intent",archiveSha256:archive.sha256});
             await writeOwnedArchive(archiveCall,t.id,"mongodb",archive);
             await nativeTool("mongorestore");
-            await append({phase:"statement-observed",stage:"restore",ordinal:1,statementSha256:archive.sha256});
+            await append({phase:"restore-observed",archiveSha256:archive.sha256});
           }
           const phasePlans = mode.kind==="destination"?[
             {name:"restore",commands:[],checks:compiled.afterChecks},

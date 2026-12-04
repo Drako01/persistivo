@@ -158,9 +158,11 @@ async function runSqlServerFixture(
             if((await sql("sa","master","SELECT COUNT(*) FROM sys.databases WHERE name=N'persistivo_fixture';")).trim()!=="0")
               throw Error("M9_RESTORE_DATABASE_EXISTS");
             const archive=mode.captured.archive;
+            await append({phase:"restore-intent",archiveSha256:archive.sha256});
             await writeOwnedArchive(archiveCall,t.id,"sqlserver",archive);
             await sql("sa","master","RESTORE VERIFYONLY FROM DISK=N'/tmp/persistivo-fixture.bak' WITH CHECKSUM;");
             await sql("sa","master","RESTORE DATABASE [persistivo_fixture] FROM DISK=N'/tmp/persistivo-fixture.bak' WITH CHECKSUM, RECOVERY;");
+            await append({phase:"restore-observed",archiveSha256:archive.sha256});
           }else await sql("sa","master","CREATE DATABASE [persistivo_fixture];");
           await sql("sa","master","CREATE LOGIN [persistivo_runner] WITH PASSWORD=N'"+runnerPassword+"', CHECK_POLICY=ON;");
           if(mode.kind==="destination") await sql("sa","persistivo_fixture","ALTER USER [persistivo_runner] WITH LOGIN=[persistivo_runner];");
@@ -176,11 +178,6 @@ async function runSqlServerFixture(
           if(identity!=="persistivo_runner|persistivo_runner|persistivo_fixture|0|0")
             throw Error("SQLSERVER_ROLE_MISMATCH");
           await append({phase:"bootstrap-observed",roleVerified:true,versionVerified:true});
-          if(mode.kind==="destination"){
-            const archiveSha256=mode.captured.archive.sha256;
-            await append({phase:"statement-intent",stage:"restore",ordinal:1,statementSha256:archiveSha256});
-            await append({phase:"statement-observed",stage:"restore",ordinal:1,statementSha256:archiveSha256});
-          }
           const phasePlans = mode.kind==="destination"?[
             {name:"restore",commands:[],checks:compiled.afterChecks},
           ]:[
