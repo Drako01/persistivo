@@ -128,7 +128,7 @@ export async function rehearseSqlServerFixture(
           await useOwned(authority,digest(t),()=>call(sqlServerPasswordArgs(t.id),5000,saPassword+"\n"));
           const sql = (role:"sa"|"persistivo_runner",database:"master"|"persistivo_fixture",statement:string) =>
             useOwned(authority,digest(t),()=>call(sqlServerClientArgs(t.id,role,database),25000,
-              (role==="sa"?saPassword:runnerPassword)+"\nSET NOCOUNT ON; SET XACT_ABORT ON; SET LOCK_TIMEOUT 2000;\n"+statement+"\nGO\n"));
+              (role==="sa"?saPassword:runnerPassword)+"\nSET NOCOUNT ON; SET XACT_ABORT ON; SET LOCK_TIMEOUT 2000;\nGO\n"+statement+"\nGO\n"));
           let ready=false;
           for(let i=0;i<25;i++){
             await active();
