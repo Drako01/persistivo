@@ -1,3 +1,9 @@
+## M4 — segunda calificación local (2026-12-03 ART)
+
+Windows y WSL sobre `bb2b6994a3dc6cd1386bbfa397663d3a10744fdc`: Prettier, TypeScript y build PASS. Regresiones selectivas: Windows 67 PASS / 2 FAIL / 3 SKIP; WSL 69 PASS / 2 FAIL / 1 SKIP. Ambas fallas derivan de alias mutables en fixtures: el test de índices mutaba el mismo objeto compartido entre motores y el plan de backfill reutilizaba una referencia para ambos pases (structuredClone preserva alias internos). Se independizan las referencias y se agregan aserciones de aislamiento; no se alteran validadores ni expectativas negativas. Pendiente repetir gates en el SHA corregido; matriz real de servidores, suite integral y VSIX NOT_RUN en esta calificación.
+
+---
+
 ## M4 — primera calificación local y corrección de fase restore (2026-12-03 ART)
 
 Windows y WSL sobre `b94c5121770581af7dc8b88924ded7be763e4883`: toolchain, frozen install y Prettier PASS; Windows publicó normalización de 52 archivos. Typecheck FAIL TS2322 en host.ts:242 por fase restore ausente en OperationPhase. Se agrega restore al catálogo de fases existente y regresión de aprobación/panel en los tres idiomas, sin alterar autorización ni gates. Build, tests, Docker y VSIX NOT_RUN; repetir calificación local en ambos entornos. Sin PR ni aceptación.

@@ -54,13 +54,17 @@ test("native unique-index requirements use engine catalogs and exact identifiers
     ["mariadb", "11.4.5"],
   ]) {
     const p = m4Plan(engine, version);
-    p.afterChecks.push(spec);
+    p.afterChecks.push({ ...spec });
     assert.match(
       compileRelationalPlan(p).afterChecks.at(-1).sql,
       /information_schema.statistics/,
     );
     p.afterChecks.at(-1).constraint = "bad;drop";
-    assert.throws(() => compileRelationalPlan(p));
+    assert.throws(
+      () => compileRelationalPlan(p),
+      /INVALID_RELATIONAL_IDENTIFIER/,
+    );
+    assert.equal(spec.constraint, "unique_id");
   }
 });
 

@@ -90,9 +90,9 @@ export function m4Plan(engine, version) {
         values: [1, 10],
       },
     ],
-    up: [add, fill, fill],
+    up: [add, { ...fill }, { ...fill }],
     down: [{ kind: "drop-column", table: "orders", column: "currency" }],
-    forward: [add, fill],
+    forward: [structuredClone(add), { ...fill }],
     beforeChecks: [count("rows"), core],
     afterChecks: [
       count("rows"),

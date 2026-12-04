@@ -133,6 +133,8 @@ test("M4 rejects implicit retries, duplicate checkpoints and unbound compensatio
   const p = plan();
   const invalid = structuredClone(p);
   invalid.up[2].value = "USD";
+  assert.equal(invalid.up[1].value, "ARS");
+  assert.equal(p.up[2].value, "ARS");
   assert.throws(
     () => compileRelationalPlan(invalid),
     /M4_IDEMPOTENCE_NOT_EXPLICIT/,
