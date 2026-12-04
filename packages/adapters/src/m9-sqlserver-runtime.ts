@@ -15,12 +15,14 @@ import { ownedDisposable, useOwned } from "./runtime-authority.js";
 import { privateStore } from "./workspace-owned-recovery.js";
 import { publishPrivateReceipt } from "./private-receipt-publication.js";
 import type { Approve } from "./runtime-qualification.js";
+import { readOwnedArchive, writeOwnedArchive } from "./m9-native-archive.js";
+import { runIndependentM9, transferReview, verifyTransfer, type TransferMode } from "./m9-independent.js";
 
 const digest=(value:unknown)=>hash(JSON.stringify(value));
 const pause=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));
 
-export async function rehearseSqlServerFixture(
-  root: string, file: string, imageDigest: string, approve: Approve, signal?: AbortSignal,
+async function runSqlServerFixture(
+  root: string, file: string, imageDigest: string, approve: Approve, signal: AbortSignal | undefined, mode: TransferMode,
 ) {
   return withOwnedRun(root, async () => {
     const guard = await rootGuard(root);
@@ -29,9 +31,11 @@ export async function rehearseSqlServerFixture(
     const policy = sqlServerRuntimePolicy(compiled.plan.version, imageDigest);
     const sourceSha256 = hash(raw.bytes);
     const planSha256 = digest({ sourceSha256, compiled, policy });
+    verifyTransfer(mode,sourceSha256,planSha256);
+    const transfer = transferReview(mode);
     const runId = randomBytes(16).toString("hex");
     const nonce = randomBytes(16).toString("hex");
-    const deadline = Date.now() + 300000;
+    const deadline = mode.kind==="none"?Date.now()+300000:mode.deadline;
     const active = async () => {
       if (signal?.aborted || Date.now() >= deadline) throw Error("SQLSERVER_INTERRUPTED");
       await guard.verify();
@@ -66,7 +70,7 @@ export async function rehearseSqlServerFixture(
         throw error;
       }
     };
-    await append({ phase: "review", sourceSha256, version: policy.version, imageDigest: policy.digest });
+    await append({ phase: "review", sourceSha256, version: policy.version, imageDigest: policy.digest, ...transfer });
     try {
       await withLocalDocker(async (run) => {
         const daemon = await daemonObservation(run);
@@ -89,7 +93,7 @@ export async function rehearseSqlServerFixture(
         try {
           const provisionApprovalSha256 = await review("provision", { engine:"sqlserver", version:policy.version,
             imageDigest:policy.digest, imageId:image, planSha256, license:"developer-nonproduction",
-            network:"none", cpu:2, memoryMiB:2048, syntheticOnly:true,
+            network:"none", cpu:2, memoryMiB:2048, syntheticOnly:true, ...transfer,
             acceptDeveloperLicense:true, localSelfSignedTls:true,
             licenseTerms:"https://learn.microsoft.com/sql/linux/quickstart-install-connect-docker?view=sql-server-ver16" });
           await append({phase:"provision-approved", approvalSha256:provisionApprovalSha256});
@@ -114,6 +118,7 @@ export async function rehearseSqlServerFixture(
               await append({phase:"created",targetSha256:hash(owned.id)});
             },
           });
+          if(mode.kind==="destination"&&hash(t.id)===mode.captured.binding.targetSha256)throw Error("M9_RESTORE_TARGET_REUSED");
           await call(["container","start",t.id],30000);
           await verify(t,true);
           const live = async () => {
@@ -124,6 +129,7 @@ export async function rehearseSqlServerFixture(
               await shell("cat /sys/fs/cgroup/cpu.max /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.swap.max /sys/fs/cgroup/pids.max"));
           };
           const authority = await ownedDisposable(digest(t),live);
+          const archiveCall: DockerCommand=(args,timeout,input)=>useOwned(authority,digest(t),()=>call(args,timeout,input));
           const saPassword = "Aa9!" + randomBytes(32).toString("hex");
           const runnerPassword = "Aa9!" + randomBytes(32).toString("hex");
           await append({phase:"bootstrap-intent"});
@@ -145,13 +151,23 @@ export async function rehearseSqlServerFixture(
           if(!/^Developer Edition(?:\s|\(|$)/i.test(edition))throw Error("SQLSERVER_EDITION_MISMATCH");
           const executionApprovalSha256=await review("execute",{
             engine:"sqlserver",targetSha256:hash(t.id),planSha256,sourceSha256,fixtureSha256:digest(compiled.setup),
-            phases:["setup","up","down","forward"],license:"developer-nonproduction",localSelfSignedTls:true,independentRestore:false,
+            phases:mode.kind==="destination"?["restore"]:["setup","up","down","forward"],license:"developer-nonproduction",localSelfSignedTls:true,independentRestore:mode.kind!=="none", ...transfer,
           });
           await append({phase:"execute-approved",approvalSha256:executionApprovalSha256});
-          await sql("sa","master","CREATE DATABASE [persistivo_fixture];");
+          if(mode.kind==="destination"){
+            if((await sql("sa","master","SELECT COUNT(*) FROM sys.databases WHERE name=N'persistivo_fixture';")).trim()!=="0")
+              throw Error("M9_RESTORE_DATABASE_EXISTS");
+            const archive=mode.captured.archive;
+            await writeOwnedArchive(archiveCall,t.id,"sqlserver",archive);
+            await sql("sa","master","RESTORE VERIFYONLY FROM DISK=N'/tmp/persistivo-fixture.bak' WITH CHECKSUM;");
+            await sql("sa","master","RESTORE DATABASE [persistivo_fixture] FROM DISK=N'/tmp/persistivo-fixture.bak' WITH CHECKSUM, RECOVERY;");
+          }else await sql("sa","master","CREATE DATABASE [persistivo_fixture];");
           await sql("sa","master","CREATE LOGIN [persistivo_runner] WITH PASSWORD=N'"+runnerPassword+"', CHECK_POLICY=ON;");
-          await sql("sa","persistivo_fixture","CREATE USER [persistivo_runner] FOR LOGIN [persistivo_runner];");
-          await sql("sa","persistivo_fixture","CREATE SCHEMA [fixture] AUTHORIZATION [dbo];");
+          if(mode.kind==="destination") await sql("sa","persistivo_fixture","ALTER USER [persistivo_runner] WITH LOGIN=[persistivo_runner];");
+          else {
+            await sql("sa","persistivo_fixture","CREATE USER [persistivo_runner] FOR LOGIN [persistivo_runner];");
+            await sql("sa","persistivo_fixture","CREATE SCHEMA [fixture] AUTHORIZATION [dbo];");
+          }
           await sql("sa","persistivo_fixture",
             "GRANT CREATE TABLE TO [persistivo_runner];"+
             "GRANT SELECT,INSERT,UPDATE,DELETE,ALTER,REFERENCES ON SCHEMA::[fixture] TO [persistivo_runner];");
@@ -160,7 +176,14 @@ export async function rehearseSqlServerFixture(
           if(identity!=="persistivo_runner|persistivo_runner|persistivo_fixture|0|0")
             throw Error("SQLSERVER_ROLE_MISMATCH");
           await append({phase:"bootstrap-observed",roleVerified:true,versionVerified:true});
-          const phasePlans = [
+          if(mode.kind==="destination"){
+            const archiveSha256=mode.captured.archive.sha256;
+            await append({phase:"statement-intent",stage:"restore",ordinal:1,statementSha256:archiveSha256});
+            await append({phase:"statement-observed",stage:"restore",ordinal:1,statementSha256:archiveSha256});
+          }
+          const phasePlans = mode.kind==="destination"?[
+            {name:"restore",commands:[],checks:compiled.afterChecks},
+          ]:[
             {name:"setup",commands:compiled.setup,checks:compiled.beforeChecks},
             {name:"up",commands:compiled.up,checks:compiled.afterChecks},
             {name:"down",commands:compiled.down,checks:compiled.beforeChecks},
@@ -188,6 +211,16 @@ export async function rehearseSqlServerFixture(
             }
           }
           state.result=stages.every(stage=>stage.checks.every(check=>check.result==="PASS")) ? "PASS" : "FAIL";
+          if(mode.kind==="origin"&&state.result==="PASS"){
+            state.result="INCONCLUSIVE";
+            await append({phase:"backup-intent"});
+            await sql("sa","master","BACKUP DATABASE [persistivo_fixture] TO DISK=N'/tmp/persistivo-fixture.bak' WITH COPY_ONLY, COMPRESSION, CHECKSUM;");
+            await sql("sa","master","RESTORE VERIFYONLY FROM DISK=N'/tmp/persistivo-fixture.bak' WITH CHECKSUM;");
+            const archive=await readOwnedArchive(archiveCall,t.id,"sqlserver");
+            await append({phase:"backup-observed",archiveSha256:archive.sha256,bytes:archive.bytes.length});
+            mode.capture({archive,binding:{sourceSha256,planSha256,targetSha256:hash(t.id)}});
+            state.result="PASS";
+          }
         } finally {
           // Cleanup is restricted to the exact freshly observed target. Unknown
           // create results are retained in the private intent, never retried.
@@ -218,4 +251,11 @@ export async function rehearseSqlServerFixture(
       result:state.result,cleanup:state.cleanup,journalPersisted,stages,license:"developer-nonproduction",independentRestore:false,
       release:"INCONCLUSIVE",executable:false};
   });
+}
+
+export function rehearseSqlServerFixture(root:string,file:string,imageDigest:string,approve:Approve,signal?:AbortSignal){
+  return runSqlServerFixture(root,file,imageDigest,approve,signal,{kind:"none"});
+}
+export function rehearseSqlServerFixtureIndependent(root:string,file:string,imageDigest:string,approve:Approve,signal?:AbortSignal){
+  return runIndependentM9(mode=>runSqlServerFixture(root,file,imageDigest,approve,signal,mode),signal);
 }

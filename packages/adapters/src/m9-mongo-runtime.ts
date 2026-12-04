@@ -17,6 +17,8 @@ import { ownedDisposable, useOwned } from "./runtime-authority.js";
 import { privateStore } from "./workspace-owned-recovery.js";
 import { publishPrivateReceipt } from "./private-receipt-publication.js";
 import type { Approve } from "./runtime-qualification.js";
+import { readOwnedArchive, writeOwnedArchive } from "./m9-native-archive.js";
+import { runIndependentM9, transferReview, verifyTransfer, type TransferMode } from "./m9-independent.js";
 
 const digest = (value: unknown) => hash(JSON.stringify(value));
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -50,8 +52,8 @@ function checkedCommand(command: object, password: string, field?: string) {
         : "[" + JSON.stringify(part) + "]").join("") + ')}'));
 }
 
-export async function rehearseMongoFixture(
-  root: string, file: string, imageDigest: string, approve: Approve, signal?: AbortSignal,
+async function runMongoFixture(
+  root: string, file: string, imageDigest: string, approve: Approve, signal: AbortSignal | undefined, mode: TransferMode,
 ) {
   return withOwnedRun(root, async () => {
     const guard = await rootGuard(root);
@@ -60,9 +62,11 @@ export async function rehearseMongoFixture(
     const policy = mongoRuntimePolicy(compiled.plan.version, imageDigest);
     const sourceSha256 = hash(raw.bytes);
     const planSha256 = digest({ sourceSha256, compiled, policy });
+    verifyTransfer(mode,sourceSha256,planSha256);
+    const transfer = transferReview(mode);
     const runId = randomBytes(16).toString("hex");
     const nonce = randomBytes(16).toString("hex");
-    const deadline = Date.now() + 300000;
+    const deadline = mode.kind==="none"?Date.now()+300000:mode.deadline;
     const active = async () => {
       if (signal?.aborted || Date.now() >= deadline) throw Error("MONGO_INTERRUPTED");
       await guard.verify();
@@ -97,7 +101,7 @@ export async function rehearseMongoFixture(
         throw error;
       }
     };
-    await append({ phase: "review", sourceSha256, version: policy.version, imageDigest: policy.digest });
+    await append({ phase: "review", sourceSha256, version: policy.version, imageDigest: policy.digest, ...transfer });
     try {
       await withLocalDocker(async (run) => {
         const daemon = await daemonObservation(run);
@@ -120,7 +124,7 @@ export async function rehearseMongoFixture(
         try {
           const provisionApprovalSha256 = await review("provision", { engine:"mongodb", version:policy.version,
             imageDigest:policy.digest, imageId:image, planSha256, topology:"standalone",
-            network:"none", cpu:2, memoryMiB:2048, syntheticOnly:true });
+            network:"none", cpu:2, memoryMiB:2048, syntheticOnly:true, ...transfer });
           await append({phase:"provision-approved", approvalSha256:provisionApprovalSha256});
           const t = await provisionOwnedTarget({
             imageId:image, nonce,
@@ -143,6 +147,7 @@ export async function rehearseMongoFixture(
               await append({phase:"created",targetSha256:hash(owned.id)});
             },
           });
+          if(mode.kind==="destination"&&hash(t.id)===mode.captured.binding.targetSha256)throw Error("M9_RESTORE_TARGET_REUSED");
           await call(["container","start",t.id],30000);
           await verify(t,true);
           const live = async () => {
@@ -153,6 +158,7 @@ export async function rehearseMongoFixture(
               await shell("cat /sys/fs/cgroup/cpu.max /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.swap.max /sys/fs/cgroup/pids.max"));
           };
           const authority = await ownedDisposable(digest(t),live);
+          const archiveCall: DockerCommand=(args,timeout,input)=>useOwned(authority,digest(t),()=>call(args,timeout,input));
           const shell = (script: string) => useOwned(authority,digest(t),async () =>
             resultOf(await call(mongoShellArgs(t.id),15000,script)));
           let ready = false;
@@ -166,8 +172,8 @@ export async function rehearseMongoFixture(
           if (!ready) throw Error("MONGO_READY_BLOCKED");
           const executionApprovalSha256 = await review("execute", { engine:"mongodb",
             targetSha256:hash(t.id), planSha256, sourceSha256, fixtureSha256:digest(compiled.setup),
-            phases:["setup","up","down","forward"], topology:"standalone",
-            independentRestore:false });
+            phases:mode.kind==="destination"?["restore"]:["setup","up","down","forward"], topology:"standalone",
+            independentRestore:mode.kind!=="none", ...transfer });
           await append({phase:"execute-approved",approvalSha256:executionApprovalSha256});
           // Random disposable credentials are stdin only, never command args or evidence.
           const adminPassword = randomBytes(32).toString("hex");
@@ -193,7 +199,29 @@ export async function rehearseMongoFixture(
               }) || new Set(identity.roles.map(raw=>record(raw).role)).size!==2)
             throw Error("MONGO_ROLE_OR_VERSION_MISMATCH");
           await append({phase:"bootstrap-observed",roleVerified:true,versionVerified:true});
-          const phasePlans = [
+          const nativeTool = async (tool: "mongodump"|"mongorestore") => {
+            if (!/^[a-f0-9]{64}$/.test(runnerPassword)) throw Error("M9_CREDENTIAL_FORMAT");
+            const config="/tmp/persistivo-tool.yml";
+            const script='umask 077; set -C; cat > '+config+
+              '; trap \'rm -f '+config+'\' EXIT; exec_tool=/usr/bin/'+tool+
+              '; test -x "$exec_tool"; "$exec_tool" --config='+config+
+              ' --host 127.0.0.1 --port 27017 --username persistivo_runner --authenticationDatabase persistivo_fixture'+
+              (tool==="mongodump"
+                ?' --db persistivo_fixture --collection orders --archive=/tmp/persistivo-fixture.archive --gzip'
+                :' --nsInclude=persistivo_fixture.orders --archive=/tmp/persistivo-fixture.archive --gzip --stopOnError');
+            await archiveCall(["container","exec","-i",t.id,"/bin/sh","-ec",script],45000,
+              "password: "+JSON.stringify(runnerPassword)+"\\n");
+          };
+          if(mode.kind==="destination"){
+            const archive=mode.captured.archive;
+            await append({phase:"statement-intent",stage:"restore",ordinal:1,statementSha256:archive.sha256});
+            await writeOwnedArchive(archiveCall,t.id,"mongodb",archive);
+            await nativeTool("mongorestore");
+            await append({phase:"statement-observed",stage:"restore",ordinal:1,statementSha256:archive.sha256});
+          }
+          const phasePlans = mode.kind==="destination"?[
+            {name:"restore",commands:[],checks:compiled.afterChecks},
+          ]:[
             {name:"setup",commands:compiled.setup,checks:compiled.beforeChecks},
             {name:"up",commands:compiled.up,checks:compiled.afterChecks},
             {name:"down",commands:compiled.down,checks:compiled.beforeChecks},
@@ -221,6 +249,15 @@ export async function rehearseMongoFixture(
             }
           }
           state.result=stages.every(stage=>stage.checks.every(check=>check.result==="PASS")) ? "PASS" : "FAIL";
+          if(mode.kind==="origin"&&state.result==="PASS"){
+            state.result="INCONCLUSIVE";
+            await append({phase:"backup-intent"});
+            await nativeTool("mongodump");
+            const archive=await readOwnedArchive(archiveCall,t.id,"mongodb");
+            await append({phase:"backup-observed",archiveSha256:archive.sha256,bytes:archive.bytes.length});
+            mode.capture({archive,binding:{sourceSha256,planSha256,targetSha256:hash(t.id)}});
+            state.result="PASS";
+          }
         } finally {
           // Cleanup is restricted to the exact freshly observed target. Unknown
           // create results are retained in the private intent, never retried.
@@ -251,4 +288,11 @@ export async function rehearseMongoFixture(
       result:state.result,cleanup:state.cleanup,journalPersisted,stages,topology:"standalone",independentRestore:false,
       release:"INCONCLUSIVE",executable:false};
   });
+}
+
+export function rehearseMongoFixture(root:string,file:string,imageDigest:string,approve:Approve,signal?:AbortSignal){
+  return runMongoFixture(root,file,imageDigest,approve,signal,{kind:"none"});
+}
+export function rehearseMongoFixtureIndependent(root:string,file:string,imageDigest:string,approve:Approve,signal?:AbortSignal){
+  return runIndependentM9(mode=>runMongoFixture(root,file,imageDigest,approve,signal,mode),signal);
 }
