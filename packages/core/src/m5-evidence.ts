@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { riskDescriptor } from "./risk-descriptors.js";
 import { exactRecord, sha256, boundedInteger } from "./rehearsal-contract.js";
 
 export const outcomes = ["PASS", "FAIL", "INCONCLUSIVE", "BLOCKED", "SKIP", "CANCELLED", "UNSUPPORTED", "NOT_RUN"] as const;
@@ -24,10 +25,10 @@ const numberOrNull = (value: unknown) => value === null ? null : boundedInteger(
 export const omissions = ["CONFIG_UNKNOWN", "FIXTURE_UNKNOWN", "SCOPE_UNKNOWN", "POLICY_UNKNOWN", "TIME_UNKNOWN", "SOURCE_UNKNOWN", "PLAN_UNKNOWN", "PARTIAL_RUN", "JOURNAL_UNBOUND", "LEGACY_VERSION", "STATIC_FINDINGS_OMITTED", "OBSERVATIONS_OMITTED"] as const;
 type Omission = (typeof omissions)[number];
 export function parseM5Report(input: unknown) {
-  const r = exactRecord(input, ["schemaVersion", "kind", "runId", "projectSha256", "engine", "version", "configSha256", "sourceSha256", "fixtureSha256", "planSha256", "scopeSha256", "policySha256", "adapterVersion", "targetKind", "startedAt", "finishedAt", "journalSha256", "executionStatus", "outcome", "cleanup", "recovery", "assertions", "omissions"]);
+  const r = exactRecord(input, ["schemaVersion", "kind", "runId", "projectSha256", "engine", "version", "configSha256", "sourceSha256", "fixtureSha256", "planSha256", "scopeSha256", "policySha256", "adapterVersion", "targetKind", "startedAt", "finishedAt", "journalSha256", "executionStatus", "outcome", "cleanup", "recovery", "assertions", "findings", "observations", "omissions"]);
   if (r.schemaVersion !== 2 || r.kind !== "persistivo-run-evidence") throw Error("M5_UNSUPPORTED_SCHEMA");
   const engine = choose(r.engine, ["postgresql", "mysql", "mariadb", "sqlite"] as const);
-  if (r.version !== null && (typeof r.version !== "string" || !/^\d{1,3}\.\d{1,3}(?:\.\d{1,3})?$/.test(r.version))) throw Error("M5_INVALID_VERSION");
+  if (r.version !== null && (typeof r.version !== "string" || !/^\d{1,3}(?:\.\d{1,3}){0,2}$/.test(r.version))) throw Error("M5_INVALID_VERSION");
   if (r.adapterVersion !== "m5-v1") throw Error("M5_UNSUPPORTED_ADAPTER");
   const startedAt = iso(r.startedAt), finishedAt = iso(r.finishedAt);
   if ((startedAt === null) !== (finishedAt === null) || (startedAt && finishedAt && startedAt > finishedAt)) throw Error("M5_INVALID_TIME");
@@ -46,6 +47,21 @@ export function parseM5Report(input: unknown) {
     return { identitySha256: sha256(a.identitySha256), semanticSha256: nullableHash(a.semanticSha256), sourceSha256: nullableHash(a.sourceSha256), expected, actual, verdict };
   }).sort((a,b) => a.identitySha256.localeCompare(b.identitySha256));
   if (new Set(assertions.map(a => a.identitySha256)).size !== assertions.length) throw Error("M5_DUPLICATE_ASSERTION");
+  if (!Array.isArray(r.findings) || r.findings.length > 256 || !Array.isArray(r.observations) || r.observations.length > 256) throw Error("M5_REPORT_LIMIT");
+  const findings = r.findings.map(v => {
+    const f = exactRecord(v, ["kind","sourceSha256","identitySha256","id","severity","rationale","ruleVersion","line","column"]);
+    const descriptor = riskDescriptor(f);
+    if (f.kind !== "STATIC_RISK" || !descriptor) throw Error("M5_INVALID_FINDING");
+    return {kind:"STATIC_RISK" as const,sourceSha256:sha256(f.sourceSha256),identitySha256:sha256(f.identitySha256),id:descriptor.id,severity:descriptor.severity,rationale:descriptor.rationale,ruleVersion:descriptor.ruleVersion,line:boundedInteger(f.line,1,10000000),column:boundedInteger(f.column,1,10000000)};
+  }).sort((a,b)=>a.identitySha256.localeCompare(b.identitySha256));
+  const observations = r.observations.map(v=>{
+    const o=exactRecord(v,["kind","identitySha256","metric","value"]);
+    if(o.kind!=="OBSERVED") throw Error("M5_INVALID_OBSERVATION");
+    const metric=choose(o.metric,["elapsed-ms","schema-digest","data-digest","check-outcome"] as const);
+    const value=metric==="elapsed-ms"?boundedInteger(o.value,0,86400000):metric==="check-outcome"?choose(o.value,outcomes):sha256(o.value);
+    return {kind:"OBSERVED" as const,identitySha256:sha256(o.identitySha256),metric,value};
+  }).sort((a,b)=>a.identitySha256.localeCompare(b.identitySha256));
+  if(new Set(findings.map(f=>f.identitySha256)).size!==findings.length || new Set(observations.map(o=>o.identitySha256)).size!==observations.length) throw Error("M5_DUPLICATE_EVIDENCE");
   const missing = r.omissions.map(v => choose(v, omissions)).sort();
   if (new Set(missing).size !== missing.length) throw Error("M5_DUPLICATE_OMISSION");
   const configSha256 = nullableHash(r.configSha256), sourceSha256 = nullableHash(r.sourceSha256), fixtureSha256 = nullableHash(r.fixtureSha256), planSha256 = nullableHash(r.planSha256), scopeSha256 = nullableHash(r.scopeSha256), policySha256 = nullableHash(r.policySha256), journalSha256 = nullableHash(r.journalSha256);
@@ -54,7 +70,7 @@ export function parseM5Report(input: unknown) {
   if (outcome === "PASS" && (executionStatus !== "COMPLETED" || cleanup !== "CLEANED" || !assertions.length || assertions.some(a => a.verdict !== "PASS"))) throw Error("M5_FALSE_PASS");
   if ((executionStatus === "CANCELLED") !== (outcome === "CANCELLED")) throw Error("M5_CANCELLED_CONTRADICTION");
   if (executionStatus === "NOT_RUN" && (outcome === "PASS" || outcome === "FAIL")) throw Error("M5_UNEXECUTED_CONTRADICTION");
-  return { schemaVersion: 2 as const, kind: "persistivo-run-evidence" as const, runId: id(r.runId), projectSha256: sha256(r.projectSha256), engine, version: r.version, configSha256, sourceSha256, fixtureSha256, planSha256, scopeSha256, policySha256, adapterVersion: "m5-v1" as const, targetKind: choose(r.targetKind, ["owned-disposable", "none"] as const), startedAt, finishedAt, journalSha256, executionStatus, outcome, cleanup, recovery, assertions, omissions: missing };
+  return { schemaVersion: 2 as const, kind: "persistivo-run-evidence" as const, runId: id(r.runId), projectSha256: sha256(r.projectSha256), engine, version: r.version, configSha256, sourceSha256, fixtureSha256, planSha256, scopeSha256, policySha256, adapterVersion: "m5-v1" as const, targetKind: choose(r.targetKind, ["owned-disposable", "none"] as const), startedAt, finishedAt, journalSha256, executionStatus, outcome, cleanup, recovery, assertions, findings, observations, omissions: missing };
 }
 export type M5Report = ReturnType<typeof parseM5Report>;
 export function sealM5Report(input: unknown) {
@@ -105,15 +121,20 @@ export function evaluateM5Gate(current: unknown, mode: "strict" | "regression-on
       failed = comparison.rows.some(x => x.change === "introduced" || x.change === "new-finding") || (r.outcome === "FAIL" && !r.assertions.some(a => a.verdict === "FAIL"));
     }
   }
+  if(r.findings.some(f=>f.severity==="critical" || f.severity==="high")) reasons.push("STATIC_RISK_REVIEW_REQUIRED");
   if (r.outcome !== "PASS" && r.outcome !== "FAIL") reasons.push("RUN_NOT_CONCLUSIVE");
   // An imported claim cannot authorize execution, local acceptance or publication.
   const claimedVerdict = reasons.length ? "BLOCKED" : failed ? "FAIL" : "PASS";
   return { kind: "m5-gate" as const, policyVersion: 1, mode, claimedVerdict, verdict: failed ? "FAIL" as const : "BLOCKED" as const, reasons: [...reasons, "UNAUTHENTICATED_EVIDENCE"], exitCode: failed ? 1 : 4, release: "INCONCLUSIVE" as const, publicationAuthorized: false as const };
 }
+export function summarizeM5Report(input:unknown) {
+  const {report:r}=importM5Report(input);
+  return {assertions:r.assertions.length,findings:r.findings.length,observations:r.observations.length,pass:r.assertions.filter(a=>a.verdict==="PASS").length,fail:r.assertions.filter(a=>a.verdict==="FAIL").length,notRun:r.assertions.filter(a=>a.verdict==="NOT_RUN").length,complete:r.omissions.length===0 && r.executionStatus==="COMPLETED",omissions:r.omissions};
+}
 export function formatM5Report(input: unknown, format: "json" | "markdown" | "junit") {
   const e = importM5Report(input), r = e.report;
   if (format === "json") return JSON.stringify({report:r,sha256:e.sha256},null,2) + "\n";
-  if (format === "markdown") return ["# Persistivo — run evidence", "", "Release: INCONCLUSIVE (unverified claims)", "", "Digest: " + e.sha256, "Run: " + r.runId, "Engine: " + r.engine + " " + (r.version ?? "unknown"), "Outcome: " + r.outcome, "Cleanup: " + r.cleanup, "", "| Assertion digest | Claimed verdict |", "| --- | --- |", ...r.assertions.map(a => "| " + a.identitySha256 + " | " + a.verdict + " |"), "", "Omissions: " + (r.omissions.join(", ") || "none"), ""].join("\n");
+  if (format === "markdown") return ["# Persistivo — run evidence", "", "Release: INCONCLUSIVE (unverified claims)", "", "Digest: " + e.sha256, "Run: " + r.runId, "Engine: " + r.engine + " " + (r.version ?? "unknown"), "Outcome: " + r.outcome, "Cleanup: " + r.cleanup, "", "| Assertion digest | Claimed verdict |", "| --- | --- |", ...r.assertions.map(a => "| " + a.identitySha256 + " | " + a.verdict + " |"), "", "Static findings: " + r.findings.length, ...r.findings.map(f=>f.id+" / "+f.severity+" / "+f.sourceSha256+":"+f.line+":"+f.column), "Observed metrics: " + r.observations.length, ...r.observations.map(o=>o.metric+": "+o.value), "Omissions: " + (r.omissions.join(", ") || "none"), ""].join("\n");
   if (format !== "junit") throw Error("M5_INVALID_FORMAT");
   const failures = r.assertions.filter(a => a.verdict === "FAIL").length;
   const skipped = r.assertions.length - failures;

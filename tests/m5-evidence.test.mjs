@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { sealM5Report, importM5Report, compareM5Reports, evaluateM5Gate, formatM5Report } from "../dist/packages/core/src/m5-evidence.js";
 const h = c => c.repeat(64);
 const make = (options = {}) => {
-  const base = {schemaVersion:2,kind:"persistivo-run-evidence",runId:"a".repeat(32),projectSha256:h("a"),engine:"sqlite",version:"3.49.1",configSha256:h("b"),sourceSha256:h("c"),fixtureSha256:h("d"),planSha256:h("e"),scopeSha256:h("f"),policySha256:h("0"),adapterVersion:"m5-v1",targetKind:"owned-disposable",startedAt:"2026-12-04T10:00:00.000Z",finishedAt:"2026-12-04T10:01:00.000Z",journalSha256:h("1"),executionStatus:"COMPLETED",outcome:"PASS",cleanup:"CLEANED",recovery:"VERIFIED",assertions:[{identitySha256:h("2"),semanticSha256:h("3"),sourceSha256:h("c"),expected:1,actual:1,verdict:"PASS"}],omissions:[]};
+  const base = {schemaVersion:2,kind:"persistivo-run-evidence",runId:"a".repeat(32),projectSha256:h("a"),engine:"sqlite",version:"3.49.1",configSha256:h("b"),sourceSha256:h("c"),fixtureSha256:h("d"),planSha256:h("e"),scopeSha256:h("f"),policySha256:h("0"),adapterVersion:"m5-v1",targetKind:"owned-disposable",startedAt:"2026-12-04T10:00:00.000Z",finishedAt:"2026-12-04T10:01:00.000Z",journalSha256:h("1"),executionStatus:"COMPLETED",outcome:"PASS",cleanup:"CLEANED",recovery:"VERIFIED",assertions:[{identitySha256:h("2"),semanticSha256:h("3"),sourceSha256:h("c"),expected:1,actual:1,verdict:"PASS"}],findings:[],observations:[],omissions:[]};
   return {...base,...options};
 };
 test("canonical sealed report, import never authenticates",()=>{
@@ -55,4 +55,11 @@ test("report JUnit never creates green release",()=>{
   assert.match(formatM5Report(a,"junit"),/skipped="1"/);
   assert.deepEqual(JSON.parse(formatM5Report(a,"json")),a);
   assert.match(formatM5Report(a,"markdown"),/INCONCLUSIVE/);
+});
+
+test("observations and static findings reject arbitrary payloads",()=>{
+ const a=make({observations:[{kind:"OBSERVED",identitySha256:h("4"),metric:"elapsed-ms",value:42}]});
+ assert.equal(sealM5Report(a).report.observations[0].value,42);
+ assert.throws(()=>sealM5Report({...a,observations:[{...a.observations[0],value:"SECRET"}]}));
+ assert.throws(()=>sealM5Report({...a,findings:[{kind:"STATIC_RISK",sourceSha256:h("c"),identitySha256:h("5"),id:"DDL-001",severity:"critical",rationale:"SECRET",ruleVersion:"1.4.0",line:1,column:1}]}));
 });
