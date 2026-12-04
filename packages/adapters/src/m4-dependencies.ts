@@ -1,7 +1,6 @@
+import type { M4Policy } from "../../core/src/m4-policy.js";
+import { verifyContractivoCompatibility } from "./m4-contractivo.js";
 import type { RelationalPlan } from "../../core/src/relational-plan.js";
-import { exactRecord } from "../../core/src/rehearsal-contract.js";
-import { readLocalJson } from "./local-file.js";
-import { hash } from "./runtime-preflight.js";
 import { readRelationalEvidence } from "./relational-evidence.js";
 import { reviewRelationalJournal } from "./relational-journal.js";
 
@@ -23,18 +22,11 @@ export async function verifyM4Dependencies(root: string, plan: RelationalPlan, s
       stage.schemaSha256 !== spec.schemaSha256 || stage.dataSha256 !== spec.dataSha256
     ) throw Error("M4_COMPENSATION_PREDECESSOR_UNBOUND");
   }
-  const contract = plan.m4?.expandContract;
-  if (contract?.externalContractivoFile) {
-    const raw = await readLocalJson(root, contract.externalContractivoFile, 16384);
-    if (hash(raw.bytes) !== contract.externalContractivoSha256)
-      throw Error("M4_CONTRACTIVO_CHANGED");
-    const receipt = exactRecord(raw.value, ["schemaVersion", "producer", "kind", "legacy", "modern", "verdict"]);
-    if (receipt.schemaVersion !== 1 || receipt.producer !== "contractivo" ||
-        receipt.kind !== "consumer-compatibility" || receipt.verdict !== "compatible" ||
-        JSON.stringify(receipt.legacy) !== JSON.stringify(contract.legacy) ||
-        JSON.stringify(receipt.modern) !== JSON.stringify(contract.modern))
-      throw Error("M4_CONTRACTIVO_INCOMPATIBLE");
-  }
+  await verifyContractivoReceipt(root,plan.m4?.expandContract);
+}
+
+export async function verifyContractivoReceipt(root:string,contract:M4Policy["expandContract"]) {
+  if(contract?.externalContractivoFile) await verifyContractivoCompatibility(root,contract.externalContractivoFile,contract.externalContractivoSha256!,contract.legacy,contract.modern);
 }
 
 // Never use predecessor state as a target or replay its SQL. A separately

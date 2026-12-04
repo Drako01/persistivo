@@ -1,5 +1,5 @@
 import { checkpointRunner } from "./m4-checkpoint-runner.js";
-import { captureWorkspaceRehearsal } from "./workspace-rehearsal-snapshot.js";
+import { captureWorkspaceRehearsal, comparableWorkspaceSnapshot } from "./workspace-rehearsal-snapshot.js";
 import type { RelationalEvent } from "./relational-journal.js";
 import { observePostgresInvariants } from "./postgres-invariants.js";
 import {
@@ -71,7 +71,7 @@ export function workspaceReviewProgram(
     digest(plan.data) !== plan.manifest.dataSha256 ||
     digest(plan.baseline) !== plan.manifest.baselineSha256 ||
     (plan.invariants ? digest(plan.invariants) : undefined) !== plan.manifest.invariantsSha256 ||
-    (plan.m4 ? digest({m4:plan.m4,checkpointOrdinals:plan.checkpointOrdinals}) : undefined) !== plan.manifest.m4Sha256 ||
+    (plan.m4 ? digest({m4:plan.m4,checkpointOrdinals:plan.checkpointOrdinals,...(plan.compensation?{compensation:plan.compensation}:{})}) : undefined) !== plan.manifest.m4Sha256 ||
     !plan.steps.length ||
     plan.steps.length !== plan.manifest.steps.length
   )
@@ -242,7 +242,7 @@ export async function executeWorkspaceRuntime(
       policy: plan.m4, stage:plan.manifest.stage, targetSha256:binding,
       active:async()=>{ if (!(await current()) || !(await role())) throw Error("WORKSPACE_RUNTIME_STALE"); },
       append:async(event)=>{ if (!options.checkpoint) throw Error("M4_PG_CHECKPOINT_SINK_MISSING"); await options.checkpoint(snapshotBinding,event); },
-      metric:async(check)=> (await observePostgresInvariants([check],query)).observations[0]!.actual,
+      metric:async(check)=> check.sql==="m4-compensation-baseline" && plan.compensation ? (comparableWorkspaceSnapshot(await captureWorkspaceRehearsal(snapshotBinding,query),snapshotBinding)===plan.compensation.snapshotSha256?0:1) : (await observePostgresInvariants([check],query)).observations[0]!.actual,
       snapshot:async()=>digest(await captureWorkspaceRehearsal(snapshotBinding,query)),
       observations:checkpointObservations,
     });

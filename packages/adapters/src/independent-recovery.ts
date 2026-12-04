@@ -1,5 +1,5 @@
 import { checkpointRunner } from "./m4-checkpoint-runner.js";
-import { captureWorkspaceRehearsal } from "./workspace-rehearsal-snapshot.js";
+import { captureWorkspaceRehearsal, comparableWorkspaceSnapshot } from "./workspace-rehearsal-snapshot.js";
 import { observePostgresInvariants } from "./postgres-invariants.js";
 import type { RelationalEvent } from "./relational-journal.js";
 import { provisionOwnedTarget } from "./provision-owned-target.js";
@@ -521,7 +521,7 @@ export async function qualifyIndependentRecovery(
         policy:workspace.plan.m4,stage:"up",targetSha256:binding.targetSha256,
         active:async()=>{await current();if (!(await role())) throw Error("WORKSPACE_ROLE_BLOCKED");},
         append:async(event)=>{if(!workspace.checkpoint)throw Error("M4_PG_CHECKPOINT_SINK_MISSING");await workspace.checkpoint(binding,event);},
-        metric:async(check)=>(await observePostgresInvariants([check],query)).observations[0]!.actual,
+        metric:async(check)=>check.sql==="m4-compensation-baseline"&&workspace.plan.compensation?(comparableWorkspaceSnapshot(await captureWorkspaceRehearsal(binding,query),binding)===workspace.plan.compensation.snapshotSha256?0:1):(await observePostgresInvariants([check],query)).observations[0]!.actual,
         snapshot:async()=>hash(JSON.stringify(await captureWorkspaceRehearsal(binding,query))),
         observations,
       });

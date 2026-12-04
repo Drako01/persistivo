@@ -1,3 +1,6 @@
+import { verifyWorkspaceCompensation } from "./m4-workspace-compensation.js";
+import { verifyContractivoReceipt } from "./m4-dependencies.js";
+import type { WorkspaceCompensation } from "../../core/src/m4-workspace-compensation.js";
 import { compileM4Policy } from "../../core/src/m4-policy.js";
 import { compilePostgresInvariantChecks } from "../../core/src/relational-plan.js";
 import type { CompiledCheck } from "../../core/src/relational-plan.js";
@@ -43,6 +46,7 @@ function stagePlan(
   operations: WorkspaceOperation[],
   invariants?: CompiledCheck[],
   policy?: unknown,
+  compensation?: WorkspaceCompensation,
 ) {
   if (!steps.length || steps.length > workspaceLimits.statements - 2)
     throw Error("WORKSPACE_STATEMENT_LIMIT");
@@ -65,7 +69,13 @@ function stagePlan(
     { before: invariants ?? [], after: invariants ?? [] },
   );
   if (m4?.compensation) throw Error("M4_PG_COMPENSATION_REQUIRES_SELECTION");
-  if(m4?.checkpoints.some(p=>p.checks.some(c=>c.lockProbe))) throw Error("M4_PG_LOCK_REQUIRES_FINAL_STAGE");
+  if(compensation) {
+    const point=m4?.checkpoints.find(p=>p.id===compensation.checkpoint);
+    if(!point||stage!=="up"||point.after<1||point.after>=steps.length||!point.checks.some(c=>c.projection)||!invariants?.some(c=>c.projection)||
+       m4!.checkpoints.flatMap(p=>p.checks).some(c=>c.id==="m4_compensation_baseline")||invariants.some(c=>c.id==="m4_compensation_baseline")||
+       m4!.checkpoints.reduce((n,p)=>n+p.checks.length+(p.comparison?1:0),invariants.length)>=32) throw Error("M4_PG_COMPENSATION_PRECONDITIONS");
+    point.checks.unshift({id:"m4_compensation_baseline",expected:0,sql:"m4-compensation-baseline"});
+  }
   const cuts = new Set(m4?.checkpoints.map((p) => p.after) ?? []);
   const ordered: Step[] = [];
   const checkpointOrdinals: { after: number; ordinal: number }[] = [];
@@ -112,7 +122,7 @@ function stagePlan(
     modelSha256: hash(JSON.stringify(state.schema)),
     dataSha256: hash(JSON.stringify(state.data)),
     ...(invariants ? { invariantsSha256: hash(JSON.stringify(invariants)) } : {}),
-    ...(m4 ? { m4Sha256: hash(JSON.stringify({ m4, checkpointOrdinals })) } : {}),
+    ...(m4 ? { m4Sha256: hash(JSON.stringify({ m4, checkpointOrdinals, ...(compensation?{compensation}:{}) })) } : {}),
   };
   return {
     manifest,
@@ -124,9 +134,10 @@ function stagePlan(
     operations,
     ...(invariants ? { invariants } : {}),
     ...(m4 ? { m4, checkpointOrdinals } : {}),
+    ...(compensation?{compensation}:{}),
   };
 }
-export async function buildWorkspacePlan(root: string, projectFile: string) {
+export async function buildWorkspacePlan(root: string, projectFile: string, allowCompensation = true) {
   const { selected, verify } = await rootGuard(root),
     { project, report } = await analyzeProject(selected, projectFile);
   if (
@@ -189,7 +200,9 @@ export async function buildWorkspacePlan(root: string, projectFile: string) {
   )
     throw Error("WORKSPACE_PLAN_CHANGED");
   await verify();
-  return stagePlan(
+  const compensation=project.config.integrity?.compensation;
+  if(compensation && (!allowCompensation || compensation.project===projectFile || compensation.sourceSha256===project.configSha256)) throw Error("M4_PG_COMPENSATION_REPLAY");
+  const plan=stagePlan(
     project.config.version,
     project.configSha256,
     sources,
@@ -201,7 +214,12 @@ export async function buildWorkspacePlan(root: string, projectFile: string) {
     operations,
     project.config.integrity?.up,
     project.config.integrity?.policy,
+    compensation,
   );
+  await verifyContractivoReceipt(selected,plan.m4?.expandContract);
+  if(compensation) await verifyWorkspaceCompensation(selected,plan,await buildWorkspacePlan(selected,compensation.project,false));
+  await verify();
+  return plan;
 }
 export async function workspacePlanSummary(root: string, projectFile: string) {
   const p = await buildWorkspacePlan(root, projectFile);
@@ -319,6 +337,7 @@ export async function buildWorkspaceRecovery(
     up.planSha256,
     down.operations,
     project.config.integrity?.down,
+    project.config.integrity?.downPolicy,
   );
   const v = stagePlan(
     up.manifest.version,
@@ -331,6 +350,7 @@ export async function buildWorkspaceRecovery(
     d.planSha256,
     forward.operations,
     project.config.integrity?.forward,
+    project.config.integrity?.forwardPolicy,
   );
   await verify();
   const current = await buildWorkspacePlan(selected, projectFile);
