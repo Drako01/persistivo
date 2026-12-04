@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { spawn } from "node:child_process";
-import { fixedPsqlSession } from "../dist/packages/adapters/src/fixed-psql-session.js";
+import {
+  fixedPsqlSession,
+  guardedSessionExecution,
+} from "../dist/packages/adapters/src/fixed-psql-session.js";
 const sql = "ALTER TABLE fixed ADD COLUMN id integer";
 function fake(mode) {
   const code =
@@ -54,5 +57,38 @@ test("timeout kills owned child, no retry or concurrent execution", async () => 
     assert.deepEqual(await s.execute(sql, 5000), { kind: "unknown" });
   } finally {
     assert.equal(await s.close(), false);
+  }
+});
+
+for (const mode of ["disconnect", "timeout"])
+  test("guarded Docker session preserves the explicit fault: " + mode, async () => {
+    const session = fake("ok");
+    let guards = 0;
+    const execute = guardedSessionExecution(session, async () => {
+      guards++;
+    });
+    try {
+      assert.deepEqual(await execute(sql, 5000, mode), { kind: "unknown" });
+      assert.equal(
+        session.failureReason(),
+        mode === "disconnect" ? "DISCONNECTED" : "TIMEOUT",
+      );
+      assert.equal(guards, 1);
+      assert.deepEqual(await execute(sql, 5000), { kind: "unknown" });
+    } finally {
+      assert.equal(await session.close(), false);
+    }
+  });
+
+test("guarded execution rejects a changed transport before dispatch", async () => {
+  const session = fake("ok");
+  const execute = guardedSessionExecution(session, async () => {
+    throw Error("DOCKER_SOCKET_CHANGED");
+  });
+  try {
+    await assert.rejects(execute(sql, 5000, "disconnect"), /DOCKER_SOCKET_CHANGED/);
+    assert.deepEqual(await session.execute(sql, 5000), { kind: "success" });
+  } finally {
+    assert.equal(await session.close(), true);
   }
 });

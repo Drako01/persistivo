@@ -12,6 +12,7 @@ import {
 import { execFile, spawn } from "node:child_process";
 import {
   fixedPsqlSession,
+  guardedSessionExecution,
   type BoundedPsqlSession,
 } from "./fixed-psql-session.js";
 import { statementProgram } from "./statement-program.js";
@@ -188,10 +189,7 @@ export async function withLocalDocker<T>(
       );
       const session = fixedPsqlSession(child, allowed);
       const wrapped: BoundedPsqlSession = {
-        execute: async (sql, timeoutMs) => {
-          await assertLocal();
-          return session.execute(sql, timeoutMs);
-        },
+        execute: guardedSessionExecution(session, assertLocal),
         abort: () => session.abort?.(),
         failureReason: () => session.failureReason?.(),
         close: async () => {
@@ -240,10 +238,7 @@ export async function withLocalDocker<T>(
       );
       const session = fixedServerSession(child, allowed);
       const wrapped: BoundedPsqlSession = {
-        execute: async (sql, timeout) => {
-          await assertLocal();
-          return session.execute(sql, timeout);
-        },
+        execute: guardedSessionExecution(session, assertLocal),
         abort: () => session.abort?.(),
         failureReason: () => session.failureReason?.(),
         close: async () => {

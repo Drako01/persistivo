@@ -13,6 +13,17 @@ export type BoundedPsqlSession = {
   abort?: () => void;
   failureReason?: () => OperationFailure | undefined;
 };
+// Preserve the exact reviewed invocation across the local transport guard.
+export function guardedSessionExecution(
+  session: BoundedPsqlSession,
+  verify: () => Promise<void>,
+): BoundedPsqlSession["execute"] {
+  return async (sql, timeoutMs, fault) => {
+    await verify();
+    return session.execute(sql, timeoutMs, fault);
+  };
+}
+
 type Pending = {
   marker: string;
   fault?: M4ExecutionFaultMode;

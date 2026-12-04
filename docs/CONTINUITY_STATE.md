@@ -1,3 +1,9 @@
+## M4 — correcciones de ejecución y restore (2026-12-04 ART)
+
+Evidencia owner sobre `77cf2f43100a64dc1a3925f5bf4d3577bec6f0de`: PostgreSQL superó 17/17 operaciones y los diez checks de fase/finales; el caso negativo de interrupción devolvió PASS en lugar de INCONCLUSIVE (test línea 164). MySQL superó setup/up/down/forward, transferencia y cleanup; un caso negativo de restauración devolvió INCONCLUSIVE en lugar de FAIL (test línea 71). Los dos wrappers Docker descartaban el tercer argumento de execute; se preserva el fault aprobado en ambos. En restore MySQL/MariaDB, una diferencia ya observada de snapshot o invariante no puede degradarse a UNKNOWN al consultar un agregado indefinido; la falta de observación sin divergencia probada sigue siendo INCONCLUSIVE. Se agregan regresiones y etiquetas de escenario a los asserts reales. Pendiente verificar ambos motores y matriz restante. No PR, release ni M5; no se acredita ningún resultado nuevo hasta disponer de evidencia.
+
+---
+
 ## M4 — tercera calificación local y corrección de evidencia PostgreSQL (2026-12-03 ART)
 
 Windows PASS y WSL suite PASS sobre `fa1e7a3ba0e44053dd1d0d0c723a07efef3c8ba4`; regresiones M4 69/71 PASS, 0 FAIL, skips de plataforma 3/1. WSL se detuvo en etapa 14, PostgreSQL M4: tres checkpoints PASS y 11/17 operaciones durables observadas; el ID generado m4_idempotence_backfill produce nombres de evidencia de 82/84 caracteres antes de .json. El publicador admite esa gramática, pero su verificación de lectura rechazaba todo nombre superior a 80. Se admite únicamente la gramática reservada de checkpoints M4 y se agregan regresiones del round-trip y del sink/review. No se amplía el límite genérico ni se desactiva la comparación. Nueva calificación pendiente; no PR ni release.

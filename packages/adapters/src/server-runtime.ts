@@ -11,6 +11,7 @@ import {
   truncateArchive,
   injectIncompleteRestore,
   knownBackupFault,
+  restoredInvariantsMatch,
 } from "./m4-backup-fault.js";
 import { boundServerInvariant } from "./m4-bound-query.js";
 import {
@@ -1035,16 +1036,15 @@ async function rehearseServerInternal(
             },
           );
           const restored = await capture((s) => sql(destination, s));
-          backupVerified = snapshotDigest(restored) === snapshotDigest(up);
-          for (const check of plan.afterChecks) {
-            const actual = serverCheckMetric(
-              check,
-              await sql(destination, boundServerInvariant(check)),
-            );
-            if (actual === null)
-              throw Error("SERVER_RESTORE_INVARIANT_UNKNOWN");
-            if (actual !== check.expected) backupVerified = false;
-          }
+          backupVerified = await restoredInvariantsMatch(
+            snapshotDigest(restored) === snapshotDigest(up),
+            plan.afterChecks,
+            async (check) =>
+              serverCheckMetric(
+                check,
+                await sql(destination, boundServerInvariant(check)),
+              ),
+          );
           if (fault && backupVerified) {
             backupVerified = false;
             throw Error("M4_FAULT_NOT_OBSERVED");

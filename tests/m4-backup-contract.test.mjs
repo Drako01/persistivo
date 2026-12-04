@@ -12,6 +12,7 @@ import {
   corruptArchive,
   truncateArchive,
   injectIncompleteRestore,
+  restoredInvariantsMatch,
 } from "../dist/packages/adapters/src/m4-backup-fault.js";
 import { validateContractivoConsumerReport } from "../dist/packages/adapters/src/m4-contractivo.js";
 const sha = (v) => createHash("sha256").update(v).digest("hex");
@@ -143,5 +144,37 @@ test("Contractivo native consumer-wire-compatibility v1 is digest and scope boun
       body.providerSha256,
       1,
     ),
+  );
+});
+
+test("observed restore mismatch remains FAIL even when a later aggregate has no rows", async () => {
+  const checks = [
+    { id: "rows", expected: 1 },
+    { id: "total", expected: 0 },
+  ];
+  assert.equal(
+    await restoredInvariantsMatch(false, checks, async () =>
+      assert.fail("a proven snapshot mismatch is sufficient to reject restore"),
+    ),
+    false,
+  );
+  const observed = [];
+  assert.equal(
+    await restoredInvariantsMatch(true, checks, async (check) => {
+      observed.push(check.id);
+      return check.id === "rows" ? 0 : null;
+    }),
+    false,
+  );
+  assert.deepEqual(observed, ["rows"]);
+  await assert.rejects(
+    restoredInvariantsMatch(true, checks, async (check) =>
+      check.id === "rows" ? 1 : null,
+    ),
+    /SERVER_RESTORE_INVARIANT_UNKNOWN/,
+  );
+  assert.equal(
+    await restoredInvariantsMatch(true, checks, async (check) => check.expected),
+    true,
   );
 });

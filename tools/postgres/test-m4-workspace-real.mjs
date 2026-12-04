@@ -161,7 +161,7 @@ try {
     interrupted.integrity.policy.executionFault={stage:"up",ordinal:4,mode};
     await writeFile(join(root,"interrupted.json"),JSON.stringify(interrupted));
     const result=await executeOwnedWorkspace({...options,project:"interrupted.json"});
-    assert.equal(result.report.result,"INCONCLUSIVE",JSON.stringify(result));
+    assert.equal(result.report.result,"INCONCLUSIVE",mode+": "+JSON.stringify(result));
     assert.equal(result.report.cleanup,"CLEANED");
     assert.equal(result.report.workspaceResult.execution.potentialPartialEffect,true);
   }

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { CompiledCheck } from "../../core/src/relational-plan.js";
 import {
   incompleteRestoreSql,
   parseBackupTransfer,
@@ -88,4 +89,21 @@ export function knownBackupFault(error: unknown) {
       "M4_RESTORE_TARGET_MISMATCH",
     ].includes(error.message)
   );
+}
+
+// A proven snapshot or invariant mismatch already rejects the restore. Do not
+// let a subsequent undefined aggregate (e.g. SUM over an empty table) erase it.
+export async function restoredInvariantsMatch(
+  snapshotMatches: boolean,
+  checks: readonly CompiledCheck[],
+  observe: (check: CompiledCheck) => Promise<number | null>,
+): Promise<boolean> {
+  if (!snapshotMatches) return false;
+  for (const check of checks) {
+    const actual = await observe(check);
+    if (actual === null || !Number.isSafeInteger(actual))
+      throw Error("SERVER_RESTORE_INVARIANT_UNKNOWN");
+    if (actual !== check.expected) return false;
+  }
+  return true;
 }

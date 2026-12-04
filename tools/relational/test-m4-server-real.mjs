@@ -68,7 +68,7 @@ try {
   for(const fault of backupFaults){
     const damaged=structuredClone(p);damaged.m4.backupFault=fault;
     const report=await run(damaged);
-    assert.equal(report.result,"FAIL",JSON.stringify(report));
+    assert.equal(report.result,"FAIL",fault.kind+": "+JSON.stringify(report));
     assert.equal(report.backupVerified,false);
     assert.equal(report.cleanup,"CLEANED");
     assert.equal(report.evidencePersisted,true);
@@ -85,7 +85,7 @@ try {
   for(const mode of ["disconnect","timeout"]){
     const interrupted=structuredClone(p);interrupted.m4.executionFault={stage:"up",ordinal:2,mode};
     const result=await run(interrupted);
-    assert.equal(result.result,"INCONCLUSIVE",JSON.stringify(result));
+    assert.equal(result.result,"INCONCLUSIVE",mode+": "+JSON.stringify(result));
     assert.equal(result.cleanup,"CLEANED");
     assert.equal(result.backupVerified,false);
   }
