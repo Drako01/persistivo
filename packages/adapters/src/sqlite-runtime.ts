@@ -1,3 +1,4 @@
+import { sqliteLockProbe } from "./sqlite-lock-probe.js";
 import { executionFaultAt, type M4ExecutionFaultMode } from "../../core/src/m4-policy.js";
 import { OperationError } from "../../core/src/operation-failure.js";
 import type { BackupTransferEvidence } from "../../core/src/m4-backup-fault.js";
@@ -365,18 +366,9 @@ async function rehearseSqliteInternal(
           await active();
           const file = owned[0]!;
           await verifyFile(file);
-          const contender = new DatabaseSync(file.path);
-          try {
-            contender.exec("PRAGMA busy_timeout=" + check.lockProbe.timeoutMs);
-            try {
-              contender.exec("BEGIN IMMEDIATE;");
-              contender.exec("ROLLBACK;");
-              return 0;
-            } catch (error) {
-              const err = error as { errcode?: number };
-              return err.errcode === 5 ? 1 : null;
-            }
-          } finally { contender.close(); await verifyFile(file); }
+          const observed=await sqliteLockProbe(file,check.lockProbe.timeoutMs,signal,()=>notify("lock:waiting:"+check.id),active);
+          await verifyFile(file);
+          return observed;
         },
         snapshot: () => digest(snapshotDigest(capture(db!))),
       });

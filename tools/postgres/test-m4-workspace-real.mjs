@@ -156,6 +156,21 @@ try {
   assert.equal(cancelled,true);
   assert.notEqual(interrupted.report.result,"PASS");
   assert.equal(interrupted.report.cleanup,"CLEANED");
+  for(const mode of ["disconnect","timeout"]){
+    const interrupted=structuredClone(phaseProject);
+    interrupted.integrity.policy.executionFault={stage:"up",ordinal:4,mode};
+    await writeFile(join(root,"interrupted.json"),JSON.stringify(interrupted));
+    const result=await executeOwnedWorkspace({...options,project:"interrupted.json"});
+    assert.equal(result.report.result,"INCONCLUSIVE",JSON.stringify(result));
+    assert.equal(result.report.cleanup,"CLEANED");
+    assert.equal(result.report.workspaceResult.execution.potentialPartialEffect,true);
+  }
+  let waiting=false,cancelWait=false;
+  const duringLock=await executeOwnedWorkspace({...phaseOptions,cancelled:()=>cancelWait,observer:event=>{
+    if(event.checkpoint==="lock:waiting:contended"){waiting=true;setTimeout(()=>cancelWait=true,100);}
+  }});
+  assert.equal(waiting,true);assert.equal(cancelWait,true);
+  assert.notEqual(duringLock.report.result,"PASS");assert.equal(duringLock.report.cleanup,"CLEANED");
   complete=true;
   console.log("M4_POSTGRESQL_WORKSPACE_REAL=PASS");
 }finally{

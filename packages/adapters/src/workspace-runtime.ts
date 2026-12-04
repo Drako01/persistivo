@@ -47,6 +47,7 @@ export type WorkspaceRuntimeOptions = {
     query: (sql: string) => Promise<string>,
   ) => ReturnType<typeof persistWorkspaceRehearsalSnapshot>;
   session: DockerWorkspaceOpen;
+  lockWaiting?: (id:string)=>void;
   checkpoint?: (binding: { runId: string; planSha256: string; targetSha256: string }, event: RelationalEvent) => Promise<void>;
   current: () => Promise<boolean>;
   open: (
@@ -239,7 +240,7 @@ export async function executeWorkspaceRuntime(
       extraSamples = 0;
     const checkpointObservations: CheckResult[] = [];
     const active=async()=>{if(!(await current())||!(await role()))throw Error("WORKSPACE_RUNTIME_STALE");};
-    const lockProbe=(check:Parameters<typeof postgresLockProbe>[0])=>postgresLockProbe(check,{query,open:(allowed)=>useOwned(authority,binding,()=>options.session(ctx.id,allowed)),active,remaining:ctx.remaining,cancelled:ctx.cancelled});
+    const lockProbe=(check:Parameters<typeof postgresLockProbe>[0])=>postgresLockProbe(check,{query,open:(allowed)=>useOwned(authority,binding,()=>options.session(ctx.id,allowed)),active,remaining:ctx.remaining,cancelled:ctx.cancelled,waiting:()=>options.lockWaiting?.(check.id)});
     const runner = checkpointRunner({
       policy: plan.m4, stage:plan.manifest.stage, targetSha256:binding,
       active,

@@ -158,3 +158,26 @@ test("M4 SQLite failed down preserves durable up and explicit compensation is in
     assert.equal(fixed.cleanup,"CLEANED");
   });
 });
+
+test("M4 SQLite cancels the native competing connection during its bounded wait",async()=>{
+  const p=plan();p.m4.checkpoints[0].checks[1].timeoutMs=1000;
+  await withPlan(p,async root=>{
+    const controller=new AbortController();let entered=false;
+    const result=await rehearseRelational(root,"plan.json",undefined,async()=>true,controller.signal,event=>{
+      if(event.checkpoint==="lock:waiting:contended"){entered=true;setTimeout(()=>controller.abort(),100);}
+    });
+    assert.equal(entered,true);assert.equal(controller.signal.aborted,true);
+    assert.notEqual(result.result,"PASS");assert.equal(result.cleanup,"CLEANED");
+  });
+});
+test("M4 SQLite loses a DML acknowledgement at an explicit synthetic timeout",async()=>{
+  const p=plan();p.m4.executionFault={stage:"up",ordinal:2,mode:"timeout"};
+  await withPlan(p,async root=>{
+    const result=await run(root);
+    assert.equal(result.result,"INCONCLUSIVE",JSON.stringify(result));
+    const journal=await reviewRelationalJournal(root,result.runId);
+    assert.equal(journal.failures.TIMEOUT,1);assert.equal(journal.resumeAllowed,false);
+    assert.equal(result.cleanup,"CLEANED");
+    assert.equal(result.backupVerified,false);
+  });
+});

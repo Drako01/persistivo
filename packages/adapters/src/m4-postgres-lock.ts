@@ -9,6 +9,7 @@ export async function postgresLockProbe(check:CompiledCheck,transport:{
   active:()=>Promise<void>;
   remaining:()=>number;
   cancelled:()=>boolean;
+  waiting?:()=>void;
 }) {
   if(!check.lockProbe||serverCheckMetric(check,await transport.query(check.sql),"|")!==1)return null;
   await transport.active();
@@ -22,6 +23,7 @@ export async function postgresLockProbe(check:CompiledCheck,transport:{
       if((await session.execute(statement,Math.max(1,Math.min(5000,transport.remaining())))).kind!=="success")throw Error("M4_LOCK_HOLDER_UNKNOWN");
     }
     try{
+      transport.waiting?.();
       await transport.query("SET lock_timeout='"+timeoutMs+"ms'; "+sql);
       actual=0;
     }catch(error){

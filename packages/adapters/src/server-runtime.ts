@@ -605,6 +605,7 @@ async function rehearseServerInternal(
                     if (response.kind !== "success") return null;
                   }
                   try {
+                    notify("lock:waiting:"+check.id);
                     await query("SET SESSION innodb_lock_wait_timeout=1; " + lock);
                     actual = 0;
                   } catch (error) {

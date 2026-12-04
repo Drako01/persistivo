@@ -82,6 +82,20 @@ try {
   assert.notEqual(cancelled.result,"PASS");
   assert.equal(cancelled.cleanup,"CLEANED");
   assert.equal(cancelled.backupVerified,false);
+  for(const mode of ["disconnect","timeout"]){
+    const interrupted=structuredClone(p);interrupted.m4.executionFault={stage:"up",ordinal:2,mode};
+    const result=await run(interrupted);
+    assert.equal(result.result,"INCONCLUSIVE",JSON.stringify(result));
+    assert.equal(result.cleanup,"CLEANED");
+    assert.equal(result.backupVerified,false);
+  }
+  const midWait=new AbortController();let entered=false;
+  await writeFile(file,JSON.stringify(p));
+  const waiting=await rehearseRelational(root,"plan.json",image,async()=>true,midWait.signal,event=>{
+    if(event.checkpoint==="lock:waiting:contended"){entered=true;setTimeout(()=>midWait.abort(),100);}
+  });
+  assert.equal(entered,true);assert.equal(midWait.signal.aborted,true);
+  assert.notEqual(waiting.result,"PASS");assert.equal(waiting.cleanup,"CLEANED");
   complete = true;
   console.log("M4_" + engine.toUpperCase() + "_REAL=PASS");
 } finally {

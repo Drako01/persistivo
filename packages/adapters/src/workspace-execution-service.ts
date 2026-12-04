@@ -134,6 +134,7 @@ async function executeOwnedWorkspaceInternal(o: Options) {
             chain,
           );
         },
+        lockWaiting: id=>notify("lock:waiting:"+id),
         checkpoint: async(binding,event)=>{await persistM4WorkspaceCheck(o.root,binding,event,[plan,recovery?.down,recovery?.forward].find(p=>p?.planSha256===binding.planSha256)!);notify("m4:"+event.stage+":"+event.phase+":"+event.check?.id);},
         open: (binding, stage) =>
           bindWorkspaceRuntime(o.root, parent.runId, stage, binding),
@@ -271,6 +272,7 @@ async function executeIndependentWorkspaceInternal(o: Options) {
             chain,
           );
         },
+        lockWaiting: id=>notify("lock:waiting:"+id),
         checkpoint: async(binding,event)=>{await persistM4WorkspaceCheck(o.root,binding,event,plan);notify("m4:"+event.stage+":"+event.phase+":"+event.check?.id);},
         restoreApproval: (binding, deadline, active) => approveIndependentRestore(o.root, {
           runId:journal.runId, planSha256:binding.planSha256, sourceSha256:plan.manifest.projectSha256,

@@ -95,6 +95,7 @@ export type IndependentWorkspace = {
     query: (sql: string) => Promise<string>,
   ) => ReturnType<typeof persistWorkspaceRehearsalSnapshot>;
   session: DockerWorkspaceOpen;
+  lockWaiting?: (id:string)=>void;
   checkpoint?: (binding:{runId:string;planSha256:string;targetSha256:string},event:RelationalEvent)=>Promise<void>;
   restoreApproval?: (binding:{planSha256:string;executionSha256:string;baselineSha256:string;originSha256:string;destinationSha256:string}, expiresAt:number, active:()=>Promise<void>)=>Promise<string>;
   open: (binding: {
@@ -523,7 +524,7 @@ export async function qualifyIndependentRecovery(
         }
       }
       const active=async()=>{await verify("origin",true);if(!(await role())||guard.cancelled()||remaining()<1)throw Error("WORKSPACE_ROLE_BLOCKED");};
-      const lockProbe=(check:Parameters<typeof postgresLockProbe>[0])=>postgresLockProbe(check,{query,open:(allowed)=>useOwned(authority,binding.targetSha256,()=>workspace.session(target,allowed)),active,remaining,cancelled:guard.cancelled});
+      const lockProbe=(check:Parameters<typeof postgresLockProbe>[0])=>postgresLockProbe(check,{query,open:(allowed)=>useOwned(authority,binding.targetSha256,()=>workspace.session(target,allowed)),active,remaining,cancelled:guard.cancelled,waiting:()=>workspace.lockWaiting?.(check.id)});
       const runner = checkpointRunner({
         policy:workspace.plan.m4,stage:"up",targetSha256:binding.targetSha256,
         active,

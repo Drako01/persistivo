@@ -253,6 +253,7 @@ export async function reviewIndependentWorkspace(
     throw Error("WORKSPACE_INDEPENDENT_BINDING_CHANGED");
   const m4Checks=(plan.m4||plan.invariants) ? await reviewM4WorkspaceChecks(selected,{runId:id,planSha256:plan.planSha256,targetSha256:sha256(r.targetSha256)},plan,parent.claimedResult==="PASS").catch(error=>{if(parent.claimedResult==="PASS")throw error;return null;}) : null;
   if(plan.invariants && parent.claimedResult==="PASS") {
+    if(parent.backupTransfer?.result!=="PASS")throw Error("M4_BACKUP_EVIDENCE_MISSING");
     if(!parent.restoreApprovalSha256 || !parent.planSha256) throw Error("M4_PG_RESTORE_RECEIPT_MISSING");
     const receipt=await reviewIndependentRestore(selected,parent.runId,parent.restoreApprovalSha256,{planSha256:parent.planSha256,sourceSha256:plan.manifest.projectSha256,targetSha256:parent.originSha256,executionSha256:parent.executionSha256});
     if(receipt.baselineSha256!==parent.originSnapshotSha256||receipt.originSha256!==parent.originSha256||receipt.destinationSha256!==parent.destinationSha256)throw Error("M4_PG_RESTORE_RECEIPT_UNBOUND");
@@ -262,6 +263,7 @@ export async function reviewIndependentWorkspace(
     ...child,
     ...(plan.m4||plan.invariants ? {m4Checks} : {}),
     ...(parent.restoreApprovalSha256 ? {restoreApprovalSha256:parent.restoreApprovalSha256}:{}),
+    ...(parent.backupTransfer?{backupTransfer:parent.backupTransfer}:{}),
     kind: "independent-workspace-review" as const,
     parentMatched,
     parentClean,
