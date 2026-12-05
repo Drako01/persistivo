@@ -842,9 +842,10 @@ export async function relationalCommand(
         "../../adapters/src/runtime-journal-store.js"
       );
       const binding = await rootGuard(root);
-      const engine = await vscode.window.showQuickPick(engineFamilies(), {
-        placeHolder: t.engine,
-      });
+      const engine = await vscode.window.showQuickPick(
+        [...engineFamilies(), "sqlserver"],
+        { placeHolder: t.engine },
+      );
       if (!engine || !current()) return;
       const file = await ask(t.file, "changelog.xml");
       if (!file || !current()) return;
@@ -858,7 +859,9 @@ export async function relationalCommand(
       await show(preview.manifest, true);
       if (!current()) return;
       const approval = await vscode.window.showInformationMessage(
-        t.createFramework,
+        preview.outputFile === "framework-phases.json"
+          ? t.createPhases
+          : t.createFramework,
         { modal: true },
         t.create,
       );
@@ -871,19 +874,30 @@ export async function relationalCommand(
         binding,
       );
       if (!current()) return;
-      const { analyzeEngineFramework } = await import(
-        "../../adapters/src/engine-framework.js"
-      );
       let targets: readonly (FindingTarget | null)[] | undefined;
-      const result = await analyzeEngineFramework(
-        root,
-        "framework.json",
-        undefined,
-        (value) => {
-          targets = value;
-        },
-        binding,
-      );
+      const capture = (value: readonly (FindingTarget | null)[]) => {
+        targets = value;
+      };
+      const result =
+        preview.outputFile === "framework-phases.json"
+          ? await (
+              await import("../../adapters/src/framework-phase-review.js")
+            ).reviewFrameworkPhases(
+              root,
+              preview.outputFile,
+              undefined,
+              capture,
+              binding,
+            )
+          : await (
+              await import("../../adapters/src/engine-framework.js")
+            ).analyzeEngineFramework(
+              root,
+              preview.outputFile,
+              undefined,
+              capture,
+              binding,
+            );
       if (current()) await show(result, false, targets);
       return;
     }

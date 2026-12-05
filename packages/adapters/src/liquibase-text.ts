@@ -6,6 +6,7 @@ import { parseStrictJson } from "../../core/src/strict-json.js";
 import { limits } from "../../core/src/migrations.js";
 import { sqlPath } from "../../core/src/framework-manifest.js";
 import { resolveEngine } from "../../core/src/engine-registry.js";
+import { describeProductEngine } from "../../core/src/product-engine-registry.js";
 import { parseEngineFramework } from "./engine-framework.js";
 import { rootGuard } from "./runtime-journal-store.js";
 import { checkedPath } from "./framework-analysis.js";
@@ -38,7 +39,10 @@ export async function inspectLiquibaseText(
   engine: unknown = "postgresql",
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
-  const profile = resolveEngine(engine).describe(version);
+  const profile =
+    engine === "sqlserver"
+      ? describeProductEngine(engine, version)
+      : resolveEngine(engine).describe(version);
   const guard = binding ?? (await rootGuard(root));
   if (guard.selected !== resolve(root)) throw Error("FRAMEWORK_ROOT_MISMATCH");
   await guard.verify();
@@ -69,15 +73,40 @@ export async function inspectLiquibaseText(
     new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     entries.push({ ...entry, path, dependsOn: [], sha256: hash(bytes) });
   }
-  const manifest = {
-    schemaVersion: 1,
-    kind: "framework-sql-export",
-    framework: "liquibase",
-    engine: profile.family,
-    version: selection.version,
-    entries,
-  };
-  parseEngineFramework(manifest);
+  // SQL Server uses the existing phase workbench: a changelog declares
+  // forward SQL only and cannot establish an inverse or execution authority.
+  const manifest =
+    profile.family === "sqlserver"
+      ? {
+          schemaVersion: 2,
+          kind: "framework-phase-selection",
+          framework: "liquibase",
+          engine: profile.family,
+          version: selection.version,
+          entries: entries.map((e) => ({
+            id: e.id,
+            up: e.path,
+            down: null,
+            dependsOn: e.dependsOn,
+            nativeCombined: false,
+            upSha256: e.sha256,
+            downSha256: null,
+          })),
+        }
+      : {
+          schemaVersion: 1,
+          kind: "framework-sql-export",
+          framework: "liquibase",
+          engine: profile.family,
+          version: selection.version,
+          entries,
+        };
+  if (profile.family === "sqlserver") {
+    const { parseFrameworkPhaseSelection } = await import(
+      "./framework-phase-review.js"
+    );
+    parseFrameworkPhaseSelection(manifest);
+  } else parseEngineFramework(manifest);
   for (const entry of entries) {
     await guard.verify();
     if (

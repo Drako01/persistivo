@@ -35,7 +35,11 @@ export async function previewFrameworkManifest(
       report,
     }),
   );
-  return { ...report, approvalSha256 };
+  const outputFile =
+    report.manifest.kind === "framework-phase-selection"
+      ? "framework-phases.json"
+      : "framework.json";
+  return { ...report, outputFile, approvalSha256 };
 }
 
 export async function publishFrameworkManifest(
@@ -65,7 +69,7 @@ export async function publishFrameworkManifest(
   );
   return saveNewReviewedConfiguration(
     guard.selected,
-    "framework.json",
+    preview.outputFile,
     preview.manifest,
     current,
     guard,

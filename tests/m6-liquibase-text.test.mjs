@@ -211,3 +211,109 @@ test("Liquibase publication binds changelog bytes even when normalized SQL manif
     await rm(root, { recursive: true, force: true });
   }
 });
+
+
+test("SQL Server Liquibase XML, YAML and JSON publish exact bound phases for static review", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { projectProductResult } = await import(
+    "../dist/packages/ui/src/product-result.js"
+  );
+  const root = await realpath(
+    await mkdtemp(join(tmpdir(), "persistivo-liquibase-tsql-")),
+  );
+  try {
+    await writeFile(
+      join(root, "initial.sql"),
+      "CREATE TABLE dbo.private_canary(id INT);\nGO\nCREATE INDEX idx ON dbo.private_canary(id);",
+    );
+    const json = {
+      databaseChangeLog: [
+        {
+          changeSet: {
+            id: "001",
+            author: "owner",
+            changes: [
+              {
+                sqlFile: {
+                  path: "initial.sql",
+                  relativeToChangelogFile: true,
+                },
+              },
+            ],
+          },
+        },
+      ],
+    };
+    await writeFile(join(root, "changes.xml"), xml);
+    await writeFile(join(root, "changes.yaml"), yaml);
+    await writeFile(join(root, "changes.json"), JSON.stringify(json));
+    const version = "16.0.1000.6";
+    const manifests = [];
+    for (const file of ["changes.xml", "changes.yaml", "changes.json"]) {
+      const response = await dispatch([
+        "liquibase-text-manifest",
+        root,
+        file,
+        version,
+        "sqlserver",
+      ]);
+      assert.equal(response.stderr, "");
+      const manifest = JSON.parse(response.stdout);
+      assert.equal(manifest.kind, "framework-phase-selection");
+      assert.equal(manifest.entries[0].down, null);
+      manifests.push(manifest);
+    }
+    assert.deepEqual(manifests[0], manifests[1]);
+    assert.deepEqual(manifests[1], manifests[2]);
+    const args = [root, "changes.xml", version, "sqlserver"];
+    const preview = async () =>
+      JSON.parse(
+        (await dispatch(["liquibase-manifest-preview", ...args])).stdout,
+      );
+    const first = await preview();
+    assert.equal(first.outputFile, "framework-phases.json");
+    await writeFile(join(root, "changes.xml"), xml + "\n");
+    const second = await preview();
+    const publish = (approval) =>
+      dispatch(["liquibase-manifest-publish", ...args, approval]);
+    assert.equal((await publish(first.approvalSha256)).code, 4);
+    assert.equal((await publish(second.approvalSha256)).code, 0);
+    const bytes = await readFile(join(root, "framework-phases.json"));
+    assert.equal((await publish(second.approvalSha256)).code, 4);
+    assert.deepEqual(
+      await readFile(join(root, "framework-phases.json")),
+      bytes,
+    );
+    const result = await dispatch([
+      "framework-phase-review",
+      root,
+      "framework-phases.json",
+    ]);
+    assert.equal(result.stderr, "");
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.sourceBound, true);
+    assert.equal(report.profile.family, "sqlserver");
+    assert.equal(report.migrations[0].upReview.statements, 2);
+    assert.equal(report.migrations[0].rollback, "unknown");
+    assert.equal(report.executable, false);
+    assert.doesNotMatch(result.stdout, /private_canary/);
+    for (const locale of ["en", "es-AR", "pt-BR"])
+      assert.ok(
+        projectProductResult(locale, "frameworkPhases", report).tables.some(
+          (table) => table.sourceLinked,
+        ),
+      );
+    await writeFile(join(root, "initial.sql"), "DROP TABLE dbo.private_canary;");
+    assert.equal(
+      (
+        await dispatch(["framework-phase-review", root, "framework-phases.json"])
+      ).code,
+      4,
+    );
+    assert.throws(() =>
+      parseLiquibaseText(xml, "xml", "8.0.1", "mongodb"),
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

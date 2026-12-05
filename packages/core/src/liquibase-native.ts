@@ -2,6 +2,7 @@ import { exactRecord } from "./rehearsal-contract.js";
 import { frameworkId, sqlPath } from "./framework-manifest.js";
 import { limits, declaredPostgres } from "./migrations.js";
 import { resolveEngine } from "./engine-registry.js";
+import { describeProductEngine } from "./product-engine-registry.js";
 // Strict native Liquibase JSON subset: each changeset contains one SQL file,
 // no preconditions, substitutions, includes, rollback, contexts or native execution.
 export function parseLiquibaseChangelog(
@@ -9,7 +10,10 @@ export function parseLiquibaseChangelog(
   version: string,
   engine: unknown = "postgresql",
 ) {
-  const profile = resolveEngine(engine).describe(version);
+  const profile =
+    engine === "sqlserver"
+      ? describeProductEngine(engine, version)
+      : resolveEngine(engine).describe(version);
   const r = exactRecord(input, ["databaseChangeLog"]);
   if (
     !Array.isArray(r.databaseChangeLog) ||
