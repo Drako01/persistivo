@@ -110,32 +110,8 @@ export function parseEnterprisePortfolio(input:unknown){
 export function reviewEnterprisePortfolio(input:unknown,policyInput:unknown){
   const p=parseOrganizationPolicy(policyInput);
   const {snapshots}=parseEnterprisePortfolio(input);
-  const groups=new Map<string,Snapshot[]>();
-  for(const s of snapshots){
-    const key=[s.projectSha256,s.scopeSha256,s.engine,s.version,s.environment].join(":");
-    const group=groups.get(key)??[];group.push(s);groups.set(key,group);
-  }
-  const health=[...groups.values()].map(group=>{
-    group.sort((a,b)=>a.capturedAt.localeCompare(b.capturedAt));
-    const latest=group[group.length-1]!;
-    const history=group.slice(1).map((s,i)=>({at:s.capturedAt,...compareEnterpriseSnapshots(group[i],s)}));
-    const critical=latest.findings.filter(f=>f.severity==="critical").length;
-    const high=latest.findings.filter(f=>f.severity==="high").length;
-    const drift=history.at(-1)?.changes.filter(c=>c.kind!=="unknown").length??0;
-    const unknownDrift=history.at(-1)?.changes.filter(c=>c.kind==="unknown").length??0;
-    const historicalDrift=history.reduce((n,c)=>n+c.changes.filter(x=>x.kind!=="unknown").length,0);
-    const historicalUnknownDrift=history.reduce((n,c)=>n+c.changes.filter(x=>x.kind==="unknown").length,0);
-    const violations=[...(critical>p.maxCritical?["critical-limit"]:[]),...(high>p.maxHigh?["high-limit"]:[]),
-      ...(drift>p.maxDrift?["drift-limit"]:[]),...(p.requireComplete&&latest.coverage!=="declared-complete"?["coverage"]:[]),
-      ...(p.requireComplete&&history.some(comparison=>!comparison.complete)?["history-coverage"]:[]),
-      ...(p.requireComplete&&(latest.objects.some(o=>o.dependencies.some(d=>!latest.objects.some(target=>target.identitySha256===d)))||history.some(c=>c.unknownDependencies.length>0))?["dependency-coverage"]:[])];
-    return {projectSha256:latest.projectSha256,scopeSha256:latest.scopeSha256,engine:latest.engine,
-      version:latest.version,environment:latest.environment,capturedAt:latest.capturedAt,critical,high,drift,unknownDrift,historicalDrift,historicalUnknownDrift,
-      coverage:latest.coverage,findings:latest.findings,findingActions:latest.findings.map(findingRemediation),violations,history,verdict:violations.length?"BLOCKED":"INCONCLUSIVE"};
-  });
-  // Historical versions remain in health; cross-environment comparisons use
-  // only the current snapshot of each environment. Never compare a stale
-  // version as if it represented the current deployment.
+  // Histories are contiguous version epochs, not buckets that silently join
+  // an old deployment to a later rollback across an incompatible upgrade.
   const timelines = new Map<string, Snapshot[]>();
   for (const snapshot of snapshots) {
     const key = [snapshot.projectSha256, snapshot.scopeSha256, snapshot.engine, snapshot.environment].join(":");
@@ -145,15 +121,45 @@ export function reviewEnterprisePortfolio(input:unknown,policyInput:unknown){
   }
   const current = new Map<string, Snapshot>();
   const versionTransitions: { projectSha256:string; scopeSha256:string; engine:string; environment:string; fromVersion:string; toVersion:string; fromCapturedAt:string; toCapturedAt:string; reason:"version-mismatch" }[] = [];
+  const epochs: { snapshots: Snapshot[]; currentVersion: boolean }[] = [];
   for (const [key,timeline] of timelines) {
     timeline.sort((a,b)=>a.capturedAt.localeCompare(b.capturedAt));
+    let epoch=[timeline[0]!];
     for (let i=1;i<timeline.length;i++) {
       const previous=timeline[i-1]!, next=timeline[i]!;
       if (previous.capturedAt===next.capturedAt) throw Error("ENTERPRISE_CURRENT_VERSION_AMBIGUOUS");
-      if (previous.version!==next.version) versionTransitions.push({projectSha256:next.projectSha256,scopeSha256:next.scopeSha256,engine:next.engine,environment:next.environment,fromVersion:previous.version,toVersion:next.version,fromCapturedAt:previous.capturedAt,toCapturedAt:next.capturedAt,reason:"version-mismatch"});
+      if (previous.version!==next.version) {
+        epochs.push({ snapshots:epoch, currentVersion:false });
+        epoch=[];
+        versionTransitions.push({projectSha256:next.projectSha256,scopeSha256:next.scopeSha256,engine:next.engine,environment:next.environment,fromVersion:previous.version,toVersion:next.version,fromCapturedAt:previous.capturedAt,toCapturedAt:next.capturedAt,reason:"version-mismatch"});
+      }
+      epoch.push(next);
     }
+    epochs.push({ snapshots:epoch, currentVersion:true });
     current.set(key,timeline.at(-1)!);
   }
+  const health=epochs.map(({snapshots:group,currentVersion})=>{
+    const latest=group[group.length-1]!;
+    const history=group.slice(1).map((s,i)=>({
+      fromCapturedAt:group[i]!.capturedAt,toCapturedAt:s.capturedAt,at:s.capturedAt,
+      ...compareEnterpriseSnapshots(group[i],s),
+    }));
+    const critical=latest.findings.filter(f=>f.severity==="critical").length;
+    const high=latest.findings.filter(f=>f.severity==="high").length;
+    const drift=history.at(-1)?.changes.filter(c=>c.kind!=="unknown").length??0;
+    const unknownDrift=history.at(-1)?.changes.filter(c=>c.kind==="unknown").length??0;
+    const historicalDrift=history.reduce((n,c)=>n+c.changes.filter(x=>x.kind!=="unknown").length,0);
+    const historicalUnknownDrift=history.reduce((n,c)=>n+c.changes.filter(x=>x.kind==="unknown").length,0);
+    const ids=new Set(latest.objects.map(o=>o.identitySha256));
+    const violations=[...(critical>p.maxCritical?["critical-limit"]:[]),...(high>p.maxHigh?["high-limit"]:[]),
+      ...(drift>p.maxDrift?["drift-limit"]:[]),...(p.requireComplete&&latest.coverage!=="declared-complete"?["coverage"]:[]),
+      ...(p.requireComplete&&history.some(comparison=>!comparison.complete)?["history-coverage"]:[]),
+      ...(p.requireComplete&&(latest.objects.some(o=>o.dependencies.some(d=>!ids.has(d)))||history.some(c=>c.unknownDependencies.length>0))?["dependency-coverage"]:[])];
+    return {projectSha256:latest.projectSha256,scopeSha256:latest.scopeSha256,engine:latest.engine,
+      version:latest.version,environment:latest.environment,capturedAt:latest.capturedAt,
+      epochStartedAt:group[0]!.capturedAt,currentVersion,critical,high,drift,unknownDrift,historicalDrift,historicalUnknownDrift,
+      coverage:latest.coverage,findings:latest.findings,findingActions:latest.findings.map(findingRemediation),violations,history,verdict:violations.length?"BLOCKED":"INCONCLUSIVE"};
+  });
   const latest=[...current.values()];
   const comparisons=[];
   const incompatible: {projectSha256:string;scopeSha256:string;engine:string;from:string;to:string;fromVersion:string;toVersion:string;reason:"version-mismatch"}[]=[];

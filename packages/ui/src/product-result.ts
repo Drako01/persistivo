@@ -437,13 +437,22 @@ export function projectProductResult(
     metrics.push([t.release,"INCONCLUSIVE"],[t.result,allowed(r.verdict,outcomes)],[t.digest,hash(r.policySha256)]);
     metric(t.records,r.projects);
     const policyCodes=["critical-limit","high-limit","drift-limit","coverage","history-coverage","comparison-coverage","dependency-coverage"];
-    table(t.history,[t.digest,t.engine,t.kind,t.severity,t.count,t.result],list(r.health),v=>[
-      hash(v.projectSha256),allowed(v.engine,[...engines,"sqlserver","mongodb"]),
-      allowed(v.environment,["development","staging","production"]),bounded(v.critical),bounded(v.drift),allowed(v.verdict,outcomes),
+    const scopeLabel={en:"Scope digest","es-AR":"Digest del alcance","pt-BR":"Digest do escopo"}[locale];
+    const deploymentLabel={en:"Deployment","es-AR":"Despliegue","pt-BR":"Implantação"}[locale];
+    const deploymentCopy={en:["Current","Historical"],"es-AR":["Actual","Histórico"],"pt-BR":["Atual","Histórico"]}[locale];
+    const versionText=(v:unknown)=>typeof v==="string"&&/^\d{1,3}(?:\.\d{1,6}){0,3}$/.test(v)?v:"—";
+    const iso=(v:unknown)=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(v)&&Number.isFinite(Date.parse(v))?v:"—";
+    table(t.history,[t.digest,scopeLabel,t.engine,t.version,t.kind,t.from,t.to,deploymentLabel,t.severity,t.count,t.result],list(r.health),v=>[
+      hash(v.projectSha256),hash(v.scopeSha256),allowed(v.engine,engines),versionText(v.version),
+      allowed(v.environment,["development","staging","production"]),iso(v.epochStartedAt),iso(v.capturedAt),
+      v.currentVersion===true?deploymentCopy[0]!:v.currentVersion===false?deploymentCopy[1]!:"—",
+      bounded(v.critical),bounded(v.drift),allowed(v.verdict,outcomes),
     ]);
-    table(t.drift,[t.digest,t.engine,t.from,t.to,t.count,t.result],list(r.comparisons),v=>[
-      hash(v.projectSha256),allowed(v.engine,[...engines,"sqlserver","mongodb"]),
-      allowed(v.from,["development","staging","production"]),allowed(v.to,["development","staging","production"]),list(v.changes).length,allowed(v.verdict,outcomes),
+    table(t.drift,[t.digest,scopeLabel,t.engine,t.version,t.from,t.to,t.count,t.result],list(r.comparisons),v=>[
+      hash(v.projectSha256),hash(v.scopeSha256),allowed(v.engine,engines),versionText(v.version),
+      allowed(v.from,["development","staging","production"])+" / "+iso(v.fromCapturedAt),
+      allowed(v.to,["development","staging","production"])+" / "+iso(v.toCapturedAt),
+      list(v.changes).length,allowed(v.verdict,outcomes),
     ]);
     table(t.drift,[t.digest,t.engine,t.from,t.to,t.version,t.status],list(r.incompatible),v=>[hash(v.projectSha256),allowed(v.engine,[...engines,"sqlserver","mongodb"]),allowed(v.from,["development","staging","production"]),allowed(v.to,["development","staging","production"]),[v.fromVersion,v.toVersion].map(x=>typeof x==="string"&&/^\d{1,3}(?:\.\d{1,6}){0,3}$/.test(x)?x:"—").join(" → "),allowed(v.reason,["version-mismatch"])]);
     const transitionLabel = {en:"Version transitions","es-AR":"Transiciones de versión","pt-BR":"Transições de versão"}[locale];

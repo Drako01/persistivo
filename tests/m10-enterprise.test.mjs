@@ -175,3 +175,26 @@ test("historical version transitions are explicit even without another environme
   for(const locale of ["en","es-AR","pt-BR"])assert.ok(projectProductResult(locale,"enterpriseReview",report).tables.some(t=>t.rows.some(r=>r.includes("8.0.2"))));
   assert.throws(()=>reviewEnterprisePortfolio({...portfolio,snapshots:[upgraded,base,{...base,version:"8.0.3"}]},policy),/ENTERPRISE_CURRENT_VERSION_AMBIGUOUS/);
 });
+
+test("rollback to an earlier engine version starts a new comparison epoch", async () => {
+  const upgrade={...next,version:"8.0.2",capturedAt:"2026-12-03T00:00:00.000Z"};
+  const rollback={...next,capturedAt:"2026-12-04T00:00:00.000Z"};
+  const after={...base,capturedAt:"2026-12-05T00:00:00.000Z"};
+  const report=reviewEnterprisePortfolio({...portfolio,snapshots:[after,upgrade,base,rollback,next]},policy);
+  assert.equal(report.health.length,3);
+  assert.equal(report.health.filter(h=>h.currentVersion).length,1);
+  const current=report.health.find(h=>h.currentVersion);
+  assert.equal(current.epochStartedAt,rollback.capturedAt);
+  assert.equal(current.history.length,1);
+  assert.equal(current.history[0].fromCapturedAt,rollback.capturedAt);
+  assert.equal(current.history[0].toCapturedAt,after.capturedAt);
+  assert.equal(report.versionTransitions.length,2);
+  const earlier=report.health.find(h=>h.epochStartedAt===base.capturedAt);
+  assert.equal(earlier.history.length,1);
+  assert.equal(earlier.history[0].toCapturedAt,next.capturedAt);
+  const {enterpriseMarkdown}=await import("../dist/packages/adapters/src/enterprise-review.js");
+  const markdown=enterpriseMarkdown({...report,portfolioSha256:d("e"),inputPolicySha256:d("f")});
+  assert.match(markdown,/Epoch start/);
+  assert.match(markdown,/historical/);
+  assert.match(markdown,new RegExp(base.scopeSha256));
+});
