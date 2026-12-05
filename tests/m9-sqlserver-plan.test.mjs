@@ -7,6 +7,8 @@ test("SQL Server typed fixture compiles deterministic T-SQL, not user scripts",(
   const p=compileSqlServerFixturePlan(plan);
   assert.deepEqual(p,compileSqlServerFixturePlan(plan));
   assert.deepEqual(p.forward,p.up);
+  assert.ok(p.setup.some(s=>s.includes("ROLLBACK TRAN;")));
+  assert.ok(p.setup.some(s=>s.includes("SAVE TRAN persistivo_savepoint")));
   assert.ok(p.up.some(s=>s.startsWith("UPDATE")));
   assert.equal(p.beforeChecks[0].expected,12);
   const regression=compileSqlServerFixturePlan({...plan,variant:"regressed"});

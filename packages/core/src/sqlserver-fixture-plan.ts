@@ -26,6 +26,9 @@ export function compileSqlServerFixturePlan(input: unknown) {
   const setup=[
     "CREATE TABLE [fixture].[orders] ([id] int NOT NULL PRIMARY KEY, [amount] int NOT NULL CHECK ([amount]>=0));",
     "INSERT INTO [fixture].[orders] ([id],[amount]) VALUES "+values.map(v=>"("+v.join(",")+")").join(",")+";",
+    // Exact synthetic transaction probes. Each is a single native session.
+    "BEGIN TRAN; UPDATE [fixture].[orders] SET [amount]=[amount]+1 WHERE [id]=1; ROLLBACK TRAN; IF (SELECT [amount] FROM [fixture].[orders] WHERE [id]=1)<>"+values[0]![1]+" THROW 51001,'TRANSACTION_ROLLBACK_INVARIANT',1;",
+    "BEGIN TRAN; SAVE TRAN persistivo_savepoint; UPDATE [fixture].[orders] SET [amount]=[amount]+1 WHERE [id]=1; ROLLBACK TRAN persistivo_savepoint; COMMIT TRAN; IF (SELECT [amount] FROM [fixture].[orders] WHERE [id]=1)<>"+values[0]![1]+" THROW 51002,'SAVEPOINT_INVARIANT',1;",
   ];
   const up=[
     "ALTER TABLE [fixture].[orders] ADD [currency] char(3) NULL;",

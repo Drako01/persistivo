@@ -53,3 +53,15 @@ test("changed destination binding never grants pass",async()=>{
   assert.equal(result.independentRestore,false);
   assert.ok(captured.archive.bytes.every(n=>n===0));
 });
+
+test("destination exception leaves cleanup unknown and clears native archive",async()=>{
+ const captured=capture();
+ const result=await runIndependentM9(async mode=>{
+   if(mode.kind==="origin"){mode.capture(captured);return report("origin");}
+   throw Error("DESTINATION_UNCERTAIN");
+ });
+ assert.equal(result.cleanup,"UNKNOWN");
+ assert.equal(result.journalPersisted,false);
+ assert.equal(result.result,"INCONCLUSIVE");
+ assert.ok(captured.archive.bytes.every(n=>n===0));
+});

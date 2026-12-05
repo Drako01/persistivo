@@ -55,7 +55,7 @@ function checkedCommand(command: object, password: string, field?: string) {
 async function runMongoFixture(
   root: string, file: string, imageDigest: string, approve: Approve, signal: AbortSignal | undefined, mode: TransferMode,
 ) {
-  return withOwnedRun(root, async () => {
+  await verifyOwnedRun(root);
     const guard = await rootGuard(root);
     const raw = await readLocalJson(guard.selected, file, 16384);
     const compiled = compileMongoFixturePlan(raw.value);
@@ -287,12 +287,11 @@ async function runMongoFixture(
     return {kind:"mongodb-owned-rehearsal",runId,planSha256,sourceSha256,version:policy.version,
       result:state.result,cleanup:state.cleanup,journalPersisted,stages,topology:"standalone",independentRestore:false,
       release:"INCONCLUSIVE",executable:false};
-  });
 }
 
 export function rehearseMongoFixture(root:string,file:string,imageDigest:string,approve:Approve,signal?:AbortSignal){
-  return runMongoFixture(root,file,imageDigest,approve,signal,{kind:"none"});
+  return withOwnedRun(root,()=>runMongoFixture(root,file,imageDigest,approve,signal,{kind:"none"}));
 }
 export function rehearseMongoFixtureIndependent(root:string,file:string,imageDigest:string,approve:Approve,signal?:AbortSignal){
-  return runIndependentM9(mode=>runMongoFixture(root,file,imageDigest,approve,signal,mode),signal);
+  return withOwnedRun(root,()=>runIndependentM9(mode=>runMongoFixture(root,file,imageDigest,approve,signal,mode),signal));
 }

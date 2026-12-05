@@ -60,7 +60,7 @@ export async function recoverM9Owned(root:string,familyInput:unknown,file:string
       const {targetId:__,...other}=observed.value;
       if(digest(base)!==digest(other))throw Error("M9_RECEIPT_MISMATCH");
     }
-    const journal=await reviewM9Journal(guard.selected,family,runId);
+    const journal=await reviewM9Journal(guard.selected,family,runId,file);
     const raw=await readLocalJson(guard.selected,file,16384);
     const sourceSha256=hash(raw.bytes);
     if(!journal.imageDigest||!journal.version)throw Error("M9_RECOVERY_PLAN");
@@ -77,7 +77,7 @@ export async function recoverM9Owned(root:string,familyInput:unknown,file:string
       if(signal?.aborted||Date.now()>=expiresAt||!processGone(base.pid))throw Error("M9_RECOVERY_STALE");
       await guard.verify();await verifyOwnedRun(guard.selected);
       if(hash((await readLocalJson(guard.selected,file,16384)).bytes)!==sourceSha256||
-        (await reviewM9Journal(guard.selected,family,runId)).chainSha256!==journal.chainSha256||
+        (await reviewM9Journal(guard.selected,family,runId,file)).chainSha256!==journal.chainSha256||
         (await receipt(store,prefix+"-intent.json",true))?.sha256!==intent.sha256||
         (await receipt(store,prefix+"-target.json",false))?.sha256!==observed?.sha256)
         throw Error("M9_RECOVERY_STALE");

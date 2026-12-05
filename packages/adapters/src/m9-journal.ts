@@ -1,4 +1,8 @@
 import { opendir } from "node:fs/promises";
+import { compileMongoFixturePlan } from "../../core/src/mongodb-plan.js";
+import { compileSqlServerFixturePlan } from "../../core/src/sqlserver-fixture-plan.js";
+import { mongoRuntimePolicy } from "../../core/src/mongodb-runtime-policy.js";
+import { sqlServerRuntimePolicy } from "../../core/src/sqlserver-runtime-policy.js";
 import { exactRecord, sha256, boundedInteger } from "../../core/src/rehearsal-contract.js";
 import { readLocalJson } from "./local-file.js";
 import { rootGuard } from "./runtime-journal-store.js";
@@ -61,9 +65,11 @@ function validateEvent(input:unknown){
   if(phase==="check-observed"&&event.result!==(event.actual===event.expected?"PASS":"FAIL"))throw Error("M9_CHECK_MISMATCH");
   return event;
 }
-export async function reviewM9Journal(root:string,familyInput:unknown,runInput:unknown){
+export async function reviewM9Journal(root:string,familyInput:unknown,runInput:unknown,planFile?:string){
   const family=m9Family(familyInput),runId=m9RunId(runInput),guard=await rootGuard(root);
-  const prefix=m9Prefix(family)+runId+"-",files:string[]=[];
+  const prefix=m9Prefix(family)+runId+"-";
+  const inventory=async()=>{
+  const files:string[]=[];
   let scanned=0;
   for await(const item of await opendir(guard.selected)){
     if(++scanned>10000)throw Error("M9_JOURNAL_ROOT_LIMIT");
@@ -73,7 +79,13 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
     files.push(item.name);
     if(files.length>128)throw Error("M9_JOURNAL_LIMIT");
   }
-  files.sort();
+  return files.sort();
+  };
+  const files=await inventory();
+  const planInput=planFile===undefined?null:await readLocalJson(guard.selected,planFile,16384);
+  const records=new Map<string,string>();
+  let totalBytes=0;
+  let boundStages: {name:string;commands:readonly unknown[];checks:readonly {id:string;expected:number}[]}[]|null=null;
   if(!files.length)throw Error("M9_JOURNAL_MISSING");
   let previousSha256:string|null=null,planSha256:string|null=null,sourceSha256:string|null=null,
     targetSha256:string|null=null,imageDigest:string|null=null,version:string|null=null;
@@ -92,11 +104,15 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
   const expectedChecks=(index:number)=>family==="mongodb"?["row-count","missing-currency","amount-sum"]:
     transfer!=="destination"&&index%2===0?["row-count","amount-sum","currency-column"]:
       ["row-count","amount-sum","missing-currency","nullable-currency","currency-index"];
-  const completeStage=()=>ordinal>0&&expectedChecks(stageIndex).every(id=>stageChecks.has(id));
+  const completeStage=()=>ordinal>0&&expectedChecks(stageIndex).every(id=>stageChecks.has(id))&&
+    (!boundStages||ordinal===(transfer==="destination"?1:boundStages[stageIndex]!.commands.length));
   for(const [i,file] of files.entries()){
     if(file!==prefix+String(i+1).padStart(3,"0")+".json"||terminal)throw Error("M9_JOURNAL_SEQUENCE");
     await guard.verify();
     const raw=await readLocalJson(guard.selected,file,65536);
+    totalBytes+=raw.bytes.length;
+    if(totalBytes>5*1024*1024)throw Error("M9_JOURNAL_LIMIT");
+    records.set(file,hash(raw.bytes));
     const entry=exactRecord(raw.value,["schemaVersion","kind","runId","seq","previousSha256","planSha256","at","event"]);
     const parsedPlan=sha256(entry.planSha256);
     if(entry.schemaVersion!==1||entry.kind!==family+"-owned-checkpoint"||entry.runId!==runId||
@@ -111,6 +127,14 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
       if(event.phase!=="review")throw Error("M9_JOURNAL_REVIEW");
       sourceSha256=sha256(event.sourceSha256);imageDigest=String(event.imageDigest);version=String(event.version);
       if(event.transfer!==undefined)transfer=String(event.transfer);
+      if(planInput){
+        const compiled=family==="mongodb"?compileMongoFixturePlan(planInput.value):compileSqlServerFixturePlan(planInput.value);
+        const policy=family==="mongodb"?mongoRuntimePolicy(compiled.plan.version,imageDigest):sqlServerRuntimePolicy(compiled.plan.version,imageDigest);
+        if(sourceSha256!==hash(planInput.bytes)||version!==compiled.plan.version||planSha256!==hash(JSON.stringify({sourceSha256,compiled,policy})))throw Error("M9_JOURNAL_PLAN_BINDING");
+        boundStages=transfer==="destination"?[{name:"restore",commands:[],checks:compiled.afterChecks}]:[
+          {name:"setup",commands:compiled.setup,checks:compiled.beforeChecks},{name:"up",commands:compiled.up,checks:compiled.afterChecks},
+          {name:"down",commands:compiled.down,checks:compiled.beforeChecks},{name:"forward",commands:compiled.forward,checks:compiled.afterChecks}];
+      }
       if(transfer==="destination"){
         archiveSha256=sha256(event.archiveSha256);originTargetSha256=sha256(event.originTargetSha256);
         activeStages=["restore"];
@@ -140,12 +164,20 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
         }
         if(event.phase==="statement-intent"){
           if(stageChecks.size||event.ordinal!==ordinal+1)throw Error("M9_JOURNAL_ORDINAL");
+          if(boundStages){
+            const commands=boundStages[stageIndex]!.commands;
+            if(ordinal>=commands.length||event.statementSha256!==hash(JSON.stringify(commands[ordinal])))throw Error("M9_JOURNAL_STATEMENT_BINDING");
+          }
           ordinal++;
         }
         if(event.phase==="check-observed"){
           const id=String(event.id);
           if(!ordinal||!expectedChecks(stageIndex).includes(id)||stageChecks.has(id))
             throw Error("M9_JOURNAL_CHECK_ORDER");
+          if(boundStages){
+            const check=boundStages[stageIndex]!.checks.find(c=>c.id===id);
+            if(!check||check.expected!==event.expected||ordinal!==(transfer==="destination"?1:boundStages[stageIndex]!.commands.length))throw Error("M9_JOURNAL_CHECK_BINDING");
+          }
           stageChecks.add(id);
         }
       }
@@ -175,11 +207,17 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
     }
     previousSha256=hash(raw.bytes);
   }
+  for(const [file,digest] of records){
+    await guard.verify();
+    if(hash((await readLocalJson(guard.selected,file,65536)).bytes)!==digest)throw Error("M9_JOURNAL_CHANGED");
+  }
+  if(JSON.stringify(await inventory())!==JSON.stringify(files))throw Error("M9_JOURNAL_CHANGED");
+  if(planFile!==undefined&&planInput&&!(await readLocalJson(guard.selected,planFile,16384)).bytes.equals(planInput.bytes))throw Error("M9_JOURNAL_PLAN_BINDING");
   await guard.verify();
   return {kind:"m9-journal-review",family,runId,planSha256,sourceSha256,imageDigest,version,targetSha256,
     transfer,archiveSha256,originTargetSha256,backupObserved:backupState===2,
     chainSha256:previousSha256,records:files.length,intents,observed,checks,failed,
     provisionAttempted:started,claimedResult:terminal?.result??"INCONCLUSIVE",
     cleanup:terminal?.cleanup??"UNKNOWN",complete:terminal!==null,
-    provenance:"local-unverified",release:"INCONCLUSIVE",executable:false};
+    planBound:boundStages!==null,provenance:"local-unverified",release:"INCONCLUSIVE",executable:false};
 }

@@ -24,7 +24,7 @@ const pause=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));
 async function runSqlServerFixture(
   root: string, file: string, imageDigest: string, approve: Approve, signal: AbortSignal | undefined, mode: TransferMode,
 ) {
-  return withOwnedRun(root, async () => {
+  await verifyOwnedRun(root);
     const guard = await rootGuard(root);
     const raw = await readLocalJson(guard.selected, file, 16384);
     const compiled = compileSqlServerFixturePlan(raw.value);
@@ -247,12 +247,11 @@ async function runSqlServerFixture(
     return {kind:"sqlserver-owned-rehearsal",runId,planSha256,sourceSha256,version:policy.version,
       result:state.result,cleanup:state.cleanup,journalPersisted,stages,license:"developer-nonproduction",independentRestore:false,
       release:"INCONCLUSIVE",executable:false};
-  });
 }
 
 export function rehearseSqlServerFixture(root:string,file:string,imageDigest:string,approve:Approve,signal?:AbortSignal){
-  return runSqlServerFixture(root,file,imageDigest,approve,signal,{kind:"none"});
+  return withOwnedRun(root,()=>runSqlServerFixture(root,file,imageDigest,approve,signal,{kind:"none"}));
 }
 export function rehearseSqlServerFixtureIndependent(root:string,file:string,imageDigest:string,approve:Approve,signal?:AbortSignal){
-  return runIndependentM9(mode=>runSqlServerFixture(root,file,imageDigest,approve,signal,mode),signal);
+  return withOwnedRun(root,()=>runIndependentM9(mode=>runSqlServerFixture(root,file,imageDigest,approve,signal,mode),signal));
 }
