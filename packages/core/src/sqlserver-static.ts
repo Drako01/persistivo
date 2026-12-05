@@ -143,7 +143,7 @@ function classify(tokens: readonly Token[]) {
   const base={features,declaredTypes};
   if (words.some((w) => blocked.has(w) || w.startsWith("XP_") || w.startsWith("#"))||
       words.some(w=>["IF","WHILE","CURSOR","TRY","CATCH","GOTO","WAITFOR","RAISERROR","THROW","OUTPUT","OPENXML","OPENJSON","BULK"].includes(w)))
-    return { kind: "unsupported", risk: "unknown", ...base, semantic:"unsupported",columns:[],references:0 };
+    return { kind: "unsupported", risk: "unknown", ...base, semantic:"unsupported",columns:[],references:0,transaction:"unknown" };
   let kind = "unknown", risk = "unknown", semantic="lexical-only";
   const columns:{type:string;parameters:number[];max:boolean;nullable:"yes"|"no"|"unspecified";constraints:string[]}[]=[];
   let references=0;
@@ -200,7 +200,16 @@ function classify(tokens: readonly Token[]) {
       head === "COMMIT" || head === "ROLLBACK") {
     kind = "transaction-control";
   }
-  return { kind, risk, ...base, semantic,columns,references };
+  let transaction = "none";
+  const sequence = words.join(" ");
+  if (kind === "transaction-control") {
+    transaction = /^(BEGIN TRAN|BEGIN TRANSACTION)$/.test(sequence) ? "begin" :
+      /^(COMMIT|COMMIT TRAN|COMMIT TRANSACTION)$/.test(sequence) ? "commit" :
+      /^(ROLLBACK|ROLLBACK TRAN|ROLLBACK TRANSACTION)$/.test(sequence) ? "rollback" : "unknown";
+  } else if (words.some(word => ["BEGIN", "COMMIT", "ROLLBACK", "SAVE", "TRANSACTION", "IMPLICIT_TRANSACTIONS", "XACT_ABORT"].includes(word))) {
+    transaction = "unknown";
+  }
+  return { kind, risk, ...base, semantic,columns,references,transaction };
 }
 
 /** Lexical risk hints only, not a grammar proof or an executable plan. */

@@ -1,3 +1,4 @@
+import { reviewSqlServerTransactions } from "../../core/src/sqlserver-transaction-review.js";
 import { join } from "node:path";
 import { realpath } from "node:fs/promises";
 import { rootGuard } from "./runtime-journal-store.js";
@@ -13,7 +14,8 @@ export async function reviewSqlServerBatches(root: string, file: string) {
   const path = await checkedPath(guard.selected, file);
   const bytes = await readBounded(path, limits.bytes);
   const sql = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  const batches = inspectSqlServerStatic(sql).map((batch, i) => ({
+  const parsed = inspectSqlServerStatic(sql);
+  const batches = parsed.map((batch, i) => ({
     ordinal: i + 1,
     firstLine: batch.firstLine,
     statements: batch.statements,
@@ -28,6 +30,7 @@ export async function reviewSqlServerBatches(root: string, file: string) {
     kind: "sqlserver-batch-review",
     sourceSha256: hash(bytes),
     batches,
+    transactions: reviewSqlServerTransactions(parsed),
     verdict: "INCONCLUSIVE",
     executable: false,
   };
