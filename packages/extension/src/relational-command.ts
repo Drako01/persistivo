@@ -367,6 +367,17 @@ export async function relationalCommand(
       if (current()) await show(envelope, true);
       return;
     }
+    if (action === "frameworkPhases") {
+      const selection = await ask(t.selection, "framework-phases.json");
+      if (!selection || !current()) return;
+      const ledger = await ask(t.optionalLedger, "");
+      if (ledger === undefined || !current()) return;
+      const { reviewFrameworkPhases } = await import("../../adapters/src/framework-phase-review.js");
+      let targets: readonly (FindingTarget | null)[] = [];
+      const report = await reviewFrameworkPhases(root, selection, ledger || undefined, value => { targets = value; });
+      if (current()) await show(report, false, targets);
+      return;
+    }
     if (action === "frameworkDiscover") {
       const { discoverableFrameworks } = await import("../../core/src/framework-discovery.js");
       const framework = await vscode.window.showQuickPick([...discoverableFrameworks]);

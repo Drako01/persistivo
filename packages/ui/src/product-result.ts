@@ -328,6 +328,24 @@ export function projectProductResult(
         truncated: items.length > 200,
       });
   };
+  if (r.kind === "framework-phase-review") {
+    metrics.push([t.engine,allowed(p.family,engines)],[t.kind,allowed(r.framework,["flyway","liquibase","prisma","typeorm","alembic","go-migrate","goose"])],[t.release,"INCONCLUSIVE"]);
+    metric(t.bytes,r.totalBytes);metric(t.statements,r.statements);
+    const migrations=list(r.migrations);
+    table(t.migrations,[t.ordinal,t.digest,t.statements,t.count,t.rollback],migrations,m=>[bounded(m.ordinal),hash(record(m.upReview).sourceSha256),bounded(record(m.upReview).statements),bounded(record(m.downReview).statements),false]);
+    const findings=migrations.flatMap(m=>["up","down"].flatMap(phase=>list(record(record(m)[phase+"Review"]).findings).map(f=>({...record(f),phase,ordinal:record(m).ordinal}))));
+    table(t.findings,[t.ordinal,t.stage,t.severity,t.line,t.column],findings,f=>[bounded(f.ordinal),allowed(f.phase,["up","down"]),allowed(f.severity,riskLevels),bounded(f.line),bounded(f.column)]);
+    if(findings.length){
+      const last=tables[tables.length-1]!;
+      last.sourceLinked=true;
+      last.sourceIndexes=findings.slice(0,200).map(f=>typeof f.sourceIndex==="number"&&Number.isInteger(f.sourceIndex)&&f.sourceIndex>=0&&f.sourceIndex<1000?f.sourceIndex:null);
+    }
+    const deps=record(r.dependencies);
+    table(t.dependencies,[t.from,t.to,t.status],list(deps.edges),e=>[bounded(e.from),bounded(e.to),allowed(e.status,["resolved","missing","out-of-order"])]);
+    const ledger=record(r.ledger);
+    table(t.history,[t.ordinal,t.rule],list(ledger.findings),f=>[bounded(f.ordinal),allowed(f.code,["DUPLICATE","MISSING_LOCAL","NOT_APPLIED","NOT_LISTED","CHECKSUM_CHANGED","CHECKSUM_UNCOMPARABLE","FAILED","UNKNOWN_STATE","REORDERED"])]);
+    return {locale,action,metrics,tables};
+  }
   if (r.kind === "framework-discovery-review") {
     metrics.push([t.engine, allowed(p.family, engines)], [t.kind, allowed(r.framework, ["flyway", "prisma", "go-migrate", "goose"])], [t.release, "INCONCLUSIVE"]);
     metric(t.bytes, r.totalBytes);
