@@ -2,15 +2,15 @@
 
 ## Supported inputs (offline only)
 
-| Framework  | Explicit SQL export profile                                                         |
-| ---------- | ----------------------------------------------------------------------------------- |
-| Flyway     | V1\_\_description.sql versioned SQL only; repeatable migrations unsupported         |
-| Prisma     | 14-digit timestamp directory / migration.sql                                        |
-| Go Migrate | numbered .up.sql, no implicit down                                                  |
-| Goose      | numbered SQL explicitly exported as forward-only; native directives not interpreted |
-| Liquibase  | reviewed SQL export; no XML/YAML changeLog interpreter                              |
-| TypeORM    | reviewed SQL export; no JavaScript or TypeScript invocation                         |
-| Alembic    | reviewed SQL export; no Python invocation                                           |
+| Framework  | Supported offline inputs (no native tool execution)                                                                                  |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Flyway     | Native discovery of `V`, `R__` (repeatable) and paired `U` (undo) SQL; `flyway_schema_history` projection; checksums not comparable |
+| Prisma     | 14-digit timestamp directory / migration.sql; exact `migration_lock.toml` provider binding                                          |
+| Go Migrate | Paired numbered `.up.sql` / `.down.sql`; gaps reported; dirty version state only, no inferred history                               |
+| Goose      | Numbered SQL with exactly one `-- +goose Up` and one `-- +goose Down` directive; other directives and SQL Server `GO` rejected       |
+| Liquibase  | Local JSON/XML/YAML changelog subset: one relative `sqlFile` per changeset, optional explicit rollback; no includes or preconditions |
+| TypeORM    | Reviewed SQL phase export and metadata history projection; no JavaScript or TypeScript invocation                                    |
+| Alembic    | Reviewed SQL phase export and declared revision/head graph; no Python invocation                                                     |
 
 A versioned Persistivo manifest explicitly declares order, IDs, SHA-256 of exact bytes and dependencies. No native tool execution or network. Paths are relative, bounded, with symlink rejection. The manifest is not a native framework format or proof that order matches a real applied ledger. Dependency analysis distinguishes missing edges, cycles, forward references and descendants. SQL remains partial grammar diagnostics, never applied. Native checksums cannot be compared with raw SHA-256; explicit ledger state and exact file digest are claims, not live observations.
 
