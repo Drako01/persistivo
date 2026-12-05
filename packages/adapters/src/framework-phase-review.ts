@@ -3,7 +3,7 @@ import { exactRecord, sha256 } from "../../core/src/rehearsal-contract.js";
 import { frameworkId, frameworkPath, sqlPath, type FrameworkEntry } from "../../core/src/framework-manifest.js";
 import { inspectFrameworkDependencies } from "../../core/src/framework-dependencies.js";
 import { compareNativeVersions, nativeVersion } from "../../core/src/native-framework.js";
-import { gooseVersion, parseGooseSections } from "../../core/src/goose-native.js";
+import { gooseVersion, parseGooseDialectSections } from "../../core/src/goose-native.js";
 import { limits } from "../../core/src/migrations.js";
 import { resolveEngine } from "../../core/src/engine-registry.js";
 import { relationalRisks } from "../../core/src/relational-risk.js";
@@ -40,7 +40,7 @@ export async function reviewFrameworkPhases(root: string, selection: string, led
     throw Error("FRAMEWORK_PHASE_PATHS");
   let previousNative: string | undefined;
   for (const e of entries) {
-    if (!frameworkPath(framework,e.up) || e.nativeCombined && (framework !== "goose" || e.down !== null || manifest.profile.family !== "postgresql"))
+    if (!frameworkPath(framework,e.up) || e.nativeCombined && (framework !== "goose" || e.down !== null))
       throw Error("FRAMEWORK_PHASE_IDENTITY");
     if (framework === "flyway" || framework === "prisma" || framework === "go-migrate") {
       if (nativeVersion(framework,e.up) !== e.id) throw Error("FRAMEWORK_PHASE_IDENTITY");
@@ -92,7 +92,7 @@ export async function reviewFrameworkPhases(root: string, selection: string, led
     ledgerEntries.push({id:e.id,path:e.up,sha256:up.digest,dependsOn:e.dependsOn});
     let upReview,downReview;
     if(e.nativeCombined){
-      const phases=parseGooseSections(up.text), upStart=up.text.indexOf("-- +goose Up")+"-- +goose Up".length;
+      const phases=parseGooseDialectSections(up.text, manifest.profile.family), upStart=up.text.indexOf("-- +goose Up")+"-- +goose Up".length;
       const line=(offset:number)=>up.text.slice(0,offset).split("\n").length;
       upReview=inspect(up,phases.up.text,line(upStart));
       downReview=inspect(up,phases.down.text,line(up.text.length-phases.down.text.length));

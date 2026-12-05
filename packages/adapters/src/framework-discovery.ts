@@ -6,7 +6,7 @@ import { classifyFrameworkPaths, discoverableFramework } from "../../core/src/fr
 import { sqlPath } from "../../core/src/framework-manifest.js";
 import { limits } from "../../core/src/migrations.js";
 import { resolveEngine } from "../../core/src/engine-registry.js";
-import { parseGooseSections } from "../../core/src/goose-native.js";
+import { parseGooseDialectSections } from "../../core/src/goose-native.js";
 import { rootGuard } from "./runtime-journal-store.js";
 import { checkedPath } from "./framework-analysis.js";
 import { readBounded } from "./local-file.js";
@@ -50,7 +50,6 @@ export async function discoverFramework(root: string, frameworkInput: unknown, e
   const framework = discoverableFramework(frameworkInput);
   const adapter = resolveEngine(engine);
   const profile = adapter.describe(version);
-  if (framework === "goose" && engine !== "postgresql") throw Error("FRAMEWORK_DISCOVERY_GOOSE_DIALECT");
   const guard = await rootGuard(root);
   const paths = await inventory(guard.selected, directory, framework === "prisma");
   const plan = classifyFrameworkPaths(framework, paths);
@@ -76,7 +75,7 @@ export async function discoverFramework(root: string, frameworkInput: unknown, e
   for (const migration of plan.migrations) {
     const up = await read(migration.up);
     if (migration.combined) {
-      const sections = parseGooseSections(up.text);
+      const sections = parseGooseDialectSections(up.text, profile.family);
       const downStart = up.text.length - sections.down.text.length;
       // Up's actual offset is immediately following its native directive.
       const upOffset = up.text.indexOf("-- +goose Up") + "-- +goose Up".length;

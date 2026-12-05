@@ -406,18 +406,20 @@ export async function relationalCommand(
       return;
     }
     if (action === "liquibaseTextManifest") {
+      const engine = await vscode.window.showQuickPick(engineFamilies(), { placeHolder: t.engine });
+      if (!engine || !current()) return;
       const file = await ask(t.file, "changelog.xml");
       if (!file || !current()) return;
       const version = await ask(t.version);
       if (!version || !current()) return;
       const { liquibaseTextManifest } = await import("../../adapters/src/liquibase-text.js");
-      const manifest = await liquibaseTextManifest(root, file, version);
+      const manifest = await liquibaseTextManifest(root, file, version, engine);
       if (!current()) return;
       await show(manifest, true);
       if (!current()) return;
       const approval = await vscode.window.showInformationMessage(t.createFramework, { modal: true }, t.create);
       if (approval !== t.create || !current()) return;
-      const verified = await liquibaseTextManifest(root, file, version);
+      const verified = await liquibaseTextManifest(root, file, version, engine);
       if (JSON.stringify(manifest) !== JSON.stringify(verified)) throw Error("FRAMEWORK_SELECTION_CHANGED");
       if (!current()) return;
       const { saveNewReviewedConfiguration } = await import("../../adapters/src/engine-config-publication.js");

@@ -39,3 +39,27 @@ test("CLI discovers independent phases without exposing SQL or executing migrati
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("Goose native phases use each declared relational lexer and retain rollback source lines",async()=>{
+  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-goose-matrix-")));
+  try {
+    await mkdir(join(root,"migrations"));
+    const source="-- +goose Up\nCREATE TABLE private_canary(id int);\n-- +goose Down\nDROP TABLE private_canary;\n";
+    await writeFile(join(root,"migrations","001_orders.sql"),source);
+    for (const [engine,version] of [["postgresql","16.16"],["mysql","8.4.4"],["mariadb","11.4.5"],["sqlite","3.49.1"]]) {
+      const report=await dispatch(["framework-discover",root,"goose",engine,version,"migrations"]);
+      assert.equal(report.stderr,"");
+      const migration=JSON.parse(report.stdout).migrations[0];
+      assert.equal(migration.upReview.statements,1);
+      assert.equal(migration.downReview.statements,1);
+      assert.equal(migration.downReview.spans[0].line,4);
+      const selection={schemaVersion:1,kind:"framework-phase-selection",framework:"goose",engine,version,entries:[{id:"1",up:"migrations/001_orders.sql",down:null,dependsOn:[],nativeCombined:true}]};
+      await writeFile(join(root,"phases.json"),JSON.stringify(selection));
+      const phases=await dispatch(["framework-phase-review",root,"phases.json"]);
+      assert.equal(phases.stderr,"");
+      assert.equal(JSON.parse(phases.stdout).rollbackVerified,false);
+    }
+    await writeFile(join(root,"migrations","001_orders.sql"),source.replace("DROP TABLE private_canary;","DELIMITER //"));
+    assert.equal((await dispatch(["framework-discover",root,"goose","mysql","8.4.4","migrations"])).stdout,"");
+  } finally { await rm(root,{recursive:true,force:true}); }
+});

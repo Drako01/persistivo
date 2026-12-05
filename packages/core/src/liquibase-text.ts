@@ -82,8 +82,8 @@ function yamlChanges(input: string): ChangeSet[] {
   return rows;
 }
 
-export function parseLiquibaseText(input: string, format: "xml" | "yaml", version: string) {
+export function parseLiquibaseText(input: string, format: "xml" | "yaml", version: string, engine: unknown = "postgresql") {
   if (new TextEncoder().encode(input).length > 262144 || input.includes("\0")) return invalid();
   const rows = format === "xml" ? xmlChanges(input) : format === "yaml" ? yamlChanges(input) : invalid();
-  return parseLiquibaseChangelog({ databaseChangeLog: rows.map(changeSet => ({ changeSet })) }, version);
+  return parseLiquibaseChangelog({ databaseChangeLog: rows.map(changeSet => ({ changeSet })) }, version, engine);
 }

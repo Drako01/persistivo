@@ -33,3 +33,34 @@ test("CLI binds both source formats to the same local SQL digest", async () => {
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("Liquibase binds nested changelog-relative SQL and all declared relational dialects", async () => {
+  const { mkdir } = await import("node:fs/promises");
+  const root = await realpath(await mkdtemp(join(tmpdir(), "persistivo-liquibase-matrix-")));
+  try {
+    await mkdir(join(root,"db"));
+    await writeFile(join(root,"db","initial.sql"),"CREATE TABLE orders(id int);");
+    const json = {databaseChangeLog:[{changeSet:{id:"001",author:"owner",changes:[{sqlFile:{path:"initial.sql",relativeToChangelogFile:true}}]}}]};
+    await writeFile(join(root,"db","changes.xml"),xml);
+    await writeFile(join(root,"db","changes.yaml"),yaml);
+    await writeFile(join(root,"db","changes.json"),JSON.stringify(json));
+    for (const [engine,version] of [["postgresql","16.16"],["mysql","8.4.4"],["mariadb","11.4.5"],["sqlite","3.49.1"]]) {
+      const results = [];
+      for (const file of ["changes.xml","changes.yaml","changes.json"]) {
+        const response = await dispatch(["liquibase-text-manifest",root,"db/"+file,version,engine]);
+        assert.equal(response.stderr,"");
+        const manifest=JSON.parse(response.stdout);
+        assert.equal(manifest.engine,engine);
+        assert.equal(manifest.entries[0].path,"db/initial.sql");
+        results.push(manifest);
+      }
+      assert.deepEqual(results[0],results[1]);
+      assert.deepEqual(results[1],results[2]);
+      await writeFile(join(root,"framework.json"),JSON.stringify(results[0]));
+      const analyzed=await dispatch(["engine-framework",root,"framework.json"]);
+      assert.equal(analyzed.stderr,"");
+      assert.equal(JSON.parse(analyzed.stdout).profile.family,engine);
+    }
+    assert.equal((await dispatch(["liquibase-text-manifest",root,"../changes.xml","16.16"])).stdout,"");
+  } finally { await rm(root,{recursive:true,force:true}); }
+});

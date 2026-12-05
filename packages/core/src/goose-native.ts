@@ -1,4 +1,5 @@
 import { inspectPostgres } from "./lexical.js";
+import { resolveEngine, type EngineFamily } from "./engine-registry.js";
 import { summarizeGrammar } from "./postgres-grammar.js";
 import { staticRisks } from "./risk-rules.js";
 import { limits } from "./migrations.js";
@@ -11,7 +12,7 @@ export function gooseVersion(path: string) {
 }
 // Strict transactional subset: one Up and one Down at top-level boundaries.
 // Any additional native directive or ambiguous lexical boundary blocks review.
-export function parseGooseSections(sql: string) {
+function splitGooseSections(sql: string) {
   if (sql.length > limits.bytes || sql.includes("\0"))
     throw Error("INVALID_GOOSE_SOURCE");
   const matches = [...sql.matchAll(/^[ \t]*--[ \t]+\+goose\b[^\r\n]*/gm)];
@@ -27,7 +28,11 @@ export function parseGooseSections(sql: string) {
     throw Error("UNSUPPORTED_GOOSE_PREAMBLE");
   const up = sql.slice(a.index! + a[0].length, b.index),
     down = sql.slice(b.index! + b[0].length);
-  const sections = [up, down].map((text) => {
+  return [up, down] as const;
+}
+
+export function parseGooseSections(sql: string) {
+  const sections = splitGooseSections(sql).map((text) => {
     const lexical = inspectPostgres(text);
     if (
       lexical.status !== "partial" ||
@@ -39,6 +44,21 @@ export function parseGooseSections(sql: string) {
   });
   return { up: sections[0]!, down: sections[1]! };
 }
+/** Native phase boundaries are validated with the declared engine's own
+ * lexer. Ambiguous delimiters or procedural directives remain unsupported. */
+export function parseGooseDialectSections(sql: string, family: EngineFamily) {
+  if (family === "postgresql") return parseGooseSections(sql);
+  const adapter = resolveEngine(family);
+  const sections = splitGooseSections(sql).map(text => {
+    const inspection = adapter.inspect(text);
+    if (inspection.status !== "partial" || !inspection.statements.length ||
+        inspection.statements.some(s => text[s.span.end - 1] !== ";"))
+      throw Error("UNSUPPORTED_GOOSE_SECTION");
+    return { text };
+  });
+  return { up: sections[0]!, down: sections[1]! };
+}
+
 export function summarizeGooseSection(
   section: ReturnType<typeof parseGooseSections>["up"],
   digest: string,
