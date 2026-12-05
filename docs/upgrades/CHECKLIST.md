@@ -713,3 +713,42 @@ MongoDB native analysis explicitly records whether index options were interpreta
 ### RF-41/43/45.2 — native ledger visibility and installed rollback integration
 
 Phase review now projects native current-state metadata and ledger coverage/rank gaps in all three Control Center locales instead of hiding results outside generic ledger findings. SQL Server framework review retains the original workspace across interactive selection. Installed smoke covers the explicit local Liquibase rollback workflow and preserves the distinction between declared and verified recovery. Regression written, NOT_RUN. Baseline c12cb89673077b018a07d089df3aabbb1e410f6e. No release authority.
+
+
+### Cierre de código 1.0.0 — M6–M10 — 2026-12-05 ART
+
+Código hasta `fcb3b72ae5bf6f40c6e41af80841c791e01f9826` en `feat/m6-m8-integral-product-delivery`. Sin PR, merge ni release. Esta entrada separa el código completo de un producto calificado: la validación local integral del owner y la calificación siguen pendientes.
+
+Correcciones de esta sesión, todas encontradas ejecutando el producto real:
+
+- `a119028`: se restauró el typecheck estricto (literales, familia de motor, QuickPick y narrowing de clausura), se alinearon tres tests desactualizados y se normalizó el formato.
+- `5a8136b`: la tabla de soporte de frameworks se reconcilió con la discovery nativa.
+- `bbd6c24`: `mongosh --file` rechaza el `await` de nivel superior. Los programas internos MongoDB (rehearsal y metadata) ahora corren dentro de una única función async.
+- `7d2d253`: el binario oficial `sqlservr` trae la file capability `cap_net_bind_service=ep`. Con `cap-drop ALL` y `no-new-privileges` fallaba con exit 126. Ahora se concede solo `NET_BIND_SERVICE`, y las políticas de target y live verifican exactamente ese conjunto: CapBnd = 0x400, CapAmb = 0, y CapEff/CapPrm en 0 o 0x400.
+- `fcb3b72`: `realpath` devuelve la unidad en mayúscula, y VS Code, las shells e `import.meta.url` pueden entregarla en minúscula. Con eso se rechazaban raíces CLI/MCP y la ruta del CLI del Harness. Un único `localPath` alimenta ahora `rootGuard`, todas las comparaciones de raíz seleccionada y la ruta de proyecto de la extensión.
+
+Evidencia ejecutada en este entorno. No sustituye la validación del owner y no es calificación:
+
+- Windows, Node v24.22.3 (no es el pin 22.16.0), cwd con unidad en minúscula, sobre `fcb3b72`: `format:check`, `typecheck` y `build` PASS; suite 1306 tests, 1299 pass, 0 fail, 7 skip (solo POSIX).
+- WSL Ubuntu, Node v22.16.0, sobre `fcb3b72`: suite 1306 tests, 1302 pass, 0 fail, 4 skip.
+- Sobre `fcb3b72` (Windows): coverage gate exit 0, 98.00 % de líneas y 90.23 % de branches (umbral 80); benchmark offline exit 0. Sobre `a119028`: `qualify-candidate.mjs` exit 0 (VSIX 1.0.0 local).
+- M9 MongoDB real, `mongo:8.0.13@sha256:cf340b1e5283843c63eb12999922f20c463ae31285f746d30f05dcc21cd1d47c`, sobre `bbd6c24`: STANDALONE_FIXTURE, INDEPENDENT_RESTORE, SINGLE_NODE_REPLICA y CRASH_RECOVERY, todas PASS.
+- M9 SQL Server real, `16.0.4315.2@sha256:11927f5edc5122658e90b3a80ee36e8aef779310bf771415c1d89271859c73fd`, sobre `7d2d253`: DEVELOPER_FIXTURE, INDEPENDENT_RESTORE y CRASH_RECOVERY, todas PASS, exit 0, sin contenedores propios residuales.
+- Contratos externos (seis consumidores y Harness) con Node 22.16.0: PASS.
+- NOT_RUN aquí: runners TLS de origen M9 (falta `sqlcmd` en WSL), matriz Docker M3–M5, TLS MySQL/MariaDB, Extension Host e Installed VSIX con los pines exactos, upgrade desde el asset oficial 0.5.0, y CI del SHA exacto. `release/acceptance.json` permanece pending.
+
+```ini
+VERSION_TARGET=1.0.0
+M6_CODE_COMPLETE=YES
+M7_CODE_COMPLETE=YES
+M8_CODE_COMPLETE=YES
+M9_CODE_COMPLETE=YES
+M10_CODE_COMPLETE=YES
+CODE_COMPLETE=YES
+OWNER_LOCAL_VALIDATION=PENDING
+QUALIFICATION_GO=NO
+PRODUCTION_GO=NO
+PUBLICATION_AUTHORIZED=NO
+PR_CREATED=NO
+```
+
