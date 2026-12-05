@@ -36,3 +36,7 @@ SQL Server dependency review retains ambiguous definitions instead of resurrecti
 ### RF-41/43/45.2 — SQL Server phase workbench
 
 The existing phase selection, preview, create-only publication, discovery and Control Center contracts now accept SQL Server 2022 explicit SQL exports. Seven framework selection contracts share the restricted T-SQL inspector, statement spans, transaction groups, redacted forward/rollback dependencies and unknown coverage. Native discovery covers Flyway, Prisma, go-migrate and the supported two-directive Goose subset; Goose rejects GO inside combined phases. Prisma's provider lock binds SQL Server explicitly. The discovery confirmation reuses its original workspace identity and rechecks inventory before publication. No new runtime execution authority. Tests written; exact-head qualification NOT_RUN; CODE_COMPLETE=NO.
+
+### Integrated candidate evidence — 2026-12-05
+
+The native catalog projects disabled/untrusted check and foreign-key constraints and disabled indexes without object names. Unresolved references propagate potential impact; complete coverage is evaluated on the side where an object is absent. Full source envelopes bind version, TLS policy, scope and non-authorizing status. Native crash-recovery qualification deliberately terminates only the authorized synthetic child after an observed up statement, then invokes exact-owned recovery with fresh approval. The original incomplete journal remains incomplete, and the cleanup observation is independently bound. Native tests NOT_RUN.

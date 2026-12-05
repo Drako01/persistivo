@@ -38,3 +38,7 @@ Portfolio approval also binds the workspace directory identity (not just its pat
 ### RF-45.2 / RF-47–49 candidate integration
 
 SQL Server dependency review retains ambiguous definitions instead of resurrecting their identity after a third CREATE, exposes unique forward candidates as unresolved, and projects dependency diagnostics in Control Center. Enterprise timelines expose version changes and reject ambiguous timestamps; strict coverage gates block uncomparable transitions. JSON, Markdown, JUnit and Control Center carry the result. Regression tests written, exact-head NOT_RUN; CODE_COMPLETE=NO. No PR or release.
+
+### Integrated candidate evidence — 2026-12-05
+
+Portfolio histories now use contiguous engine-version epochs. Returning to an older version starts a new epoch rather than comparing across intervening incompatible deployments. Cross-environment comparison uses current snapshots only. Typed catalog findings bind scope/object/rule digests and review-only remediation, including declared SQL Server constraint/index risks, PostgreSQL constraint/index observations, MongoDB validator/index findings and unresolved/cyclic dependencies. UI and Markdown identify scope, version and observation times. JSON, JUnit and MCP remain non-authorizing. Exact-head tests NOT_RUN.

@@ -32,3 +32,7 @@ Independent restore validates captured archive bytes and origin plan/source bind
 ### RF-46.2 — document definition drift
 
 New document projections retain optional exact validator/index definition digests, cross-check them against full catalog captures, and detect changes to index options (including unique partial-filter changes) and array-item validator constraints. Older projections remain readable; unavailable legacy hashes do not establish a change. Array item interpretation remains partial, not an executable migration contract. Regression tests added; exact-head NOT_RUN. CODE_COMPLETE=NO; no publication authorization.
+
+### Integrated candidate evidence — 2026-12-05
+
+Native crash-recovery qualification now covers abrupt process loss after the first durably observed synthetic up mutation, with a new explicit exact-target cleanup approval and separately bound cleanup journal. No replay/resume authority is granted. Declared catalog absence is evaluated on the missing side, and full TLS envelopes are validated consistently. Both real M9 crash markers are mandatory for v1 WSL acceptance. Native tests NOT_RUN.

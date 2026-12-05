@@ -634,7 +634,11 @@ export function projectProductResult(
         allowed(b.kind, ["UNKNOWN", "DECLARED_ADDED", "DECLARED_REMOVED", "DECLARED_CHANGED"]),
         list(b.components).slice(0, 4).map((v) => allowed(v, ["VALIDATOR", "OPTIONS", "INDEX_METADATA","DEFINITION","DEPENDENCIES","RISK_METADATA"])).join(", "),
       ]);
-      if(r.kind==="sqlserver-metadata-comparison")table(t.findings,[t.digest,t.rule,t.status],list(r.riskChanges),v=>[hash(v.identitySha256),allowed(v.code,["SQLSERVER_CONSTRAINT_DISABLED","SQLSERVER_CONSTRAINT_UNTRUSTED","SQLSERVER_INDEX_DISABLED"]),allowed(v.change,["introduced","resolved","unchanged","unknown"])]);
+      if(r.kind==="sqlserver-metadata-comparison"){
+        table(t.findings,[t.digest,t.rule,t.status],list(r.riskChanges),v=>[hash(v.identitySha256),allowed(v.code,["SQLSERVER_CONSTRAINT_DISABLED","SQLSERVER_CONSTRAINT_UNTRUSTED","SQLSERVER_INDEX_DISABLED"]),allowed(v.change,["introduced","resolved","unchanged","unknown"])]);
+        table(t.dependencies,[t.object,t.status],list(r.unknownDependencies).map(id=>({id})),v=>[hash(v.id),"UNKNOWN"]);
+        table({en:"Potentially impacted objects","es-AR":"Objetos potencialmente afectados","pt-BR":"Objetos potencialmente afetados"}[locale],[t.object],list(r.impacted).map(id=>({id})),v=>[hash(v.id)]);
+      }
     }
     return { locale, action, metrics, tables };
   }
