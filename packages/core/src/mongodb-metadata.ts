@@ -51,7 +51,7 @@ export function compareMongoMetadata(before: unknown, after: unknown) {
   for (const id of [...new Set([...left.keys(), ...right.keys()])].sort()) {
     const old = left.get(id), next = right.get(id);
     if (!old || !next) {
-      changes.push({ identitySha256: id, kind: !complete ? "UNKNOWN" : old ? "DECLARED_REMOVED" : "DECLARED_ADDED", components: [] as string[] });
+      changes.push({ identitySha256: id, kind: (old ? b.coverage : a.coverage) !== "declared-complete" ? "UNKNOWN" : old ? "DECLARED_REMOVED" : "DECLARED_ADDED", components: [] as string[] });
       continue;
     }
     const components: string[] = [];

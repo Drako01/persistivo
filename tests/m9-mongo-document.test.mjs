@@ -153,3 +153,12 @@ test("combined MongoDB captures reject mismatched declared validator and index d
   wrongIndex.collections[0].indexes[0].definitionSha256="f".repeat(64);
   assert.throws(()=>bindMongoDocumentCapture(catalog,wrongIndex),/MONGO_CAPTURE_SCOPE/);
 });
+
+test("MongoDB metadata comparison uses coverage on the absent side",async()=>{
+  const {compareMongoMetadata}=await import("../dist/packages/core/src/mongodb-metadata.js");
+  const empty={schemaVersion:1,kind:"mongodb-metadata-projection",version:"8.0.0",scopeSha256:"a".repeat(64),coverage:"declared-complete",collections:[]};
+  const next={...empty,coverage:"partial",collections:[{identitySha256:"b".repeat(64),validatorSha256:null,optionsSha256:"c".repeat(64),indexes:[]}]};
+  assert.equal(compareMongoMetadata(empty,next).changes[0].kind,"DECLARED_ADDED");
+  assert.equal(compareMongoMetadata(next,empty).changes[0].kind,"DECLARED_REMOVED");
+  assert.equal(compareMongoMetadata({...empty,coverage:"partial"},next).changes[0].kind,"UNKNOWN");
+});

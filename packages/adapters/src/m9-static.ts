@@ -8,6 +8,8 @@ import { readBounded, readLocalJson } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
 import { inspectSqlServerStatic } from "../../core/src/sqlserver-static.js";
 import { bindMongoDocumentCapture } from "../../core/src/mongodb-capture-binding.js";
+import { exactRecord, sha256 } from "../../core/src/rehearsal-contract.js";
+import { parseSqlServerCatalog } from "../../core/src/sqlserver-catalog.js";
 import { compareMongoMetadata } from "../../core/src/mongodb-metadata.js";
 import { compareMongoDocumentAnalysis } from "../../core/src/mongodb-document-policy.js";
 import { limits } from "../../core/src/migrations.js";
@@ -58,6 +60,13 @@ export async function reviewMongoMetadata(root: string, before: string, after: s
     if(!value||typeof value!=="object"||Array.isArray(value))return null;
     const r=value as Record<string,unknown>;
     if(r.kind!=="m9-source-capture"||r.engine!=="mongodb"||!Object.hasOwn(r,"snapshot"))return null;
+    // Older captures without transport metadata remain explicitly unverified.
+    const transport = Object.hasOwn(r,"tls") || Object.hasOwn(r,"profileSha256");
+    if(transport) {
+      exactRecord(r,["kind","engine","version","profileSha256","snapshot","readOnlyVerified","tls","coverage","release","executable","documentAnalysis"]);
+      sha256(r.profileSha256);
+      if(r.tls!=="ca-ip-validation")throw Error("MONGO_CAPTURE_SCOPE");
+    }
     const bound=bindMongoDocumentCapture(r.snapshot,r.documentAnalysis);
     if(r.version!==bound.catalog.version||r.coverage!=="partial"||r.readOnlyVerified!==true||r.executable!==false||r.release!=="INCONCLUSIVE")throw Error("MONGO_CAPTURE_SCOPE");
     return bound;
@@ -96,7 +105,18 @@ export async function reviewSqlServerCatalogs(root:string,before:string,after:st
   const unwrap=(value:unknown)=>{
     if(!value||typeof value!=="object"||Array.isArray(value))return value;
     const r=value as Record<string,unknown>;
-    return r.kind==="m9-source-capture"&&r.engine==="sqlserver"?r.snapshot:value;
+    if(r.kind!=="m9-source-capture")return value;
+    if(r.engine!=="sqlserver")throw Error("TSQL_CAPTURE_SCOPE");
+    if(Object.keys(r).length===3){
+      // Legacy wrapper is only a declared projection, never source evidence.
+      exactRecord(r,["kind","engine","snapshot"]);
+      return r.snapshot;
+    }
+    exactRecord(r,["kind","engine","version","profileSha256","snapshot","readOnlyVerified","tls","coverage","release","executable"]);
+    sha256(r.profileSha256);
+    const snapshot=parseSqlServerCatalog(r.snapshot);
+    if(r.version!==snapshot.version||r.coverage!=="partial"||snapshot.coverage!=="partial"||r.readOnlyVerified!==true||r.tls!=="strict-exact-certificate-ip-pin"||r.release!=="INCONCLUSIVE"||r.executable!==false)throw Error("TSQL_CAPTURE_SCOPE");
+    return snapshot;
   };
   const report=(await import("../../core/src/sqlserver-catalog.js")).compareSqlServerCatalogs(unwrap(a.value),unwrap(b.value));
   await guard.verify();

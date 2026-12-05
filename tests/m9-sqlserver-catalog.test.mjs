@@ -54,3 +54,32 @@ test("SQL Server declared constraint and index states flow to enterprise finding
   for(const locale of ["en","es-AR","pt-BR"])
     assert.ok(projectProductResult(locale,"sqlServerMetadataCompare",report).tables.some(t=>t.rows.some(row=>row.includes("SQLSERVER_INDEX_DISABLED"))));
 });
+
+test("catalog absence follows missing-side coverage and unresolved references propagate", () => {
+  const partial={...snapshot,coverage:"partial",objects:[...snapshot.objects,{identitySha256:d("7"),definitionSha256:d("8"),dependencies:[d("9")]}]};
+  const report=compareSqlServerCatalogs(snapshot,partial);
+  assert.equal(report.coverage,"partial");
+  assert.equal(report.changes.find(c=>c.identitySha256===d("7")).kind,"DECLARED_ADDED");
+  assert.deepEqual(report.unknownDependencies,[d("9")]);
+  assert.ok(report.impacted.includes(d("7")));
+  assert.equal(compareSqlServerCatalogs(partial,snapshot).changes.find(c=>c.identitySha256===d("7")).kind,"DECLARED_REMOVED");
+  assert.equal(compareSqlServerCatalogs({...snapshot,coverage:"partial"},partial).changes.find(c=>c.identitySha256===d("7")).kind,"UNKNOWN");
+});
+test("SQL Server full source envelopes cannot contradict the declared snapshot", async()=>{
+  const {mkdtemp,realpath,writeFile,rm}=await import("node:fs/promises");
+  const {tmpdir}=await import("node:os");
+  const {join}=await import("node:path");
+  const {reviewSqlServerCatalogs}=await import("../dist/packages/adapters/src/m9-static.js");
+  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-tsql-envelope-")));
+  try{
+    const projection={...snapshot,coverage:"partial"};
+    const envelope={kind:"m9-source-capture",engine:"sqlserver",version:projection.version,profileSha256:d("a"),snapshot:projection,readOnlyVerified:true,tls:"strict-exact-certificate-ip-pin",coverage:"partial",release:"INCONCLUSIVE",executable:false};
+    await writeFile(join(root,"before.json"),JSON.stringify(projection));
+    await writeFile(join(root,"after.json"),JSON.stringify(envelope));
+    assert.equal((await reviewSqlServerCatalogs(root,"before.json","after.json")).changes.length,0);
+    for(const patch of [{version:"16.0.1000.7"},{tls:"disabled"},{executable:true},{release:"PASS"},{snapshot}]){
+      await writeFile(join(root,"after.json"),JSON.stringify({...envelope,...patch}));
+      await assert.rejects(reviewSqlServerCatalogs(root,"before.json","after.json"),/TSQL_CAPTURE_SCOPE/);
+    }
+  }finally{await rm(root,{recursive:true,force:true});}
+});

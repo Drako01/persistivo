@@ -40,7 +40,7 @@ export function compareSqlServerCatalogs(before:unknown,after:unknown){
   const left=new Map(a.objects.map(o=>[o.identitySha256,o])),right=new Map(b.objects.map(o=>[o.identitySha256,o]));
   const changes=[...new Set([...left.keys(),...right.keys()])].sort().flatMap(identitySha256=>{
     const old=left.get(identitySha256),next=right.get(identitySha256);
-    if(!old||!next)return [{identitySha256,kind:complete?(old?"DECLARED_REMOVED":"DECLARED_ADDED"):"UNKNOWN",components:[] as string[]}];
+    if(!old||!next)return [{identitySha256,kind:(old?b.coverage:a.coverage)==="declared-complete"?(old?"DECLARED_REMOVED":"DECLARED_ADDED"):"UNKNOWN",components:[] as string[]}];
     const components=[...(old.definitionSha256!==next.definitionSha256?["DEFINITION"]:[]),
       ...(JSON.stringify(old.dependencies)!==JSON.stringify(next.dependencies)?["DEPENDENCIES"]:[]),
       ...(old.riskCodes!==undefined&&next.riskCodes!==undefined&&JSON.stringify(old.riskCodes)!==JSON.stringify(next.riskCodes)?["RISK_METADATA"]:[])];
@@ -56,10 +56,11 @@ export function compareSqlServerCatalogs(before:unknown,after:unknown){
   for(const o of [...a.objects,...b.objects])for(const dep of o.dependencies){
     const set=consumers.get(dep)??new Set<string>();set.add(o.identitySha256);consumers.set(dep,set);
   }
-  const affected=new Set(changes.map(c=>c.identitySha256)),queue=[...affected];
+  const unknownDependencies=[...new Set([...a.objects.flatMap(o=>o.dependencies.filter(d=>!left.has(d))),...b.objects.flatMap(o=>o.dependencies.filter(d=>!right.has(d)))])].sort();
+  const affected=new Set([...changes.map(c=>c.identitySha256),...unknownDependencies]),queue=[...affected];
   for(let i=0;i<queue.length;i++)for(const id of consumers.get(queue[i]!)??[]){
     if(!affected.has(id)){affected.add(id);queue.push(id);}
   }
   return {kind:"sqlserver-metadata-comparison",version:a.version,coverage:complete?"declared-complete":"partial",
-    changes,riskChanges,impacted:[...affected].sort(),provenance:"external-unverified",verdict:"INCONCLUSIVE",executable:false};
+    changes,riskChanges,unknownDependencies,impacted:[...affected].sort(),provenance:"external-unverified",verdict:"INCONCLUSIVE",executable:false};
 }
