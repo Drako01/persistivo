@@ -338,7 +338,7 @@ export function projectProductResult(
     if(findings.length){
       const last=tables[tables.length-1]!;
       last.sourceLinked=true;
-      last.sourceIndexes=findings.slice(0,200).map(f=>typeof f.sourceIndex==="number"&&Number.isInteger(f.sourceIndex)&&f.sourceIndex>=0&&f.sourceIndex<1000?f.sourceIndex:null);
+      last.sourceIndexes=findings.slice(0,200).map(f=>{const index=record(f).sourceIndex;return typeof index==="number"&&Number.isInteger(index)&&index>=0&&index<maxReviewSources?index:null;});
     }
     const deps=record(r.dependencies);
     table(t.dependencies,[t.from,t.to,t.status],list(deps.edges),e=>[bounded(e.from),bounded(e.to),allowed(e.status,["resolved","missing","out-of-order"])]);

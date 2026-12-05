@@ -1,3 +1,4 @@
+import { maxReviewSources } from "../../core/src/review-source-slots.js";
 import { exactRecord, sha256 } from "../../core/src/rehearsal-contract.js";
 import { frameworkId, frameworkPath, sqlPath, type FrameworkEntry } from "../../core/src/framework-manifest.js";
 import { inspectFrameworkDependencies } from "../../core/src/framework-dependencies.js";
@@ -67,8 +68,8 @@ export async function reviewFrameworkPhases(root: string, selection: string, led
     if(statements>10000||findings>20000)throw Error("FRAMEWORK_PHASE_LIMIT");
     const rows=risks.map(f=>{
       const sourceIndex=targets.length;
-      if(sourceIndex<1000)targets.push({relativePath:source.path,sha256:source.digest,bytes:source.bytes,line:firstLine+f.line-1,column:f.column});
-      return {id:f.id,severity:f.severity,line:firstLine+f.line-1,column:f.column,sourceIndex:sourceIndex<1000?sourceIndex:null};
+      if(sourceIndex<maxReviewSources)targets.push({relativePath:source.path,sha256:source.digest,bytes:source.bytes,line:firstLine+f.line-1,column:f.column});
+      return {id:f.id,severity:f.severity,line:firstLine+f.line-1,column:f.column,sourceIndex:sourceIndex<maxReviewSources?sourceIndex:null};
     });
     return {sourceSha256:source.digest,phaseSha256:hash(sql),status:projection.status,statements:projection.statements.length,findings:rows};
   }
