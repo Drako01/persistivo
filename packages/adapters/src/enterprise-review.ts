@@ -36,6 +36,8 @@ export function enterpriseMarkdown(report:Awaited<ReturnType<typeof enterpriseRe
     "", "Outcome: "+report.verdict,"Projects: "+report.projects,"Snapshots: "+report.snapshots,
     "", "| Project digest | Engine | Environment | Critical | High | Drift | Outcome |","| --- | --- | --- | ---: | ---: | ---: | --- |",
     ...report.health.map(h=>[h.projectSha256,h.engine,h.environment,h.critical,h.high,h.drift,h.verdict].join(" | ")).map(x=>"| "+x+" |"),
+    "", "## Current finding reviews",
+    ...report.health.flatMap(h=>h.findingActions.map(f=>"- "+h.projectSha256+" / "+h.engine+" / "+h.environment+": "+f.identitySha256+" ("+f.severity+") "+(f.rule??"unclassified")+" → "+f.action+" (review required)")),
     "", "## Environment comparisons",
     ...report.comparisons.map(c=>"- "+c.engine+" "+c.from+" → "+c.to+": "+c.changes.length+" changes ("+c.unknownDrift+" unknown), "+c.impacted.length+" potentially affected objects; "+c.verdict+". "+c.violations.join(", ")),
     "", "## Incompatible environments",
@@ -49,6 +51,7 @@ export function enterpriseMarkdown(report:Awaited<ReturnType<typeof enterpriseRe
       "- "+c.projectSha256+" / "+c.engine+": "+c.changes.length+" changes, "+c.regressions.length+" regressions, "+c.impacted.length+" impacted objects.",
       ...c.findingChanges.filter(f=>f.change!=="unchanged").map(f=>"  - Finding: "+f.identitySha256+" "+f.change+" ("+(f.before??"—")+" → "+(f.after??"—")+")"),
       ...c.unknownDependencies.map(id=>"  - Unresolved dependency: "+id),
+      ...c.findingActions.map(f=>"  - Finding review: "+f.identitySha256+" "+(f.rule??"unclassified")+" → "+f.action),
       ...c.remediation.map(r=>"  - "+r.identitySha256+": "+r.action+" (review required)"),
     ]),
     "", "Remediation requires human review. No SQL or document mutation is generated."];

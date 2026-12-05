@@ -7,6 +7,8 @@ import { bindMongoDocumentCapture } from "../../core/src/mongodb-capture-binding
 import { parseMongoMetadata } from "../../core/src/mongodb-metadata.js";
 import { parseSqlServerCatalog } from "../../core/src/sqlserver-catalog.js";
 import { parseEnterpriseSnapshot, parseEnterprisePortfolio } from "../../core/src/enterprise-intelligence.js";
+import { catalogFinding, enterpriseRule, type EnterpriseFinding, type EnterpriseRule } from "../../core/src/enterprise-findings.js";
+import { dependencyCycles } from "../../core/src/dependency-cycles.js";
 import { rootGuard } from "./runtime-journal-store.js";
 import { readLocalJson } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
@@ -26,20 +28,25 @@ export function projectEnterpriseCatalog(input:unknown,projectSha256:string,envi
     if(optional.length){
       if(projected.engine!=="mongodb")throw Error("ENTERPRISE_CAPTURE");
       const {document}=bindMongoDocumentCapture(wrapped.snapshot,wrapped.documentAnalysis);
-      const findings: {identitySha256:string;severity:"high"|"medium"}[]=[];
+      const findings: EnterpriseFinding[]=[...projected.findings];
       for(const c of document.collections){
         const codes=new Set(c.findings);
         if(c.validationAction==="warn"||c.validationLevel==="off")codes.add("VALIDATION_NOT_ENFORCED");
         if(c.validationLevel==="moderate")codes.add("VALIDATION_PARTIAL");
         if(c.indexes.some(i=>i.ttlSeconds!==null))codes.add("TTL_DELETION_POLICY");
         if(c.validator==="partial"||c.validationLevel==="unknown"||c.validationAction==="unknown")codes.add("UNSUPPORTED_METADATA");
-        for(const code of codes)findings.push({identitySha256:digest([projected.scopeSha256,c.identitySha256,code]),severity:code==="VALIDATION_NOT_ENFORCED"||code==="TTL_DELETION_POLICY"?"high":"medium"});
+        for(const code of codes)findings.push(catalogFinding(projected.scopeSha256,c.identitySha256,enterpriseRule(code)));
       }
       return parseEnterpriseSnapshot({...projected,findings});
     }
     return projected;
   }
   let engine:string,version:string,scopeSha256:string,objects:{identitySha256:string;definitionSha256:string;dependencies:readonly string[]}[];
+  const findings:EnterpriseFinding[]=[];
+  const add=(object:string,rule:EnterpriseRule)=>{
+    if(findings.length>=256)throw Error("ENTERPRISE_FINDING_LIMIT");
+    findings.push(catalogFinding(scopeSha256,object,rule));
+  };
   if(r.kind==="mongodb-metadata-projection"){
     const s=parseMongoMetadata(input);engine="mongodb";version=s.version;scopeSha256=s.scopeSha256;
     objects=s.collections.map(c=>({identitySha256:c.identitySha256,definitionSha256:digest([c.validatorSha256,c.optionsSha256,c.indexes]),dependencies:[]}));
@@ -56,9 +63,27 @@ export function projectEnterpriseCatalog(input:unknown,projectSha256:string,envi
     engine="postgresql";version=s.engine.version;scopeSha256=digest(s.scope);
     objects=s.tables.map(t=>({identitySha256:digest([t.namespace,t.name]),definitionSha256:digest(t),
       dependencies:[...new Set(t.constraints.flatMap(c=>c.references?[digest([c.references.namespace,c.references.table])]:[]))].sort()}));
+    for(const t of s.tables){
+      const object=digest([t.namespace,t.name]);
+      if(t.constraints.some(c=>!c.validated))add(object,"CONSTRAINT_UNVALIDATED");
+      if(t.indexes.some(i=>!i.valid||i.ready===false||i.live===false))add(object,"INDEX_NOT_READY");
+    }
   }
+  const identities=new Set(objects.map(o=>o.identitySha256));
+  const forward=new Map([...identities].map(id=>[id,[] as string[]]));
+  const reverse=new Map([...identities].map(id=>[id,[] as string[]]));
+  for(const object of objects){
+    if(object.dependencies.some(d=>!identities.has(d)))add(object.identitySha256,"DEPENDENCY_OUTSIDE_SCOPE");
+    for(const dependency of object.dependencies){
+      if(!identities.has(dependency))continue;
+      forward.get(object.identitySha256)!.push(dependency);
+      reverse.get(dependency)!.push(object.identitySha256);
+    }
+  }
+  const {cyclic}=dependencyCycles([...identities],forward,reverse);
+  for(const id of cyclic)add(id,"DEPENDENCY_CYCLE");
   // Imported catalogs are always incomplete and cannot establish absence or authenticity.
-  return parseEnterpriseSnapshot({schemaVersion:1,kind:"persistivo-enterprise-snapshot",projectSha256,scopeSha256,engine,version,environment,capturedAt,coverage:"partial",objects,findings:[]});
+  return parseEnterpriseSnapshot({schemaVersion:1,kind:"persistivo-enterprise-snapshot",projectSha256,scopeSha256,engine,version,environment,capturedAt,coverage:"partial",objects,findings});
 }
 
 export async function previewEnterprisePortfolio(root:string,selection:string,

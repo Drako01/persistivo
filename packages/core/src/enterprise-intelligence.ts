@@ -1,8 +1,8 @@
 import { exactRecord, boundedInteger, sha256 } from "./rehearsal-contract.js";
+import { enterpriseSeverities as severities, parseEnterpriseFinding, findingRemediation } from "./enterprise-findings.js";
 
 const families = ["postgresql", "mysql", "mariadb", "sqlite", "sqlserver", "mongodb"] as const;
 const environments = ["development", "staging", "production"] as const;
-const severities = ["critical", "high", "medium", "low", "info"] as const;
 function choose<T extends string>(value: unknown, options: readonly T[]): T {
   if (typeof value !== "string" || !options.includes(value as T)) throw Error("ENTERPRISE_ENUM");
   return value as T;
@@ -32,19 +32,18 @@ export function parseEnterpriseSnapshot(value:unknown){
   const s=exactRecord(value,["schemaVersion","kind","projectSha256","scopeSha256","engine","version","environment","capturedAt","coverage","objects","findings"]);
   if(s.schemaVersion!==1||s.kind!=="persistivo-enterprise-snapshot"||typeof s.version!=="string"||!/^\d{1,3}(?:\.\d{1,6}){0,3}$/.test(s.version))
     throw Error("ENTERPRISE_SNAPSHOT");
+  const scopeSha256=sha256(s.scopeSha256);
+  const objects=unique(array(s.objects,1000).map(value=>{
+    const o=exactRecord(value,["identitySha256","definitionSha256","dependencies"]);
+    return {identitySha256:sha256(o.identitySha256),definitionSha256:sha256(o.definitionSha256),
+      dependencies:unique(array(o.dependencies,100).map(sha256),v=>v)};
+  }),v=>v.identitySha256);
+  const ids=new Set(objects.map(o=>o.identitySha256));
   return {schemaVersion:1 as const,kind:"persistivo-enterprise-snapshot" as const,
-    projectSha256:sha256(s.projectSha256),scopeSha256:sha256(s.scopeSha256),
+    projectSha256:sha256(s.projectSha256),scopeSha256,
     engine:choose(s.engine,families),version:s.version,environment:choose(s.environment,environments),
     capturedAt:timestamp(s.capturedAt),coverage:choose(s.coverage,["partial","declared-complete"] as const),
-    objects:unique(array(s.objects,1000).map(value=>{
-      const o=exactRecord(value,["identitySha256","definitionSha256","dependencies"]);
-      return {identitySha256:sha256(o.identitySha256),definitionSha256:sha256(o.definitionSha256),
-        dependencies:unique(array(o.dependencies,100).map(sha256),v=>v)};
-    }),v=>v.identitySha256),
-    findings:unique(array(s.findings,256).map(value=>{
-      const f=exactRecord(value,["identitySha256","severity"]);
-      return {identitySha256:sha256(f.identitySha256),severity:choose(f.severity,severities)};
-    }),v=>v.identitySha256)};
+    objects,findings:unique(array(s.findings,256).map(value=>parseEnterpriseFinding(value,scopeSha256,ids)),v=>v.identitySha256)};
 }
 type Snapshot=ReturnType<typeof parseEnterpriseSnapshot>;
 export function compareEnterpriseSnapshots(before:unknown,after:unknown){
@@ -65,22 +64,26 @@ export function compareEnterpriseSnapshots(before:unknown,after:unknown){
   });
   // A missing finding in a partial observation does not prove novelty or
   // resolution. A directly observed severity transition remains comparable.
-  const oldFindings=new Map(a.findings.map(f=>[f.identitySha256,f.severity]));
-  const nextFindings=new Map(b.findings.map(f=>[f.identitySha256,f.severity]));
+  const oldFindings=new Map(a.findings.map(f=>[f.identitySha256,f]));
+  const nextFindings=new Map(b.findings.map(f=>[f.identitySha256,f]));
   const findingChanges=[...new Set([...oldFindings.keys(),...nextFindings.keys()])].sort().map(identitySha256=>{
-    const before=oldFindings.get(identitySha256)??null;
-    const after=nextFindings.get(identitySha256)??null;
+    const previous=oldFindings.get(identitySha256), next=nextFindings.get(identitySha256);
+    const before=previous?.severity??null;
+    const after=next?.severity??null;
     const change=before===null?(beforeComplete?"introduced":"unknown"):
       after===null?(afterComplete?"resolved":"unknown"):
       severities.indexOf(after)<severities.indexOf(before)?"escalated":
       severities.indexOf(after)>severities.indexOf(before)?"reduced":"unchanged";
-    return {identitySha256,before,after,change};
+    const detail=next?.rule?next:previous?.rule?previous:null;
+    return {identitySha256,before,after,change,...(detail?{rule:detail.rule,objectSha256:detail.objectSha256}:{})};
   });
-  const regressions=b.findings.filter(f=>findingChanges.some(c=>c.identitySha256===f.identitySha256&&(c.change==="introduced"||c.change==="escalated")));
-  const resolutions=a.findings.filter(f=>findingChanges.some(c=>c.identitySha256===f.identitySha256&&(c.change==="resolved"||c.change==="reduced")));
+  const changesByFinding=new Map(findingChanges.map(c=>[c.identitySha256,c.change]));
+  const regressions=b.findings.filter(f=>["introduced","escalated"].includes(changesByFinding.get(f.identitySha256)??""));
+  const resolutions=a.findings.filter(f=>["resolved","reduced"].includes(changesByFinding.get(f.identitySha256)??""));
+  const findingActions=b.findings.filter(f=>["introduced","escalated","unknown"].includes(changesByFinding.get(f.identitySha256)??"")).map(findingRemediation);
   const unknownFindings=findingChanges.filter(c=>c.change==="unknown").map(c=>({identitySha256:c.identitySha256,severity:c.after??c.before!}));
   const unknownDependencies=[...new Set([...a.objects.flatMap(o=>o.dependencies.filter(d=>!left.has(d))),...b.objects.flatMap(o=>o.dependencies.filter(d=>!right.has(d)))])].sort();
-  const impacted=new Set([...changes.map(c=>c.identitySha256),...unknownDependencies]);
+  const impacted=new Set([...changes.map(c=>c.identitySha256),...unknownDependencies,...findingActions.flatMap(f=>f.objectSha256?[f.objectSha256]:[])]);
   const reverse=new Map<string,string[]>();
   for(const o of [...a.objects,...b.objects])for(const dependency of o.dependencies){
     const links=reverse.get(dependency)??[];links.push(o.identitySha256);reverse.set(dependency,links);
@@ -89,7 +92,7 @@ export function compareEnterpriseSnapshots(before:unknown,after:unknown){
   for(let i=0;i<queue.length;i++)for(const consumer of reverse.get(queue[i]!)??[]){
     if(!impacted.has(consumer)){impacted.add(consumer);queue.push(consumer);}
   }
-  return {complete,changes,regressions,resolutions,unknownFindings,findingChanges,unknownDependencies,impacted:[...impacted].sort(),
+  return {complete,changes,regressions,resolutions,unknownFindings,findingChanges,findingActions,unknownDependencies,impacted:[...impacted].sort(),
     remediation:changes.map(c=>({identitySha256:c.identitySha256,
       action:c.kind==="unknown"?"collect-metadata":c.kind==="removed"?"review-removal":"review-change",
       requiresApproval:true})),provenance:"external-unverified",executable:false};
@@ -128,7 +131,7 @@ export function reviewEnterprisePortfolio(input:unknown,policyInput:unknown){
       ...(p.requireComplete&&(latest.objects.some(o=>o.dependencies.some(d=>!latest.objects.some(target=>target.identitySha256===d)))||history.some(c=>c.unknownDependencies.length>0))?["dependency-coverage"]:[])];
     return {projectSha256:latest.projectSha256,scopeSha256:latest.scopeSha256,engine:latest.engine,
       version:latest.version,environment:latest.environment,capturedAt:latest.capturedAt,critical,high,drift,unknownDrift,historicalDrift,historicalUnknownDrift,
-      coverage:latest.coverage,violations,history,verdict:violations.length?"BLOCKED":"INCONCLUSIVE"};
+      coverage:latest.coverage,findings:latest.findings,findingActions:latest.findings.map(findingRemediation),violations,history,verdict:violations.length?"BLOCKED":"INCONCLUSIVE"};
   });
   // Historical versions remain in health; cross-environment comparisons use
   // only the current snapshot of each environment. Never compare a stale

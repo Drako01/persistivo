@@ -103,3 +103,35 @@ test("enterprise portfolio approval is invalidated by replacement of an identica
     await rm(parent,{recursive:true,force:true});
   }
 });
+
+test("catalog risks and dependency review actions remain digest-bound and read-only",async()=>{
+  const {reviewEnterprisePortfolio,compareEnterpriseSnapshots,parseEnterpriseSnapshot}=await import("../dist/packages/core/src/enterprise-intelligence.js");
+  const {prepareOrganizationPolicy}=await import("../dist/packages/adapters/src/enterprise-policy.js");
+  const {projectProductResult}=await import("../dist/packages/ui/src/product-result.js");
+  const {enterpriseMarkdown}=await import("../dist/packages/adapters/src/enterprise-review.js");
+  const catalog={...sql,objects:[
+    {identitySha256:d("1"),definitionSha256:d("a"),dependencies:[d("2"),d("9")]},
+    {identitySha256:d("2"),definitionSha256:d("b"),dependencies:[d("1")]},
+    {identitySha256:d("3"),definitionSha256:d("c"),dependencies:[d("2")]},
+  ]};
+  const snapshot=projectEnterpriseCatalog(catalog,project,"development",at);
+  assert.equal(snapshot.findings.filter(f=>f.rule==="DEPENDENCY_CYCLE").length,2);
+  assert.equal(snapshot.findings.filter(f=>f.rule==="DEPENDENCY_OUTSIDE_SCOPE").length,1);
+  const policy=prepareOrganizationPolicy({schemaVersion:1,kind:"persistivo-organization-policy-draft",maxCritical:0,maxHigh:0,maxDrift:0,requireComplete:false});
+  const report=reviewEnterprisePortfolio({schemaVersion:1,kind:"persistivo-enterprise-portfolio",snapshots:[snapshot]},policy);
+  assert.equal(report.health[0].findingActions.length,3);
+  assert.ok(report.health[0].findingActions.every(f=>f.requiresApproval&&!f.executable));
+  assert.ok(report.health[0].findingActions.some(f=>f.action==="collect-metadata"));
+  const markdown=enterpriseMarkdown({...report,portfolioSha256:d("a"),inputPolicySha256:d("b")});
+  assert.match(markdown,/DEPENDENCY_OUTSIDE_SCOPE/);
+  for(const locale of ["en","es-AR","pt-BR"])
+    assert.ok(projectProductResult(locale,"enterpriseReview",report).tables.some(t=>t.rows.some(row=>row.includes("review-dependencies"))));
+  const modified=structuredClone(snapshot);
+  modified.findings[0].severity="info";
+  assert.throws(()=>parseEnterpriseSnapshot(modified),/FINDING_BINDING/);
+  const before={...snapshot,capturedAt:"2026-12-03T00:00:00.000Z",findings:[]};
+  const comparison=compareEnterpriseSnapshots(before,snapshot);
+  assert.equal(comparison.regressions.length,0);
+  assert.equal(comparison.findingActions.length,3);
+  assert.ok(comparison.impacted.includes(d("3")));
+});
