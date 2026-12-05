@@ -293,6 +293,10 @@ export async function relationalCommand(
       return;
     }
     if (action === "enterpriseHarnessConfig") {
+      const { rootGuard } = await import(
+        "../../adapters/src/runtime-journal-store.js"
+      );
+      const binding = await rootGuard(root);
       const { previewHarnessMcpConfig } = await import(
         "../../adapters/src/mcp-harness-config.js"
       );
@@ -303,7 +307,7 @@ export async function relationalCommand(
       }[locale];
       const nodePath = process.versions.electron ? await ask(nodePrompt) : undefined;
       if (!current() || (process.versions.electron && !nodePath)) return;
-      const result = await previewHarnessMcpConfig(root, nodePath);
+      const result = await previewHarnessMcpConfig(root, nodePath, binding);
       if (current()) await show(result, true);
       return;
     }
@@ -595,6 +599,10 @@ export async function relationalCommand(
       action === "mongoMetadataCompare" ||
       action === "sqlServerMetadataCompare"
     ) {
+      const { rootGuard } = await import(
+        "../../adapters/src/runtime-journal-store.js"
+      );
+      const binding = await rootGuard(root);
       const file = await ask(
         action === "sqlServerBatches" ? t.sqlServerFile : t.snapshot,
         action === "sqlServerBatches" ? "migration.sql" : "before.json",
@@ -607,9 +615,14 @@ export async function relationalCommand(
       } = await import("../../adapters/src/m9-static.js");
       if (action === "sqlServerBatches") {
         let targets: readonly FindingTarget[] | undefined;
-        const result = await reviewSqlServerBatches(root, file, (value) => {
-          targets = value;
-        });
+        const result = await reviewSqlServerBatches(
+          root,
+          file,
+          (value) => {
+            targets = value;
+          },
+          binding,
+        );
         if (current()) await show(result, false, targets);
       } else {
         const after = await ask(t.after, "after.json");
@@ -618,7 +631,7 @@ export async function relationalCommand(
           action === "sqlServerMetadataCompare"
             ? reviewSqlServerCatalogs
             : reviewMongoMetadata
-        )(root, file, after);
+        )(root, file, after, binding);
         if (current()) await show(result);
       }
       return;
@@ -660,6 +673,10 @@ export async function relationalCommand(
       return;
     }
     if (action === "frameworkPhases") {
+      const { rootGuard } = await import(
+        "../../adapters/src/runtime-journal-store.js"
+      );
+      const binding = await rootGuard(root);
       const selection = await ask(t.selection, "framework-phases.json");
       if (!selection || !current()) return;
       const ledger = await ask(t.optionalLedger, "");
@@ -677,6 +694,7 @@ export async function relationalCommand(
         (value) => {
           targets = value;
         },
+        binding,
       );
       if (current()) await show(report, false, targets);
       if (
@@ -685,7 +703,11 @@ export async function relationalCommand(
         selection === "framework-phases.json"
       )
         return;
-      const preview = await previewFrameworkPhaseSelection(root, selection);
+      const preview = await previewFrameworkPhaseSelection(
+        root,
+        selection,
+        binding,
+      );
       if (!current() || preview.selectionSha256 !== report.selectionSha256)
         return;
       if (
@@ -712,6 +734,7 @@ export async function relationalCommand(
         selection,
         preview.approvalSha256,
         current,
+        binding,
       );
       if (current()) {
         const review = await reviewFrameworkPhases(
@@ -721,12 +744,17 @@ export async function relationalCommand(
           (value) => {
             targets = value;
           },
+          binding,
         );
         if (current()) await show(review, false, targets);
       }
       return;
     }
     if (action === "frameworkDiscover") {
+      const { rootGuard } = await import(
+        "../../adapters/src/runtime-journal-store.js"
+      );
+      const binding = await rootGuard(root);
       const { discoverableFrameworks } = await import(
         "../../core/src/framework-discovery.js"
       );
@@ -756,10 +784,6 @@ export async function relationalCommand(
         ...(ledger ? { ledger } : {}),
       };
       let discoveryTargets: readonly FindingTarget[] = [];
-      const { rootGuard } = await import(
-        "../../adapters/src/runtime-journal-store.js"
-      );
-      const binding = await rootGuard(root);
       const preview = await previewNativeDiscovery(
         root,
         input,
@@ -796,6 +820,7 @@ export async function relationalCommand(
         (value) => {
           targets = value;
         },
+        binding,
       );
       if (current()) await show(review, false, targets);
       return;
@@ -813,6 +838,10 @@ export async function relationalCommand(
       return;
     }
     if (action === "liquibaseTextManifest") {
+      const { rootGuard } = await import(
+        "../../adapters/src/runtime-journal-store.js"
+      );
+      const binding = await rootGuard(root);
       const engine = await vscode.window.showQuickPick(engineFamilies(), {
         placeHolder: t.engine,
       });
@@ -823,10 +852,6 @@ export async function relationalCommand(
       if (!version || !current()) return;
       const { previewFrameworkManifest, publishFrameworkManifest } =
         await import("../../adapters/src/framework-manifest-publication.js");
-      const { rootGuard } = await import(
-        "../../adapters/src/runtime-journal-store.js"
-      );
-      const binding = await rootGuard(root);
       const selection = { kind: "liquibase" as const, file, version, engine };
       const preview = await previewFrameworkManifest(root, selection, binding);
       if (!current()) return;
@@ -857,19 +882,20 @@ export async function relationalCommand(
         (value) => {
           targets = value;
         },
+        binding,
       );
       if (current()) await show(result, false, targets);
       return;
     }
     if (action === "engineFrameworkSetup") {
-      const file = await ask(t.selection, "framework-selection.json");
-      if (!file || !current()) return;
-      const { previewFrameworkManifest, publishFrameworkManifest } =
-        await import("../../adapters/src/framework-manifest-publication.js");
       const { rootGuard } = await import(
         "../../adapters/src/runtime-journal-store.js"
       );
       const binding = await rootGuard(root);
+      const file = await ask(t.selection, "framework-selection.json");
+      if (!file || !current()) return;
+      const { previewFrameworkManifest, publishFrameworkManifest } =
+        await import("../../adapters/src/framework-manifest-publication.js");
       const selection = { kind: "sql-export" as const, file };
       const preview = await previewFrameworkManifest(root, selection, binding);
       if (!current()) return;
@@ -900,6 +926,7 @@ export async function relationalCommand(
         (value) => {
           targets = value;
         },
+        binding,
       );
       if (current()) await show(result, false, targets);
       return;

@@ -412,3 +412,35 @@ test("MCP validates optional handshake metadata and rejects malformed ping and t
     2,
   );
 });
+
+
+test("Harness configuration preview cannot rebind after the host Node selection prompt", async () => {
+  const { mkdtemp, realpath, mkdir, rename, rm } = await import(
+    "node:fs/promises"
+  );
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { rootGuard } = await import(
+    "../dist/packages/adapters/src/runtime-journal-store.js"
+  );
+  const { previewHarnessMcpConfig } = await import(
+    "../dist/packages/adapters/src/mcp-harness-config.js"
+  );
+  const parent = await realpath(
+    await mkdtemp(join(tmpdir(), "persistivo-harness-dialog-")),
+  );
+  const root = join(parent, "workspace");
+  try {
+    await mkdir(root);
+    const binding = await rootGuard(root);
+    await rename(root, join(parent, "original"));
+    await mkdir(root);
+    await assert.rejects(
+      previewHarnessMcpConfig(root, process.execPath, binding),
+    );
+    const fresh = await previewHarnessMcpConfig(root, process.execPath);
+    assert.notEqual(fresh.workspaceSha256, binding.identitySha256);
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
+});

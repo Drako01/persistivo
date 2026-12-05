@@ -7,6 +7,7 @@ import {
 import { reviewStaticPolicy } from "./static-review-policy.js";
 import { findingTargets, type FindingTarget } from "./finding-targets.js";
 import { createHash } from "node:crypto";
+import { resolve } from "node:path";
 import { exactRecord, sha256 } from "../../core/src/rehearsal-contract.js";
 import { resolveEngine } from "../../core/src/engine-registry.js";
 import {
@@ -133,9 +134,12 @@ export async function analyzeEngineFramework(
   file: string,
   ledgerFile?: string,
   onSources?: (targets: readonly (FindingTarget | null)[]) => void,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
-  const guard = await rootGuard(root),
-    raw = await readLocalJson(guard.selected, file, 262144),
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== resolve(root)) throw Error("FRAMEWORK_ROOT_MISMATCH");
+  await guard.verify();
+  const raw = await readLocalJson(guard.selected, file, 262144),
     v2 =
       !!raw.value &&
       typeof raw.value === "object" &&

@@ -612,9 +612,12 @@ export async function publishFrameworkPhaseSelection(
   selection: string,
   approval: string,
   current: () => boolean = () => true,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   if (!current()) throw Error("ENGINE_CONFIG_CANCELLED");
-  const guard = await rootGuard(root);
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== resolve(root)) throw Error("FRAMEWORK_ROOT_MISMATCH");
+  await guard.verify();
   const approved = sha256(approval);
   const preview = await previewFrameworkPhaseSelection(
     guard.selected,

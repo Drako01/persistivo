@@ -6,8 +6,14 @@ import { readBounded } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
 
 /** Generates an opt-in stdio configuration only; never starts or edits the Harness. */
-export async function previewHarnessMcpConfig(root: string, nodePath?: string) {
-  const guard = await rootGuard(root);
+export async function previewHarnessMcpConfig(
+  root: string,
+  nodePath?: string,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
+) {
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== resolve(root)) throw Error("MCP_WORKSPACE_CHANGED");
+  await guard.verify();
   const main = resolve(
     fileURLToPath(new URL("../../cli/src/main.js", import.meta.url)),
   );

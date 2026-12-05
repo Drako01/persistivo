@@ -399,3 +399,42 @@ test("T-SQL typed review rejects ambiguous identifiers and contradictory declara
   );
   assert.equal(statement("SAVE TRAN SELECT;").transaction, "unknown");
 });
+
+
+test("M9 review cannot read a replacement workspace selected during a host prompt", async () => {
+  const { mkdir, rename } = await import("node:fs/promises");
+  const { rootGuard } = await import(
+    "../dist/packages/adapters/src/runtime-journal-store.js"
+  );
+  const {
+    reviewSqlServerBatches,
+    reviewMongoMetadata,
+    reviewSqlServerCatalogs,
+  } = await import("../dist/packages/adapters/src/m9-static.js");
+  const parent = await realpath(
+    await mkdtemp(join(tmpdir(), "persistivo-m9-review-root-")),
+  );
+  const root = join(parent, "workspace");
+  try {
+    await mkdir(root);
+    const binding = await rootGuard(root);
+    await rename(root, join(parent, "original"));
+    await mkdir(root);
+    await writeFile(join(root, "migration.sql"), "SELECT id FROM dbo.t;");
+    await assert.rejects(
+      reviewSqlServerBatches(root, "migration.sql", undefined, binding),
+    );
+    await assert.rejects(
+      reviewMongoMetadata(root, "before.json", "after.json", binding),
+    );
+    await assert.rejects(
+      reviewSqlServerCatalogs(root, "before.json", "after.json", binding),
+    );
+    assert.equal(
+      (await reviewSqlServerBatches(root, "migration.sql")).executable,
+      false,
+    );
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
+});

@@ -557,3 +557,63 @@ test("SQL Server phase workbench supports seven explicit frameworks and exact bo
     await rm(root, { recursive: true, force: true });
   }
 });
+
+
+test("explicit framework publication retains the original pre-dialog workspace binding", async () => {
+  const { rename, readdir } = await import("node:fs/promises");
+  const { rootGuard } = await import(
+    "../dist/packages/adapters/src/runtime-journal-store.js"
+  );
+  const { previewFrameworkPhaseSelection, publishFrameworkPhaseSelection } =
+    await import("../dist/packages/adapters/src/framework-phase-review.js");
+  const parent = await realpath(
+    await mkdtemp(join(tmpdir(), "persistivo-phase-dialog-")),
+  );
+  const root = join(parent, "workspace");
+  const draft = {
+    schemaVersion: 1,
+    kind: "framework-phase-selection",
+    framework: "alembic",
+    engine: "postgresql",
+    version: "16.16",
+    entries: [
+      {
+        id: "a1",
+        up: "up.sql",
+        down: null,
+        dependsOn: [],
+        nativeCombined: false,
+      },
+    ],
+  };
+  const populate = async () => {
+    await mkdir(root);
+    await writeFile(join(root, "draft.json"), JSON.stringify(draft));
+    await writeFile(join(root, "up.sql"), "SELECT 1;");
+  };
+  try {
+    await populate();
+    const binding = await rootGuard(root);
+    await rename(root, join(parent, "original"));
+    await populate();
+    const replacement = await previewFrameworkPhaseSelection(
+      root,
+      "draft.json",
+    );
+    await assert.rejects(
+      reviewFrameworkPhases(root, "draft.json", undefined, undefined, binding),
+    );
+    await assert.rejects(
+      publishFrameworkPhaseSelection(
+        root,
+        "draft.json",
+        replacement.approvalSha256,
+        () => true,
+        binding,
+      ),
+    );
+    assert.deepEqual((await readdir(root)).sort(), ["draft.json", "up.sql"]);
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
+});

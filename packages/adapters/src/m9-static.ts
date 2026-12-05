@@ -1,6 +1,6 @@
 import { sqlServerDependencyCollector } from "./sqlserver-static-dependencies.js";
 import { reviewSqlServerTransactions } from "../../core/src/sqlserver-transaction-review.js";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { realpath } from "node:fs/promises";
 import { rootGuard } from "./runtime-journal-store.js";
 import { checkedPath } from "./framework-analysis.js";
@@ -20,8 +20,11 @@ export async function reviewSqlServerBatches(
   root: string,
   file: string,
   onSources?: (targets: readonly FindingTarget[]) => void,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
-  const guard = await rootGuard(root);
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== resolve(root)) throw Error("M9_ROOT_MISMATCH");
+  await guard.verify();
   const path = await checkedPath(guard.selected, file);
   const bytes = await readBounded(path, limits.bytes);
   const sql = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
@@ -76,8 +79,11 @@ export async function reviewMongoMetadata(
   root: string,
   before: string,
   after: string,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
-  const guard = await rootGuard(root);
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== resolve(root)) throw Error("M9_ROOT_MISMATCH");
+  await guard.verify();
   const a = await readLocalJson(guard.selected, before, 1024 * 1024);
   const b = await readLocalJson(guard.selected, after, 1024 * 1024);
   const fullCapture = (value: unknown) => {
@@ -175,8 +181,11 @@ export async function reviewSqlServerCatalogs(
   root: string,
   before: string,
   after: string,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
-  const guard = await rootGuard(root);
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== resolve(root)) throw Error("M9_ROOT_MISMATCH");
+  await guard.verify();
   const a = await readLocalJson(guard.selected, before),
     b = await readLocalJson(guard.selected, after);
   const unwrap = (value: unknown) => {
