@@ -227,8 +227,13 @@ async function runSqlServerFixture(
             await sql("sa","master","BACKUP DATABASE [persistivo_fixture] TO DISK=N'/tmp/persistivo-fixture.bak' WITH COPY_ONLY, COMPRESSION, CHECKSUM;");
             await sql("sa","master","RESTORE VERIFYONLY FROM DISK=N'/tmp/persistivo-fixture.bak' WITH CHECKSUM;");
             const archive=await readOwnedArchive(archiveCall,t.id,"sqlserver");
-            await append({phase:"backup-observed",archiveSha256:archive.sha256,bytes:archive.bytes.length});
-            mode.capture({archive,binding:{sourceSha256,planSha256,targetSha256:hash(t.id)}});
+            try {
+              await append({phase:"backup-observed",archiveSha256:archive.sha256,bytes:archive.bytes.length});
+              mode.capture({archive,binding:{sourceSha256,planSha256,targetSha256:hash(t.id)}});
+            } catch (error) {
+              archive.bytes.fill(0);
+              throw error;
+            }
             state.result="PASS";
           }
         } finally {

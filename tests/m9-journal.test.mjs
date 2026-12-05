@@ -164,3 +164,29 @@ test("M9 bounded history keeps corrupt and incomplete runs visible without grant
     await assert.rejects(reviewM9History(root,"mongodb",undefined,()=>false),/CANCELLED/);
   }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test("M9 journal does not coerce arrays or objects to authorized enum values", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "persistivo-m9-enum-")));
+  const path = seq => join(root, "m9-mongo-" + runId + "-" + String(seq).padStart(3, "0") + ".json");
+  const entry = (seq, previousSha256, event) => JSON.stringify({
+    schemaVersion: 1, kind: "mongodb-owned-checkpoint", runId, seq, previousSha256,
+    planSha256: d("2"), at: new Date(1760000000000 + seq).toISOString(), event,
+  });
+  const review = {phase:"review",sourceSha256:d("b"),version:"8.0.0",imageDigest:"sha256:"+d("c")};
+  const terminal = {phase:"terminal",result:"BLOCKED",cleanup:"NOT_REQUIRED",cancelled:false};
+  try {
+    for (const value of [["BLOCKED"], { value: "BLOCKED" }]) {
+      const first = entry(1, null, review);
+      await writeFile(path(1), first);
+      await writeFile(path(2), entry(2, hash(first), {...terminal,result:value}));
+      await assert.rejects(() => reviewM9Journal(root,"mongodb",runId), /M9_EVENT_RESULT/);
+      await writeFile(path(2), entry(2, hash(first), {...terminal,cleanup:["NOT_REQUIRED"]}));
+      await assert.rejects(() => reviewM9Journal(root,"mongodb",runId), /M9_EVENT_CLEANUP/);
+    }
+    await writeFile(path(1), entry(1, null, {...review,transfer:["none"],archiveSha256:null,originTargetSha256:null}));
+    await assert.rejects(() => reviewM9Journal(root,"mongodb",runId), /M9_TRANSFER_INVALID/);
+    await assert.rejects(() => reviewM9Journal(root,"mongodb",runId,undefined,()=>false), /M9_JOURNAL_CANCELLED/);
+  } finally {
+    await rm(root, {recursive:true,force:true});
+  }
+});

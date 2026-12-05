@@ -26,3 +26,5 @@ Run the exact candidate's Windows/WSL and installed VSIX matrix, independent rea
 ### Static index and constraint projection
 
 Typed projections include index key order, clustering, included columns, online declaration, composite foreign keys, referential actions, and source spans. They are evidence of declared syntax, not proof of locking behavior or execution. Native catalog captures can be directly compared. Terminal journal reason codes and cleanup bindings remain fail-closed.
+
+Independent restore validates captured archive bytes and origin plan/source binding before any destination provisioning. Invalid or duplicate transfer allocations are wiped, including backup observation journal failures. Imported journal enums are exact strings; cancellation is checked during history scanning and journal review.

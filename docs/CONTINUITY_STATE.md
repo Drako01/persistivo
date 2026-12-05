@@ -930,3 +930,7 @@ RF-41/43: fases Flyway repeatable incluidas sin inferir down, ledger nativo de r
 ### RF-48/RF-50 candidate correction
 
 Baseline `d3035e1eb226614ea0d39c33238731b2d34bd0a5`. Corrected asymmetric absence classification for catalog objects and findings, and prevented an initialized MCP session from silently rebinding to a replacement workspace; added targeted regression tests. Direct git checkout DNS unavailable. Tests/build NOT_RUN for this change. Remaining: full M6–M10 requirement-to-code reconciliation, integrated regression/UX and parity gaps, formatting/typecheck and exact candidate qualification; no individual milestone certified complete. CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO; PUBLICATION_AUTHORIZED=NO. No PR or release.
+
+### RF-45/RF-46 runtime and journal correction
+
+Baseline `331d425dbb89a39762c7632fbf9340b8726cfc1c`. Implemented pre-destination archive validation against origin report, zeroization on failed/duplicate capture, strict enum validation in journal, cancellation checkpoints and changed readability detection for history. Targeted tests added, NOT_RUN. No PR or release; code and qualification gates remain NO.

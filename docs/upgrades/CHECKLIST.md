@@ -535,3 +535,5 @@ RF-41/43: proveedor Prisma vinculado a migration_lock.toml cuando existe, rechaz
 RF-41/43: fases Flyway repeatable incluidas sin inferir down, ledger nativo de reruns y selección vinculada; RF-45/46: historial M9 paginado y revisión de journal, riesgos de transición de validators e índices MongoDB, proyecciones de aprobación/entorno. RF-47/48: clasificación de regresiones por cobertura, dependencias desconocidas e impacto. M8: aceptación verifica hashes exactos de los siete consumidores y evidencia TLS M9. Se incorporan regresiones; validación local reservada al owner, NOT_RUN. No se altera el alcance de salida, no se certifica CODE_COMPLETE ni se solicita validación intermedia. Sin PR ni release parcial.
 
 RF-48/RF-50: side-specific absence semantics and session-bound MCP root identity implemented with regression tests. Exact-head execution NOT_RUN; criteria and qualification gates unchanged.
+
+RF-45.3/RF-46.3/RNF-01.1/RNF-02.1: pre-destination archive and origin binding validation, buffer wiping on rejection, exact journal enum validation and cancellable history/journal review implemented. Regression tests written; exact-head NOT_RUN.

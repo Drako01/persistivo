@@ -15,6 +15,7 @@ export async function reviewM9History(root:string,familyInput:unknown,afterInput
     const groups=new Map<string,string[]>();
     let scanned=0,invalidEntries=0;
     for await(const item of await opendir(guard.selected)){
+      if(!current())throw Error("M9_HISTORY_CANCELLED");
       if(++scanned>10000)throw Error("M9_JOURNAL_ROOT_LIMIT");
       if(!item.name.startsWith(prefix))continue;
       const match=/^([a-f0-9]{32})-\d{3}\.json$/.exec(item.name.slice(prefix.length));
@@ -32,7 +33,7 @@ export async function reviewM9History(root:string,familyInput:unknown,afterInput
   for(const item of eligible.slice(0,pageSize)){
     await active();
     try{
-      const review=await reviewM9Journal(guard.selected,family,item.id);
+      const review=await reviewM9Journal(guard.selected,family,item.id,undefined,current);
       runs.push({runId:item.id,status:review.complete?"terminal":"incomplete",claimedResult:review.claimedResult,cleanup:review.cleanup,
         records:review.records,checks:review.checks,failed:review.failed,chainSha256:review.chainSha256,
         startedAt:review.trace[0]?.at??null,finishedAt:review.complete?review.trace.at(-1)?.at??null:null,
@@ -44,12 +45,18 @@ export async function reviewM9History(root:string,familyInput:unknown,afterInput
     }
   }
   for(const run of runs){
-    if(run.chainSha256===null)continue;
     await active();
-    const observed=await reviewM9Journal(guard.selected,family,run.runId);
+    if (run.chainSha256 === null) {
+      const readable = await reviewM9Journal(guard.selected, family, run.runId, undefined, current).then(() => true, () => false);
+      await active();
+      if (readable) throw Error("M9_JOURNAL_CHANGED");
+      continue;
+    }
+    const observed=await reviewM9Journal(guard.selected,family,run.runId,undefined,current);
     if(observed.chainSha256!==run.chainSha256)throw Error("M9_JOURNAL_CHANGED");
   }
   const final=await inventory();
+  await active();
   if(first.digest!==final.digest||first.invalidEntries!==final.invalidEntries)throw Error("M9_JOURNAL_CHANGED");
   return {kind:"m9-history-review",family,totalRuns:first.items.length,invalidEntries:first.invalidEntries,runs,
     cursor:after,nextCursor:eligible.length>pageSize?runs.at(-1)!.runId:null,order:"run-id",provenance:"local-unverified",release:"INCONCLUSIVE",executable:false};

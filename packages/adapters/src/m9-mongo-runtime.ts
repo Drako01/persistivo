@@ -313,8 +313,13 @@ async function runMongoFixture(
             await append({phase:"backup-intent"});
             await nativeTool("mongodump");
             const archive=await readOwnedArchive(archiveCall,t.id,"mongodb");
-            await append({phase:"backup-observed",archiveSha256:archive.sha256,bytes:archive.bytes.length});
-            mode.capture({archive,binding:{sourceSha256,planSha256,targetSha256:hash(t.id)}});
+            try {
+              await append({phase:"backup-observed",archiveSha256:archive.sha256,bytes:archive.bytes.length});
+              mode.capture({archive,binding:{sourceSha256,planSha256,targetSha256:hash(t.id)}});
+            } catch (error) {
+              archive.bytes.fill(0);
+              throw error;
+            }
             state.result="PASS";
           }
         } finally {

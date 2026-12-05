@@ -26,3 +26,5 @@ Exact candidate real standalone and single-node replica fixtures and independent
 ### Document findings in enterprise review
 
 Native catalog and document analysis use consistent collection/index identity digests. Enterprise projection binds engine/version/scope and the captured identities before carrying document findings into organization policy. Partial absence does not establish resolution. Journal terminal reasons are bounded, localized diagnostics rather than raw server errors.
+
+Independent restore validates captured archive bytes and origin plan/source binding before any destination provisioning. Invalid or duplicate transfer allocations are wiped, including backup observation journal failures. Imported journal enums are exact strings; cancellation is checked during history scanning and journal review.

@@ -48,7 +48,7 @@ function validateEvent(input:unknown){
   if(reasonFields.length&&event.reason!==null&&(typeof event.reason!=="string"||!["UNSUPPORTED","STALE","APPROVAL_DENIED","INTERRUPTED","IDENTITY","TLS","AUTH","PRIVILEGES","CONNECTION","CLIENT","INTEGRITY","JOURNAL","UNCERTAIN","BLOCKED"].includes(event.reason)))throw Error("M9_EVENT_REASON");
   if(topologyFields.length)mongoTopology(event.topology);
   if(transferFields.length){
-    if(!["none","origin","destination"].includes(String(event.transfer)))throw Error("M9_TRANSFER_INVALID");
+    if(typeof event.transfer !== "string" || !["none","origin","destination"].includes(event.transfer))throw Error("M9_TRANSFER_INVALID");
     if(event.transfer==="destination"){sha256(event.archiveSha256);sha256(event.originTargetSha256);}
     else if(event.archiveSha256!==null||event.originTargetSha256!==null)throw Error("M9_TRANSFER_INVALID");
   }
@@ -57,25 +57,31 @@ function validateEvent(input:unknown){
     else if(key==="bytes")boundedInteger(value,1,16*1024*1024);
     else if(key==="imageDigest"&&(typeof value!=="string"||!/^sha256:[a-f0-9]{64}$/.test(value)))throw Error("M9_EVENT_DIGEST");
     else if(key==="version"&&(typeof value!=="string"||!/^(?:8\.0\.\d{1,3}|16\.0\.\d{1,6}\.\d{1,5})$/.test(value)))throw Error("M9_EVENT_VERSION");
-    else if(key==="stage"&&!stages.includes(String(value)))throw Error("M9_EVENT_STAGE");
+    else if(key==="stage"&&(typeof value!=="string"||!stages.includes(value)))throw Error("M9_EVENT_STAGE");
     else if(key==="ordinal")boundedInteger(value,1,100);
-    else if(key==="id"&&!checkIds.includes(String(value)))throw Error("M9_EVENT_CHECK");
+    else if(key==="id"&&(typeof value!=="string"||!checkIds.includes(value)))throw Error("M9_EVENT_CHECK");
     else if(key==="expected"||key==="actual")boundedInteger(value,0,Number.MAX_SAFE_INTEGER);
-    else if(key==="result"&&!["PASS","FAIL","BLOCKED","INCONCLUSIVE"].includes(String(value)))throw Error("M9_EVENT_RESULT");
-    else if(key==="cleanup"&&!["CLEANED","UNKNOWN","NOT_REQUIRED"].includes(String(value)))throw Error("M9_EVENT_CLEANUP");
+    else if(key==="result"&&(typeof value!=="string"||!["PASS","FAIL","BLOCKED","INCONCLUSIVE"].includes(value)))throw Error("M9_EVENT_RESULT");
+    else if(key==="cleanup"&&(typeof value!=="string"||!["CLEANED","UNKNOWN","NOT_REQUIRED"].includes(value)))throw Error("M9_EVENT_CLEANUP");
     else if(key==="cancelled"&&typeof value!=="boolean")throw Error("M9_EVENT_CANCELLED");
   }
   if(phase==="bootstrap-observed"&&(event.roleVerified!==true||event.versionVerified!==true))throw Error("M9_EVENT_BOOTSTRAP");
   if(phase==="check-observed"&&event.result!==(event.actual===event.expected?"PASS":"FAIL"))throw Error("M9_CHECK_MISMATCH");
   return event;
 }
-export async function reviewM9Journal(root:string,familyInput:unknown,runInput:unknown,planFile?:string){
+export async function reviewM9Journal(root:string,familyInput:unknown,runInput:unknown,planFile?:string,current:()=>boolean=()=>true){
+  if (!current()) throw Error("M9_JOURNAL_CANCELLED");
   const family=m9Family(familyInput),runId=m9RunId(runInput),guard=await rootGuard(root);
+  const active = async () => {
+    if (!current()) throw Error("M9_JOURNAL_CANCELLED");
+    await guard.verify();
+  };
   const prefix=m9Prefix(family)+runId+"-";
   const inventory=async()=>{
   const files:string[]=[];
   let scanned=0;
   for await(const item of await opendir(guard.selected)){
+    if(!current())throw Error("M9_JOURNAL_CANCELLED");
     if(++scanned>10000)throw Error("M9_JOURNAL_ROOT_LIMIT");
     if(!item.name.startsWith(prefix))continue;
     if(!item.isFile()||item.isSymbolicLink()||!/^\d{3}\.json$/.test(item.name.slice(prefix.length)))
@@ -85,7 +91,9 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
   }
   return files.sort();
   };
+  await active();
   const files=await inventory();
+  await active();
   const planInput=planFile===undefined?null:await readLocalJson(guard.selected,planFile,16384);
   const records=new Map<string,string>();
   const trace:{seq:number;at:string;phase:string;stage:string|null;ordinal:number|null;statementSha256:string|null;checkId:string|null;expected:number|null;actual:number|null;result:string|null}[]=[];
@@ -114,7 +122,7 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
     (!boundStages||ordinal===(transfer==="destination"?1:boundStages[stageIndex]!.commands.length));
   for(const [i,file] of files.entries()){
     if(file!==prefix+String(i+1).padStart(3,"0")+".json"||terminal)throw Error("M9_JOURNAL_SEQUENCE");
-    await guard.verify();
+    await active();
     const raw=await readLocalJson(guard.selected,file,65536);
     totalBytes+=raw.bytes.length;
     if(totalBytes>5*1024*1024)throw Error("M9_JOURNAL_LIMIT");
@@ -219,12 +227,12 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
     previousSha256=hash(raw.bytes);
   }
   for(const [file,digest] of records){
-    await guard.verify();
+    await active();
     if(hash((await readLocalJson(guard.selected,file,65536)).bytes)!==digest)throw Error("M9_JOURNAL_CHANGED");
   }
   if(JSON.stringify(await inventory())!==JSON.stringify(files))throw Error("M9_JOURNAL_CHANGED");
   if(planFile!==undefined&&planInput&&!(await readLocalJson(guard.selected,planFile,16384)).bytes.equals(planInput.bytes))throw Error("M9_JOURNAL_PLAN_BINDING");
-  await guard.verify();
+  await active();
   return {kind:"m9-journal-review",family,runId,planSha256,sourceSha256,imageDigest,version,targetSha256,
     topology:family==="mongodb"?topology:null,transfer,archiveSha256,originTargetSha256,backupObserved:backupState===2,
     chainSha256:previousSha256,records:files.length,intents,observed,checks,failed,trace,pendingStatement:pending!==null,cancelled:terminal?.cancelled===true,

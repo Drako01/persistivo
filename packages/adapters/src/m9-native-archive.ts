@@ -56,10 +56,14 @@ export async function readOwnedArchive(call: DockerCommand, id: string, family: 
     assembled?.fill(0);
   }
 }
+export function verifyNativeArchive(archive: NativeArchive) {
+  if (!Buffer.isBuffer(archive.bytes) || archive.bytes.length < 1 ||
+      archive.bytes.length > maxBytes || digest(archive.bytes) !== archive.sha256)
+    throw Error("M9_ARCHIVE_CHANGED");
+}
 export async function writeOwnedArchive(call: DockerCommand, id: string, family: Family, archive: NativeArchive) {
   const path=archivePath(family);
-  if (!Buffer.isBuffer(archive.bytes) || archive.bytes.length<1 || archive.bytes.length>maxBytes ||
-      digest(archive.bytes)!==archive.sha256) throw Error("M9_ARCHIVE_CHANGED");
+  verifyNativeArchive(archive);
   await call(command(id,"umask 077; set -C; : > "+path),5000);
   for(let offset=0;offset<archive.bytes.length;offset+=chunkSize){
     await call(command(id,"test -f "+path+" && test ! -L "+path+" && base64 -d >> "+path),10000,

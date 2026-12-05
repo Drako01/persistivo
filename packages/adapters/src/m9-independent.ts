@@ -1,4 +1,4 @@
-import type { NativeArchive } from "./m9-native-archive.js";
+import { verifyNativeArchive, type NativeArchive } from "./m9-native-archive.js";
 
 type Binding = { sourceSha256: string; planSha256: string; targetSha256: string };
 type Captured = { archive: NativeArchive; binding: Binding };
@@ -44,7 +44,10 @@ export async function runIndependentM9<T extends Report>(
   let origin: T;
   try {
     origin=await run({kind:"origin",deadline,capture:(value)=>{
-      if(captured.value)throw Error("M9_ARCHIVE_REPLAY");
+      if (captured.value) {
+        if (captured.value.archive.bytes !== value.archive.bytes) value.archive.bytes.fill(0);
+        throw Error("M9_ARCHIVE_REPLAY");
+      }
       captured.value=value;
     }});
   } catch(error) {
@@ -52,8 +55,17 @@ export async function runIndependentM9<T extends Report>(
     throw error;
   }
   const value=captured.value;
+  let archiveVerified = false;
+  if (value) {
+    try {
+      verifyNativeArchive(value.archive);
+      archiveVerified = value.binding.sourceSha256 === origin.sourceSha256 &&
+        value.binding.planSha256 === origin.planSha256 &&
+        /^[a-f0-9]{64}$/.test(value.binding.targetSha256);
+    } catch { /* No destination approval or provisioning for a corrupt archive. */ }
+  }
   if(origin.result!=="PASS" || origin.cleanup!=="CLEANED" ||
-    !origin.journalPersisted || !value || signal?.aborted || Date.now()>=deadline){
+    !origin.journalPersisted || !value || !archiveVerified || signal?.aborted || Date.now()>=deadline){
     value?.archive.bytes.fill(0);
     return {...origin, result:origin.result==="PASS"?"INCONCLUSIVE" as const:origin.result,
       independentRestore:false,restoreRunId:null,archiveSha256:null,restore:null};
