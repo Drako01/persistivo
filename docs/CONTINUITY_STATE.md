@@ -1045,3 +1045,7 @@ The project setup menu now routes to the existing source configuration, credenti
 ### RF-45.2 / RF-46.2 — conservative grammar and nested schema review
 
 Typed SQL Server declarations now reject ambiguous identifier and constraint forms. MongoDB nested array items retain typed observations without claiming multikey dependencies; invalid bounds remain partial. Regression tests written, new HEAD NOT_RUN. No scope or authority reduction; no PR or release.
+
+### RF-39/43 — six-engine synthetic demo publication
+
+A deterministic demo generator builds the existing PostgreSQL workspace, relational typed-plan, SQL Server or MongoDB fixture contracts, with positive and missing-backfill scenarios. CLI and the localized onboarding menu share an exact workspace-bound preview/create-only adapter. No server startup, network, credentials or runtime consent is implied. Publication never overwrites a directory; interrupted creation retains a new folder without a success receipt for manual inspection. Added planner and UI regression cases. New HEAD validation pending.

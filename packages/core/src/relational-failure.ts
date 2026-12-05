@@ -35,6 +35,8 @@ export function relationalFailure(error: unknown): RelationalFailure {
       "ENTERPRISE_INPUT_CHANGED",
       "ENTERPRISE_POLICY_CHANGED",
       "MCP_CLI_CHANGED",
+      "DEMO_FILE_CHANGED",
+      "DEMO_ROOT_CHANGED",
     ].includes(m)
   )
     return "STALE";
@@ -44,6 +46,7 @@ export function relationalFailure(error: unknown): RelationalFailure {
       "M9_RECOVERY_DENIED",
       "FRAMEWORK_DISCOVERY_APPROVAL",
       "FRAMEWORK_MANIFEST_APPROVAL",
+      "DEMO_APPROVAL",
     ].includes(m)
   )
     return "APPROVAL_DENIED";
@@ -54,6 +57,7 @@ export function relationalFailure(error: unknown): RelationalFailure {
       "M9_SOURCE_CANCELLED",
       "M9_HISTORY_CANCELLED",
       "ENGINE_CONFIG_CANCELLED",
+      "DEMO_CANCELLED",
     ].includes(m)
   )
     return "INTERRUPTED";
@@ -141,6 +145,7 @@ export function relationalFailure(error: unknown): RelationalFailure {
       "SQLSERVER_CLEANUP_UNVERIFIED",
       "M9_SOURCE_NATIVE_BLOCKED",
       "M9_RECOVERY_RESIDUAL",
+      "DEMO_PARTIAL",
     ].includes(m)
   )
     return "UNCERTAIN";

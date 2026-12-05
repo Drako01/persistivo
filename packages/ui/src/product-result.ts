@@ -362,6 +362,36 @@ export function projectProductResult(
         truncated: items.length > 200,
       });
   };
+  if (r.kind === "synthetic-demo-publication") {
+    metrics.push(
+      [t.engine, allowed(r.engine, engines)],
+      [t.kind, allowed(r.variant, ["safe", "regressed"])],
+      [t.digest, hash(r.approvalSha256)],
+      [t.release, "INCONCLUSIVE"],
+    );
+    table(t.migrations, [t.kind, t.bytes, t.digest], list(r.files), (f) => [
+      allowed(f.path, [
+        "persistivo.json",
+        "migrations/001_initial.sql",
+        "migrations/002_expand.sql",
+        "relational.json",
+        "mongo-plan.json",
+        "sqlserver-plan.json",
+      ]),
+      bounded(f.bytes),
+      hash(f.sha256),
+    ]);
+    metrics.push([
+      t.status,
+      allowed(
+        r.directory,
+        engines.flatMap((e) =>
+          ["safe", "regressed"].map((v) => "persistivo-demo-" + e + "-" + v),
+        ),
+      ),
+    ]);
+    return { locale, action, metrics, tables };
+  }
   if (r.kind === "framework-phase-review") {
     metrics.push(
       [t.engine, allowed(p.family, engines)],

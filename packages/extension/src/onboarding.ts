@@ -282,6 +282,7 @@ export async function onboardM9(
 
 export type OnboardingWorkflow =
   | "database"
+  | "demo"
   | "configureSource"
   | "manageCredential"
   | RelationalAction;
@@ -303,6 +304,7 @@ export async function chooseOnboardingWorkflow(
       source: "Configure read-only metadata source (offline review)",
       credential: "Manage source credentials in SecretStorage",
       capabilities: "Review engine capabilities offline",
+      demo: "Create a new synthetic demo project",
     },
     "es-AR": {
       prompt: "Elegí la configuración del proyecto",
@@ -315,6 +317,7 @@ export async function chooseOnboardingWorkflow(
       source: "Configurar fuente de metadata de solo lectura (offline)",
       credential: "Gestionar credenciales de origen en SecretStorage",
       capabilities: "Revisar capacidades del motor sin conexión",
+      demo: "Crear un proyecto de demostración sintética",
     },
     "pt-BR": {
       prompt: "Escolha a configuração do projeto",
@@ -326,6 +329,7 @@ export async function chooseOnboardingWorkflow(
       source: "Configurar fonte de metadados somente leitura (offline)",
       credential: "Gerenciar credenciais da fonte no SecretStorage",
       capabilities: "Revisar recursos do motor sem conexão",
+      demo: "Criar um projeto de demonstração sintética",
     },
   }[locale];
   if (!current()) return;
@@ -338,6 +342,7 @@ export async function chooseOnboardingWorkflow(
     { label: labels.source, value: "configureSource" },
     { label: labels.credential, value: "manageCredential" },
     { label: labels.capabilities, value: "engineCapabilities" },
+    { label: labels.demo, value: "demo" },
   ];
   const chosen = await vscode.window.showQuickPick(choices, {
     placeHolder: labels.prompt,

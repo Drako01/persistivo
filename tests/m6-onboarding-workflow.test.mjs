@@ -13,6 +13,7 @@ test("onboarding routes all framework paths in each locale and respects cancella
       "configureSource",
       "manageCredential",
       "engineCapabilities",
+      "demo",
     ];
     for (let index = 0; index < values.length; index++) {
       const vscode = {

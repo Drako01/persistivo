@@ -54,6 +54,7 @@ import {
 } from "./product-settings.js";
 import { projectProductResult } from "../../ui/src/product-result.js";
 import { onboard, chooseOnboardingWorkflow } from "./onboarding.js";
+import { onboardDemo } from "./onboarding-demo.js";
 import { relationalCommand } from "./relational-command.js";
 import { postgresWorkspaceCommand } from "./postgres-workspace-command.js";
 import { postgresSourceCommand } from "./postgres-source-command.js";
@@ -490,6 +491,20 @@ export function activate(
           !projectValid()
         )
           return;
+        if (workflow === "demo") {
+          const result = await onboardDemo(
+            vscode,
+            locale(),
+            filesystemRoot,
+            projectValid,
+          );
+          if (result && projectValid())
+            state = {
+              kind: "product",
+              result: projectProductResult(locale(), action, result),
+            };
+          return;
+        }
         if (workflow !== "database") {
           await relationalCommand(
             vscode,
