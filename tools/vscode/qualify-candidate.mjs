@@ -58,7 +58,12 @@ const directory = output
 if (!directory) throw Error("CANDIDATE_DIRECTORY_MISSING");
 const artifact = join(directory, "persistivo.vsix"),
   inspection = await inspectFile(artifact);
+const prior = process.env.PERSISTIVO_PRIOR_VSIX;
+const priorSha = process.env.PERSISTIVO_PRIOR_SHA256;
+if (!!prior !== !!priorSha || (priorSha && !/^[a-f0-9]{64}$/.test(priorSha)))
+  throw Error("PRIOR_VSIX_AND_SHA_REQUIRED");
 const installations = [];
+const upgrades = [];
 for (const version of ["1.147.0", "1.149.0"]) {
   const executable =
     version === "1.149.0" && process.env.PERSISTIVO_CODE_EXECUTABLE
@@ -74,6 +79,17 @@ for (const version of ["1.147.0", "1.149.0"]) {
   if (tested.qualification.editor !== version)
     throw Error("TESTED_EDITOR_VERSION_MISMATCH");
   installations.push(tested);
+  if (prior) {
+    const upgrade = JSON.parse(await run("tools/vscode/run-installed-smoke.mjs", [
+      executable, artifact, inspection.artifactSha256, prior, priorSha,
+    ]));
+    if (upgrade.qualification.editor !== version ||
+        upgrade.lifecycle.upgrade?.result !== "PASS" ||
+        upgrade.lifecycle.upgrade.fromSha256 !== priorSha ||
+        upgrade.lifecycle.upgrade.toSha256 !== inspection.artifactSha256)
+      throw Error("UPGRADE_QUALIFICATION_MISMATCH");
+    upgrades.push(upgrade);
+  }
 }
 const installed = installations[0];
 const destination = join(root, "dist", "release");
@@ -96,6 +112,8 @@ await writeFile(
       artifactSha256: inspection.artifactSha256,
       editors: installations.map((result) => result.qualification.editor),
       installations,
+      upgrades,
+      upgradeStatus: prior ? "PASS" : "NOT_RUN",
       installed,
       platform: process.platform,
     },

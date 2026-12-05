@@ -106,6 +106,20 @@ export async function verifyRelease(directory, version, sourceSha) {
     !isDeepStrictEqual(evidence.installed, evidence.installations[0])
   )
     throw Error("RELEASE_ARTIFACT_MISMATCH");
+  if (evidence.upgradeStatus === "PASS") {
+    if (!Array.isArray(evidence.upgrades) || evidence.upgrades.length !== 2 ||
+      !["1.147.0", "1.149.0"].every(editor => evidence.upgrades.some(result => {
+        const u = result.lifecycle?.upgrade;
+        return result.qualification?.editor === editor && verifyV1InstalledScope(result.qualification, version) &&
+          result.hostSmoke === "PASS" && result.artifactSha256 === report.artifactSha256 &&
+          result.manifestMatched === true && result.verifiedFiles === verifiedFiles &&
+          result.lifecycle?.workspacePreserved === true && result.lifecycle?.uninstall === "PASS" &&
+          u?.result === "PASS" && u.fromVersion === "0.5.0" && digest(u.fromSha256) &&
+          u.fromSha256 === evidence.upgrades[0].lifecycle.upgrade.fromSha256 &&
+          u.toVersion === version && u.toSha256 === report.artifactSha256;
+      }))) fail();
+  } else if (evidence.upgradeStatus !== undefined &&
+      (evidence.upgradeStatus !== "NOT_RUN" || !Array.isArray(evidence.upgrades) || evidence.upgrades.length)) fail();
   return {
     artifact: basename(file),
     sha256: report.artifactSha256,
