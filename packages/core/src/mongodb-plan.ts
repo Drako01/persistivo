@@ -1,3 +1,4 @@
+import { isM9RehearsalVersion } from "./m9-engine-versions.js";
 import { boundedInteger, exactRecord } from "./rehearsal-contract.js";
 
 // Independent document model. No arbitrary BSON operators, user documents,
@@ -24,8 +25,7 @@ export function parseMongoFixturePlan(input: unknown) {
   if (
     r.schemaVersion !== 1 ||
     r.kind !== "mongodb-synthetic-plan" ||
-    typeof r.version !== "string" ||
-    !/^8\.0\.(?:0|[1-9]\d{0,2})$/.test(r.version) ||
+    !isM9RehearsalVersion("mongodb", r.version) ||
     (r.variant !== "safe" &&
       r.variant !== "regressed" &&
       r.variant !== "same-total")

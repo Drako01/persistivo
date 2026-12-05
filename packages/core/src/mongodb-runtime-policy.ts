@@ -1,3 +1,4 @@
+import { isM9RehearsalVersion } from "./m9-engine-versions.js";
 import {
   one,
   record,
@@ -50,7 +51,7 @@ export function mongoRuntimePolicy(
 ) {
   mongoTopology(topology);
   if (
-    !/^8\.0\.(?:0|[1-9]\d{0,2})$/.test(version) ||
+    !isM9RehearsalVersion("mongodb", version) ||
     !/^sha256:[a-f0-9]{64}$/.test(digest)
   )
     throw Error("MONGO_RUNTIME_PROFILE");

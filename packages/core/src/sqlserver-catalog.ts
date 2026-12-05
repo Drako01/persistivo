@@ -1,3 +1,4 @@
+import { isM9MetadataVersion } from "./m9-engine-versions.js";
 import { exactRecord, sha256 } from "./rehearsal-contract.js";
 import {
   compareSqlServerComponents,
@@ -30,8 +31,7 @@ export function parseSqlServerCatalog(input: unknown) {
   if (
     r.schemaVersion !== 1 ||
     r.kind !== "sqlserver-metadata-projection" ||
-    typeof r.version !== "string" ||
-    !/^16\.0\.\d{1,6}\.\d{1,5}$/.test(r.version) ||
+    !isM9MetadataVersion("sqlserver", r.version) ||
     (r.coverage !== "partial" && r.coverage !== "declared-complete") ||
     !Array.isArray(r.objects) ||
     r.objects.length > 1000 ||

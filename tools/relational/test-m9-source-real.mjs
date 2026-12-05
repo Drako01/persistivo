@@ -10,10 +10,11 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { captureM9Source } from "../../dist/packages/adapters/src/m9-source.js";
 import { mongoshFileProgram } from "../../dist/packages/core/src/mongodb-runtime-policy.js";
+import { isM9MetadataVersion } from "../../dist/packages/core/src/m9-engine-versions.js";
 
 const [engine, version, digest, executable, approval, ...rest] = process.argv.slice(2);
 const mongo = engine === "mongodb";
-if ((!mongo && engine !== "sqlserver") || !(mongo ? /^8\.0\.\d{1,3}$/ : /^16\.0\.\d{1,6}\.\d{1,5}$/).test(version ?? "") ||
+if ((!mongo && engine !== "sqlserver") || !isM9MetadataVersion(engine, version) ||
     !/^sha256:[a-f0-9]{64}$/.test(digest ?? "") || !executable || rest.length ||
     approval !== (mongo ? "--approve-owned-tls-fixture" : "--accept-developer-license-and-approve-owned-tls-fixture"))
   throw Error("M9_TLS_FIXTURE_USAGE");
@@ -24,6 +25,8 @@ const tls = join(root, "tls");
 const nonce = randomBytes(16).toString("hex"), secret = "Aa9!" + randomBytes(24).toString("hex");
 const reader = "Aa9!" + randomBytes(24).toString("hex");
 const image = (mongo ? "docker.io/library/mongo@" : "mcr.microsoft.com/mssql/server@") + digest;
+// SQL Server accepts strict TDS 8.0 only with a certificate naming its own host.
+const fixtureHost = "persistivo-tls-fixture";
 const hash = value => createHash("sha256").update(value).digest("hex");
 const exec = promisify(execFile);
 const run = async (bin, args, timeout = 30000) => {
@@ -78,8 +81,8 @@ try {
   await openssl(["req","-x509","-newkey","rsa:2048","-nodes","-days","1","-sha256","-subj","/CN=Persistivo fixture CA",
     "-addext","basicConstraints=critical,CA:TRUE","-addext","keyUsage=critical,keyCertSign,cRLSign",
     "-keyout",join(root,"ca.key"),"-out",join(tls,"ca.pem")]);
-  await openssl(["req","-newkey","rsa:2048","-nodes","-subj","/CN=127.0.0.1","-keyout",join(tls,"server.key"),"-out",join(root,"server.csr")]);
-  await writeFile(join(root,"extensions.cnf"),"basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nsubjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth\n");
+  await openssl(["req","-newkey","rsa:2048","-nodes","-subj","/CN="+fixtureHost,"-keyout",join(tls,"server.key"),"-out",join(root,"server.csr")]);
+  await writeFile(join(root,"extensions.cnf"),"basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nsubjectAltName=DNS:"+fixtureHost+",IP:127.0.0.1\nextendedKeyUsage=serverAuth\n");
   await openssl(["x509","-req","-in",join(root,"server.csr"),"-CA",join(tls,"ca.pem"),"-CAkey",join(root,"ca.key"),"-CAcreateserial","-days","1","-sha256","-extfile",join(root,"extensions.cnf"),"-out",join(tls,"server.pem")]);
   await openssl(["verify","-purpose","sslserver","-verify_ip","127.0.0.1","-CAfile",join(tls,"ca.pem"),join(tls,"server.pem")]);
   await assert.rejects(openssl(["verify","-verify_ip","127.0.0.2","-CAfile",join(tls,"ca.pem"),join(tls,"server.pem")]));
@@ -87,7 +90,7 @@ try {
   // Parent remains private. Copied fixture certs are readable to the container's unprivileged user.
   await chmod(tls,0o755);
   for(const name of ["ca.pem","server.pem","server.key","mongo.pem"])await chmod(join(tls,name),0o644);
-  const args=["container","create","--pull","never","--name","persistivo-tls-"+nonce,"--label","persistivo.tls-fixture="+nonce,
+  const args=["container","create","--pull","never","--name","persistivo-tls-"+nonce,"--label","persistivo.tls-fixture="+nonce,"--hostname",fixtureHost,
     "--publish","127.0.0.1:"+port+":"+(mongo?27017:1433),"--memory","2g","--cpus","2","--restart","no","--log-driver","none"];
   if(mongo)args.push(image,"mongod","--bind_ip_all","--auth","--tlsMode","requireTLS","--tlsCertificateKeyFile","/tmp/persistivo-tls/mongo.pem","--tlsCAFile","/tmp/persistivo-tls/ca.pem","--tlsAllowConnectionsWithoutCertificates","--wiredTigerCacheSizeGB","0.25");
   else {

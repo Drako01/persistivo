@@ -1,3 +1,4 @@
+import { isM9RehearsalVersion } from "./m9-engine-versions.js";
 import { exactRecord, boundedInteger } from "./rehearsal-contract.js";
 
 export function parseSqlServerFixturePlan(input: unknown) {
@@ -13,8 +14,7 @@ export function parseSqlServerFixturePlan(input: unknown) {
   if (
     r.schemaVersion !== 1 ||
     r.kind !== "sqlserver-synthetic-plan" ||
-    typeof r.version !== "string" ||
-    !/^16\.0\.[0-9]{1,6}\.[0-9]{1,5}$/.test(r.version) ||
+    !isM9RehearsalVersion("sqlserver", r.version) ||
     (r.variant !== "safe" &&
       r.variant !== "regressed" &&
       r.variant !== "same-total") ||

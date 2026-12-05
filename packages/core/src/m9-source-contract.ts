@@ -1,3 +1,4 @@
+import { isM9MetadataVersion } from "./m9-engine-versions.js";
 import { exactRecord, boundedInteger, sha256 } from "./rehearsal-contract.js";
 
 function identifier(value: unknown) {
@@ -42,10 +43,7 @@ export function parseM9Source(input: unknown): M9Source {
     p.schemaVersion !== 1 ||
     p.kind !== "persistivo-m9-metadata-source" ||
     (p.engine !== "mongodb" && p.engine !== "sqlserver") ||
-    typeof p.version !== "string" ||
-    !(
-      p.engine === "mongodb" ? /^8\.0\.\d{1,3}$/ : /^16\.0\.\d{1,6}\.\d{1,5}$/
-    ).test(p.version) ||
+    !isM9MetadataVersion(p.engine, p.version) ||
     typeof p.ip !== "string" ||
     p.ip.length > 45 ||
     !/^[:.0-9a-fA-F]+$/.test(p.ip) ||

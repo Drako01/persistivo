@@ -10,6 +10,12 @@ SQL Server 2022 Developer, explicit exact 16.0 build and official MCR image dige
 
 Metadata-only approved TLS via exact trusted sqlcmd client and certificate digest, fixed database/schema/role and pinned IP; least privilege verified. No business rows, arbitrary SQL or mutation. Catalog projections hash table/column/constraint/index/FK identities and definitions; absent metadata under partial coverage remains unknown. Loopback self-signed TLS exception is confined to the owned synthetic target.
 
+Source capture requires strict TDS 8.0 (`sqlcmd -N s` with the server certificate pinned by `-J`). It accepts SQL Server 2022 (16.0) and 2025 (17.0) exact builds.
+
+- SQL Server 2022 for Linux rejects every strict connection with error 17821, so on Linux it can be captured only from 2025. The owned TLS source fixture qualifies against SQL Server 2025.
+- Owned synthetic rehearsal, journal, restore, cancellation and recovery stay qualified on 2022 only. They report `OWNED_REHEARSAL_VERSION_UNQUALIFIED` for 2025.
+- The least-privilege guard accepts `VIEW SECURITY DEFINITION` and `VIEW PERFORMANCE DEFINITION`, which SQL Server 2022+ derives from `VIEW DEFINITION`. Any data-reading permission still fails closed.
+
 ## Static semantics
 
 T-SQL GO batch boundaries, quoted identifiers, nested comments, restricted type/column projection, constraint/index lexical risk, exact qualified dependencies, explicit unnamed transaction grouping. No stored procedure, dynamic SQL, SQLCMD include, bulk I/O or unverified execution. Native framework ledger exports for seven frameworks reuse existing contracts. Imported native checksums are not raw source-byte checksums. Unrecognized grammar remains unknown, not safe.

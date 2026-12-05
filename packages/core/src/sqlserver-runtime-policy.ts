@@ -1,3 +1,4 @@
+import { isM9RehearsalVersion } from "./m9-engine-versions.js";
 import {
   one,
   record,
@@ -32,7 +33,7 @@ const equal = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 export function sqlServerRuntimePolicy(version: string, digest: string) {
   if (
-    !/^16\.0\.[0-9]{1,6}\.[0-9]{1,5}$/.test(version) ||
+    !isM9RehearsalVersion("sqlserver", version) ||
     !/^sha256:[a-f0-9]{64}$/.test(digest)
   )
     throw Error("SQLSERVER_RUNTIME_PROFILE");

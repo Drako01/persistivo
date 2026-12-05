@@ -3,6 +3,15 @@ import { parseM9Source } from "../../core/src/m9-source-contract.js";
 import { isIP } from "node:net";
 import { mongoshFileProgram } from "../../core/src/mongodb-runtime-policy.js";
 
+// SQL Server 2022+ derives these granular metadata permissions from
+// VIEW DEFINITION; none of them reads data.
+const viewDefinition = [
+  "VIEW DEFINITION",
+  "VIEW SECURITY DEFINITION",
+  "VIEW PERFORMANCE DEFINITION",
+];
+const sqlList = (values: readonly string[]) =>
+  values.map((v) => "'" + v + "'").join(",");
 // Fixed catalog-only program. The caller may never supply SQL or shell source.
 export function sqlServerMetadataProgram(p: M9Source) {
   p = parseM9Source(p);
@@ -25,9 +34,20 @@ export function sqlServerMetadataProgram(p: M9Source) {
     " OR ISNULL(IS_SRVROLEMEMBER('sysadmin'),1)<>0 OR ISNULL(IS_MEMBER('db_owner'),1)<>0 THROW 50000,'METADATA_IDENTITY',1;\n" +
     "IF ISNULL(HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','VIEW DEFINITION'),0)<>1 THROW 50001,'METADATA_VISIBILITY',1;\n" +
     "IF EXISTS (SELECT 1 FROM sys.fn_my_permissions(NULL,'SERVER') WHERE permission_name NOT IN ('CONNECT SQL','VIEW ANY DATABASE')) THROW 50002,'METADATA_SERVER_PRIVILEGE',1;\n" +
-    "IF EXISTS (SELECT 1 FROM sys.fn_my_permissions(NULL,'DATABASE') WHERE permission_name NOT IN ('CONNECT','VIEW DEFINITION','VIEW ANY COLUMN MASTER KEY DEFINITION','VIEW ANY COLUMN ENCRYPTION KEY DEFINITION')) THROW 50003,'METADATA_DB_PRIVILEGE',1;\n" +
-    "IF EXISTS (SELECT 1 FROM sys.schemas s CROSS APPLY sys.fn_my_permissions(QUOTENAME(s.name),'SCHEMA') p WHERE s.name NOT IN ('sys','INFORMATION_SCHEMA') AND p.permission_name NOT IN ('VIEW DEFINITION')) THROW 50006,'METADATA_SCHEMA_PRIVILEGE',1;\n" +
-    "IF EXISTS (SELECT 1 FROM sys.objects t JOIN sys.schemas s ON s.schema_id=t.schema_id CROSS APPLY sys.fn_my_permissions(QUOTENAME(s.name)+'.'+QUOTENAME(t.name),'OBJECT') p WHERE t.is_ms_shipped=0 AND t.type IN ('U','V','P','FN','IF','TF','FS','FT') AND p.permission_name NOT IN ('VIEW DEFINITION')) THROW 50004,'METADATA_OBJECT_PRIVILEGE',1;\n";
+    "IF EXISTS (SELECT 1 FROM sys.fn_my_permissions(NULL,'DATABASE') WHERE permission_name NOT IN (" +
+    sqlList([
+      "CONNECT",
+      ...viewDefinition,
+      "VIEW ANY COLUMN MASTER KEY DEFINITION",
+      "VIEW ANY COLUMN ENCRYPTION KEY DEFINITION",
+    ]) +
+    ")) THROW 50003,'METADATA_DB_PRIVILEGE',1;\n" +
+    "IF EXISTS (SELECT 1 FROM sys.schemas s CROSS APPLY sys.fn_my_permissions(QUOTENAME(s.name),'SCHEMA') p WHERE s.name NOT IN ('sys','INFORMATION_SCHEMA') AND p.permission_name NOT IN (" +
+    sqlList(viewDefinition) +
+    ")) THROW 50006,'METADATA_SCHEMA_PRIVILEGE',1;\n" +
+    "IF EXISTS (SELECT 1 FROM sys.objects t JOIN sys.schemas s ON s.schema_id=t.schema_id CROSS APPLY sys.fn_my_permissions(QUOTENAME(s.name)+'.'+QUOTENAME(t.name),'OBJECT') p WHERE t.is_ms_shipped=0 AND t.type IN ('U','V','P','FN','IF','TF','FS','FT') AND p.permission_name NOT IN (" +
+    sqlList(viewDefinition) +
+    ")) THROW 50004,'METADATA_OBJECT_PRIVILEGE',1;\n";
   const table = "sys.tables t JOIN sys.schemas s ON s.schema_id=t.schema_id";
   const where = " WHERE s.name=" + scope;
   const sections = [

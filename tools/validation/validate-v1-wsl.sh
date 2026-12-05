@@ -34,12 +34,13 @@ require_root_owned_client() {
 }
 
 validate() {
-  local expected="${1:-}" mongo_version="${2:-}" mongo_digest="${3:-}" mssql_version="${4:-}" mssql_digest="${5:-}" license="${6:-}" install_clients=false pull_images=false arg
-  [[ "$expected" =~ ^[a-f0-9]{40}$ ]] || fail "Uso: bash tools/validation/validate-v1-wsl.sh SHA_WINDOWS MONGO_VERSION MONGO_DIGEST MSSQL_VERSION MSSQL_DIGEST --accept-developer-license [--install-clients] [--pull-images]"
-  [[ "$mongo_version" =~ ^8\.0\.[0-9]{1,3}$ && "$mssql_version" =~ ^16\.0\.[0-9]{1,6}\.[0-9]{1,5}$ ]] || fail "Versiones exactas M9 requeridas"
-  [[ "$mongo_digest" =~ ^sha256:[a-f0-9]{64}$ && "$mssql_digest" =~ ^sha256:[a-f0-9]{64}$ ]] || fail "Digests oficiales exactos M9 requeridos"
+  local expected="${1:-}" mongo_version="${2:-}" mongo_digest="${3:-}" mssql_version="${4:-}" mssql_digest="${5:-}" mssql_source_version="${6:-}" mssql_source_digest="${7:-}" license="${8:-}" install_clients=false pull_images=false arg
+  [[ "$expected" =~ ^[a-f0-9]{40}$ ]] || fail "Uso: bash tools/validation/validate-v1-wsl.sh SHA_WINDOWS MONGO_VERSION MONGO_DIGEST MSSQL_VERSION MSSQL_DIGEST MSSQL_SOURCE_VERSION MSSQL_SOURCE_DIGEST --accept-developer-license [--install-clients] [--pull-images]"
+  # Rehearsal runs on SQL Server 2022; the TLS source needs 2025 (strict TDS 8.0 on Linux).
+  [[ "$mongo_version" =~ ^8\.0\.[0-9]{1,3}$ && "$mssql_version" =~ ^16\.0\.[0-9]{1,6}\.[0-9]{1,5}$ && "$mssql_source_version" =~ ^17\.0\.[0-9]{1,6}\.[0-9]{1,5}$ ]] || fail "Versiones exactas M9 requeridas"
+  [[ "$mongo_digest" =~ ^sha256:[a-f0-9]{64}$ && "$mssql_digest" =~ ^sha256:[a-f0-9]{64}$ && "$mssql_source_digest" =~ ^sha256:[a-f0-9]{64}$ ]] || fail "Digests oficiales exactos M9 requeridos"
   [[ "$license" == --accept-developer-license ]] || fail "Aceptación explícita de licencia SQL Server Developer requerida"
-  shift 6
+  shift 8
   for arg in "$@"; do
     case "$arg" in
       --install-clients) install_clients=true ;;
@@ -102,6 +103,10 @@ NODE
   postgres_digest="$(image_digest postgres 16.16)"
   mysql_digest="$(image_digest mysql 8.4.4)"
   mariadb_digest="$(image_digest mariadb 11.4.5)"
+  # M9 fixtures never pull; their exact digests must exist before the long matrices.
+  for spec in "docker.io/library/mongo@$mongo_digest" "mcr.microsoft.com/mssql/server@$mssql_digest" "mcr.microsoft.com/mssql/server@$mssql_source_digest"; do
+    docker --host unix:///run/docker.sock image inspect "$spec" >/dev/null 2>&1 || fail "Falta la imagen M9 $spec"
+  done
   printf 'POSTGRES_DIGEST=%s\nMYSQL_DIGEST=%s\nMARIADB_DIGEST=%s\n' "$postgres_digest" "$mysql_digest" "$mariadb_digest"
   stage "14. MATRIZ REAL M3–M5"
   pnpm test:m5:docker "$postgres_digest" "$mysql_digest" "$mariadb_digest"
@@ -133,7 +138,7 @@ NODE
   node tools/relational/test-m9-sqlserver-real.mjs "$mssql_version" "$mssql_digest" --accept-developer-license-and-approve-synthetic
   stage "17B. M9 FUENTES TLS REALES"
   node tools/relational/test-m9-source-real.mjs mongodb "$mongo_version" "$mongo_digest" "$(realpath -- "$mongosh_client")" --approve-owned-tls-fixture
-  node tools/relational/test-m9-source-real.mjs sqlserver "$mssql_version" "$mssql_digest" "$sqlcmd_client" --accept-developer-license-and-approve-owned-tls-fixture
+  node tools/relational/test-m9-source-real.mjs sqlserver "$mssql_source_version" "$mssql_source_digest" "$sqlcmd_client" --accept-developer-license-and-approve-owned-tls-fixture
   stage "18. VSIX RELEASE"
   check_head
   clean_tree

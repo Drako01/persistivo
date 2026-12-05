@@ -1,3 +1,4 @@
+import { isM9MetadataVersion } from "../../core/src/m9-engine-versions.js";
 import { sqlServerDependencyCollector } from "./sqlserver-static-dependencies.js";
 import { exactRecord } from "../../core/src/rehearsal-contract.js";
 import {
@@ -40,8 +41,7 @@ export async function reviewSqlServerFramework(
     r.schemaVersion !== 1 ||
     r.kind !== "framework-sql-export" ||
     r.engine !== "sqlserver" ||
-    typeof r.version !== "string" ||
-    !/^16\.0\.\d{1,6}\.\d{1,5}$/.test(r.version) ||
+    !isM9MetadataVersion("sqlserver", r.version) ||
     typeof r.framework !== "string" ||
     !frameworks.includes(r.framework as Framework) ||
     !Array.isArray(r.entries) ||

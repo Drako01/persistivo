@@ -1,3 +1,4 @@
+import { isM9RehearsalVersion } from "../../core/src/m9-engine-versions.js";
 import { opendir } from "node:fs/promises";
 import {
   compileMongoFixturePlan,
@@ -132,8 +133,8 @@ function validateEvent(input: unknown) {
       throw Error("M9_EVENT_DIGEST");
     else if (
       key === "version" &&
-      (typeof value !== "string" ||
-        !/^(?:8\.0\.\d{1,3}|16\.0\.\d{1,6}\.\d{1,5})$/.test(value))
+      !isM9RehearsalVersion("mongodb", value) &&
+      !isM9RehearsalVersion("sqlserver", value)
     )
       throw Error("M9_EVENT_VERSION");
     else if (
@@ -373,11 +374,7 @@ export async function reviewM9Journal(
       sourceSha256 = sha256(event.sourceSha256);
       imageDigest = String(event.imageDigest);
       version = String(event.version);
-      if (
-        !(
-          family === "mongodb" ? /^8\.0\.\d{1,3}$/ : /^16\.0\.\d{1,6}\.\d{1,5}$/
-        ).test(version)
-      )
+      if (!isM9RehearsalVersion(family, version))
         throw Error("M9_EVENT_VERSION");
       if (event.transfer !== undefined) transfer = String(event.transfer);
       if (event.topology !== undefined) {

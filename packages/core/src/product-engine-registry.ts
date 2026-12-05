@@ -1,4 +1,8 @@
 import {
+  isM9MetadataVersion,
+  isM9RehearsalVersion,
+} from "./m9-engine-versions.js";
+import {
   engineFamilies,
   resolveEngine,
   type Capability,
@@ -34,16 +38,21 @@ export function describeProductEngine(engine: unknown, version: string) {
   const family =
     engine === "mongodb" ? ("mongodb" as const) : ("sqlserver" as const);
   const mongo = family === "mongodb";
-  if (!(mongo ? /^8\.0\.\d{1,3}$/ : /^16\.0\.\d{1,6}\.\d{1,5}$/).test(version))
+  if (!isM9MetadataVersion(family, version))
     throw Error("INVALID_ENGINE_VERSION");
+  // Owned rehearsal is qualified only on the rehearsal version family.
+  const rehearsal = (capability: Capability) =>
+    isM9RehearsalVersion(family, version)
+      ? capability
+      : pending("OWNED_REHEARSAL_VERSION_UNQUALIFIED");
   const capabilities = {
     metadataOnly: pending("NATIVE_SOURCE_QUALIFICATION_REQUIRED"),
     catalog: partial("DECLARED_METADATA_ONLY"),
-    execution: partial("OWNED_SYNTHETIC_FIXTURE_ONLY"),
-    journal: partial("OWNED_JOURNAL_CANDIDATE"),
-    backupRestore: partial("NATIVE_OWNED_RESTORE_CANDIDATE"),
-    cancellation: partial("OWNED_CANCELLATION_CANDIDATE"),
-    recovery: partial("EXACT_OWNED_TARGET_ONLY"),
+    execution: rehearsal(partial("OWNED_SYNTHETIC_FIXTURE_ONLY")),
+    journal: rehearsal(partial("OWNED_JOURNAL_CANDIDATE")),
+    backupRestore: rehearsal(partial("NATIVE_OWNED_RESTORE_CANDIDATE")),
+    cancellation: rehearsal(partial("OWNED_CANCELLATION_CANDIDATE")),
+    recovery: rehearsal(partial("EXACT_OWNED_TARGET_ONLY")),
     sqlInspection: mongo
       ? unsupported("DOCUMENT_ENGINE_NOT_SQL")
       : partial("TSQL_RESTRICTED_SUBSET"),
@@ -51,13 +60,13 @@ export function describeProductEngine(engine: unknown, version: string) {
       ? unsupported("NO_UNIVERSAL_DOCUMENT_LEDGER")
       : partial("SEVEN_DECLARED_FRAMEWORK_LEDGER_CONTRACTS"),
     drift: partial("DECLARED_METADATA_COMPARISON_ONLY"),
-    typedSyntheticCompiler: partial("SYNTHETIC_FIXTURE_ONLY"),
+    typedSyntheticCompiler: rehearsal(partial("SYNTHETIC_FIXTURE_ONLY")),
     transactionalDdl: mongo
       ? unsupported("NO_DDL_TRANSACTION_CLAIM")
       : pending("TSQL_GROUP_QUALIFICATION_REQUIRED"),
     implicitCommitDdl: pending("ENGINE_OPERATION_SPECIFIC"),
     transactionalDml: mongo
-      ? partial("SINGLE_NODE_REPLICA_SYNTHETIC_DML_PROBE")
+      ? rehearsal(partial("SINGLE_NODE_REPLICA_SYNTHETIC_DML_PROBE"))
       : pending("TSQL_GROUP_QUALIFICATION_REQUIRED"),
   };
   return {
