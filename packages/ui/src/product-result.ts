@@ -445,6 +445,14 @@ export function projectProductResult(
     table(t.findings,[t.digest,t.rule], [...list(r.health),...list(r.comparisons)].flatMap(c=>list(record(c).violations).map(code=>({projectSha256:record(c).projectSha256,code}))),v=>[hash(v.projectSha256),allowed(v.code,policyCodes)]);
     return {locale,action,metrics,tables};
   }
+  if(r.kind==="m9-history-review"){
+    metrics.push([t.engine,allowed(r.family,engines)],[t.release,"INCONCLUSIVE"]);
+    metric(t.count,r.totalRuns);metric(t.unknown,r.invalidEntries);
+    table(t.history,[t.id,t.status,t.result,t.cleanup,t.records,t.failed],list(r.runs),v=>[
+      typeof v.runId==="string"&&/^[a-f0-9]{32}$/.test(v.runId)?v.runId:"—",allowed(v.status,["terminal","incomplete","unreadable"]),
+      allowed(v.claimedResult,outcomes),allowed(v.cleanup,outcomes),bounded(v.records),bounded(v.failed)]);
+    return {locale,action,metrics,tables};
+  }
   if(r.kind==="m9-restore-pair-review"){
     metrics.push([t.engine,allowed(r.family,engines)],[t.release,"INCONCLUSIVE"],[t.result,"INCONCLUSIVE"],[t.digest,hash(r.archiveSha256)]);
     table(t.checks,[t.id,t.result],list(r.checks),v=>[allowed(v.id,["distinct-targets","plan-binding","profile-binding","archive-binding","origin-terminal","destination-terminal","temporal-order"]),v.passed===true?"OK":"UNKNOWN"]);

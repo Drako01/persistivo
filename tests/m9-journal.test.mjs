@@ -136,3 +136,31 @@ test("M9 progress rejects arbitrary labels and unbounded counts",async()=>{
   notifyM9Progress(v=>seen.push(v),{phase:"terminal"},2);
   assert.deepEqual(seen,[{phase:"cleanup",checkpoint:"terminal",records:2}]);
 });
+
+test("M9 bounded history keeps corrupt and incomplete runs visible without granting authority",async()=>{
+  const {reviewM9History}=await import("../dist/packages/adapters/src/m9-history.js");
+  const {projectProductResult}=await import("../dist/packages/ui/src/product-result.js");
+  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-m9-history-")));
+  try{
+    for(let i=1;i<=21;i++){
+      const id=i.toString(16).padStart(32,"0");
+      const entry={schemaVersion:1,kind:"mongodb-owned-checkpoint",runId:id,seq:1,previousSha256:null,planSha256:d("2"),at:"2026-12-04T00:00:00.000Z",event:{phase:"review",sourceSha256:d("b"),version:"8.0.0",imageDigest:"sha256:"+d("c")}};
+      await writeFile(join(root,"m9-mongo-"+id+"-001.json"),i===1?"broken private_canary":JSON.stringify(entry));
+    }
+    const first=await reviewM9History(root,"mongodb");
+    assert.equal(first.totalRuns,21);
+    assert.equal(first.runs.length,20);
+    assert.equal(first.runs[0].status,"unreadable");
+    assert.equal(first.runs[0].cleanup,"UNKNOWN");
+    assert.equal(first.runs[1].status,"incomplete");
+    assert.equal(first.release,"INCONCLUSIVE");
+    assert.doesNotMatch(JSON.stringify(first),/private_canary/);
+    const second=await reviewM9History(root,"mongodb",first.nextCursor);
+    assert.equal(second.runs.length,1);
+    assert.equal(second.nextCursor,null);
+    assert.equal(JSON.parse((await dispatch(["m9-history",root,"mongodb"])).stdout).totalRuns,21);
+    assert.equal((await reviewM9History(root,"sqlserver")).totalRuns,0);
+    assert.ok(projectProductResult("es-AR","m9History",first).tables[0].rows.some(row=>row.includes("unreadable")));
+    await assert.rejects(reviewM9History(root,"mongodb",undefined,()=>false),/CANCELLED/);
+  }finally{await rm(root,{recursive:true,force:true});}
+});

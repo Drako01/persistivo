@@ -243,6 +243,33 @@ export async function relationalCommand(
       if(current())await show(action==="enterpriseGate"?enterpriseGate(result):result);
       return;
     }
+    if(action==="m9History"){
+      const family=await vscode.window.showQuickPick(["mongodb","sqlserver"],{placeHolder:t.engine});
+      if(!family||!current())return;
+      const {reviewM9History}=await import("../../adapters/src/m9-history.js");
+      const {reviewM9Journal}=await import("../../adapters/src/m9-journal.js");
+      let cursor:string|undefined;
+      const nextLabel=({en:"Next page","es-AR":"Página siguiente","pt-BR":"Próxima página"})[locale];
+      while(current()){
+        const history=await reviewM9History(root,family,cursor,current);
+        if(!current())return;
+        await show(history);
+        if(!current())return;
+        const choices=history.runs.filter(run=>run.status!=="unreadable").map(run=>({label:run.runId,description:run.claimedResult+" / "+run.cleanup,runId:run.runId,chainSha256:run.chainSha256}));
+        if(history.nextCursor)choices.push({label:nextLabel,description:"",runId:"",chainSha256:null});
+        if(!choices.length)return;
+        const picked=await vscode.window.showQuickPick(choices,{placeHolder:t.run});
+        if(!picked||!current())return;
+        if(!picked.runId){cursor=history.nextCursor??undefined;continue;}
+        const plan=await ask(t.optionalPlan,"");
+        if(plan===undefined||!current())return;
+        const result=await reviewM9Journal(root,family,picked.runId,plan||undefined);
+        if(result.chainSha256!==picked.chainSha256)throw Error("M9_JOURNAL_CHANGED");
+        if(current())await show(result);
+        return;
+      }
+      return;
+    }
     if(action==="m9RestoreReview"){
       const family=await vscode.window.showQuickPick(["mongodb","sqlserver"],{placeHolder:t.engine});
       if(!family||!current())return;
