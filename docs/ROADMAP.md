@@ -647,3 +647,8 @@ See [SQL Server RFC](M9_SQLSERVER_RFC.md), [MongoDB RFC](M9_MONGODB_RFC.md) and 
 ### Implementación acumulativa 1.0.0 — código c0267ae
 
 RF-41/43: fases Flyway repeatable incluidas sin inferir down, ledger nativo de reruns y selección vinculada; RF-45/46: historial M9 paginado y revisión de journal, riesgos de transición de validators e índices MongoDB, proyecciones de aprobación/entorno. RF-47/48: clasificación de regresiones por cobertura, dependencias desconocidas e impacto. M8: aceptación verifica hashes exactos de los siete consumidores y evidencia TLS M9. Se incorporan regresiones; validación local reservada al owner, NOT_RUN. No se altera el alcance de salida, no se certifica CODE_COMPLETE ni se solicita validación intermedia. Sin PR ni release parcial.
+
+
+### Continuity — M6 phase dependency integration (2026-12-04)
+
+Framework phase review now combines declared and SQL-derived forward dependencies and reviews Down exports in reverse order with an explicitly unknown baseline. Missing Down exports and uncertain parser scope are represented as unknown; no rollback or execution authority is inferred. Control Center exposes the phase-specific results. Regression written; exact-head execution NOT_RUN. CODE_COMPLETE=NO; all existing qualification and publication requirements remain in force.

@@ -404,3 +404,8 @@ RF-45/46 and M7: archive transfer now rejects corrupt or unbound captures before
 M6/M7/M10: create-only configuration publication preserves a shared root identity across review and publication and rechecks bound inputs immediately before linking. No qualification promotion.
 
 M8: enforce local reviewed-source scope before merge as well as publication, and require exact-SHA local matrix evidence in acceptance preparation. Four Quality check names and artifact reuse remain unchanged.
+
+
+### Continuity — M6 phase dependency integration (2026-12-04)
+
+Framework phase review now combines declared and SQL-derived forward dependencies and reviews Down exports in reverse order with an explicitly unknown baseline. Missing Down exports and uncertain parser scope are represented as unknown; no rollback or execution authority is inferred. Control Center exposes the phase-specific results. Regression written; exact-head execution NOT_RUN. CODE_COMPLETE=NO; all existing qualification and publication requirements remain in force.

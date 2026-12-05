@@ -942,3 +942,8 @@ Baseline `2d926898bb1e1b99e827b372c9664afb34698400`. Implemented workspace ident
 ### M8 release-gate correction
 
 Baseline `5e35b9f98c471f2e7bb9d7cdc9af0764cfae72ed`. Added pre-merge reviewed-ancestor and allowed-diff validation, strict v1 receipt shape, and offline/relational matrix evidence markers. No acceptance changes, no new CI job, no PR or publication. Regression tests written; exact-head checks NOT_RUN. CODE_COMPLETE=NO.
+
+
+### Continuity — M6 phase dependency integration (2026-12-04)
+
+Framework phase review now combines declared and SQL-derived forward dependencies and reviews Down exports in reverse order with an explicitly unknown baseline. Missing Down exports and uncertain parser scope are represented as unknown; no rollback or execution authority is inferred. Control Center exposes the phase-specific results. Regression written; exact-head execution NOT_RUN. CODE_COMPLETE=NO; all existing qualification and publication requirements remain in force.

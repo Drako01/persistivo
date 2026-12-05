@@ -144,3 +144,26 @@ test("framework approval cannot be replayed in an identical or replaced workspac
     await rm(parent, {recursive:true,force:true});
   }
 });
+
+
+test("phase dependencies combine declared and SQL references without certifying rollback", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "persistivo-phase-deps-")));
+  try {
+    await writeFile(join(root,"001_init.up.sql"),"CREATE TABLE private_canary (id integer);");
+    await writeFile(join(root,"001_init.down.sql"),"DROP TABLE private_canary;");
+    await writeFile(join(root,"002_change.up.sql"),"ALTER TABLE private_canary ADD COLUMN label text;");
+    const entries = [
+      {id:"1",up:"001_init.up.sql",down:"001_init.down.sql",dependsOn:[],nativeCombined:false},
+      {id:"2",up:"002_change.up.sql",down:null,dependsOn:["1"],nativeCombined:false},
+    ];
+    await writeFile(join(root,"phases.json"),JSON.stringify({schemaVersion:1,kind:"framework-phase-selection",framework:"go-migrate",engine:"postgresql",version:"16.16",entries}));
+    const report = await reviewFrameworkPhases(root,"phases.json");
+    assert.ok(report.dependencyAssessment.edges.some(e=>e.origin==="sql" && e.from===2 && e.to===1 && e.kind==="resolved"));
+    assert.ok(report.dependencyAssessment.edges.some(e=>e.origin==="declared" && e.from===2 && e.to===1));
+    assert.ok(report.rollbackDependencyAssessment.unknownOrdinals.includes(2));
+    assert.equal(report.rollbackDependencyAssessment.baseline,"unknown");
+    assert.equal(report.rollbackDependencyAssessment.executable,false);
+    assert.equal(report.rollbackVerified,false);
+    assert.doesNotMatch(JSON.stringify(report),/private_canary/);
+  } finally { await rm(root,{recursive:true,force:true}); }
+});

@@ -351,6 +351,11 @@ export function projectProductResult(
     }
     const deps=record(r.dependencies);
     table(t.dependencies,[t.from,t.to,t.status],list(deps.edges),e=>[bounded(e.from),bounded(e.to),allowed(e.status,["resolved","missing","out-of-order"])]);
+    const forward=record(r.dependencyAssessment), rollback=record(r.rollbackDependencyAssessment);
+    for (const [phase, assessment] of [["up",forward],["down",rollback]] as const) {
+      table(t.dependencies,[t.stage,t.from,t.to,t.status],list(assessment.edges),e=>[phase,bounded(e.from),bounded(e.to),allowed(e.kind??e.status,["resolved","missing","out-of-order","forward","ambiguous"])]);
+      table(t.dependencies,[t.stage,t.ordinal,t.status],list(assessment.unknownOrdinals).map(ordinal=>({ordinal})),v=>[phase,bounded(v.ordinal),"unknown"]);
+    }
     const ledger=record(r.ledger);
     table(t.history,[t.ordinal,t.rule],list(ledger.findings),f=>[bounded(f.ordinal),allowed(f.code,["DUPLICATE","MISSING_LOCAL","NOT_APPLIED","NOT_LISTED","CHECKSUM_CHANGED","CHECKSUM_UNCOMPARABLE","FAILED","UNKNOWN_STATE","REORDERED","SCRIPT_MISMATCH"])]);
     if(ledger.kind==="flyway-discovery-ledger-review")table(t.history,[t.ordinal,t.kind,t.count,t.status],list(ledger.states),v=>[bounded(v.ordinal),allowed(v.kind,["versioned","repeatable"]),bounded(v.observedRuns),allowed(v.state,["observed-applied","observed-failed","unknown"])]);

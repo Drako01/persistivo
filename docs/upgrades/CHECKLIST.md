@@ -541,3 +541,8 @@ RF-45.3/RF-46.3/RNF-01.1/RNF-02.1: pre-destination archive and origin binding va
 RF-41/RF-43/RF-47/RNF-01.1/RNF-11.1: root-identity-bound approval for framework phases and enterprise portfolios, pre-publication input verification, CA rechecks and Linux directory sync. Regression tests written, exact-head NOT_RUN.
 
 M8.01/M8.04/RNF-12.1: pre-merge exact reviewed-source ancestor/diff gate, strict v1 receipt shape and required prior four-engine/quality log markers. No acceptance or release authority granted. Regression tests added; exact-head NOT_RUN.
+
+
+### Continuity — M6 phase dependency integration (2026-12-04)
+
+Framework phase review now combines declared and SQL-derived forward dependencies and reviews Down exports in reverse order with an explicitly unknown baseline. Missing Down exports and uncertain parser scope are represented as unknown; no rollback or execution authority is inferred. Control Center exposes the phase-specific results. Regression written; exact-head execution NOT_RUN. CODE_COMPLETE=NO; all existing qualification and publication requirements remain in force.

@@ -8,7 +8,9 @@ import { compareNativeVersions, nativeVersion } from "../../core/src/native-fram
 import { gooseVersion, parseGooseDialectSections } from "../../core/src/goose-native.js";
 import { limits } from "../../core/src/migrations.js";
 import { resolveEngine } from "../../core/src/engine-registry.js";
-import { relationalRisks } from "../../core/src/relational-risk.js";
+import { relationalRisks, reviewRelationalDependencies, type DependencyRef } from "../../core/src/relational-risk.js";
+import { combineFrameworkDependencies } from "../../core/src/framework-dependency-review.js";
+import { collectSqlDependencies } from "./sql-dependencies.js";
 import { summarizeGrammar } from "../../core/src/postgres-grammar.js";
 import { staticRisks } from "../../core/src/risk-rules.js";
 import { parseEngineFramework, reviewEngineFrameworkLedger } from "./engine-framework.js";
@@ -96,6 +98,8 @@ export async function reviewFrameworkPhases(root: string, selection: string, led
   const adapter=resolveEngine(manifest.profile.family);
   const digests=new Map<string,string>();
   const targets: FindingTarget[]=[];
+  const upRefs: DependencyRef[] = [], downRefs = new Map<number, DependencyRef[]>();
+  const unknownUp: number[] = [], unknownDown: number[] = [];
   let totalBytes=0,statements=0,findings=0;
   const load=async(path:string)=>{
     await guard.verify();
@@ -105,8 +109,13 @@ export async function reviewFrameworkPhases(root: string, selection: string, led
     digests.set(path,digest);
     return {text:new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes),bytes:bytes.length,digest,path};
   };
-  function inspect(source:Awaited<ReturnType<typeof load>>,sql:string,firstLine:number) {
+  function inspect(source:Awaited<ReturnType<typeof load>>,sql:string,firstLine:number, ordinal:number, phase:"up"|"down") {
     const projection=adapter.inspect(sql);
+    const refs = phase === "up" ? upRefs : [] as DependencyRef[];
+    collectSqlDependencies(refs, adapter.family, sql, ordinal, projection);
+    if (phase === "down") downRefs.set(ordinal, refs);
+    if (projection.status !== "partial" || !projection.statements.length || projection.statements.some(statement => statement.features?.includes("dependency-scope-unknown")))
+      (phase === "up" ? unknownUp : unknownDown).push(ordinal);
     const risks=adapter.family==="postgresql"?staticRisks(summarizeGrammar(sql),hash(sql)):relationalRisks(projection,hash(sql));
     statements+=projection.statements.length;findings+=risks.length;
     if(statements>10000||findings>20000)throw Error("FRAMEWORK_PHASE_LIMIT");
@@ -127,15 +136,16 @@ export async function reviewFrameworkPhases(root: string, selection: string, led
     if(e.nativeCombined){
       const phases=parseGooseDialectSections(up.text, manifest.profile.family), upStart=up.text.indexOf("-- +goose Up")+"-- +goose Up".length;
       const line=(offset:number)=>up.text.slice(0,offset).split("\n").length;
-      upReview=inspect(up,phases.up.text,line(upStart));
-      downReview=inspect(up,phases.down.text,line(up.text.length-phases.down.text.length));
+      upReview=inspect(up,phases.up.text,line(upStart),index+1,"up");
+      downReview=inspect(up,phases.down.text,line(up.text.length-phases.down.text.length),index+1,"down");
     }else{
       if(framework==="goose"&&/--\s*\+goose\b/i.test(up.text))throw Error("FRAMEWORK_PHASE_COMBINED");
-      upReview=inspect(up,up.text,1);
+      upReview=inspect(up,up.text,1,index+1,"up");
       const down=e.down?await load(e.down):null;
       if (bound && down && e.downSha256 !== down.digest) throw Error("FRAMEWORK_SOURCE_CHANGED");
       if(down&&framework==="goose"&&/--\s*\+goose\b/i.test(down.text))throw Error("FRAMEWORK_PHASE_COMBINED");
-      downReview=down?inspect(down,down.text,1):null;
+      downReview=down?inspect(down,down.text,1,index+1,"down"):null;
+      if (!down) unknownDown.push(index+1);
     }
     const kind=framework==="flyway"&&e.id.startsWith("R__")?"repeatable":"versioned";
     migrations.push({ordinal:index+1,kind,upReview,downReview,rollback:downReview?"declared":"unknown"});
@@ -164,9 +174,18 @@ export async function reviewFrameworkPhases(root: string, selection: string, led
     (ledgerFile!==undefined&&ledgerInput&&!(await readLocalJson(guard.selected,ledgerFile,262144)).bytes.equals(ledgerInput.bytes)))
     throw Error("FRAMEWORK_SELECTION_CHANGED");
   await guard.verify();
+  const dependencies = inspectFrameworkDependencies(ledgerEntries);
+  const ordinals = migrations.map(m => m.ordinal);
+  const dependencyAssessment = combineFrameworkDependencies(dependencies, reviewRelationalDependencies(upRefs, ordinals, unknownUp));
+  // Down exports start from a database state not established by static inspection.
+  // Review references in reverse migration order, without treating missing baseline
+  // objects as proof that a rollback cannot execute.
+  const reverseOrdinals = [...ordinals].reverse();
+  const rollbackDependencyAssessment = reviewRelationalDependencies(reverseOrdinals.flatMap(n => downRefs.get(n) ?? []), reverseOrdinals, unknownDown);
   onSources?.(targets);
   return {kind:"framework-phase-review",framework,profile:manifest.profile,selectionSha256:hash(raw.bytes),
-    ledgerSha256:ledgerInput?hash(ledgerInput.bytes):null,ledger,dependencies:inspectFrameworkDependencies(ledgerEntries),
+    ledgerSha256:ledgerInput?hash(ledgerInput.bytes):null,ledger,dependencies,dependencyAssessment,
+    rollbackDependencyAssessment:{...rollbackDependencyAssessment, baseline:"unknown", executable:false},
     migrations,totalBytes,statements,findings,sourceBound:bound,rollbackVerified:false,provenance:"declared-unverified",verdict:"INCONCLUSIVE",executable:false};
 }
 
