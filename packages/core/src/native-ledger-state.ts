@@ -9,6 +9,7 @@ import { limits } from "./migrations.js";
 import { compareFrameworkLedger } from "./framework-ledger.js";
 import { gooseVersion } from "./goose-native.js";
 import { observedRankGaps } from "./native-framework.js";
+import { reviewDeclaredHeads } from "./native-head-review.js";
 function fail(): never {
   throw Error("INVALID_NATIVE_LEDGER_STATE");
 }
@@ -122,16 +123,10 @@ export function reviewNativeState(
     if (!Array.isArray(s.heads) || s.heads.length > limits.files) return fail();
     const heads = s.heads.map(frameworkId);
     if (new Set(heads).size !== heads.length) return fail();
-    const ordinals = heads
-      .map((id) => manifest.entries.findIndex((e) => e.id === id))
-      .filter((i) => i >= 0)
-      .map((i) => i + 1)
-      .sort((a, b) => a - b);
     return {
       kind: "native-state-review",
       framework: r.framework,
-      matchedHeads: ordinals,
-      unknownHeads: heads.length - ordinals.length,
+      ...reviewDeclaredHeads(manifest.entries, heads),
       completeHistory: false,
       verdict: "INCONCLUSIVE",
       executable: false,

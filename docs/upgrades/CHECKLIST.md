@@ -681,3 +681,7 @@ The existing manifest preview/publish use case now accepts a strict native-revis
 ### M7/M8 — installed qualification for native phase and catalog changes
 
 The installed VSIX smoke now exercises create-only Alembic and Liquibase SQL Server phase publication, exact phase review, component-level SQL Server drift, MongoDB wildcard/hidden index review and scoped enterprise unresolved dependency edges. Three-locale projections are checked for canary redaction. The v1 artifact verifier requires the corresponding receipts at both editor versions (including upgraded installs); historical releases are unaffected. All tests remain NOT_RUN in this environment; no acceptance or release authority changed. Baseline 4b554eb4660d9cfbf4b7685b3765d1f69fa38021.
+
+### RF-41.2 / RF-41.4 — Alembic declared head graph reconciliation
+
+Review of current Alembic head metadata now distinguishes declared terminal revisions, their ancestors, redundant ancestor heads, missing graph links and cycles. Head alignment is review-only, never proof of applied history; unknown imported revision identities remain redacted. Integrated static policy includes graph and head discrepancy diagnostics, and the three-locale Control Center exposes ordinal observations. Regression tests written, not executed. Baseline 972607ba3f19bc82ee998adf8537cec7782f99ac. No release authority.

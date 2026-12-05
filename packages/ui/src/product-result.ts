@@ -3502,6 +3502,33 @@ export function projectProductResult(
     metric(detail.matchedCurrent, frameworkLedger.matchedCurrent);
     metric(detail.currentOrdinal, frameworkLedger.currentOrdinal);
     metric(detail.unknownHeads, frameworkLedger.unknownHeads);
+    const headCopy = {
+      en: ["Declared heads", "Unobserved expected heads", "Redundant observed heads", "Declared ancestors", "Head alignment"],
+      "es-AR": ["Cabezas declaradas", "Cabezas esperadas no observadas", "Cabezas observadas redundantes", "Ancestros declarados", "Correspondencia de cabezas"],
+      "pt-BR": ["Pontas declaradas", "Pontas esperadas não observadas", "Pontas observadas redundantes", "Ancestrais declarados", "Correspondência de pontas"],
+    }[locale];
+    if (frameworkLedger.headAlignment !== undefined)
+      metrics.push([
+        headCopy[4]!,
+        allowed(frameworkLedger.headAlignment, [
+          "unknown",
+          "inconsistent",
+          "aligned",
+          "different",
+        ]),
+      ]);
+    for (const [index, ordinals] of [
+      [0, frameworkLedger.expectedHeads],
+      [1, frameworkLedger.unobservedExpectedHeads],
+      [2, frameworkLedger.redundantHeads],
+      [3, frameworkLedger.declaredAncestors],
+    ] as const)
+      table(
+        headCopy[index]!,
+        [t.ordinal],
+        list(ordinals).map((ordinal) => ({ ordinal })),
+        (x) => [bounded(x.ordinal)],
+      );
     table(
       detail.matchedHeads,
       [t.ordinal],

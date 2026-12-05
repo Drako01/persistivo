@@ -270,6 +270,11 @@ export async function analyzeEngineFramework(
             ledgerCounts.NO_HEADS = Number(
               report.matchedHeads.length + report.unknownHeads === 0,
             );
+            ledgerCounts.HEAD_ALIGNMENT = Number(
+              report.headAlignment !== "aligned",
+            );
+            ledgerCounts.REDUNDANT_HEADS = report.redundantHeads.length;
+            ledgerCounts.HEAD_GRAPH_UNKNOWN = Number(!report.graphComplete);
           } else {
             ledgerCounts.UNKNOWN_VERSIONS = report.unknownVersions;
             ledgerCounts.REVERTED = report.revertedOrdinals.length;
