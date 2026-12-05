@@ -1073,3 +1073,7 @@ Shared M9 profile preparation is used by the editor and the new source-profile-p
 ### RF-43/44 / M7–M8 — selected PostgreSQL plan and installed lifecycle
 
 Selected legacy PostgreSQL projects with integrity declarations route to the workspace planner rather than the incompatible static-only schema. The editor retains the initial workspace identity through selection and review. Installed smoke now exercises all twelve demo variants, selected-project review and exact policy publication from installed code, and v1 qualification requires their receipts. No release authority; tests NOT_RUN.
+
+### RF-50 / RNF-11 — Harness startup and enterprise review identity
+
+Explicit standalone Node selection in Electron host, optional trusted absolute Node path in CLI, generated MCP configuration binds workspace identity at process startup. Prior direct MCP invocation remains compatible. Enterprise review retains the workspace selected before its file prompts. Added process-level replacement regression; NOT_RUN. No provider invocation or permission escalation.

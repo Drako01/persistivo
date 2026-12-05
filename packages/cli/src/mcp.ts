@@ -165,8 +165,13 @@ export async function* mcpFrames(input: AsyncIterable<Buffer | string>) {
   }
   if (discard || pending.length) yield null; // incomplete frames have no execution authority
 }
-export async function serveMcp(root: string) {
+export async function serveMcp(root: string, expectedWorkspace?: string) {
   const guard = await rootGuard(root);
+  if (
+    expectedWorkspace !== undefined &&
+    expectedWorkspace !== guard.identitySha256
+  )
+    throw Error("MCP_WORKSPACE_CHANGED");
   const handle = createMcpHandler(guard.selected, guard);
   for await (const frame of mcpFrames(process.stdin)) {
     let response: unknown;

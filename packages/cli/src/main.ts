@@ -1,12 +1,16 @@
 import { dispatch } from "./commands.js";
 const args = process.argv.slice(2);
 if (args[0] === "mcp-stdio") {
-  if (args.length !== 2 || !args[1]) {
+  if (
+    ![2, 3].includes(args.length) ||
+    !args[1] ||
+    (args.length === 3 && !/^[a-f0-9]{64}$/.test(args[2] ?? ""))
+  ) {
     process.stderr.write("MCP_ROOT_REQUIRED\n");
     process.exitCode = 2;
   } else
     void import("./mcp.js")
-      .then((m) => m.serveMcp(args[1]!))
+      .then((m) => m.serveMcp(args[1]!, args[2]))
       .then((code) => {
         process.exitCode = code;
       })

@@ -1,12 +1,12 @@
 import { realpath, lstat } from "node:fs/promises";
-import { isAbsolute, resolve } from "node:path";
+import { basename, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { rootGuard } from "./runtime-journal-store.js";
 import { readBounded } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
 
 /** Generates an opt-in stdio configuration only; never starts or edits the Harness. */
-export async function previewHarnessMcpConfig(root: string) {
+export async function previewHarnessMcpConfig(root: string, nodePath?: string) {
   const guard = await rootGuard(root);
   const main = resolve(
     fileURLToPath(new URL("../../cli/src/main.js", import.meta.url)),
@@ -18,13 +18,24 @@ export async function previewHarnessMcpConfig(root: string) {
   )
     throw Error("MCP_CLI_NOT_INSTALLED");
   const cliSha256 = hash(await readBounded(main, 1024 * 1024));
-  const command = await realpath(process.execPath);
-  if (!isAbsolute(command) || !(await lstat(command)).isFile())
+  // Electron extension hosts must not emit a Code/Electron executable as
+  // a standalone Node command. The owner selects a trusted Node executable.
+  if (process.versions.electron && !nodePath)
+    throw Error("MCP_STANDALONE_NODE_REQUIRED");
+  const requested = nodePath ?? process.execPath;
+  if (!isAbsolute(requested)) throw Error("MCP_NODE_INVALID");
+  const command = await realpath(requested);
+  const node = await lstat(command);
+  if (
+    !node.isFile() ||
+    !/^node(?:\.exe)?$/i.test(basename(command)) ||
+    (process.platform !== "win32" && !(node.mode & 0o111))
+  )
     throw Error("MCP_NODE_INVALID");
   const server = {
     type: "stdio",
     command,
-    args: [main, "mcp-stdio", guard.selected],
+    args: [main, "mcp-stdio", guard.selected, guard.identitySha256],
   };
   const config = { mcpServers: { persistivo: server } };
   const vscodeConfig = { servers: { persistivo: server } };
@@ -48,6 +59,8 @@ export async function previewHarnessMcpConfig(root: string) {
   return {
     kind: "persistivo-harness-config-preview",
     cliSha256,
+    workspaceSha256: guard.identitySha256,
+    nodeVersionVerified: false,
     config,
     vscodeConfig,
     codexToml,

@@ -296,11 +296,22 @@ export async function relationalCommand(
       const { previewHarnessMcpConfig } = await import(
         "../../adapters/src/mcp-harness-config.js"
       );
-      const result = await previewHarnessMcpConfig(root);
+      const nodePrompt = {
+        en: "Absolute path to a trusted standalone Node.js executable (22.16+)",
+        "es-AR": "Ruta absoluta a un ejecutable Node.js independiente de confianza (22.16+)",
+        "pt-BR": "Caminho absoluto do executável Node.js independente confiável (22.16+)",
+      }[locale];
+      const nodePath = process.versions.electron ? await ask(nodePrompt) : undefined;
+      if (!current() || (process.versions.electron && !nodePath)) return;
+      const result = await previewHarnessMcpConfig(root, nodePath);
       if (current()) await show(result, true);
       return;
     }
     if (action === "enterpriseReview" || action === "enterpriseGate") {
+      const { rootGuard } = await import(
+        "../../adapters/src/runtime-journal-store.js"
+      );
+      const binding = await rootGuard(root);
       const portfolio = await ask(t.file, "enterprise-portfolio.json");
       if (!portfolio || !current()) return;
       const policy = await ask(t.file, "organization-policy.json");
@@ -308,7 +319,7 @@ export async function relationalCommand(
       const { enterpriseReview, enterpriseGate } = await import(
         "../../adapters/src/enterprise-review.js"
       );
-      const result = await enterpriseReview(root, portfolio, policy);
+      const result = await enterpriseReview(root, portfolio, policy, binding);
       if (current())
         await show(
           action === "enterpriseGate" ? enterpriseGate(result) : result,

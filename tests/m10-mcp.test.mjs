@@ -333,3 +333,37 @@ test("MCP rejects malformed lifecycle transitions and ambiguous tool envelopes",
   );
   assert.equal((await request("tools/list")).result.tools.length, 2);
 });
+
+test("generated MCP configuration requires its original workspace at process startup", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { mkdtemp, realpath, mkdir, rename, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { previewHarnessMcpConfig } = await import(
+    "../dist/packages/adapters/src/mcp-harness-config.js"
+  );
+  const parent = await realpath(await mkdtemp(join(tmpdir(), "mcp-start-")));
+  const root = join(parent, "workspace");
+  try {
+    await mkdir(root);
+    await assert.rejects(previewHarnessMcpConfig(root, "node"));
+    const preview = await previewHarnessMcpConfig(root, process.execPath);
+    const server = preview.config.mcpServers.persistivo;
+    assert.equal(server.args.at(-1), preview.workspaceSha256);
+    assert.equal(preview.nodeVersionVerified, false);
+    await rename(root, join(parent, "original"));
+    await mkdir(root);
+    const result = spawnSync(server.command, server.args, {
+      encoding: "utf8",
+      input: "",
+      timeout: 15000,
+      shell: false,
+      windowsHide: true,
+    });
+    assert.equal(result.status, 4);
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr, "MCP_BLOCKED\n");
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
+});

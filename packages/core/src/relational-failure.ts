@@ -35,6 +35,7 @@ export function relationalFailure(error: unknown): RelationalFailure {
       "ENTERPRISE_INPUT_CHANGED",
       "ENTERPRISE_POLICY_CHANGED",
       "MCP_CLI_CHANGED",
+      "MCP_WORKSPACE_CHANGED",
       "DEMO_FILE_CHANGED",
       "DEMO_INVENTORY_CHANGED",
       "DEMO_RECEIPT_CHANGED",
@@ -96,7 +97,14 @@ export function relationalFailure(error: unknown): RelationalFailure {
     ].includes(m)
   )
     return "TLS";
-  if (["M9_SOURCE_CLIENT", "M9_SOURCE_CLIENT_PATH"].includes(m))
+  if (
+    [
+      "M9_SOURCE_CLIENT",
+      "M9_SOURCE_CLIENT_PATH",
+      "MCP_STANDALONE_NODE_REQUIRED",
+      "MCP_NODE_INVALID",
+    ].includes(m)
+  )
     return "CLIENT";
   if (
     [
