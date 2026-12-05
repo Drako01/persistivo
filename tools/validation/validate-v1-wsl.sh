@@ -108,6 +108,9 @@ NODE
   stage "17. MATRIZ REAL M9 - FIXTURE SINTÉTICO"
   node tools/relational/test-m9-mongo-real.mjs "$mongo_version" "$mongo_digest" --approve-owned-synthetic
   node tools/relational/test-m9-sqlserver-real.mjs "$mssql_version" "$mssql_digest" --accept-developer-license-and-approve-synthetic
+  stage "17B. M9 FUENTES TLS REALES"
+  node tools/relational/test-m9-source-real.mjs mongodb "$mongo_version" "$mongo_digest" "$(command -v mongosh)" --approve-owned-tls-fixture
+  node tools/relational/test-m9-source-real.mjs sqlserver "$mssql_version" "$mssql_digest" "$(command -v sqlcmd)" --accept-developer-license-and-approve-owned-tls-fixture
   stage "18. VSIX RELEASE"
   check_head
   clean_tree
