@@ -16,7 +16,7 @@ const plan = { schemaVersion: 1, kind: "mongodb-synthetic-plan", version, seed: 
 const approve = async (review) => {
   assert.match(review.digest, /^[a-f0-9]{64}$/);
   assert.equal(review.details.engine, "mongodb");
-  assert.equal(review.details.topology, "standalone");
+  assert.ok(["standalone", "single-node-replica"].includes(review.details.topology));
   assert.ok(review.expiresAt > Date.now());
   if (review.phase === "provision") {
     assert.equal(review.details.imageDigest, digest);
@@ -81,3 +81,21 @@ assert.notEqual(origin.targetSha256,destination.targetSha256);
 assert.equal(destination.claimedResult,"PASS");
 assert.equal(destination.cleanup,"CLEANED");
 console.log("M9_MONGO_INDEPENDENT_RESTORE=PASS");
+
+const replicaFile = "replica.json";
+await writeFile(join(root, replicaFile), JSON.stringify({...plan, topology:"single-node-replica"}), {flag:"wx"});
+const replicaApprove = async review => {
+  assert.equal(review.details.topology, "single-node-replica");
+  return approve(review);
+};
+const replica = await rehearseMongoFixtureIndependent(root, replicaFile, digest, replicaApprove);
+console.log(JSON.stringify(replica, null, 2));
+assert.equal(replica.result, "PASS");
+assert.equal(replica.cleanup, "CLEANED");
+assert.equal(replica.transactionProbeObserved, true);
+assert.equal(replica.independentRestore, true);
+assert.equal(replica.restore.topology, "single-node-replica");
+const replicaJournal = await reviewM9Journal(root,"mongodb",replica.runId,replicaFile);
+assert.equal(replicaJournal.topology,"single-node-replica");
+assert.equal(replicaJournal.planBound,true);
+console.log("M9_MONGO_SINGLE_NODE_REPLICA=PASS");

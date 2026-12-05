@@ -1,5 +1,6 @@
 import { one, record, ownsContainer, type OwnedTarget } from "./docker-inspection.js";
 import { imageId, exactContainerId } from "./runtime-contract.js";
+import { mongoTopology, type MongoTopology } from "./mongodb-plan.js";
 
 export const mongoMounts = {
   "/data/db": "rw,noexec,nosuid,nodev,size=1073741824,uid=999,gid=999,mode=0700",
@@ -11,16 +12,23 @@ const startup = [
   "--port", "27017", "--auth", "--wiredTigerCacheSizeGB", "0.25",
   "--setParameter", "diagnosticDataCollectionEnabled=false",
 ] as const;
+const replicaStartup = 'umask 077; head -c 48 /dev/urandom | base64 > /tmp/persistivo-replica.key; test -s /tmp/persistivo-replica.key; exec /usr/bin/mongod ' +
+  startup.join(" ") + ' --replSet persistivo_rs --keyFile /tmp/persistivo-replica.key';
+const processProfile = (topology: MongoTopology) =>
+  mongoTopology(topology) === "standalone"
+    ? { entrypoint: "/usr/bin/mongod", args: [...startup] }
+    : { entrypoint: "/bin/sh", args: ["-ec", replicaStartup] };
 const empty = (value: unknown) =>
   value == null || (Array.isArray(value) ? value.length === 0 :
     typeof value === "object" && Object.keys(value).length === 0);
 const equal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-export function mongoRuntimePolicy(version: string, digest: string) {
+export function mongoRuntimePolicy(version: string, digest: string, topology: MongoTopology = "standalone") {
+  mongoTopology(topology);
   if (!/^8\.0\.(?:0|[1-9]\d{0,2})$/.test(version) ||
       !/^sha256:[a-f0-9]{64}$/.test(digest))
     throw Error("MONGO_RUNTIME_PROFILE");
-  return { version, digest, image: "docker.io/library/mongo@" + digest };
+  return { version, digest, image: "docker.io/library/mongo@" + digest, topology };
 }
 export type MongoRuntimePolicy = ReturnType<typeof mongoRuntimePolicy>;
 
@@ -37,7 +45,8 @@ export function inspectMongoImage(raw: unknown, policy: MongoRuntimePolicy) {
     throw Error("MONGO_IMAGE_UNVERIFIED");
   return imageId(image.Id);
 }
-export function mongoCreateArgs(image: string, nonce: string) {
+export function mongoCreateArgs(image: string, nonce: string, topology: MongoTopology = "standalone") {
+  const process = processProfile(topology);
   imageId(image);
   if (!/^[a-f0-9]{32}$/.test(nonce)) throw Error("MONGO_NONCE");
   return [
@@ -50,11 +59,12 @@ export function mongoCreateArgs(image: string, nonce: string) {
     "--shm-size", "16m", "--log-driver", "none", "--restart", "no",
     "--no-healthcheck", "--env", "HOME=/tmp",
     ...Object.entries(mongoMounts).flatMap(([path, options]) => ["--tmpfs", path + ":" + options]),
-    "--entrypoint", "/usr/bin/mongod", image, ...startup,
+    "--entrypoint", process.entrypoint, image, ...process.args,
   ];
 }
 
-export function verifyMongoTarget(raw: unknown, target: OwnedTarget) {
+export function verifyMongoTarget(raw: unknown, target: OwnedTarget, topology: MongoTopology = "standalone") {
+  const process = processProfile(topology);
   const d = one(raw), c = record(d.Config), h = record(d.HostConfig),
     n = record(d.NetworkSettings), tmp = record(h.Tmpfs);
   const mounts = Array.isArray(d.Mounts) && d.Mounts.every((v) => {
@@ -63,7 +73,7 @@ export function verifyMongoTarget(raw: unknown, target: OwnedTarget) {
   });
   const healthcheck = c.Healthcheck == null || equal(record(c.Healthcheck).Test, ["NONE"]);
   if (!ownsContainer(raw, target) || c.User !== "999:999" ||
-      !equal(c.Entrypoint, ["/usr/bin/mongod"]) || !equal(c.Cmd, startup) ||
+      !equal(c.Entrypoint, [process.entrypoint]) || !equal(c.Cmd, process.args) ||
       !Array.isArray(c.Env) || !c.Env.includes("HOME=/tmp") || !healthcheck ||
       h.NetworkMode !== "none" || !Object.keys(record(n.Networks)).every((x) => x === "none") ||
       !(n.Ports == null || Object.values(record(n.Ports)).every((x) => x === null)) ||

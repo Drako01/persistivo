@@ -8,7 +8,7 @@ test("six product engine profiles retain the original relational dispatch bounda
  assert.equal(engineFamilies().length,4);
  const mongo=describeProductEngine("mongodb","8.0.1");
  assert.equal(mongo.capabilities.sqlInspection.support,"unsupported");
- assert.equal(mongo.capabilities.transactionalDml.support,"unsupported");
+ assert.equal(mongo.capabilities.transactionalDml.support,"partial");
  assert.equal(mongo.capabilities.execution.support,"partial");
  assert.equal(describeProductEngine("sqlserver","16.0.1000.6").capabilities.metadataOnly.support,"unknown");
  assert.throws(()=>describeProductEngine("mongodb","latest"));

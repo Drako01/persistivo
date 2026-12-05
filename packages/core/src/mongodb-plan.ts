@@ -3,8 +3,14 @@ import { boundedInteger, exactRecord } from "./rehearsal-contract.js";
 // Independent document model. No arbitrary BSON operators, user documents,
 // Javascript, URI, credentials, namespace selection or external data allowed.
 type Variant = "safe" | "regressed" | "same-total";
+export type MongoTopology = "standalone" | "single-node-replica";
+export function mongoTopology(value: unknown): MongoTopology {
+  if (value !== "standalone" && value !== "single-node-replica") throw Error("MONGO_TOPOLOGY_INVALID");
+  return value;
+}
 export function parseMongoFixturePlan(input: unknown) {
-  const r = exactRecord(input, ["schemaVersion", "kind", "version", "seed", "rows", "variant"]);
+  const explicit = !!input && typeof input === "object" && Object.hasOwn(input, "topology");
+  const r = exactRecord(input, ["schemaVersion", "kind", "version", "seed", "rows", "variant", ...(explicit ? ["topology"] : [])]);
   if (r.schemaVersion !== 1 || r.kind !== "mongodb-synthetic-plan" ||
       typeof r.version !== "string" || !/^8\.0\.(?:0|[1-9]\d{0,2})$/.test(r.version) ||
       (r.variant !== "safe" && r.variant !== "regressed" && r.variant !== "same-total"))
@@ -16,6 +22,7 @@ export function parseMongoFixturePlan(input: unknown) {
     seed: boundedInteger(r.seed, 0, 4294967295),
     rows: boundedInteger(r.rows, 8, 100),
     variant: r.variant as Variant,
+    topology: explicit ? mongoTopology(r.topology) : "standalone" as const,
   };
 }
 export type MongoFixturePlan = ReturnType<typeof parseMongoFixturePlan>;
@@ -65,6 +72,7 @@ export function compileMongoFixturePlan(input: unknown) {
     { q: { _id: documents[0]!._id }, u: { $set: { amount: documents[0]!.amount + 1 } }, multi: false },
     { q: { _id: documents[1]!._id }, u: { $set: { amount: documents[1]!.amount - 1 } }, multi: false },
   ], ordered: true };
+  const transactionProbe = { transactionProbe: "abort-and-commit", documents: documents.slice(0, 2) } as const;
   const up = [
     permissiveCurrency,
     ...(plan.variant !== "regressed" ? [backfill] : []),
@@ -98,15 +106,15 @@ export function compileMongoFixturePlan(input: unknown) {
   ];
   return {
     plan,
-    setup,
+    setup: plan.topology === "single-node-replica" ? [...setup, transactionProbe] : setup,
     up,
     down,
     forward: structuredClone(up),
     beforeChecks: checks(false),
     afterChecks: checks(true),
-    // Standalone transactions are not asserted. Validator changes do not
-    // retroactively validate existing documents; explicit checks are mandatory.
-    topology: "standalone" as const,
+    // A replica plan includes explicit DML transaction probes; no DDL transaction claim.
+    topology: plan.topology,
     transactionClaim: false as const,
+    transactionProbeRequired: plan.topology === "single-node-replica",
   };
 }

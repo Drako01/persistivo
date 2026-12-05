@@ -24,7 +24,7 @@ export function describeProductEngine(engine:unknown,version:string){
   typedSyntheticCompiler:partial("SYNTHETIC_FIXTURE_ONLY"),
   transactionalDdl:mongo?unsupported("STANDALONE_NO_MULTI_DOCUMENT_TRANSACTION"):pending("TSQL_GROUP_QUALIFICATION_REQUIRED"),
   implicitCommitDdl:pending("ENGINE_OPERATION_SPECIFIC"),
-  transactionalDml:mongo?unsupported("STANDALONE_NO_MULTI_DOCUMENT_TRANSACTION"):pending("TSQL_GROUP_QUALIFICATION_REQUIRED"),
+  transactionalDml:mongo?partial("SINGLE_NODE_REPLICA_SYNTHETIC_DML_PROBE"):pending("TSQL_GROUP_QUALIFICATION_REQUIRED"),
  };
  return {schemaVersion:1 as const,family:engine,version,versionStatus:"candidate" as const,provenance:"declared" as const,capabilities};
 }

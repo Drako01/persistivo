@@ -29,6 +29,7 @@ export async function inspectMongoFixturePlan(root: string, file: string) {
     ],
     checks: plan.afterChecks.map(({ id, expected }) => ({ id, expected })),
     transactionClaim: false,
+    transactionProbeRequired: plan.transactionProbeRequired,
     execution: "NOT_RUN",
     verdict: "INCONCLUSIVE",
     executable: false,

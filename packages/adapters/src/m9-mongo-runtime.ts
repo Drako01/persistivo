@@ -52,6 +52,24 @@ function checkedCommand(command: object, password: string, field?: string) {
       : print('{ok:1,value:' + mongoObservationExpression(field) + '}'));
 }
 
+/** Fixed synthetic probe: no retries of writes, no user-provided commands.
+ * A lost commit response is inconclusive; the caller cleans up only the exact owned target. */
+function transactionProbeProgram(command: { transactionProbe: string; documents: readonly { _id: number; amount: number }[] }, password: string) {
+  if (command.transactionProbe !== "abort-and-commit" || command.documents.length !== 2)
+    throw Error("MONGO_TRANSACTION_PROBE");
+  return connect + auth(role, password, database) +
+    'const expected='+JSON.stringify(command.documents)+';' +
+    'const tx=conn.startSession();const collection=tx.getDatabase("persistivo_fixture").getCollection("orders");' +
+    'const outside=session.getCollection("orders");' +
+    'const verify=async(delta)=>{for(const d of expected){const row=await outside.findOne({_id:Int32(d._id)});if(!row||Number(row.amount)!==d.amount+delta)throw Error("MONGO_TRANSACTION_INVARIANT");}};' +
+    'const mutate=async(delta)=>{for(const d of expected){const response=await collection.updateOne({_id:Int32(d._id)},{$set:{amount:Int32(d.amount+delta)}});if(response.matchedCount!==1||response.modifiedCount!==1)throw Error("MONGO_TRANSACTION_WRITE");}};' +
+    'const options={readConcern:{level:"snapshot"},writeConcern:{w:"majority"}};' +
+    'try{await verify(0);tx.startTransaction(options);await mutate(1);await tx.abortTransaction();await verify(0);' +
+    'tx.startTransaction(options);await mutate(1);await tx.commitTransaction();await verify(1);' +
+    'tx.startTransaction(options);await mutate(0);await tx.commitTransaction();await verify(0);}finally{await tx.endSession();}' +
+    print('{ok:1}');
+}
+
 async function runMongoFixture(
   root: string, file: string, imageDigest: string, approve: Approve, signal: AbortSignal | undefined, mode: TransferMode,
 ) {
@@ -59,7 +77,7 @@ async function runMongoFixture(
     const guard = await rootGuard(root);
     const raw = await readLocalJson(guard.selected, file, 16384);
     const compiled = compileMongoFixturePlan(raw.value);
-    const policy = mongoRuntimePolicy(compiled.plan.version, imageDigest);
+    const policy = mongoRuntimePolicy(compiled.plan.version, imageDigest, compiled.topology);
     const sourceSha256 = hash(raw.bytes);
     const planSha256 = digest({ sourceSha256, compiled, policy });
     verifyTransfer(mode,sourceSha256,planSha256);
@@ -101,7 +119,7 @@ async function runMongoFixture(
         throw error;
       }
     };
-    await append({ phase: "review", sourceSha256, version: policy.version, imageDigest: policy.digest, ...transfer });
+    await append({ phase: "review", sourceSha256, version: policy.version, imageDigest: policy.digest, topology: compiled.topology, ...transfer });
     try {
       await withLocalDocker(async (run) => {
         const daemon = await daemonObservation(run);
@@ -115,7 +133,7 @@ async function runMongoFixture(
         const verify = async (t: OwnedTarget, running: boolean, transport: DockerCommand = call) => {
           const observed = await daemonObservation(transport);
           if (!observed.ready || observed.id !== daemon.id ||
-              verifyMongoTarget(await inspect(t, transport), t) !== running)
+              verifyMongoTarget(await inspect(t, transport), t, compiled.topology) !== running)
             throw Error("MONGO_TARGET_CHANGED");
         };
         const image = inspectMongoImage(parseStrictJson(await call(["image","inspect",policy.image],10000)), policy);
@@ -123,7 +141,7 @@ async function runMongoFixture(
           daemonSha256: hash(daemon.id), pid: process.pid, imageId: image, nonce };
         try {
           const provisionApprovalSha256 = await review("provision", { engine:"mongodb", version:policy.version,
-            imageDigest:policy.digest, imageId:image, planSha256, topology:"standalone",
+            imageDigest:policy.digest, imageId:image, planSha256, topology:compiled.topology,
             network:"none", cpu:2, memoryMiB:2048, syntheticOnly:true, ...transfer });
           await append({phase:"provision-approved", approvalSha256:provisionApprovalSha256});
           const t = await provisionOwnedTarget({
@@ -137,7 +155,7 @@ async function runMongoFixture(
             create: async () => {
               attempted=true;
               state.cleanup="UNKNOWN";
-              return call(mongoCreateArgs(image,nonce),30000);
+              return call(mongoCreateArgs(image,nonce,compiled.topology),30000);
             },
             observed: (owned) => { target=owned; },
             verify: (owned) => verify(owned,false),
@@ -172,7 +190,7 @@ async function runMongoFixture(
           if (!ready) throw Error("MONGO_READY_BLOCKED");
           const executionApprovalSha256 = await review("execute", { engine:"mongodb",
             targetSha256:hash(t.id), planSha256, sourceSha256, fixtureSha256:digest(compiled.setup),
-            phases:mode.kind==="destination"?["restore"]:["setup","up","down","forward"], topology:"standalone",
+            phases:mode.kind==="destination"?["restore"]:["setup","up","down","forward"], topology:compiled.topology,
             independentRestore:mode.kind!=="none", ...transfer });
           await append({phase:"execute-approved",approvalSha256:executionApprovalSha256});
           // Random disposable credentials are stdin only, never command args or evidence.
@@ -184,6 +202,23 @@ async function runMongoFixture(
             'await admin.auth("persistivo_bootstrap",'+JSON.stringify(adminPassword)+');'+
             'result=await conn.getDB('+JSON.stringify(database)+').runCommand({createUser:'+JSON.stringify(role)+',pwd:'+JSON.stringify(runnerPassword)+',roles:[{role:"readWrite",db:'+JSON.stringify(database)+'},{role:"dbAdmin",db:'+JSON.stringify(database)+'}]});'+assertOk+print('{ok:1}');
           await append({phase:"bootstrap-intent"});
+          if (compiled.topology === "single-node-replica") {
+            const initiated = await shell(connect +
+              'const result=await conn.getDB("admin").runCommand({replSetInitiate:{_id:"persistivo_rs",members:[{_id:0,host:"localhost:27017"}]}});' +
+              assertOk + print('{ok:1}'));
+            if (initiated.ok !== 1) throw Error("MONGO_REPLICA_INIT");
+            let primary = false;
+            for (let i = 0; i < 30; i++) {
+              await active();
+              const observed = await shell(connect +
+                'const result=await conn.getDB("admin").runCommand({hello:1});' +
+                assertOk + print('{ok:1,primary:result.isWritablePrimary===true,set:result.setName,hosts:result.hosts}'));
+              if (observed.primary === true && observed.set === "persistivo_rs" &&
+                  JSON.stringify(observed.hosts) === '["localhost:27017"]') { primary = true; break; }
+              await pause(500);
+            }
+            if (!primary) throw Error("MONGO_REPLICA_NOT_PRIMARY");
+          }
           if ((await shell(bootstrap)).ok!==1) throw Error("MONGO_BOOTSTRAP_BLOCKED");
           const identity = await shell(connect+auth(role,runnerPassword,database)+
             'const result=await session.runCommand({connectionStatus:1});'+assertOk+
@@ -234,7 +269,10 @@ async function runMongoFixture(
             for (const [i,command] of phase.commands.entries()) {
               const statementSha256=digest(command);
               await append({phase:"statement-intent",stage:phase.name,ordinal:i+1,statementSha256});
-              if ((await shell(checkedCommand(command,runnerPassword))).ok!==1)
+              const program = "transactionProbe" in command
+              ? transactionProbeProgram(command, runnerPassword)
+              : checkedCommand(command,runnerPassword);
+            if ((await shell(program)).ok!==1)
                 throw Error("MONGO_COMMAND_FAILED");
               await append({phase:"statement-observed",stage:phase.name,ordinal:i+1,statementSha256});
             }
@@ -272,7 +310,7 @@ async function runMongoFixture(
               await verifyOwnedRun(guard.selected);
               const observed = await daemonObservation(run);
               if(!observed.ready || observed.id!==daemon.id) throw Error("MONGO_DAEMON_CHANGED");
-              const current = verifyMongoTarget(await inspect(target,run),target);
+              const current = verifyMongoTarget(await inspect(target,run),target,compiled.topology);
               if(current) await run(["container","stop","--time","2",target.id],10000);
               await verify(target,false,run);
               await run(["container","rm",target.id],10000);
@@ -290,7 +328,7 @@ async function runMongoFixture(
     try { await append({phase:"terminal",result:state.result,cleanup:state.cleanup,cancelled:signal?.aborted===true}); }
     catch { state.result="INCONCLUSIVE"; }
     return {kind:"mongodb-owned-rehearsal",runId,planSha256,sourceSha256,version:policy.version,
-      result:state.result,cleanup:state.cleanup,journalPersisted,stages,topology:"standalone",independentRestore:false,
+      result:state.result,cleanup:state.cleanup,journalPersisted,stages,topology:compiled.topology,transactionProbeObserved:compiled.transactionProbeRequired && stages.some(stage => stage.name==="setup" && stage.checks.length===compiled.beforeChecks.length),independentRestore:false,
       release:"INCONCLUSIVE",executable:false};
 }
 

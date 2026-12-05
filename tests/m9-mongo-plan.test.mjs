@@ -74,3 +74,14 @@ test("balanced corruption preserves total but changes exact synthetic key/value 
   assert.deepEqual(pairs[0].$and, [{ $eq: ["$_id", baseline[0]._id] }, { $eq: ["$amount", baseline[0].amount] }]);
   assert.deepEqual(plan.beforeChecks.find(c => c.id === check.id), check);
 });
+
+test("replica fixture requires explicit typed abort/commit probe and retains legacy standalone", () => {
+  const input = { schemaVersion: 1, kind: "mongodb-synthetic-plan", version: "8.0.0", seed: 42, rows: 8, variant: "safe" };
+  assert.equal(compileMongoFixturePlan(input).topology, "standalone");
+  const replica = compileMongoFixturePlan({ ...input, topology: "single-node-replica" });
+  assert.equal(replica.transactionProbeRequired, true);
+  assert.equal(replica.transactionClaim, false);
+  assert.equal(replica.setup.at(-1).transactionProbe, "abort-and-commit");
+  assert.equal(replica.setup.at(-1).documents.length, 2);
+  assert.throws(() => compileMongoFixturePlan({ ...input, topology: "sharded" }));
+});

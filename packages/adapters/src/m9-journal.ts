@@ -1,5 +1,5 @@
 import { opendir } from "node:fs/promises";
-import { compileMongoFixturePlan } from "../../core/src/mongodb-plan.js";
+import { compileMongoFixturePlan, mongoTopology } from "../../core/src/mongodb-plan.js";
 import { compileSqlServerFixturePlan } from "../../core/src/sqlserver-fixture-plan.js";
 import { mongoRuntimePolicy } from "../../core/src/mongodb-runtime-policy.js";
 import { sqlServerRuntimePolicy } from "../../core/src/sqlserver-runtime-policy.js";
@@ -42,7 +42,9 @@ function validateEvent(input:unknown){
   const phase=(input as Record<string,unknown>).phase;
   if(typeof phase!=="string"||!Object.hasOwn(phaseKeys,phase))throw Error("M9_EVENT_INVALID");
   const transferFields=phase==="review"&&Object.hasOwn(input,"transfer")?["transfer","archiveSha256","originTargetSha256"]:[];
-  const event=exactRecord(input,["phase",...phaseKeys[phase]!,...transferFields]);
+  const topologyFields=phase==="review"&&Object.hasOwn(input,"topology")?["topology"]:[];
+  const event=exactRecord(input,["phase",...phaseKeys[phase]!,...transferFields,...topologyFields]);
+  if(topologyFields.length)mongoTopology(event.topology);
   if(transferFields.length){
     if(!["none","origin","destination"].includes(String(event.transfer)))throw Error("M9_TRANSFER_INVALID");
     if(event.transfer==="destination"){sha256(event.archiveSha256);sha256(event.originTargetSha256);}
@@ -93,6 +95,7 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
   let intents=0,observed=0,checks=0,failed=0,started=false;
   let pending:Record<string,unknown>|null=null;
   let lastTime=0;
+  let topology: ReturnType<typeof mongoTopology> = "standalone";
   let transfer="none",archiveSha256:string|null=null,originTargetSha256:string|null=null;
   let backupState:0|1|2=0;
   let activeStages=stages.slice(0,4);
@@ -128,9 +131,11 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
       sourceSha256=sha256(event.sourceSha256);imageDigest=String(event.imageDigest);version=String(event.version);
       if (!(family === "mongodb" ? /^8\.0\.\d{1,3}$/ : /^16\.0\.\d{1,6}\.\d{1,5}$/).test(version)) throw Error("M9_EVENT_VERSION");
       if(event.transfer!==undefined)transfer=String(event.transfer);
+      if(event.topology!==undefined){if(family!=="mongodb")throw Error("M9_JOURNAL_TOPOLOGY");topology=mongoTopology(event.topology);}
       if(planInput){
         const compiled=family==="mongodb"?compileMongoFixturePlan(planInput.value):compileSqlServerFixturePlan(planInput.value);
-        const policy=family==="mongodb"?mongoRuntimePolicy(compiled.plan.version,imageDigest):sqlServerRuntimePolicy(compiled.plan.version,imageDigest);
+        const policy=family==="mongodb"?mongoRuntimePolicy(compiled.plan.version,imageDigest,topology):sqlServerRuntimePolicy(compiled.plan.version,imageDigest);
+        if("topology" in compiled && compiled.topology!==topology)throw Error("M9_JOURNAL_TOPOLOGY");
         if(sourceSha256!==hash(planInput.bytes)||version!==compiled.plan.version||planSha256!==hash(JSON.stringify({sourceSha256,compiled,policy})))throw Error("M9_JOURNAL_PLAN_BINDING");
         boundStages=transfer==="destination"?[{name:"restore",commands:[],checks:compiled.afterChecks}]:[
           {name:"setup",commands:compiled.setup,checks:compiled.beforeChecks},{name:"up",commands:compiled.up,checks:compiled.afterChecks},
@@ -216,7 +221,7 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
   if(planFile!==undefined&&planInput&&!(await readLocalJson(guard.selected,planFile,16384)).bytes.equals(planInput.bytes))throw Error("M9_JOURNAL_PLAN_BINDING");
   await guard.verify();
   return {kind:"m9-journal-review",family,runId,planSha256,sourceSha256,imageDigest,version,targetSha256,
-    transfer,archiveSha256,originTargetSha256,backupObserved:backupState===2,
+    topology:family==="mongodb"?topology:null,transfer,archiveSha256,originTargetSha256,backupObserved:backupState===2,
     chainSha256:previousSha256,records:files.length,intents,observed,checks,failed,
     provisionAttempted:started,claimedResult:terminal?.result??"INCONCLUSIVE",
     cleanup:terminal?.cleanup??"UNKNOWN",complete:terminal!==null,

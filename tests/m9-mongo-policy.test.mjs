@@ -47,3 +47,16 @@ test("MongoDB live policy rejects missing cgroups, external interfaces and eleva
   assert.throws(() => verifyMongoLive(mounts, "lo", status.replace("CapEff:\t0", "CapEff:\t1"), budgets));
   assert.throws(() => verifyMongoLive(mounts, "lo", status, budgets.replace("256", "512")));
 });
+
+test("single-node replica policy binds keyfile and startup exactly", () => {
+  const replica = mongoCreateArgs(image, target.nonce, "single-node-replica");
+  const value = inspect();
+  value[0].Config.Entrypoint = ["/bin/sh"];
+  value[0].Config.Cmd = replica.slice(replica.indexOf(image) + 1);
+  assert.match(value[0].Config.Cmd[1], /--replSet persistivo_rs --keyFile/);
+  assert.equal(verifyMongoTarget(value, target, "single-node-replica"), true);
+  assert.throws(() => verifyMongoTarget(value, target, "standalone"));
+  assert.throws(() => mongoCreateArgs(image, target.nonce, "sharded"));
+  value[0].Config.Cmd[1] += " --noauth";
+  assert.throws(() => verifyMongoTarget(value, target, "single-node-replica"));
+});

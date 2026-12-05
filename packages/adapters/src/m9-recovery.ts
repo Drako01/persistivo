@@ -65,7 +65,7 @@ export async function recoverM9Owned(root:string,familyInput:unknown,file:string
     const sourceSha256=hash(raw.bytes);
     if(!journal.imageDigest||!journal.version)throw Error("M9_RECOVERY_PLAN");
     const compiled=family==="mongodb"?compileMongoFixturePlan(raw.value):compileSqlServerFixturePlan(raw.value);
-    const policy=family==="mongodb"?mongoRuntimePolicy(compiled.plan.version,journal.imageDigest):sqlServerRuntimePolicy(compiled.plan.version,journal.imageDigest);
+    const policy=family==="mongodb"?mongoRuntimePolicy(compiled.plan.version,journal.imageDigest,"topology" in compiled?compiled.topology:"standalone"):sqlServerRuntimePolicy(compiled.plan.version,journal.imageDigest);
     const planSha256=digest({sourceSha256,compiled,policy});
     if(base.runId!==runId||base.projectSha256!==hash(guard.selected)||base.sourceSha256!==sourceSha256||
       base.planSha256!==planSha256||journal.planSha256!==planSha256||journal.sourceSha256!==sourceSha256||
@@ -99,7 +99,7 @@ export async function recoverM9Owned(root:string,familyInput:unknown,file:string
         if(observed&&id!==observed.value.targetId)throw Error("M9_RECOVERY_TARGET_CHANGED");
         const target={id,imageId:base.imageId,nonce:base.nonce};
         const inspect=parseStrictJson(await call(["container","inspect",id],5000));
-        if(family==="mongodb")verifyMongoTarget(inspect,target);
+        if(family==="mongodb")verifyMongoTarget(inspect,target,"topology" in compiled?compiled.topology:"standalone");
         else verifySqlServerTarget(inspect,target);
         return target;
       };
