@@ -340,6 +340,12 @@ export function projectProductResult(
   if (r.kind === "framework-phase-review") {
     metrics.push([t.engine,allowed(p.family,engines)],[t.kind,allowed(r.framework,["flyway","liquibase","prisma","typeorm","alembic","go-migrate","goose"])],[t.release,"INCONCLUSIVE"]);
     metric(t.bytes,r.totalBytes);metric(t.statements,r.statements);
+    if (r.framework === "prisma") {
+      const lock = record(r.prismaLock);
+      metrics.push([t.engine, allowed(lock.provider, ["postgresql","mysql","sqlite","sqlserver"])], [t.digest, hash(lock.sha256)]);
+      metrics.push([{en:"Provider lock", "es-AR":"Bloqueo de proveedor", "pt-BR":"Bloqueio de provedor"}[locale],
+        r.prismaLockBound === true ? (lock.sha256 ? {en:"Bound", "es-AR":"Vinculado", "pt-BR":"Vinculado"}[locale] : {en:"Absent (bound)", "es-AR":"Ausente (vinculado)", "pt-BR":"Ausente (vinculado)"}[locale]) : t.unknown]);
+    }
     const migrations=list(r.migrations);
     table(t.migrations,[t.ordinal,t.kind,t.digest,t.statements,t.count,t.rollback],migrations,m=>[bounded(m.ordinal),allowed(m.kind,["versioned","repeatable"]),hash(record(m.upReview).sourceSha256),bounded(record(m.upReview).statements),bounded(record(m.downReview).statements),allowed(m.rollback,["declared","unknown"])]);
     const findings=migrations.flatMap(m=>["up","down"].flatMap(phase=>list(record(record(m)[phase+"Review"]).findings).map(f=>({...record(f),phase,ordinal:record(m).ordinal}))));

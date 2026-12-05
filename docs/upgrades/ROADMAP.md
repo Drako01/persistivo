@@ -458,3 +458,8 @@ PR_CREATED=NO
 ### RF-47–50 / M8 transport and policy hardening — 2026-12-05
 
 MCP initialization is single-flight; malformed readiness notifications and unsupported pagination or ambiguous tool envelopes cannot open a ready session or invoke a tool. Enterprise chronology uses fixed-width UTC timestamps and the drift threshold is applied to every observed transition in a contiguous version epoch, not just the latest transition. Registry byte receipts reject contradictory Content-Length and non-identity Content-Encoding, even for a matching digest. Regression tests added to the existing suites. Exact-head execution NOT_RUN; no qualification, acceptance, PR or release authority is granted. CODE_COMPLETE=NO. Baseline `deb269f1a93e529aba6b752604215098bd342da7`.
+
+
+### RF-41/43 — Prisma provider binding
+
+Prisma native discovery now emits phase selection schema 3, binding the exact migration_lock.toml SHA-256 or observed absence to the derived migration directory. Review and re-publication recheck provider and lock bytes; added, removed or modified locks invalidate the review. Legacy schema 1/2 selections remain readable without implying provider binding. The Control Center exposes the bound provider/digest/absence in three locales; regression covers CLI-shared review, changed bytes, wrong provider and formerly absent locks. No new execution authority. Tests written, exact-head NOT_RUN. CODE_COMPLETE=NO; no PR or release.

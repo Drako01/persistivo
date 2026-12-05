@@ -15,6 +15,7 @@ import { rootGuard } from "./runtime-journal-store.js";
 import { checkedPath } from "./framework-analysis.js";
 import { readBounded } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
+import { readPrismaLock } from "./prisma-lock.js";
 
 async function inventory(root: string, directory: string, prisma: boolean) {
   sqlPath(directory + "/probe.sql");
@@ -51,14 +52,7 @@ async function inventory(root: string, directory: string, prisma: boolean) {
   return {files:files.sort(),lock};
 }
 
-export function parsePrismaMigrationProvider(text:string){
-  // Only the generated lock-file contract; no general TOML interpolation or parsing.
-  if(text.length>8192||text.includes("\0"))throw Error("PRISMA_LOCK_INVALID");
-  const lines=text.split(/\r\n|\r|\n/).map(l=>l.trim()).filter(l=>l&&!l.startsWith("#"));
-  const match=lines.length===1?/^provider\s*=\s*(?:"(postgresql|mysql|sqlite|sqlserver|mongodb|cockroachdb)"|'(postgresql|mysql|sqlite|sqlserver|mongodb|cockroachdb)')$/.exec(lines[0]!):null;
-  if(!match)throw Error("PRISMA_LOCK_INVALID");
-  return (match[1]??match[2])!;
-}
+export { parsePrismaMigrationProvider } from "./prisma-lock.js";
 export async function discoverFramework(root: string, frameworkInput: unknown, engine: string, version: string, directory: string,
   onSources?: (targets:readonly FindingTarget[])=>void, binding?: Awaited<ReturnType<typeof rootGuard>>) {
   const framework = discoverableFramework(frameworkInput);
@@ -69,15 +63,9 @@ export async function discoverFramework(root: string, frameworkInput: unknown, e
   await guard.verify();
   const inventoryBefore = await inventory(guard.selected, directory, framework === "prisma");
   const plan = classifyFrameworkPaths(framework, inventoryBefore.files);
-  const readLock=async(file:string)=>{
-    const full=join(guard.selected,file);
-    if(await realpath(full)!==full||!(await lstat(full)).isFile())throw Error("PRISMA_LOCK_INVALID");
-    const bytes=await readBounded(full,8192);
-    const provider=parsePrismaMigrationProvider(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
-    if(provider!==(profile.family==="mariadb"?"mysql":profile.family))throw Error("PRISMA_PROVIDER_MISMATCH");
-    return {provider,sha256:hash(bytes)};
-  };
-  const prismaLock=inventoryBefore.lock?await readLock(inventoryBefore.lock):null;
+  const prismaLock=framework === "prisma" ? await readPrismaLock(guard.selected, directory, profile.family) : null;
+  if (framework === "prisma" && Boolean(inventoryBefore.lock) !== Boolean(prismaLock))
+    throw Error("FRAMEWORK_INVENTORY_CHANGED");
   const targets:FindingTarget[]=[];
   let totalBytes = 0, statements = 0;
   const digests = new Map<string, string>();
@@ -127,12 +115,13 @@ export async function discoverFramework(root: string, frameworkInput: unknown, e
   }
   if (JSON.stringify(await inventory(guard.selected, directory, framework === "prisma")) !== JSON.stringify(inventoryBefore))
     throw Error("FRAMEWORK_INVENTORY_CHANGED");
-  if(inventoryBefore.lock&&JSON.stringify(await readLock(inventoryBefore.lock))!==JSON.stringify(prismaLock))throw Error("FRAMEWORK_INVENTORY_CHANGED");
+  if(framework === "prisma" && JSON.stringify(await readPrismaLock(guard.selected, directory, profile.family)) !== JSON.stringify(prismaLock)) throw Error("FRAMEWORK_INVENTORY_CHANGED");
   await guard.verify();
   onSources?.(targets);
   // Preserve repeatables in their native ordering; no inverse is inferred.
   const phaseSelection = {
-    schemaVersion: 2,
+    schemaVersion: framework === "prisma" ? 3 : 2,
+    ...(framework === "prisma" ? { prismaLockSha256: prismaLock?.sha256 ?? null } : {}),
     kind: "framework-phase-selection",
     framework,
     engine: profile.family,

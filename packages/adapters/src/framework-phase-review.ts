@@ -21,11 +21,14 @@ import { readBounded, readLocalJson } from "./local-file.js";
 import { checkedPath } from "./framework-analysis.js";
 import { hash } from "./runtime-preflight.js";
 import type { FindingTarget } from "./finding-targets.js";
+import { prismaMigrationRoot, readPrismaLock } from "./prisma-lock.js";
 
-/** Parse a declared selection; schema 2 binds both physical SQL exports. */
+/** Schema 2 binds SQL exports; schema 3 also binds the Prisma provider lock. */
 export function parseFrameworkPhaseSelection(input: unknown) {
-  const r = exactRecord(input, ["schemaVersion","kind","framework","engine","version","entries"]);
-  const bound = r.schemaVersion === 2;
+  const providerBound = !!input && typeof input === "object" && "schemaVersion" in input && input.schemaVersion === 3;
+  const r = exactRecord(input, ["schemaVersion","kind","framework","engine","version","entries", ...(providerBound ? ["prismaLockSha256"] : [])]);
+  const bound = r.schemaVersion === 2 || providerBound;
+  if (providerBound && r.framework !== "prisma") throw Error("PRISMA_LOCK_BINDING");
   if ((!bound && r.schemaVersion !== 1) || r.kind !== "framework-phase-selection" || !Array.isArray(r.entries) ||
       !r.entries.length || r.entries.length > limits.files) throw Error("FRAMEWORK_PHASE_SELECTION");
   const entries = r.entries.map(value => {
@@ -87,7 +90,11 @@ export function parseFrameworkPhaseSelection(input: unknown) {
     }
     if (framework === "typeorm" && !/^[A-Za-z][A-Za-z0-9_]*\d{13}$/.test(e.id)) throw Error("FRAMEWORK_PHASE_IDENTITY");
   }
-  return {manifest:{...manifest,entries:manifestEntries}, framework, entries, bound};
+  const prismaLockBinding = providerBound ? {
+    directory: prismaMigrationRoot(entries),
+    sha256: r.prismaLockSha256 === null ? null : sha256(r.prismaLockSha256),
+  } : null;
+  return {manifest:{...manifest,entries:manifestEntries}, framework, entries, bound, prismaLockBinding};
 }
 
 /** Review explicitly exported phases without executing SQL. */
@@ -99,7 +106,16 @@ export async function reviewFrameworkPhases(root: string, selection: string, led
   if (guard.selected !== resolve(root)) throw Error("FRAMEWORK_ROOT_MISMATCH");
   await guard.verify();
   const raw = await readLocalJson(guard.selected, selection, 262144);
-  const {manifest, framework, entries, bound} = parseFrameworkPhaseSelection(raw.value);
+  const {manifest, framework, entries, bound, prismaLockBinding} = parseFrameworkPhaseSelection(raw.value);
+  const verifyPrismaLock = async () => {
+    if (!prismaLockBinding) return null;
+    await guard.verify();
+    const observed = await readPrismaLock(guard.selected, prismaLockBinding.directory, manifest.profile.family);
+    if ((observed?.sha256 ?? null) !== prismaLockBinding.sha256) throw Error("PRISMA_LOCK_CHANGED");
+    await guard.verify();
+    return observed;
+  };
+  const prismaLock = await verifyPrismaLock();
   const adapter=manifest.profile.family==="sqlserver"?null:resolveEngine(manifest.profile.family);
   const digests=new Map<string,string>();
   const targets: FindingTarget[]=[];
@@ -197,6 +213,7 @@ export async function reviewFrameworkPhases(root: string, selection: string, led
   if(!(await readLocalJson(guard.selected,selection,262144)).bytes.equals(raw.bytes)||
     (ledgerFile!==undefined&&ledgerInput&&!(await readLocalJson(guard.selected,ledgerFile,262144)).bytes.equals(ledgerInput.bytes)))
     throw Error("FRAMEWORK_SELECTION_CHANGED");
+  await verifyPrismaLock();
   await guard.verify();
   const dependencies = inspectFrameworkDependencies(ledgerEntries);
   const ordinals = migrations.map(m => m.ordinal);
@@ -210,7 +227,7 @@ export async function reviewFrameworkPhases(root: string, selection: string, led
   return {kind:"framework-phase-review",framework,profile:manifest.profile,selectionSha256:hash(raw.bytes),
     ledgerSha256:ledgerInput?hash(ledgerInput.bytes):null,ledger,dependencies,dependencyAssessment,
     rollbackDependencyAssessment:{...rollbackDependencyAssessment, baseline:"unknown", executable:false},
-    migrations,totalBytes,statements,findings,sourceBound:bound,rollbackVerified:false,provenance:"declared-unverified",verdict:"INCONCLUSIVE",executable:false};
+    migrations,totalBytes,statements,findings,sourceBound:bound,prismaLockBound:prismaLockBinding !== null,prismaLock,rollbackVerified:false,provenance:"declared-unverified",verdict:"INCONCLUSIVE",executable:false};
 }
 
 /** Bind explicit framework exports to their reviewed bytes, without executing SQL. */
@@ -224,7 +241,8 @@ export async function previewFrameworkPhaseSelection(root: string, selection: st
   const report = await reviewFrameworkPhases(guard.selected, selection, undefined, undefined, guard);
   if (report.selectionSha256 !== hash(raw.bytes)) throw Error("FRAMEWORK_SELECTION_CHANGED");
   const manifest = {
-    schemaVersion: 2,
+    schemaVersion: parsed.prismaLockBinding ? 3 : 2,
+    ...(parsed.prismaLockBinding ? { prismaLockSha256: parsed.prismaLockBinding.sha256 } : {}),
     kind: "framework-phase-selection",
     framework: parsed.framework,
     engine: parsed.manifest.profile.family,

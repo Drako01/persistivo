@@ -53,7 +53,7 @@ export function createMcpHandler(
       if(!ready || !guard)return error(id,-32002,"Not initialized");
       try { await guard.verify(); } catch { return error(id,-32003,"Workspace changed"); }
       if(r.method==="tools/list") {
-        if (r.params !== undefined && Object.keys(object(r.params)).length !== 0)
+        if (r.params !== undefined && Object.keys(object(r.params)).some(k => k !== "_meta"))
           return error(id,-32602,"Invalid params");
         return success({tools:enterpriseTools});
       }

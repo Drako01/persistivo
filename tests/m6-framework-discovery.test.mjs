@@ -143,3 +143,38 @@ test("SQL Server native discovery recognizes Prisma provider and separates Goose
     await assert.rejects(discoverFramework(root,"goose","sqlserver","16.0.1000.6","goose"),/UNSUPPORTED_GOOSE_SECTION/);
   }finally{await rm(root,{recursive:true,force:true});}
 });
+
+
+test("Prisma phase publication binds provider lock bytes and absence across later reviews", async () => {
+  const { discoverFramework } = await import("../dist/packages/adapters/src/framework-discovery.js");
+  const { reviewFrameworkPhases, previewFrameworkPhaseSelection } = await import("../dist/packages/adapters/src/framework-phase-review.js");
+  const { projectProductResult } = await import("../dist/packages/ui/src/product-result.js");
+  const root = await realpath(await mkdtemp(join(tmpdir(), "persistivo-prisma-bound-")));
+  try {
+    const dir = join(root, "migrations"), revision = join(dir, "20261205000000_init");
+    await mkdir(revision, { recursive: true });
+    await writeFile(join(revision, "migration.sql"), "CREATE TABLE orders(id INT);");
+    const lock = join(dir, "migration_lock.toml"), selection = join(root, "phases.json");
+    const discover = () => discoverFramework(root, "prisma", "postgresql", "16.16", "migrations");
+    const absent = await discover();
+    assert.equal(absent.phaseSelection.schemaVersion, 3);
+    assert.equal(absent.phaseSelection.prismaLockSha256, null);
+    await writeFile(selection, JSON.stringify(absent.phaseSelection));
+    assert.equal((await reviewFrameworkPhases(root, "phases.json")).prismaLockBound, true);
+    await writeFile(lock, 'provider = "postgresql"\n');
+    await assert.rejects(reviewFrameworkPhases(root, "phases.json"), /PRISMA_LOCK_CHANGED/);
+    const observed = await discover();
+    await writeFile(selection, JSON.stringify(observed.phaseSelection));
+    const report = await reviewFrameworkPhases(root, "phases.json");
+    assert.equal(report.prismaLock.sha256, observed.prismaLock.sha256);
+    assert.equal((await previewFrameworkPhaseSelection(root, "phases.json")).manifest.prismaLockSha256, observed.prismaLock.sha256);
+    for (const locale of ["en", "es-AR", "pt-BR"])
+      assert.ok(projectProductResult(locale, "frameworkPhaseReview", report).metrics.some(row => row.includes("postgresql")));
+    await writeFile(lock, '# changed bytes\nprovider = "postgresql"\n');
+    await assert.rejects(reviewFrameworkPhases(root, "phases.json"), /PRISMA_LOCK_CHANGED/);
+    await writeFile(lock, 'provider = "mysql"\n');
+    await assert.rejects(reviewFrameworkPhases(root, "phases.json"), /PRISMA_PROVIDER_MISMATCH/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
