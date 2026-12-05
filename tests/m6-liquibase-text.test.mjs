@@ -317,3 +317,65 @@ test("SQL Server Liquibase XML, YAML and JSON publish exact bound phases for sta
     await rm(root, { recursive: true, force: true });
   }
 });
+
+
+test("Liquibase rollback phase binds XML and YAML across five SQL engines", async () => {
+  const root = await realpath(
+    await mkdtemp(join(tmpdir(), "persistivo-liquibase-rollback-")),
+  );
+  try {
+    const xmlDown = xml.replace(
+      "</changeSet>",
+      '<rollback><sqlFile path="undo.sql" relativeToChangelogFile="true"/></rollback></changeSet>',
+    );
+    const yamlDown = yaml + "\n" + [
+      "      rollback:",
+      "        - sqlFile:",
+      "            path: undo.sql",
+      "            relativeToChangelogFile: true",
+    ].join("\n");
+    await writeFile(join(root, "initial.sql"), "CREATE TABLE sample(id INT);");
+    await writeFile(join(root, "undo.sql"), "DROP TABLE sample;");
+    await writeFile(join(root, "changes.xml"), xmlDown);
+    await writeFile(join(root, "changes.yaml"), yamlDown);
+    for (const [engine, version] of [
+      ["postgresql", "16.16"],
+      ["mysql", "8.4.4"],
+      ["mariadb", "11.4.5"],
+      ["sqlite", "3.49.1"],
+      ["sqlserver", "16.0.1000.6"],
+    ]) {
+      const results = [];
+      for (const file of ["changes.xml", "changes.yaml"]) {
+        const response = await dispatch([
+          "liquibase-text-manifest", root, file, version, engine,
+        ]);
+        assert.equal(response.stderr, "");
+        const manifest = JSON.parse(response.stdout);
+        assert.equal(manifest.kind, "framework-phase-selection");
+        assert.equal(manifest.entries[0].down, "undo.sql");
+        results.push(manifest);
+      }
+      assert.deepEqual(results[0], results[1]);
+    }
+    const args = [root, "changes.xml", "16.16", "postgresql"];
+    const preview = JSON.parse(
+      (await dispatch(["liquibase-manifest-preview", ...args])).stdout,
+    );
+    assert.equal(preview.outputFile, "framework-phases.json");
+    await writeFile(join(root, "undo.sql"), "DROP TABLE IF EXISTS sample;");
+    assert.equal(
+      (await dispatch([
+        "liquibase-manifest-publish", ...args, preview.approvalSha256,
+      ])).code,
+      4,
+    );
+    assert.throws(() => parseLiquibaseText(xmlDown, "xml", "16.16"));
+    assert.throws(() => parseLiquibaseText(
+      xmlDown.replace("undo.sql", "../outside.sql"),
+      "xml", "16.16", "postgresql", true,
+    ));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

@@ -50,72 +50,88 @@ export async function inspectLiquibaseText(
   const raw = await readBounded(file, 262144);
   const text = new TextDecoder("utf-8", { fatal: true }).decode(raw);
   const selection = filename.endsWith(".json")
-    ? parseLiquibaseChangelog(parseStrictJson(text), version, profile.family)
+    ? parseLiquibaseChangelog(parseStrictJson(text), version, profile.family, true)
     : parseLiquibaseText(
         text,
         filename.endsWith(".xml") ? "xml" : "yaml",
         version,
         profile.family,
+        true,
       );
   const prefix = filename.includes("/")
     ? filename.slice(0, filename.lastIndexOf("/") + 1)
     : "";
   const entries = [];
+  const digests = new Map<string, string>();
   let totalBytes = raw.length;
-  for (const entry of selection.entries) {
+  const bind = async (path: string) => {
     await guard.verify();
-    const path = sqlPath(prefix + entry.path);
     const bytes = await readBounded(
       await checkedPath(guard.selected, path),
       limits.bytes - totalBytes,
     );
     totalBytes += bytes.length;
     new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    entries.push({ ...entry, path, dependsOn: [], sha256: hash(bytes) });
+    const digest = hash(bytes);
+    digests.set(path, digest);
+    return digest;
+  };
+  for (const entry of selection.entries) {
+    const path = sqlPath(prefix + entry.path);
+    const down = entry.down ? sqlPath(prefix + entry.down) : null;
+    entries.push({
+      id: entry.id,
+      path,
+      down,
+      dependsOn: [],
+      sha256: await bind(path),
+      downSha256: down ? await bind(down) : null,
+    });
   }
-  // SQL Server uses the existing phase workbench: a changelog declares
-  // forward SQL only and cannot establish an inverse or execution authority.
-  const manifest =
-    profile.family === "sqlserver"
-      ? {
-          schemaVersion: 2,
-          kind: "framework-phase-selection",
-          framework: "liquibase",
-          engine: profile.family,
-          version: selection.version,
-          entries: entries.map((e) => ({
-            id: e.id,
-            up: e.path,
-            down: null,
-            dependsOn: e.dependsOn,
-            nativeCombined: false,
-            upSha256: e.sha256,
-            downSha256: null,
-          })),
-        }
-      : {
-          schemaVersion: 1,
-          kind: "framework-sql-export",
-          framework: "liquibase",
-          engine: profile.family,
-          version: selection.version,
-          entries,
-        };
-  if (profile.family === "sqlserver") {
+  const phase =
+    profile.family === "sqlserver" || entries.some((e) => e.down !== null);
+  const manifest = phase
+    ? {
+        schemaVersion: 2,
+        kind: "framework-phase-selection",
+        framework: "liquibase",
+        engine: profile.family,
+        version: selection.version,
+        entries: entries.map((e) => ({
+          id: e.id,
+          up: e.path,
+          down: e.down,
+          dependsOn: e.dependsOn,
+          nativeCombined: false,
+          upSha256: e.sha256,
+          downSha256: e.downSha256,
+        })),
+      }
+    : {
+        schemaVersion: 1,
+        kind: "framework-sql-export",
+        framework: "liquibase",
+        engine: profile.family,
+        version: selection.version,
+        entries: entries.map(({ id, path, dependsOn, sha256 }) => ({
+          id,
+          path,
+          dependsOn,
+          sha256,
+        })),
+      };
+  if (phase) {
     const { parseFrameworkPhaseSelection } = await import(
       "./framework-phase-review.js"
     );
     parseFrameworkPhaseSelection(manifest);
   } else parseEngineFramework(manifest);
-  for (const entry of entries) {
+  for (const [path, digest] of digests) {
     await guard.verify();
     if (
       hash(
-        await readBounded(
-          await checkedPath(guard.selected, entry.path),
-          limits.bytes,
-        ),
-      ) !== entry.sha256
+        await readBounded(await checkedPath(guard.selected, path), limits.bytes),
+      ) !== digest
     )
       throw Error("FRAMEWORK_SOURCE_CHANGED");
   }

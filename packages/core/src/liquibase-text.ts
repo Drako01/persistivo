@@ -5,14 +5,23 @@ type ChangeSet = {
   id: string;
   author: string;
   changes: [{ sqlFile: { path: string; relativeToChangelogFile: true } }];
+  rollback?: [{ sqlFile: { path: string; relativeToChangelogFile: true } }];
 };
 const invalid = (): never => {
   throw Error("UNSUPPORTED_LIQUIBASE_TEXT");
 };
-const change = (id: string, author: string, path: string): ChangeSet => ({
+const change = (
+  id: string,
+  author: string,
+  path: string,
+  down?: string,
+): ChangeSet => ({
   id,
   author,
   changes: [{ sqlFile: { path, relativeToChangelogFile: true } }],
+  ...(down === undefined
+    ? {}
+    : { rollback: [{ sqlFile: { path: down, relativeToChangelogFile: true } }] }),
 });
 
 /** Deliberately restricted XML grammar: no entities, namespaces other than the
@@ -76,14 +85,21 @@ function xmlChanges(input: string): ChangeSet[] {
   }
   while (text) {
     const match =
-      /^<changeSet\s+([^<>]+)>\s*<sqlFile\s+([^<>]+?)\/>\s*<\/changeSet>/.exec(
+      /^<changeSet\s+([^<>]+)>\s*<sqlFile\s+([^<>]+?)\/>\s*(?:<rollback>\s*<sqlFile\s+([^<>]+?)\/>\s*<\/rollback>\s*)?<\/changeSet>/.exec(
         text,
       );
     if (!match || rows.length >= limits.files) return invalid();
     const c = attributes(match[1]!, ["id", "author"]);
     const f = attributes(match[2]!, ["path", "relativeToChangelogFile"]);
     if (f.get("relativeToChangelogFile") !== "true") return invalid();
-    rows.push(change(c.get("id")!, c.get("author")!, f.get("path")!));
+    const down = match[3] === undefined
+      ? undefined
+      : attributes(match[3], ["path", "relativeToChangelogFile"]);
+    if (down && down.get("relativeToChangelogFile") !== "true")
+      return invalid();
+    rows.push(
+      change(c.get("id")!, c.get("author")!, f.get("path")!, down?.get("path")),
+    );
     text = text.slice(match[0].length).trim();
   }
   return rows;
@@ -99,8 +115,7 @@ function yamlChanges(input: string): ChangeSet[] {
   if (
     lines.shift() !== "databaseChangeLog:" ||
     !lines.length ||
-    lines.length % 7 !== 0 ||
-    lines.length / 7 > limits.files
+    lines.length > limits.files * 11
   )
     return invalid();
   const rows: ChangeSet[] = [];
@@ -117,7 +132,8 @@ function yamlChanges(input: string): ChangeSet[] {
       ? value.slice(1, -1)
       : value;
   };
-  for (let i = 0; i < lines.length; i += 7) {
+  for (let i = 0; i < lines.length; ) {
+    if (rows.length >= limits.files) return invalid();
     const block = lines.slice(i, i + 7);
     if (
       block[0] !== "  - changeSet:" ||
@@ -137,11 +153,29 @@ function yamlChanges(input: string): ChangeSet[] {
       "            relativeToChangelogFile: true"
     )
       return invalid();
+    i += 7;
+    let down: string | undefined;
+    if (lines[i] === "      rollback:") {
+      const rollback = lines.slice(i, i + 4);
+      if (
+        rollback.length !== 4 ||
+        rollback[1] !== "        - sqlFile:" ||
+        one(rollback.slice(2), "            relativeToChangelogFile: ") !==
+          "            relativeToChangelogFile: true"
+      )
+        return invalid();
+      down = scalar(
+        one(rollback.slice(2), "            path: "),
+        "            path: ",
+      );
+      i += 4;
+    }
     rows.push(
       change(
         scalar(one(identity, "      id: "), "      id: "),
         scalar(one(identity, "      author: "), "      author: "),
         scalar(one(fields, "            path: "), "            path: "),
+        down,
       ),
     );
   }
@@ -153,6 +187,7 @@ export function parseLiquibaseText(
   format: "xml" | "yaml",
   version: string,
   engine: unknown = "postgresql",
+  allowRollback = false,
 ) {
   if (new TextEncoder().encode(input).length > 262144 || input.includes("\0"))
     return invalid();
@@ -166,5 +201,6 @@ export function parseLiquibaseText(
     { databaseChangeLog: rows.map((changeSet) => ({ changeSet })) },
     version,
     engine,
+    allowRollback,
   );
 }

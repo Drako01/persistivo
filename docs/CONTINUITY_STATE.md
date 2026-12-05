@@ -1121,3 +1121,7 @@ The installed VSIX smoke now exercises create-only Alembic and Liquibase SQL Ser
 ### RF-41.2 / RF-41.4 — Alembic declared head graph reconciliation
 
 Review of current Alembic head metadata now distinguishes declared terminal revisions, their ancestors, redundant ancestor heads, missing graph links and cycles. Head alignment is review-only, never proof of applied history; unknown imported revision identities remain redacted. Integrated static policy includes graph and head discrepancy diagnostics, and the three-locale Control Center exposes ordinal observations. Regression tests written, not executed. Baseline 972607ba3f19bc82ee998adf8537cec7782f99ac. No release authority.
+
+### RF-41.1 — explicit Liquibase rollback phases
+
+Phase-aware XML/YAML/JSON import accepts one declared local rollback SQL file and binds Up/Down bytes to existing create-only approval across five SQL engines. Forward-only legacy APIs remain strict. Duplicate, escaping, remote or arbitrary declarations rejected. No execution or rollback verification claim; regression tests NOT_RUN. Baseline c55c98d6225174cd41263ed031527dab340f21a1.
