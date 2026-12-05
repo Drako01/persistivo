@@ -26,6 +26,7 @@ export const operationGroups: readonly {
       "enginePolicy",
       "engineFramework",
       "engineFrameworkSetup",
+      "frameworkDiscover",
       "sqlServerBatches",
       "scopedExchangeExport",
     ],

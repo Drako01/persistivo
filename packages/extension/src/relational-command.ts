@@ -341,6 +341,21 @@ export async function relationalCommand(
       if (current()) await show(envelope, true);
       return;
     }
+    if (action === "frameworkDiscover") {
+      const { discoverableFrameworks } = await import("../../core/src/framework-discovery.js");
+      const framework = await vscode.window.showQuickPick([...discoverableFrameworks]);
+      if (!framework || !current()) return;
+      const engine = await vscode.window.showQuickPick(framework === "goose" ? ["postgresql"] : engineFamilies(), { placeHolder: t.engine });
+      if (!engine || !current()) return;
+      const version = await ask(t.version);
+      if (!version || !current()) return;
+      const directory = await ask(t.dir, "migrations");
+      if (!directory || !current()) return;
+      const { discoverFramework } = await import("../../adapters/src/framework-discovery.js");
+      const report = await discoverFramework(root, framework, engine, version, directory);
+      if (current()) await show(report);
+      return;
+    }
     if (action === "engineFrameworkSetup") {
       const file = await ask(t.selection, "framework-selection.json");
       if (!file || !current()) return;

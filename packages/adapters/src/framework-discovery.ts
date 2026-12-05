@@ -16,6 +16,7 @@ async function inventory(root: string, directory: string, prisma: boolean) {
   if (await realpath(dir) !== dir || !(await lstat(dir)).isDirectory()) throw Error("FRAMEWORK_DISCOVERY_PATH");
   const files: string[] = [];
   let visited = 0;
+  const prismaDirectories = new Set<string>();
   async function walk(base: string, depth: number) {
     if (await realpath(join(root, base)) !== join(root, base)) throw Error("FRAMEWORK_DISCOVERY_PATH");
     const handle = await opendir(join(root, base));
@@ -26,6 +27,7 @@ async function inventory(root: string, directory: string, prisma: boolean) {
       if (entry.isDirectory()) {
         if (!prisma || depth !== 0 || !/^\d{14}_[A-Za-z0-9_-]+$/.test(entry.name))
           throw Error("FRAMEWORK_DISCOVERY_UNSUPPORTED_DIRECTORY");
+        prismaDirectories.add(relative);
         await walk(relative, 1);
       } else if (entry.isFile()) {
         if (prisma && depth === 0 && entry.name === "migration_lock.toml") continue;
@@ -37,6 +39,8 @@ async function inventory(root: string, directory: string, prisma: boolean) {
     }
   }
   await walk(directory, 0);
+  if (prisma && [...prismaDirectories].some(d => !files.includes(d + "/migration.sql")))
+    throw Error("FRAMEWORK_DISCOVERY_EMPTY_REVISION");
   return files.sort();
 }
 
@@ -44,6 +48,7 @@ export async function discoverFramework(root: string, frameworkInput: unknown, e
   const framework = discoverableFramework(frameworkInput);
   const adapter = resolveEngine(engine);
   const profile = adapter.describe(version);
+  if (framework === "goose" && engine !== "postgresql") throw Error("FRAMEWORK_DISCOVERY_GOOSE_DIALECT");
   const guard = await rootGuard(root);
   const paths = await inventory(guard.selected, directory, framework === "prisma");
   const plan = classifyFrameworkPaths(framework, paths);

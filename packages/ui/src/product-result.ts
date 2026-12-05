@@ -328,6 +328,17 @@ export function projectProductResult(
         truncated: items.length > 200,
       });
   };
+  if (r.kind === "framework-discovery-review") {
+    metrics.push([t.engine, allowed(p.family, engines)], [t.kind, allowed(r.framework, ["flyway", "prisma", "go-migrate", "goose"])], [t.release, "INCONCLUSIVE"]);
+    metric(t.bytes, r.totalBytes);
+    metric(t.statements, r.statements);
+    table(t.migrations, [t.ordinal, t.kind, t.digest, t.statements, t.count],
+      list(r.migrations).map((row, i) => ({ ...record(row), ordinal: i + 1 })),
+      v => [bounded(v.ordinal), allowed(v.kind, ["versioned", "repeatable"]), hash(v.sourceSha256),
+        bounded(record(v.upReview).statements), bounded(record(v.downReview).statements)]);
+    metric(t.pending, list(r.gaps).length);
+    return { locale, action, metrics, tables };
+  }
   if(r.kind==="persistivo-native-consumer-review"){
     metrics.push([t.kind,allowed(r.consumer,["noditrivo","contractivo"])],[t.digest,hash(r.nativeDigest)],[t.release,"INCONCLUSIVE"]);
     const counters=record(r.metrics);
