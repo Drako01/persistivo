@@ -473,3 +473,8 @@ Checkpoint adicional: código funcional candidato documentado en CONTINUITY_STAT
 ## Incremento candidato 1.0.0 — 2026-12-04
 
 Referencia de código: `d475229901f818f7227346eb4cadf93ace10b692`. Descubrimiento nativo y revisión de fases, Liquibase XML/YAML restringido, ledger Flyway repetibles, seis runners de contrato escritos, grupos transaccionales y ledger SQL Server, lock de restore y journal vinculado a plan. Estado EN_CURSO; pruebas NOT_RUN. No marcar casillas PASS ni sustituir evidencia histórica. Ver CONTINUITY_STATE.
+
+
+## Incremento 1.0.0 — implementación acumulativa adicional
+
+Código `894dfd9e83be773b1358c441f929f9a3f44ed5f4` (antes de este registro). RF-41/42: revisión de fases siete frameworks, contratos nativos y CI offline/owned opt-in. RF-45/46: fixtures TLS reales escritos, dependencias T-SQL acotadas, invariantes MongoDB ampliadas. RF-47–50: preparación de políticas, gate enterprise y runner Harness. RNF/M7–M8: calificación instalada ampliada y escenario de actualización con VSIX 0.5.0 exacto. Estado EN_CURSO / pruebas NOT_RUN. Criterios pendientes y límites en [CONTINUITY_STATE](../CONTINUITY_STATE.md); ninguna casilla PASS nueva.

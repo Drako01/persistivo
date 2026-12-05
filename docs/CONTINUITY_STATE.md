@@ -1,3 +1,16 @@
+## M6–M10 — incremento acumulativo 1.0.0 (2026-12-04 ART)
+
+Mandato del owner: continuar escritura de código sin depender de calificación local del asistente. La verificación se reserva al owner al cierre. Rama `feat/m6-m8-integral-product-delivery`, código anterior a este registro `894dfd9e83be773b1358c441f929f9a3f44ed5f4`. No se abrió PR ni se publicó release.
+
+- M6: revisión de fases explícitas para siete frameworks, riesgo/ledger/grafo y fuentes verificadas; compatibilidad adicional con declaración XSD estándar de Liquibase sin resolver URLs y orden flexible YAML; revalidación de intercambio scoped. Integración de los seis contratos nativos y wrapper CI offline fail-closed; ejemplos opt-in sin modificar rulesets.
+- M7/M8: VSIX instalado exige recibos de seis perfiles, fases, intercambio nativo, planes M9, enterprise y contrato MCP sobre ambos hosts. Escenario de actualización 0.5.0 → 1.0.0 con bytes/hash del artefacto anterior suministrados explícitamente y perfil aislado. No confundir instalación limpia con upgrade. Sin artefacto anterior, upgrade NOT_RUN.
+- M9: fixtures TLS nativos para MongoDB y SQL Server con rechazo de credenciales/privilegios incompatibles; nuevos checks MongoDB de índices, validadores y tipos BSON después de up/down/restore. Dependencias T-SQL de nombres calificados, correlación interarchivo exacta y case-preserving con identidades hash; no inferir schema ni collation, no afirmar semántica runtime.
+- M10: preparación de políticas, publicación create-only, gate de portfolio, configuración MCP Claude/Codex/VS Code y runner contra Harness Python real fijado por SHA. Runner acumulativo de seis contratos externos y Harness: `tools/validation/validate-v1-contracts.sh`. No ejecuta proveedores ni cambia permisos del IDE.
+- Pendientes de código/reconciliación: completar semántica/gramática y paridad nativa por framework/motor más allá de los subconjuntos implementados, topologías MongoDB distintas de standalone, auditoría RNF y gates completos M8, revisar integración de UX y flujos de release en todo el alcance aprobado. El soporte desconocido/no soportado permanece explícito.
+- Todas las nuevas verificaciones: NOT_RUN. No trasladar resultados históricos. No pedir validaciones parciales al owner ni activar automerge o publicación. 
+
+`CODE_COMPLETE=NO`; `LOCAL_VALIDATION=NOT_RUN`; `PRODUCTION_GO=NO`; `PUBLICATION_AUTHORIZED=NO`.
+
 ## M6–M10 — continuación de implementación (2026-12-04 ART)
 
 Rama `feat/m6-m8-integral-product-delivery`, último checkpoint de código anterior a este registro `d475229901f818f7227346eb4cadf93ace10b692`. Candidato 1.0.0, sin PR ni publicación intermedia.
