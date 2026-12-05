@@ -38,9 +38,12 @@ export function parseFrameworkPhaseSelection(input: unknown) {
   // manifest. Validate shared engine metadata and IDs through the existing
   // parser without changing its historical native-ledger semantics.
   const versioned = entries.filter(entry => !repeatable(entry));
-  const validationEntries = versioned.length ? versioned : r.framework === "flyway" ? [{id:"0",up:"V0__validation.sql",dependsOn:[]}] : entries;
-  const manifest = parseEngineFramework({schemaVersion:1,kind:"framework-sql-export",framework:r.framework,
-    engine:r.engine,version:r.version,entries:validationEntries.map(e=>({id:e.id,path:e.up,dependsOn:e.dependsOn,sha256:"0".repeat(64)}))});
+  const manifestEntries=entries.map(e=>({id:e.id,path:e.up,dependsOn:e.dependsOn,sha256:"0".repeat(64)}));
+  const manifest = versioned.length ? parseEngineFramework({schemaVersion:1,kind:"framework-sql-export",framework:r.framework,
+    engine:r.engine,version:r.version,entries:versioned.map(e=>({id:e.id,path:e.up,dependsOn:e.dependsOn,sha256:"0".repeat(64)}))}) : (()=>{
+      if(r.framework!=="flyway"||typeof r.version!=="string"||typeof r.engine!=="string")throw Error("FRAMEWORK_PHASE_IDENTITY");
+      return {framework:"flyway" as const,profile:resolveEngine(r.engine).describe(r.version),entries:manifestEntries};
+    })();
   const framework = manifest.framework;
   if(new Set(entries.map(e=>e.id.toLowerCase())).size!==entries.length || entries.some(e=>new Set(e.dependsOn).size!==e.dependsOn.length))throw Error("FRAMEWORK_PHASE_IDENTITY");
   const paths = entries.flatMap(e=>e.down ? [e.up,e.down] : [e.up]);
@@ -76,7 +79,7 @@ export function parseFrameworkPhaseSelection(input: unknown) {
     }
     if (framework === "typeorm" && !/^[A-Za-z][A-Za-z0-9_]*\d{13}$/.test(e.id)) throw Error("FRAMEWORK_PHASE_IDENTITY");
   }
-  return {manifest, framework, entries, bound};
+  return {manifest:{...manifest,entries:manifestEntries}, framework, entries, bound};
 }
 
 /** Review explicitly exported phases without executing SQL. */

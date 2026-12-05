@@ -77,6 +77,7 @@ export function environmentKind(
     [
       "sourceCapture",
       "relationalSource",
+      "m9Source",
       "sqliteCatalog",
       "relationalCatalog",
       "catalog",
@@ -91,6 +92,11 @@ export function environmentKind(
       "relationalRehearse",
       "workspaceCleanup",
       "relationalCleanup",
+      "mongoRehearse",
+      "mongoIndependent",
+      "sqlServerRehearse",
+      "sqlServerIndependent",
+      "m9Cleanup",
     ].includes(String(action))
   )
     return "owned";

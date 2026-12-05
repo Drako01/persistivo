@@ -697,3 +697,8 @@ No change to existing release gates. The single 1.0.0 delivery requires all agre
 ### M9 candidate update — RF-45/46
 
 See [continuity](CONTINUITY_STATE.md) and the independent [SQL Server](M9_SQLSERVER_RFC.md) / [MongoDB](M9_MONGODB_RFC.md) contracts. Candidate code and tests are present for the new scope; exact-head verification NOT_RUN. No new acceptance gate is marked PASS. No partial PR.
+
+
+### Implementación acumulativa 1.0.0 — código c0267ae
+
+RF-41/43: fases Flyway repeatable incluidas sin inferir down, ledger nativo de reruns y selección vinculada; RF-45/46: historial M9 paginado y revisión de journal, riesgos de transición de validators e índices MongoDB, proyecciones de aprobación/entorno. RF-47/48: clasificación de regresiones por cobertura, dependencias desconocidas e impacto. M8: aceptación verifica hashes exactos de los siete consumidores y evidencia TLS M9. Se incorporan regresiones; validación local reservada al owner, NOT_RUN. No se altera el alcance de salida, no se certifica CODE_COMPLETE ni se solicita validación intermedia. Sin PR ni release parcial.

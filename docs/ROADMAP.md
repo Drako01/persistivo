@@ -642,3 +642,8 @@ See [the cumulative roadmap](upgrades/ROADMAP.md) and [continuity](CONTINUITY_ST
 ### M9 candidate contracts
 
 See [SQL Server RFC](M9_SQLSERVER_RFC.md), [MongoDB RFC](M9_MONGODB_RFC.md) and [continuity](CONTINUITY_STATE.md). The single-node replica topology, native framework ledgers, document policy and multi-dialect framework review are implementation candidates, not qualified features. M6–M10 remain open.
+
+
+### Implementación acumulativa 1.0.0 — código c0267ae
+
+RF-41/43: fases Flyway repeatable incluidas sin inferir down, ledger nativo de reruns y selección vinculada; RF-45/46: historial M9 paginado y revisión de journal, riesgos de transición de validators e índices MongoDB, proyecciones de aprobación/entorno. RF-47/48: clasificación de regresiones por cobertura, dependencias desconocidas e impacto. M8: aceptación verifica hashes exactos de los siete consumidores y evidencia TLS M9. Se incorporan regresiones; validación local reservada al owner, NOT_RUN. No se altera el alcance de salida, no se certifica CODE_COMPLETE ni se solicita validación intermedia. Sin PR ni release parcial.

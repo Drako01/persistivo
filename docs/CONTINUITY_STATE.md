@@ -921,3 +921,8 @@ RF-41/43: proveedor Prisma vinculado a migration_lock.toml cuando existe, rechaz
 ### Continuidad de implementación 1.0.0 — 615056e
 
 RF-41/43: preview y publicación create-only de manifiestos up/down explícitos con hashes revisados, aprobación ligada al contenido y rechazo de selección obsoleta, desde CLI y Control Center. RF-45/46: trazas de statements persistidas, cancelación observada, revisión vinculada de ambos journals de restauración independiente, progreso con vocabulario cerrado. RF-47/48: comparación cross-environment exclusivamente de las versiones actuales, incompatibilidad explícita y rechazo de versión actual ambigua; historia retenida. M8: preparación de aceptación local ligada a SHA y artefacto 0.5.0, upgrade instalado y contratos nativos exactos. Nuevos tests escritos, NOT_RUN; no se trasladan resultados históricos. Se mantiene la única rama, sin PR ni release intermedios. La calificación se reserva al owner y no se solicita validación parcial. CODE_COMPLETE=NO hasta reconciliación completa; QUALIFICATION_GO=NO; PRODUCTION_GO=NO.
+
+
+### Implementación acumulativa 1.0.0 — código c0267ae
+
+RF-41/43: fases Flyway repeatable incluidas sin inferir down, ledger nativo de reruns y selección vinculada; RF-45/46: historial M9 paginado y revisión de journal, riesgos de transición de validators e índices MongoDB, proyecciones de aprobación/entorno. RF-47/48: clasificación de regresiones por cobertura, dependencias desconocidas e impacto. M8: aceptación verifica hashes exactos de los siete consumidores y evidencia TLS M9. Se incorporan regresiones; validación local reservada al owner, NOT_RUN. No se altera el alcance de salida, no se certifica CODE_COMPLETE ni se solicita validación intermedia. Sin PR ni release parcial.

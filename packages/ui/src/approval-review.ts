@@ -16,6 +16,10 @@ export type ApprovalView = {
   hashes: readonly { label: string; digest: string }[];
   limits: readonly { label: string; value: number }[];
   scope: "source" | "owned";
+  engine?: "postgresql" | "mysql" | "mariadb" | "sqlite" | "sqlserver" | "mongodb";
+  topology?: "standalone" | "single-node-replica";
+  syntheticOnly?: boolean;
+  developerLicense?: boolean;
 };
 const record = (v: unknown): Record<string, unknown> =>
   v && typeof v === "object" && !Array.isArray(v)
@@ -42,6 +46,10 @@ const hashKeys = [
   "baselineSha256",
   "originSha256",
   "destinationSha256",
+  "archiveSha256",
+  "originTargetSha256",
+  "certificateSha256",
+  "receiptSha256",
 ] as const;
 const limitKeys = [
   "seconds",
@@ -49,6 +57,8 @@ const limitKeys = [
   "memoryBytes",
   "maxStatements",
   "maxRows",
+  "cpu",
+  "memoryMiB",
 ] as const;
 /** A strictly bounded, display-only projection. Raw plan, SQL, endpoint, credentials and native target IDs never enter it. */
 export function projectApproval(
@@ -59,7 +69,7 @@ export function projectApproval(
     phase =
       override ??
       (r.phase === "execute" &&
-      record(r.details).operation === "independent-restore"
+      (record(r.details).operation === "independent-restore" || record(r.details).transfer === "destination")
         ? "restore"
         : phases.find((p) => p === r.phase));
   if (
@@ -78,14 +88,19 @@ export function projectApproval(
     return sha(digest) ? [{ label, digest }] : [];
   });
   const boundedLimits = limitKeys.flatMap((label) => {
-    const value = limits[label];
+    const value = label === "cpu" || label === "memoryMiB" ? details[label] : limits[label];
     return typeof value === "number" &&
       Number.isSafeInteger(value) &&
       value >= 0
       ? [{ label, value }]
       : [];
   });
+  const engine=(["postgresql","mysql","mariadb","sqlite","sqlserver","mongodb"] as const).find(v=>v===details.engine);
+  const topology=(["standalone","single-node-replica"] as const).find(v=>v===details.topology);
   return {
+    ...(engine?{engine}:{}),...(topology?{topology}:{}),
+    ...(details.syntheticOnly===true?{syntheticOnly:true}:{}),
+    ...(details.acceptDeveloperLicense===true&&engine==="sqlserver"?{developerLicense:true}:{}),
     phase,
     digest: r.digest,
     expiresAt: r.expiresAt,
@@ -96,6 +111,10 @@ export function projectApproval(
 }
 export const approvalCopy = {
   en: {
+    engine: "Engine",
+    topology: "Topology",
+    synthetic: "Synthetic data only",
+    license: "SQL Server Developer: nonproduction license",
     heading: "Exact pending approval",
     digest: "Review SHA-256",
     expires: "Approval expires at",
@@ -108,6 +127,10 @@ export const approvalCopy = {
     cancelled: "Cancellation requested; do not approve.",
   },
   "es-AR": {
+    engine: "Motor",
+    topology: "Topología",
+    synthetic: "Solo datos sintéticos",
+    license: "SQL Server Developer: licencia no productiva",
     heading: "Aprobación exacta pendiente",
     digest: "SHA-256 de revisión",
     expires: "Vencimiento de la aprobación",
@@ -120,6 +143,10 @@ export const approvalCopy = {
     cancelled: "Cancelación solicitada; no apruebes.",
   },
   "pt-BR": {
+    engine: "Motor",
+    topology: "Topologia",
+    synthetic: "Somente dados sintéticos",
+    license: "SQL Server Developer: licença não produtiva",
     heading: "Aprovação exata pendente",
     digest: "SHA-256 da revisão",
     expires: "Expiração da aprovação",
@@ -149,7 +176,9 @@ export function renderApproval(
     escape(phase) +
     " · " +
     escape(t[review.scope]) +
-    "</p><dl><dt>" +
+    "</p>" + (review.syntheticOnly?"<p>"+escape(t.synthetic)+"</p>":"") + (review.developerLicense?"<p>"+escape(t.license)+"</p>":"") + "<dl>" +
+    (review.engine?"<dt>"+escape(t.engine)+"</dt><dd>"+escape(review.engine)+"</dd>":"") +
+    (review.topology?"<dt>"+escape(t.topology)+"</dt><dd>"+escape(review.topology)+"</dd>":"") + "<dt>" +
     escape(t.digest) +
     "</dt><dd><code>" +
     escape(review.digest) +
