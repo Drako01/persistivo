@@ -59,7 +59,8 @@ validate() {
   elif [[ -d "$HOME/.local/toolchains/node-v22.16.0-linux-x64/bin" ]]; then
     export PATH="$HOME/.local/toolchains/node-v22.16.0-linux-x64/bin:$PATH"
   fi
-  cat /etc/os-release
+  # Prefixed so os-release keys (VERSION=...) never collide with acceptance markers.
+  sed 's/^/OS_RELEASE_/' /etc/os-release
   uname -a
   preflight linux
   [[ "$PERSISTIVO_SOURCE_SHA" == "$expected" ]] || fail "El SHA debe coincidir con Windows"

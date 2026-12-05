@@ -147,6 +147,36 @@ test("stable acceptance requires all three exact logs and explicit human decisio
   );
 });
 
+test("the WSL runner's OS banner never collides with the unique VERSION marker", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const runner = await readFile(
+    new URL("../tools/validation/validate-v1-wsl.sh", import.meta.url),
+    "utf8",
+  );
+  assert.doesNotMatch(runner, /^\s*cat \/etc\/os-release/m);
+  const withBanner = (banner) =>
+    Buffer.from(banner + "\n" + log("wsl").toString());
+  assert.equal(
+    inspectValidationLog(
+      withBanner('OS_RELEASE_VERSION="26.04 (Resolute Raccoon)"'),
+      "wsl",
+      sourceSha,
+      priorSha256,
+    ).result,
+    "PASS",
+  );
+  assert.throws(
+    () =>
+      inspectValidationLog(
+        withBanner('VERSION="26.04 (Resolute Raccoon)"'),
+        "wsl",
+        sourceSha,
+        priorSha256,
+      ),
+    /log markers wsl/,
+  );
+});
+
 test("qualification refuses unpinned consumers and missing TLS source evidence", () => {
   const changed = Buffer.from(
     log("contracts")

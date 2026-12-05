@@ -1,3 +1,17 @@
+## Validación integral 1.0.0 sobre `e3c2ff7` — 2026-12-05 ART
+
+Logs completos, sin empalmes, sobre `e3c2ff7992a61e49dfa1d941c5c299b6a83d5e1f`:
+
+- Windows: `V1_WINDOWS_IMPLEMENTED_SCOPE=PASS`, exit 0.
+- WSL: `V1_WSL_IMPLEMENTED_SCOPE=PASS`, exit 0, etapas 00–19. Requirió dos correcciones de entorno, sin cambios de código:
+  - `mysql` resolvía al cliente MariaDB 11.8, que rechaza las opciones TLS de MySQL. Se instaló `mysql` 8.4.13 en `/usr/local/bin` (root, 0755).
+  - Faltaban `PERSISTIVO_PRIOR_VSIX` y `PERSISTIVO_PRIOR_SHA256`. Se usó el asset oficial v0.5.0, sha256 `5abda4f4…333be`, verificado contra `SHA256SUMS`.
+- Contratos: `V1_NATIVE_CONTRACTS=PASS`, exit 0. Los consumidores necesitaron dependencias instaladas y el `dist` de vinculivo compilado. probato-pr usa pnpm 12.4.2, que corepack de Node 22.16 no ejecuta, así que se instaló con `bin/pnpm.mjs` de esa versión exacta.
+
+`prepare-v1-acceptance` rechazó el log WSL: `cat /etc/os-release` emite `VERSION="26.04 …"`, que choca con la unicidad de `VERSION=1.0.0`. El inspector es correcto y no se relaja. El runner ahora emite el banner con prefijo `OS_RELEASE_`, con un test de regresión. Sobre una copia de diagnóstico sin esa línea (no es evidencia), los tres logs pasan todas las demás condiciones. El fix cambia el SHA, así que Windows y WSL se repiten íntegros sobre el commit nuevo.
+
+Decisión del owner: después de 1.0.0, la v1.0.1 desde main implementa una validación reanudable por etapa y selectiva por cambios, con preflight de entorno inmediato y matrices Docker en paralelo, para Windows, WSL y contratos.
+
 ## Cierre de código 1.0.0 — M6–M10 — 2026-12-05 ART
 
 Código hasta `fcb3b72ae5bf6f40c6e41af80841c791e01f9826` en `feat/m6-m8-integral-product-delivery`. Sin PR, merge ni release. Esta entrada separa el código completo de un producto calificado: la validación local integral del owner y la calificación siguen pendientes.
