@@ -367,3 +367,33 @@ test("generated MCP configuration requires its original workspace at process sta
     await rm(parent, { recursive: true, force: true });
   }
 });
+
+test("MCP validates optional handshake metadata and rejects malformed ping and tool metadata", async () => {
+  const handler = createMcpHandler(".");
+  const request = (method, params) =>
+    handler({ jsonrpc: "2.0", id: 1, method, params });
+  const version = { protocolVersion: "2025-03-26" };
+  for (const extra of [
+    { capabilities: [] },
+    { clientInfo: { name: "client" } },
+    { clientInfo: { name: "", version: "1" } },
+    { _meta: null },
+    { execute: true },
+  ])
+    assert.equal((await request("initialize", { ...version, ...extra })).error.code, -32602);
+  assert.equal((await request("ping", { arbitrary: true })).error.code, -32602);
+  assert.ok((await request("ping", { _meta: {} })).result);
+  assert.ok((await request("initialize", {
+    ...version,
+    capabilities: {},
+    clientInfo: { name: "client", version: "1" },
+  })).result);
+  await handler({ jsonrpc: "2.0", method: "notifications/initialized" });
+  assert.equal((await request("tools/list", { _meta: [] })).error.code, -32602);
+  assert.equal((await request("tools/call", {
+    name: "persistivo_enterprise_gate",
+    arguments: {},
+    _meta: "invalid",
+  })).error.code, -32602);
+  assert.equal((await request("tools/list", { _meta: {} })).result.tools.length, 2);
+});

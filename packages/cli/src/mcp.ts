@@ -7,11 +7,15 @@ import {
 import { rootGuard } from "../../adapters/src/runtime-journal-store.js";
 
 const protocols = ["2025-03-26", "2024-11-05", "2025-06-18"];
+const responseLimit = 1024 * 1024;
 const error = (id: unknown, code: number, message: string) => ({
   jsonrpc: "2.0",
   id,
   error: { code, message },
 });
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw Error("MCP_REQUEST");
@@ -68,7 +72,20 @@ export function createMcpHandler(
         if (
           typeof p.protocolVersion !== "string" ||
           p.protocolVersion.length > 32 ||
-          !/^\d{4}-\d{2}-\d{2}$/.test(p.protocolVersion)
+          !/^\d{4}-\d{2}-\d{2}$/.test(p.protocolVersion) ||
+          Object.keys(p).some(
+            (k) => !["protocolVersion", "capabilities", "clientInfo", "_meta"].includes(k),
+          ) ||
+          (p.capabilities !== undefined && !isRecord(p.capabilities)) ||
+          (p._meta !== undefined && !isRecord(p._meta)) ||
+          (p.clientInfo !== undefined &&
+            (!isRecord(p.clientInfo) ||
+              typeof p.clientInfo.name !== "string" ||
+              !p.clientInfo.name.length ||
+              p.clientInfo.name.length > 256 ||
+              typeof p.clientInfo.version !== "string" ||
+              !p.clientInfo.version.length ||
+              p.clientInfo.version.length > 128))
         )
           return error(id, -32602, "Invalid params");
         initializing = true;
@@ -87,7 +104,16 @@ export function createMcpHandler(
           serverInfo: { name: "persistivo", version: "1.0.0" },
         });
       }
-      if (r.method === "ping") return success({});
+      if (r.method === "ping") {
+        if (
+          r.params !== undefined &&
+          (!isRecord(r.params) ||
+            Object.keys(r.params).some((k) => k !== "_meta") ||
+            (r.params._meta !== undefined && !isRecord(r.params._meta)))
+        )
+          return error(id, -32602, "Invalid params");
+        return success({});
+      }
       if (!ready || !guard) return error(id, -32002, "Not initialized");
       try {
         await guard.verify();
@@ -97,7 +123,9 @@ export function createMcpHandler(
       if (r.method === "tools/list") {
         if (
           r.params !== undefined &&
-          Object.keys(object(r.params)).some((k) => k !== "_meta")
+          (!isRecord(r.params) ||
+            Object.keys(r.params).some((k) => k !== "_meta") ||
+            (r.params._meta !== undefined && !isRecord(r.params._meta)))
         )
           return error(id, -32602, "Invalid params");
         return success({ tools: enterpriseTools });
@@ -108,7 +136,8 @@ export function createMcpHandler(
           Object.keys(p).some(
             (k) => !["name", "arguments", "_meta"].includes(k),
           ) ||
-          typeof p.name !== "string"
+          typeof p.name !== "string" ||
+          (p._meta !== undefined && !isRecord(p._meta))
         )
           return error(id, -32602, "Invalid params");
         try {
@@ -120,9 +149,14 @@ export function createMcpHandler(
           );
           await guard.verify();
           const text = JSON.stringify(report);
-          if (Buffer.byteLength(text) > 1024 * 1024)
+          const response = success({
+            content: [{ type: "text", text }],
+            isError: false,
+          });
+          // Bound the actual wire frame, including JSON string escaping.
+          if (Buffer.byteLength(JSON.stringify(response)) + 1 > responseLimit)
             throw Error("MCP_OUTPUT_LIMIT");
-          return success({ content: [{ type: "text", text }], isError: false });
+          return response;
         } catch {
           return success({
             content: [{ type: "text", text: "ENTERPRISE_TOOL_BLOCKED" }],

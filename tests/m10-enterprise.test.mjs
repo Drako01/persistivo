@@ -541,3 +541,59 @@ test("enterprise policy cannot hide known critical or high violations behind a l
       ),
     );
 });
+
+test("historical missing dependencies are attributed to the exact blocked observation", async () => {
+  const missing = {
+    ...base,
+    objects: [{ ...base.objects[0], dependencies: [d("9")] }],
+    findings: [],
+  };
+  const repaired = {
+    ...missing,
+    capturedAt: "2026-12-03T00:00:00.000Z",
+    objects: [{ ...missing.objects[0], dependencies: [] }],
+  };
+  const report = reviewEnterprisePortfolio(
+    { ...portfolio, snapshots: [missing, repaired] },
+    { ...policy, maxDrift: 100 },
+  );
+  const health = report.health[0];
+  assert.deepEqual(health.observations[0].unresolvedDependencies, [d("9")]);
+  assert.equal(health.observations[0].verdict, "BLOCKED");
+  assert.deepEqual(health.observations[1].unresolvedDependencies, []);
+  assert.equal(health.observations[1].verdict, "INCONCLUSIVE");
+  assert.deepEqual(health.violations, ["dependency-coverage"]);
+  const { enterpriseGate } = await import(
+    "../dist/packages/adapters/src/enterprise-review.js"
+  );
+  assert.equal(
+    enterpriseGate({
+      ...report,
+      portfolioSha256: d("a"),
+      inputPolicySha256: d("b"),
+    }).blockedObservations,
+    1,
+  );
+});
+
+test("incompatible versions retain exact scope and observation times", async () => {
+  const stage = { ...next, environment: "staging", version: "8.0.2" };
+  const report = reviewEnterprisePortfolio(
+    { ...portfolio, snapshots: [base, stage] },
+    policy,
+  );
+  const mismatch = report.incompatible[0];
+  assert.equal(mismatch.scopeSha256, base.scopeSha256);
+  assert.equal(mismatch.fromCapturedAt, base.capturedAt);
+  assert.equal(mismatch.toCapturedAt, stage.capturedAt);
+  const { enterpriseMarkdown } = await import(
+    "../dist/packages/adapters/src/enterprise-review.js"
+  );
+  assert.ok(
+    enterpriseMarkdown({
+      ...report,
+      portfolioSha256: d("a"),
+      inputPolicySha256: d("b"),
+    }).includes(stage.version + " / " + stage.capturedAt),
+  );
+});

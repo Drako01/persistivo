@@ -982,6 +982,7 @@ export function projectProductResult(
         criticalLabel,
         highLabel,
         t.count,
+        t.dependencies,
         t.result,
       ],
       list(r.health).flatMap((h) =>
@@ -1004,6 +1005,9 @@ export function projectProductResult(
         bounded(v.critical),
         bounded(v.high),
         bounded(v.drift),
+        Array.isArray(v.unresolvedDependencies)
+          ? list(v.unresolvedDependencies).length
+          : "—",
         allowed(v.verdict, outcomes),
       ],
     );
@@ -1037,13 +1041,18 @@ export function projectProductResult(
     );
     table(
       t.drift,
-      [t.digest, t.engine, t.from, t.to, t.version, t.status],
+      [t.digest, scopeLabel, t.engine, t.from, t.to, t.version, t.status],
       list(r.incompatible),
       (v) => [
         hash(v.projectSha256),
+        hash(v.scopeSha256),
         allowed(v.engine, [...engines, "sqlserver", "mongodb"]),
-        allowed(v.from, ["development", "staging", "production"]),
-        allowed(v.to, ["development", "staging", "production"]),
+        allowed(v.from, ["development", "staging", "production"]) +
+          " / " +
+          iso(v.fromCapturedAt),
+        allowed(v.to, ["development", "staging", "production"]) +
+          " / " +
+          iso(v.toCapturedAt),
         [v.fromVersion, v.toVersion]
           .map((x) =>
             typeof x === "string" && /^\d{1,3}(?:\.\d{1,6}){0,3}$/.test(x)
@@ -1061,10 +1070,11 @@ export function projectProductResult(
     }[locale];
     table(
       transitionLabel,
-      [t.digest, t.engine, t.kind, t.from, t.to, t.status],
+      [t.digest, scopeLabel, t.engine, t.kind, t.from, t.to, t.from, t.to, t.status],
       list(r.versionTransitions),
       (v) => [
         hash(v.projectSha256),
+        hash(v.scopeSha256),
         allowed(v.engine, [...engines, "sqlserver", "mongodb"]),
         allowed(v.environment, ["development", "staging", "production"]),
         typeof v.fromVersion === "string" &&
@@ -1075,6 +1085,8 @@ export function projectProductResult(
         /^\d{1,3}(?:\.\d{1,6}){0,3}$/.test(v.toVersion)
           ? v.toVersion
           : "—",
+        iso(v.fromCapturedAt),
+        iso(v.toCapturedAt),
         allowed(v.reason, ["version-mismatch"]),
       ],
     );

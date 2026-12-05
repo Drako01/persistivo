@@ -74,8 +74,8 @@ export function enterpriseMarkdown(
       .map((x) => "| " + x + " |"),
     "",
     "## Policy observations by snapshot",
-    "| Project digest | Scope digest | Engine | Version | Environment | Observed at | Critical | High | Drift | Outcome | Violations |",
-    "| --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | --- | --- |",
+    "| Project digest | Scope digest | Engine | Version | Environment | Observed at | Critical | High | Drift | Unresolved dependencies | Outcome | Violations |",
+    "| --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- |",
     ...report.health.flatMap((h) =>
       h.observations.map(
         (o) =>
@@ -90,6 +90,7 @@ export function enterpriseMarkdown(
             o.critical,
             o.high,
             o.drift ?? "unknown",
+            o.unresolvedDependencies.length,
             o.verdict,
             o.violations.join(", "),
           ].join(" | ") +
@@ -162,15 +163,21 @@ export function enterpriseMarkdown(
         "- " +
         c.projectSha256 +
         " / " +
+        c.scopeSha256 +
+        " / " +
         c.engine +
         " " +
         c.from +
         " (" +
         c.fromVersion +
+        " / " +
+        c.fromCapturedAt +
         ") → " +
         c.to +
         " (" +
         c.toVersion +
+        " / " +
+        c.toCapturedAt +
         "): version-mismatch",
     ),
     "",
@@ -179,6 +186,8 @@ export function enterpriseMarkdown(
       (c) =>
         "- " +
         c.projectSha256 +
+        " / " +
+        c.scopeSha256 +
         " / " +
         c.engine +
         " / " +

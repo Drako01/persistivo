@@ -384,7 +384,18 @@ export function reviewEnterprisePortfolio(
           : history[index - 1]!.changes.filter(
               (change) => change.kind !== "unknown",
             ).length;
+      const observedIds = new Set(snapshot.objects.map((o) => o.identitySha256));
+      const unresolvedDependencies = [
+        ...new Set(
+          snapshot.objects.flatMap((o) =>
+            o.dependencies.filter((d) => !observedIds.has(d)),
+          ),
+        ),
+      ].sort();
       const violations = [
+        ...(p.requireComplete && unresolvedDependencies.length
+          ? ["dependency-coverage"]
+          : []),
         ...(critical > p.maxCritical ? ["critical-limit"] : []),
         ...(high > p.maxHigh ? ["high-limit"] : []),
         ...(observedDrift !== null && observedDrift > p.maxDrift
@@ -400,6 +411,7 @@ export function reviewEnterprisePortfolio(
         high,
         drift: observedDrift,
         coverage: snapshot.coverage,
+        unresolvedDependencies,
         violations,
         verdict: violations.length ? "BLOCKED" : "INCONCLUSIVE",
       };
@@ -421,7 +433,6 @@ export function reviewEnterprisePortfolio(
       (n, c) => n + c.changes.filter((x) => x.kind === "unknown").length,
       0,
     );
-    const ids = new Set(latest.objects.map((o) => o.identitySha256));
     const violations = [
       ...(historicalCriticalMax > p.maxCritical ? ["critical-limit"] : []),
       ...(historicalHighMax > p.maxHigh ? ["high-limit"] : []),
@@ -439,8 +450,7 @@ export function reviewEnterprisePortfolio(
         ? ["history-coverage"]
         : []),
       ...(p.requireComplete &&
-      (latest.objects.some((o) => o.dependencies.some((d) => !ids.has(d))) ||
-        history.some((c) => c.unknownDependencies.length > 0))
+      observations.some((o) => o.unresolvedDependencies.length > 0)
         ? ["dependency-coverage"]
         : []),
     ];
@@ -480,6 +490,8 @@ export function reviewEnterprisePortfolio(
     to: string;
     fromVersion: string;
     toVersion: string;
+    fromCapturedAt: string;
+    toCapturedAt: string;
     reason: "version-mismatch";
   }[] = [];
   for (const a of latest)
@@ -501,6 +513,8 @@ export function reviewEnterprisePortfolio(
           to: b.environment,
           fromVersion: a.version,
           toVersion: b.version,
+          fromCapturedAt: a.capturedAt,
+          toCapturedAt: b.capturedAt,
           reason: "version-mismatch",
         });
         continue;

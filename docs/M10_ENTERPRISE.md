@@ -51,3 +51,7 @@ Organization policy now evaluates known critical/high counts throughout each con
 ### Reviewed policy publication
 
 `enterprise-policy-preview ROOT DRAFT` returns the normalized policy, exact draft digest and workspace-bound approval digest without writing. `enterprise-policy-publish ROOT DRAFT APPROVAL_SHA256` creates only `organization-policy.json` after rechecking the same inputs; changes to whitespace, contents or workspace invalidate the approval. The UI uses the same adapter and explicit digest confirmation. The compatibility command `enterprise-policy-prepare` remains read-only. Neither publication confers execution or release authority.
+
+### RF-47–50 / RNF-04 — exact enterprise observation and transport attribution
+
+Historical missing dependencies now block the exact observation where they are present, even when repaired later; epoch violations remain deduplicated. Incompatible environment versions retain scope and both capture timestamps in JSON, Markdown and the localized Control Center. MCP validates optional initialization, ping and tool metadata without breaking the minimal legacy handshake, and bounds the serialized wire response rather than the unescaped report alone. Regression tests written, NOT_RUN. No change to execution or release authority; CODE_COMPLETE remains NO. Baseline a373ad0bc328e5419e78fc6b1be3c3c94919030e.

@@ -1077,3 +1077,7 @@ Selected legacy PostgreSQL projects with integrity declarations route to the wor
 ### RF-50 / RNF-11 — Harness startup and enterprise review identity
 
 Explicit standalone Node selection in Electron host, optional trusted absolute Node path in CLI, generated MCP configuration binds workspace identity at process startup. Prior direct MCP invocation remains compatible. Enterprise review retains the workspace selected before its file prompts. Added process-level replacement regression; NOT_RUN. No provider invocation or permission escalation.
+
+### RF-47–50 / RNF-04 — exact enterprise observation and transport attribution
+
+Historical missing dependencies now block the exact observation where they are present, even when repaired later; epoch violations remain deduplicated. Incompatible environment versions retain scope and both capture timestamps in JSON, Markdown and the localized Control Center. MCP validates optional initialization, ping and tool metadata without breaking the minimal legacy handshake, and bounds the serialized wire response rather than the unescaped report alone. Regression tests written, NOT_RUN. No change to execution or release authority; CODE_COMPLETE remains NO. Baseline a373ad0bc328e5419e78fc6b1be3c3c94919030e.
