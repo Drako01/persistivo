@@ -139,3 +139,49 @@ export async function reviewFrameworkPhases(root: string, selection: string, led
     ledgerSha256:ledgerInput?hash(ledgerInput.bytes):null,ledger,dependencies:inspectFrameworkDependencies(ledgerEntries),
     migrations,totalBytes,statements,findings,sourceBound:bound,rollbackVerified:false,provenance:"declared-unverified",verdict:"INCONCLUSIVE",executable:false};
 }
+
+/** Bind explicit framework exports to their reviewed bytes, without executing SQL. */
+export async function previewFrameworkPhaseSelection(root: string, selection: string) {
+  const guard = await rootGuard(root);
+  const raw = await readLocalJson(guard.selected, selection, 262144);
+  const parsed = parseFrameworkPhaseSelection(raw.value);
+  const report = await reviewFrameworkPhases(guard.selected, selection);
+  if (report.selectionSha256 !== hash(raw.bytes)) throw Error("FRAMEWORK_SELECTION_CHANGED");
+  const manifest = {
+    schemaVersion: 2,
+    kind: "framework-phase-selection",
+    framework: parsed.framework,
+    engine: parsed.manifest.profile.family,
+    version: parsed.manifest.profile.version,
+    entries: parsed.entries.map((entry, index) => {
+      const migration = report.migrations[index];
+      if (!migration) throw Error("FRAMEWORK_SELECTION_CHANGED");
+      return {
+        id: entry.id,
+        up: entry.up,
+        down: entry.down,
+        dependsOn: entry.dependsOn,
+        nativeCombined: entry.nativeCombined,
+        upSha256: migration.upReview.sourceSha256,
+        downSha256: entry.down ? migration.downReview?.sourceSha256 ?? null : null,
+      };
+    }),
+  };
+  parseFrameworkPhaseSelection(manifest);
+  await guard.verify();
+  const approvalSha256 = hash(JSON.stringify({
+    action: "create-framework-phase-selection",
+    selectionSha256: report.selectionSha256,
+    manifest,
+  }));
+  return { manifest, approvalSha256, selectionSha256: report.selectionSha256, executable: false };
+}
+
+/** Only publish a fresh, explicitly approved selection; never overwrite a file. */
+export async function publishFrameworkPhaseSelection(root: string, selection: string, approval: string, current: () => boolean = () => true) {
+  if (!current()) throw Error("ENGINE_CONFIG_CANCELLED");
+  const preview = await previewFrameworkPhaseSelection(root, selection);
+  if (preview.approvalSha256 !== sha256(approval)) throw Error("FRAMEWORK_SELECTION_CHANGED");
+  const { saveNewReviewedConfiguration } = await import("./engine-config-publication.js");
+  return saveNewReviewedConfiguration(root, "framework-phases.json", preview.manifest, current);
+}

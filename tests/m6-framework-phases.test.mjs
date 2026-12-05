@@ -67,3 +67,25 @@ test("Flyway phase review rejects mismatched undo versions and reversed native o
     assert.equal((await inspect([{ ...one, down: "V2__two.sql" }])).stderr, "FRAMEWORK_PHASE_BLOCKED\n");
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+test("explicit phase selections can be bound and published only with a current approval", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "persistivo-phase-publish-")));
+  try {
+    const config = {schemaVersion:1,kind:"framework-phase-selection",framework:"alembic",engine:"postgresql",version:"16.16",entries:[{id:"a1234",up:"up.sql",down:"down.sql",dependsOn:[],nativeCombined:false}]};
+    await writeFile(join(root,"draft.json"), JSON.stringify(config));
+    await writeFile(join(root,"up.sql"),"CREATE TABLE example(id int);");
+    await writeFile(join(root,"down.sql"),"DROP TABLE example;");
+    const preview = async () => JSON.parse((await dispatch(["framework-phase-preview",root,"draft.json"])).stdout);
+    const publish = token => dispatch(["framework-phase-publish",root,"draft.json",token]);
+    const first = await preview();
+    await writeFile(join(root,"down.sql"),"DROP TABLE other;");
+    assert.equal((await publish(first.approvalSha256)).code,4);
+    const second = await preview();
+    assert.notEqual(first.approvalSha256,second.approvalSha256);
+    assert.equal((await publish(second.approvalSha256)).code,0);
+    assert.equal((await reviewFrameworkPhases(root,"framework-phases.json")).sourceBound,true);
+    assert.equal((await publish(second.approvalSha256)).code,4);
+    await writeFile(join(root,"up.sql"),"SELECT 1;");
+    assert.equal((await dispatch(["framework-phase-review",root,"framework-phases.json"])).stderr,"FRAMEWORK_PHASE_BLOCKED\n");
+  } finally { await rm(root,{recursive:true,force:true}); }
+});

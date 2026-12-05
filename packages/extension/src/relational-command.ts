@@ -406,10 +406,23 @@ export async function relationalCommand(
       if (!selection || !current()) return;
       const ledger = await ask(t.optionalLedger, "");
       if (ledger === undefined || !current()) return;
-      const { reviewFrameworkPhases } = await import("../../adapters/src/framework-phase-review.js");
+      const { reviewFrameworkPhases, previewFrameworkPhaseSelection, publishFrameworkPhaseSelection } = await import("../../adapters/src/framework-phase-review.js");
       let targets: readonly (FindingTarget | null)[] = [];
       const report = await reviewFrameworkPhases(root, selection, ledger || undefined, value => { targets = value; });
       if (current()) await show(report, false, targets);
+      if (!current() || report.sourceBound || selection === "framework-phases.json") return;
+      const preview = await previewFrameworkPhaseSelection(root, selection);
+      if (!current() || preview.selectionSha256 !== report.selectionSha256) return;
+      if (preview.manifest.entries.some((entry, index) => entry.upSha256 !== report.migrations[index]?.upReview.sourceSha256 || (entry.down && entry.downSha256 !== report.migrations[index]?.downReview?.sourceSha256))) throw Error("FRAMEWORK_SELECTION_CHANGED");
+      await show(preview.manifest, true);
+      if (!current()) return;
+      const approval = await vscode.window.showInformationMessage(t.createPhases, {modal:true}, t.create);
+      if (approval !== t.create || !current()) return;
+      await publishFrameworkPhaseSelection(root, selection, preview.approvalSha256, current);
+      if (current()) {
+        const review = await reviewFrameworkPhases(root, "framework-phases.json", ledger || undefined, value => {targets = value;});
+        if (current()) await show(review, false, targets);
+      }
       return;
     }
     if (action === "frameworkDiscover") {
