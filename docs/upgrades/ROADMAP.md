@@ -512,3 +512,7 @@ Historical missing dependencies now block the exact observation where they are p
 ### RF-41.3/41.4 / RF-45.2 — exact phase coordinates and multi-target dependency review
 
 Goose native sections now retain the parser's exact offsets, reused by both discovery and explicit phase review (including CRLF and indented directives). T-SQL dependency review observes every bounded DROP TABLE target, including the exact IF EXISTS form, rejects ambiguous lists without partially invalidating known definitions, and enforces the source limit before constructing line offsets. Tests written, owner execution NOT_RUN; no new execution authority or acceptance. Baseline 055f87410f5c2b347272748ba93b0c17ba76f0fb.
+
+### M8 / RNF-06 — unambiguous local VSIX receipt
+
+Local Windows/WSL validation labels the final verified artifact receipt explicitly. Acceptance preparation rejects missing, malformed, duplicate or conflicting labelled receipts instead of selecting any matching JSON from noisy test output. Exact source/digest checks and all owner/operator/visual gates remain unchanged. Goose directive offsets explicitly reject absent match indices. New regressions NOT_RUN; no release or qualification authorization.

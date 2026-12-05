@@ -25,7 +25,11 @@ function splitGooseSections(sql: string) {
     throw Error("UNSUPPORTED_GOOSE_DIRECTIVE");
   const a = matches[0]!,
     b = matches[1]!;
-  if (sql.slice(0, a.index).trim() !== "")
+  if (
+    a.index === undefined ||
+    b.index === undefined ||
+    sql.slice(0, a.index).trim() !== ""
+  )
     throw Error("UNSUPPORTED_GOOSE_PREAMBLE");
   const upStart = a.index + a[0].length,
     downStart = b.index + b[0].length;

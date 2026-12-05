@@ -56,12 +56,13 @@ function log(platform) {
   } else {
     const artifactSha256 = (platform === "windows" ? "c" : "d").repeat(64);
     lines.push(
-      JSON.stringify({
-        artifact: "persistivo-1.0.0.vsix",
-        sha256: artifactSha256,
-        version: "1.0.0",
-        sourceSha,
-      }),
+      "V1_LOCAL_VSIX_RECEIPT=" +
+        JSON.stringify({
+          artifact: "persistivo-1.0.0.vsix",
+          sha256: artifactSha256,
+          version: "1.0.0",
+          sourceSha,
+        }),
       "V1_LOCAL_VSIX_SHA256=" + artifactSha256,
       "SQLITE_REAL=PASS",
       "PRIOR_VSIX_SHA256=" + priorSha256,
@@ -261,4 +262,30 @@ test("acceptance requires exact local VSIX binding and rejects contradictory sta
       ),
     /contradictory markers/,
   );
+});
+
+
+test("qualification requires a unique explicitly labelled verified artifact receipt", () => {
+  const good = log("windows").toString();
+  const receipt = good
+    .split("\n")
+    .find((line) => line.startsWith("V1_LOCAL_VSIX_RECEIPT="));
+  assert.ok(receipt);
+  for (const replacement of [
+    receipt.replace("V1_LOCAL_VSIX_RECEIPT=", ""),
+    receipt + "\n" + receipt,
+    receipt + "\n" + receipt.replace("c".repeat(64), "e".repeat(64)),
+    "V1_LOCAL_VSIX_RECEIPT={invalid",
+  ]) {
+    assert.throws(
+      () =>
+        inspectValidationLog(
+          Buffer.from(good.replace(receipt, replacement)),
+          "windows",
+          sourceSha,
+          priorSha256,
+        ),
+      /local VSIX binding/,
+    );
+  }
 });

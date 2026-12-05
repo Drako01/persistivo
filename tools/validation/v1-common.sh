@@ -59,7 +59,7 @@ prior_upgrade_fixture() {
 verify_local_release() {
   local verified digest
   verified="$(node tools/release/verify-release.mjs dist/release "$V1_VERSION" "$PERSISTIVO_SOURCE_SHA" --publication)"
-  printf '%s\n' "$verified"
+  printf 'V1_LOCAL_VSIX_RECEIPT=%s\n' "$verified"
   digest="$(printf '%s' "$verified" | node --input-type=module -e '
     import { readFileSync } from "node:fs";
     const value=JSON.parse(readFileSync(0,"utf8"));

@@ -41,14 +41,11 @@ export function inspectValidationLog(bytes, platform, sourceSha, priorSha256) {
   if(platform!=="contracts"){
     const digests=values("V1_LOCAL_VSIX_SHA256");
     if(digests.length!==1||!/^[a-f0-9]{64}$/.test(digests[0]))fail("local VSIX "+platform);
-    const proof=lines.some(line=>{
-      if(!line.startsWith("{"))return false;
-      try{
-        const r=JSON.parse(line);
-        return r.artifact==="persistivo-1.0.0.vsix"&&r.sha256===digests[0]&&r.version==="1.0.0"&&r.sourceSha===sourceSha;
-      }catch{return false;}
-    });
-    if(!proof)fail("local VSIX binding "+platform);
+    const receipts=values("V1_LOCAL_VSIX_RECEIPT");
+    if(receipts.length!==1)fail("local VSIX binding "+platform);
+    let proof;
+    try{proof=JSON.parse(receipts[0]);}catch{fail("local VSIX binding "+platform);}
+    if(!proof||proof.artifact!=="persistivo-1.0.0.vsix"||proof.sha256!==digests[0]||proof.version!=="1.0.0"||proof.sourceSha!==sourceSha)fail("local VSIX binding "+platform);
   }
   if(platform!=="contracts"&&(!uniqueValue("PRIOR_VSIX_SHA256",priorSha256)||exact("V1_INSTALLED_UPGRADE=PASS")!==1||
      exact("SQLITE_REAL=PASS")!==1||exact("V1_OFFLINE_QUALITY=PASS SOURCE_SHA="+sourceSha)!==1||
