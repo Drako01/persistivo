@@ -217,3 +217,27 @@ test("extended ISO years cannot corrupt chronological ordering of portfolio epoc
     assert.throws(() => reviewEnterprisePortfolio({ ...portfolio, snapshots: [{ ...base, capturedAt }] }, policy), /ENTERPRISE_TIME/);
   }
 });
+
+
+test("enterprise policy cannot hide known critical or high violations behind a later clean snapshot",async()=>{
+  const severe={...base,findings:[{identitySha256:d("3"),severity:"critical"},{identitySha256:d("4"),severity:"high"}]};
+  const clean={...base,capturedAt:"2026-12-02T00:00:00.000Z"};
+  const report=reviewEnterprisePortfolio({...portfolio,snapshots:[severe,clean]},{...policy,maxHigh:0});
+  const health=report.health[0];
+  assert.equal(health.critical,0);
+  assert.equal(health.high,0);
+  assert.equal(health.historicalCriticalMax,1);
+  assert.equal(health.historicalHighMax,1);
+  assert.deepEqual(health.observations[0].violations,["critical-limit","high-limit"]);
+  assert.equal(health.observations[1].verdict,"INCONCLUSIVE");
+  assert.equal(report.verdict,"BLOCKED");
+  const {enterpriseGate,enterpriseMarkdown,enterpriseJUnit}=await import("../dist/packages/adapters/src/enterprise-review.js");
+  const bound={...report,portfolioSha256:d("e"),inputPolicySha256:d("f")};
+  assert.equal(enterpriseGate(bound).blockedObservations,1);
+  assert.equal(enterpriseGate(bound).violations,2);
+  assert.match(enterpriseMarkdown(bound),/Policy observations by snapshot/);
+  assert.match(enterpriseJUnit(bound),/critical-limit,high-limit/);
+  const {projectProductResult}=await import("../dist/packages/ui/src/product-result.js");
+  for(const locale of ["en","es-AR","pt-BR"])
+    assert.ok(projectProductResult(locale,"enterpriseReview",report).tables.some(t=>t.rows.some(r=>r.includes(severe.capturedAt)&&r.includes("BLOCKED"))));
+});

@@ -145,20 +145,32 @@ export function reviewEnterprisePortfolio(input:unknown,policyInput:unknown){
       fromCapturedAt:group[i]!.capturedAt,toCapturedAt:s.capturedAt,at:s.capturedAt,
       ...compareEnterpriseSnapshots(group[i],s),
     }));
-    const critical=latest.findings.filter(f=>f.severity==="critical").length;
-    const high=latest.findings.filter(f=>f.severity==="high").length;
+    const observations = group.map((snapshot, index) => {
+      const critical = snapshot.findings.filter(f=>f.severity==="critical").length;
+      const high = snapshot.findings.filter(f=>f.severity==="high").length;
+      const observedDrift = index === 0 ? null : history[index-1]!.changes.filter(change=>change.kind!=="unknown").length;
+      const violations = [...(critical>p.maxCritical?["critical-limit"]:[]),
+        ...(high>p.maxHigh?["high-limit"]:[]),
+        ...(observedDrift!==null&&observedDrift>p.maxDrift?["drift-limit"]:[]),
+        ...(p.requireComplete&&snapshot.coverage!=="declared-complete"?["coverage"]:[])];
+      return {capturedAt:snapshot.capturedAt,critical,high,drift:observedDrift,
+        coverage:snapshot.coverage,violations,verdict:violations.length?"BLOCKED":"INCONCLUSIVE"};
+    });
+    const {critical,high}=observations.at(-1)!;
+    const historicalCriticalMax=Math.max(...observations.map(o=>o.critical));
+    const historicalHighMax=Math.max(...observations.map(o=>o.high));
     const drift=history.at(-1)?.changes.filter(c=>c.kind!=="unknown").length??0;
     const unknownDrift=history.at(-1)?.changes.filter(c=>c.kind==="unknown").length??0;
     const historicalDrift=history.reduce((n,c)=>n+c.changes.filter(x=>x.kind!=="unknown").length,0);
     const historicalUnknownDrift=history.reduce((n,c)=>n+c.changes.filter(x=>x.kind==="unknown").length,0);
     const ids=new Set(latest.objects.map(o=>o.identitySha256));
-    const violations=[...(critical>p.maxCritical?["critical-limit"]:[]),...(high>p.maxHigh?["high-limit"]:[]),
+    const violations=[...(historicalCriticalMax>p.maxCritical?["critical-limit"]:[]),...(historicalHighMax>p.maxHigh?["high-limit"]:[]),
       ...(history.some(c=>c.changes.filter(x=>x.kind!=="unknown").length>p.maxDrift)?["drift-limit"]:[]),...(p.requireComplete&&latest.coverage!=="declared-complete"?["coverage"]:[]),
       ...(p.requireComplete&&history.some(comparison=>!comparison.complete)?["history-coverage"]:[]),
       ...(p.requireComplete&&(latest.objects.some(o=>o.dependencies.some(d=>!ids.has(d)))||history.some(c=>c.unknownDependencies.length>0))?["dependency-coverage"]:[])];
     return {projectSha256:latest.projectSha256,scopeSha256:latest.scopeSha256,engine:latest.engine,
       version:latest.version,environment:latest.environment,capturedAt:latest.capturedAt,
-      epochStartedAt:group[0]!.capturedAt,currentVersion,critical,high,drift,unknownDrift,historicalDrift,historicalUnknownDrift,
+      epochStartedAt:group[0]!.capturedAt,currentVersion,critical,high,historicalCriticalMax,historicalHighMax,observations,drift,unknownDrift,historicalDrift,historicalUnknownDrift,
       coverage:latest.coverage,findings:latest.findings,findingActions:latest.findings.map(findingRemediation),violations,history,verdict:violations.length?"BLOCKED":"INCONCLUSIVE"};
   });
   const latest=[...current.values()];

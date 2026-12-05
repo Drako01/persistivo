@@ -36,6 +36,10 @@ export function enterpriseMarkdown(report:Awaited<ReturnType<typeof enterpriseRe
     "", "Outcome: "+report.verdict,"Projects: "+report.projects,"Snapshots: "+report.snapshots,
     "", "| Project digest | Scope digest | Engine | Version | Environment | Epoch start | Observed at | Deployment | Critical | High | Drift | Outcome |","| --- | --- | --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | --- |",
     ...report.health.map(h=>[h.projectSha256,h.scopeSha256,h.engine,h.version,h.environment,h.epochStartedAt,h.capturedAt,h.currentVersion?"current":"historical",h.critical,h.high,h.drift,h.verdict].join(" | ")).map(x=>"| "+x+" |"),
+    "", "## Policy observations by snapshot",
+    "| Project digest | Scope digest | Engine | Version | Environment | Observed at | Critical | High | Drift | Outcome | Violations |",
+    "| --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | --- | --- |",
+    ...report.health.flatMap(h=>h.observations.map(o=>"| "+[h.projectSha256,h.scopeSha256,h.engine,h.version,h.environment,o.capturedAt,o.critical,o.high,o.drift??"unknown",o.verdict,o.violations.join(", ")].join(" | ")+" |")),
     "", "## Current finding reviews",
     ...report.health.flatMap(h=>h.findingActions.map(f=>"- "+h.projectSha256+" / "+h.scopeSha256+" / "+h.engine+" "+h.version+" / "+h.environment+" / "+h.capturedAt+": "+f.identitySha256+" ("+f.severity+") "+(f.rule??"unclassified")+" → "+f.action+" (review required)")),
     "", "## Environment comparisons",
@@ -66,11 +70,12 @@ export function enterpriseGate(report: Awaited<ReturnType<typeof enterpriseRevie
   const unknownChanges = report.comparisons.reduce((n, c) => n + c.unknownDrift, 0);
   const unknownHistoryChanges = report.health.reduce((n, h) => n + h.historicalUnknownDrift, 0);
   const historicalChanges=report.health.reduce((n,h)=>n+h.historicalDrift+h.historicalUnknownDrift,0);
+  const blockedObservations=report.health.reduce((n,h)=>n+h.observations.filter(o=>o.violations.length>0).length,0);
   return {
     schemaVersion: 1, kind: "persistivo-enterprise-gate",
     portfolioSha256: report.portfolioSha256, policySha256: report.policySha256,
     inputPolicySha256: report.inputPolicySha256, verdict: report.verdict,
-    projects: report.projects, snapshots: report.snapshots, violations, changes, unknownChanges, unknownHistoryChanges,historicalChanges,incompatibleComparisons:report.incompatible.length,versionTransitions:report.versionTransitions.length,
+    projects: report.projects, snapshots: report.snapshots, violations, changes, unknownChanges, unknownHistoryChanges,historicalChanges,blockedObservations,incompatibleComparisons:report.incompatible.length,versionTransitions:report.versionTransitions.length,
     release: "INCONCLUSIVE", publicationAuthorized: false, executable: false,
     provenance: "external-unverified"
   };

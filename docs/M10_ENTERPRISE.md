@@ -42,3 +42,8 @@ SQL Server dependency review retains ambiguous definitions instead of resurrecti
 ### Integrated candidate evidence — 2026-12-05
 
 Portfolio histories now use contiguous engine-version epochs. Returning to an older version starts a new epoch rather than comparing across intervening incompatible deployments. Cross-environment comparison uses current snapshots only. Typed catalog findings bind scope/object/rule digests and review-only remediation, including declared SQL Server constraint/index risks, PostgreSQL constraint/index observations, MongoDB validator/index findings and unresolved/cyclic dependencies. UI and Markdown identify scope, version and observation times. JSON, JUnit and MCP remain non-authorizing. Exact-head tests NOT_RUN.
+
+
+### RF-47–49 — historical policy observations
+
+Organization policy now evaluates known critical/high counts throughout each contiguous version epoch, not only its most recent snapshot. Per-snapshot observations retain exact timestamps, drift, coverage and verdict; the gate exposes blocked observation totals while keeping epoch-level violations deduplicated. Markdown and Control Center show the historical observations and scoped impact contexts; JUnit and MCP inherit the same non-authorizing aggregate. Tests written; owner execution pending. No release authority.
