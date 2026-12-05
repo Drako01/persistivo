@@ -1,8 +1,9 @@
 import { hash } from "./runtime-preflight.js";
 import { exactRecord } from "../../core/src/rehearsal-contract.js";
+import { mongoBsonTypes } from "../../core/src/mongodb-document-policy.js";
 
 const digest = (v: unknown) => hash(JSON.stringify(v));
-const bsonTypes = new Set(["double","string","object","array","binData","undefined","objectId","bool","date","null","regex","dbPointer","javascript","symbol","javascriptWithScope","int","timestamp","long","decimal","minKey","maxKey","number"]);
+const bsonTypes = new Set<string>(mongoBsonTypes);
 function record(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object" || Array.isArray(value) ||
     ![Object.prototype,null].includes(Object.getPrototypeOf(value))) return null;

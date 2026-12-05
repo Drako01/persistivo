@@ -8,6 +8,7 @@ import { readBounded, readLocalJson } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
 import { inspectSqlServerStatic } from "../../core/src/sqlserver-static.js";
 import { compareMongoMetadata } from "../../core/src/mongodb-metadata.js";
+import { compareMongoDocumentAnalysis } from "../../core/src/mongodb-document-policy.js";
 import { limits } from "../../core/src/migrations.js";
 
 export async function reviewSqlServerBatches(root: string, file: string) {
@@ -43,7 +44,17 @@ export async function reviewMongoMetadata(root: string, before: string, after: s
   const guard = await rootGuard(root);
   const a = await readLocalJson(guard.selected, before, 1024 * 1024);
   const b = await readLocalJson(guard.selected, after, 1024 * 1024);
-  const report = compareMongoMetadata(a.value, b.value);
+  const projection = (value: unknown) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    const r = value as Record<string, unknown>;
+    return r.kind === "m9-source-capture" && r.engine === "mongodb" ? r.documentAnalysis : value;
+  };
+  const left = projection(a.value), right = projection(b.value);
+  const isDocument = (value: unknown) => !!value && typeof value === "object" &&
+    (value as Record<string, unknown>).kind === "mongodb-document-analysis";
+  const report = isDocument(left) || isDocument(right)
+    ? compareMongoDocumentAnalysis(left, right)
+    : compareMongoMetadata(left, right);
   await guard.verify();
   if (!(await readLocalJson(guard.selected, before, 1024 * 1024)).bytes.equals(a.bytes) ||
       !(await readLocalJson(guard.selected, after, 1024 * 1024)).bytes.equals(b.bytes))

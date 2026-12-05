@@ -382,6 +382,15 @@ export function projectProductResult(
     const objects=list(s.objects??s.collections);
     metric(t.count,objects.length);
     table(t.catalog,[t.digest,t.component],objects,v=>[hash(v.identitySha256),hash(v.definitionSha256??v.optionsSha256)]);
+    if (r.engine === "mongodb") {
+      const collections = list(record(r.documentAnalysis).collections);
+      table(t.components, [t.digest,t.status,t.count,t.records], collections, c => [
+        hash(c.identitySha256), allowed(c.validator, ["absent","partial","declared-subset"]), list(c.fields).length, list(c.indexes).length,
+      ]);
+      table(t.findings, [t.digest,t.rule], collections.flatMap(c => list(record(c).findings).map(code => ({ identitySha256:record(c).identitySha256, code }))), f => [
+        hash(f.identitySha256), allowed(f.code, ["VALIDATION_NOT_ENFORCED","VALIDATION_PARTIAL","TTL_DELETION_POLICY","UNSUPPORTED_METADATA"]),
+      ]);
+    }
     return {locale,action,metrics,tables};
   }
   if(r.kind==="persistivo-enterprise-review"){
@@ -461,6 +470,20 @@ export function projectProductResult(
     table(t.migrations, [t.ordinal,t.digest,t.count,t.statements], list(r.files), v => [bounded(v.ordinal),hash(v.sha256),bounded(v.batches),bounded(v.statements)]);
     table(t.findings, [t.ordinal,t.rule], list(record(r.ledger).findings), v => [bounded(v.ordinal),allowed(v.code,["DUPLICATE","MISSING_LOCAL","NOT_APPLIED","NOT_LISTED","CHECKSUM_CHANGED","CHECKSUM_UNCOMPARABLE","FAILED","UNKNOWN_STATE","REORDERED"])]);
     table(t.stages, [t.ordinal,t.from,t.to,t.count,t.result], list(r.files).flatMap(f=>list(record(record(f).transactions).groups).map(g=>({...record(g),ordinal:record(f).ordinal}))), v=>[bounded(v.ordinal),bounded(record(v.begin).batch),bounded(record(v.end).batch),bounded(v.statements),allowed(v.outcome,["declared-commit","declared-rollback","unknown"])]);
+    return {locale,action,metrics,tables};
+  }
+  if (r.kind === "mongodb-document-comparison") {
+    metrics.push([t.engine, "MongoDB"], [t.release, "INCONCLUSIVE"], [t.digest, hash(r.scopeSha256)]);
+    table(t.findings, [t.digest,t.object,t.rule,t.severity], list(r.findings), f => [
+      hash(f.collectionSha256), hash(f.identitySha256), allowed(f.code, [
+        "COLLECTION_SCOPE_UNKNOWN","VALIDATOR_SCOPE_UNKNOWN","VALIDATOR_REMOVAL_REVIEW","VALIDATION_WEAKENED",
+        "FIELD_SCOPE_UNKNOWN","REQUIRED_FIELD_REVIEW","REQUIRED_FIELD_RELAXED","BSON_TYPE_CHANGE_REVIEW",
+        "VALIDATOR_CONSTRAINT_CHANGE_REVIEW","INDEX_SCOPE_UNKNOWN","TTL_DELETION_REVIEW","UNIQUENESS_PRECHECK_REQUIRED","INDEX_DEFINITION_CHANGE_REVIEW",
+      ]), allowed(f.severity, ["high","medium","unknown"]),
+    ]);
+    table(t.dependencies, [t.object,t.from,t.to,t.status], list(r.dependencies), d => [
+      hash(d.collectionSha256),hash(d.indexSha256),hash(d.fieldSha256),allowed(d.status,["declared-field","unknown-field"]),
+    ]);
     return {locale,action,metrics,tables};
   }
   if (r.kind === "sqlserver-batch-review" || r.kind === "mongodb-metadata-comparison" || r.kind === "sqlserver-metadata-comparison") {
