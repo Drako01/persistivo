@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { decodeSqlServerMetadata } from "./m9-source-output.js";
+import { decodeM9NativeOutput } from "./m9-source-output.js";
 import { createHash,X509Certificate } from "node:crypto";
 import { open,lstat,realpath,mkdtemp,writeFile,rm,mkdir } from "node:fs/promises";
 import { dirname,join,isAbsolute,resolve } from "node:path";
@@ -96,17 +96,15 @@ export async function captureM9Source(o:Options){
     await active();await trustedClient(o.client,p.clientSha256);
     if(hash(await readBounded(localCertificate,65536))!==p.certificateSha256)throw Error("M9_SOURCE_CERTIFICATE_CHANGED");
   });
-  const output=await readSource(authority,binding,()=>new Promise<string>((ok,fail)=>{
+  const output=await readSource(authority,binding,()=>new Promise<Buffer>((ok,fail)=>{
    const child=execFile(o.client,args,{cwd:dir,env:{PATH:"/usr/bin:/bin",HOME:dir,XDG_CONFIG_HOME:dir,XDG_CACHE_HOME:dir,
     LANG:"C.UTF-8",LC_ALL:"C.UTF-8",...(p.engine==="sqlserver"?{SQLCMDPASSWORD:password}:{})},
-    shell:false,signal:o.signal,timeout:Math.max(1,Math.min(30000,deadline-Date.now())),killSignal:"SIGKILL",maxBuffer:1024*1024,encoding:"utf8"},
+    shell:false,signal:o.signal,timeout:Math.max(1,Math.min(30000,deadline-Date.now())),killSignal:"SIGKILL",maxBuffer:1024*1024,encoding:"buffer"},
    (error,stdout)=>error?fail(Error("M9_SOURCE_NATIVE_BLOCKED")):ok(stdout));
    child.stdin?.on("error",()=>{});child.stdin?.end(program);
   }));
   await active();
-  const payload=p.engine==="mongodb"?output.split(/\r?\n/).filter(line=>line.startsWith("PERSISTIVO_M9 ")):null;
-  if(payload&&payload.length!==1)throw Error("M9_SOURCE_OUTPUT");
-  const value=parseStrictJson(payload?payload[0]!.slice("PERSISTIVO_M9 ".length):decodeSqlServerMetadata(output));
+  const value=parseStrictJson(decodeM9NativeOutput(output,p.engine));
   const snapshot=p.engine==="mongodb"?normalizeM9Mongo(value,p):normalizeM9SqlServer(value,p,true);
   return {kind:"m9-source-capture",engine:p.engine,version:p.version,profileSha256,snapshot,
     readOnlyVerified:true,tls:details.tls,coverage:"partial",release:"INCONCLUSIVE",executable:false,

@@ -49,6 +49,24 @@ exports.runV1Smoke = async function ({ workspace, installed, dispatch, render, p
   assert.ok(target);
   assert.ok((await readFindingSource(root, target)).text.includes(marker));
   projection("frameworkPhases", phases, targets);
+  fs.mkdirSync(join(root, "prisma", "20261205000000_init"), { recursive: true });
+  write("prisma/20261205000000_init/migration.sql", up);
+  write("prisma/migration_lock.toml", 'provider = "postgresql"\n');
+  const discovered = await run(["framework-discover", root, "prisma", "postgresql", "16.16", "prisma"]);
+  assert.equal(discovered.phaseSelection.schemaVersion, 3);
+  write("prisma-phases.json", discovered.phaseSelection);
+  const bound = await run(["framework-phase-review", root, "prisma-phases.json"]);
+  assert.equal(bound.prismaLockBound, true);
+  assert.equal(bound.prismaLock.sha256, discovered.prismaLock.sha256);
+  projection("frameworkPhases", bound);
+  fs.appendFileSync(join(root, "prisma", "migration_lock.toml"), "# changed\n");
+  assert.equal((await dispatch(["framework-phase-review", root, "prisma-phases.json"])).stderr, "FRAMEWORK_PHASE_BLOCKED\n");
+  write("tsql.sql", "CREATE TABLE dbo." + marker + "(id INT); INSERT INTO dbo." + marker + "(id) VALUES (1); SELECT id FROM dbo." + marker + " WHERE id=1;");
+  const tsql = await run(["sqlserver-batches", root, "tsql.sql"], 4);
+  assert.equal(tsql.batches[0].statements[1].dml.rows, 1);
+  assert.equal(tsql.batches[0].statements[2].dml.predicate, "equality");
+  assert.ok(tsql.dependencies.edges.some(edge => edge.operation === "read"));
+  projection("sqlServerBatches", tsql);
   write("V1__sample.sql", down);
   write("manifest.json", { schemaVersion: 1, kind: "framework-sql-export",
     framework: "flyway", engine: "postgresql", version: "16.16",
@@ -96,6 +114,8 @@ exports.runV1Smoke = async function ({ workspace, installed, dispatch, render, p
   const handler = createMcpHandler(root);
   const request = (method, params, id) => handler({ jsonrpc: "2.0", id, method, params });
   await request("initialize", { protocolVersion: "2025-03-26" }, 1);
+  await handler({ jsonrpc: "2.0", method: "notifications/initialized", params: { unexpected: true } });
+  assert.equal((await request("tools/list", {}, 4)).error.code, -32002);
   await handler({ jsonrpc: "2.0", method: "notifications/initialized" });
   const result = await request("tools/call", { name: "persistivo_enterprise_review",
     arguments: { portfolio: "portfolio.json", policy: "organization-policy.json" } }, 2);

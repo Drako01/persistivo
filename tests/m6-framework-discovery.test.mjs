@@ -169,7 +169,7 @@ test("Prisma phase publication binds provider lock bytes and absence across late
     assert.equal(report.prismaLock.sha256, observed.prismaLock.sha256);
     assert.equal((await previewFrameworkPhaseSelection(root, "phases.json")).manifest.prismaLockSha256, observed.prismaLock.sha256);
     for (const locale of ["en", "es-AR", "pt-BR"])
-      assert.ok(projectProductResult(locale, "frameworkPhaseReview", report).metrics.some(row => row.includes("postgresql")));
+      assert.ok(projectProductResult(locale, "frameworkPhases", report).metrics.some(row => row.includes("postgresql")));
     await writeFile(lock, '# changed bytes\nprovider = "postgresql"\n');
     await assert.rejects(reviewFrameworkPhases(root, "phases.json"), /PRISMA_LOCK_CHANGED/);
     await writeFile(lock, 'provider = "mysql"\n');

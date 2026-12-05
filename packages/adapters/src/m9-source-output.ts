@@ -21,3 +21,16 @@ export function decodeSqlServerMetadata(output: string): string {
   if (observed !== size) throw Error("M9_SOURCE_OUTPUT");
   return new TextDecoder("utf-16le", { fatal: true, ignoreBOM: true }).decode(Buffer.concat(chunks));
 }
+
+/** Native stdout is untrusted bytes. Never let replacement characters silently
+ * alter a metadata identifier, definition or digest before normalization. */
+export function decodeM9NativeOutput(bytes: Uint8Array, engine: "mongodb" | "sqlserver"): string {
+  if (bytes.byteLength > 1024 * 1024) throw Error("M9_SOURCE_OUTPUT_LIMIT");
+  let output: string;
+  try { output = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes); }
+  catch { throw Error("M9_SOURCE_OUTPUT"); }
+  if (engine === "sqlserver") return decodeSqlServerMetadata(output);
+  const frames = output.split(/\r?\n/).filter(line => line.startsWith("PERSISTIVO_M9 "));
+  if (frames.length !== 1) throw Error("M9_SOURCE_OUTPUT");
+  return frames[0]!.slice("PERSISTIVO_M9 ".length);
+}
