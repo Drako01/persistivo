@@ -107,7 +107,7 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
   const expectedChecks=(index:number)=>family==="mongodb"?["row-count","missing-currency","amount-sum","currency-index","currency-validator","invalid-amount","invalid-currency","key-value-mismatch"]:
     transfer!=="destination"&&index%2===0?["row-count","amount-sum","key-value-mismatch","currency-column"]:
       ["row-count","amount-sum","key-value-mismatch","missing-currency","nullable-currency","currency-index"];
-  const completeStage=()=>ordinal>0&&expectedChecks(stageIndex).every(id=>stageChecks.has(id))&&
+  const completeStage=()=>ordinal>=(family==="mongodb"&&topology==="single-node-replica"&&transfer!=="destination"&&stageIndex===0?3:1)&&expectedChecks(stageIndex).every(id=>stageChecks.has(id))&&
     (!boundStages||ordinal===(transfer==="destination"?1:boundStages[stageIndex]!.commands.length));
   for(const [i,file] of files.entries()){
     if(file!==prefix+String(i+1).padStart(3,"0")+".json"||terminal)throw Error("M9_JOURNAL_SEQUENCE");

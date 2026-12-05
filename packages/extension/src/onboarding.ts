@@ -126,7 +126,21 @@ export async function onboardM9(vscode: typeof VSCode, locale: Locale, root: str
   if(rows===undefined||seed===undefined||!current())return;
   if(!/^\d+$/.test(rows)||!/^\d+$/.test(seed))throw Error("M9_PLAN_INVALID");
   const base={schemaVersion:1,version,rows:Number(rows),seed:Number(seed),variant:"safe"};
-  const plan=engine==="mongodb"?(await import("../../core/src/mongodb-plan.js")).parseMongoFixturePlan({...base,kind:"mongodb-synthetic-plan"}):
+  const topologyCopy = {
+    en: { prompt: "MongoDB synthetic topology", standalone: "Standalone", replica: "Single-node replica set (DML transaction probe)" },
+    "es-AR": { prompt: "Topología sintética MongoDB", standalone: "Standalone", replica: "Replica set de un nodo (prueba de transacción DML)" },
+    "pt-BR": { prompt: "Topologia sintética MongoDB", standalone: "Standalone", replica: "Replica set de um nó (teste de transação DML)" },
+  }[locale];
+  let topology: "standalone" | "single-node-replica" = "standalone";
+  if (engine === "mongodb") {
+    const choice = await vscode.window.showQuickPick([
+      { label: topologyCopy.standalone, value: "standalone" as const },
+      { label: topologyCopy.replica, value: "single-node-replica" as const },
+    ], { placeHolder: topologyCopy.prompt });
+    if (!choice || !current()) return;
+    topology = choice.value;
+  }
+  const plan=engine==="mongodb"?(await import("../../core/src/mongodb-plan.js")).parseMongoFixturePlan({...base,kind:"mongodb-synthetic-plan",topology}):
     (await import("../../core/src/sqlserver-fixture-plan.js")).parseSqlServerFixturePlan({...base,kind:"sqlserver-synthetic-plan",license:"developer-nonproduction"});
   const file=engine==="mongodb"?"mongo-plan.json":"sqlserver-plan.json";
   const doc=await vscode.workspace.openTextDocument({language:"json",content:JSON.stringify(plan,null,2)+"\n"});

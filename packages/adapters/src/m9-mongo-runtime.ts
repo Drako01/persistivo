@@ -1,6 +1,7 @@
 import { mongoObservationExpression } from "../../core/src/mongodb-observation.js";
 import { randomBytes } from "node:crypto";
 import { compileMongoFixturePlan } from "../../core/src/mongodb-plan.js";
+import { exactRecord, boundedInteger } from "../../core/src/rehearsal-contract.js";
 import {
   mongoRuntimePolicy, inspectMongoImage, mongoCreateArgs, verifyMongoTarget,
   verifyMongoLive, mongoShellArgs,
@@ -54,11 +55,17 @@ function checkedCommand(command: object, password: string, field?: string) {
 
 /** Fixed synthetic probe: no retries of writes, no user-provided commands.
  * A lost commit response is inconclusive; the caller cleans up only the exact owned target. */
-function transactionProbeProgram(command: { transactionProbe: string; documents: readonly { _id: number; amount: number }[] }, password: string) {
-  if (command.transactionProbe !== "abort-and-commit" || command.documents.length !== 2)
+function transactionProbeProgram(input: unknown, password: string) {
+  const command = exactRecord(input, ["transactionProbe", "documents"]);
+  if (command.transactionProbe !== "abort-and-commit" || !Array.isArray(command.documents) || command.documents.length !== 2)
     throw Error("MONGO_TRANSACTION_PROBE");
+  const documents = command.documents.map(value => {
+    const row = exactRecord(value, ["_id", "amount"]);
+    return { _id: boundedInteger(row._id, 1, 2), amount: boundedInteger(row.amount, 1, 10000) };
+  });
+  if (documents[0]!._id !== 1 || documents[1]!._id !== 2) throw Error("MONGO_TRANSACTION_PROBE");
   return connect + auth(role, password, database) +
-    'const expected='+JSON.stringify(command.documents)+';' +
+    'const expected='+JSON.stringify(documents)+';' +
     'const tx=conn.startSession();const collection=tx.getDatabase("persistivo_fixture").getCollection("orders");' +
     'const outside=session.getCollection("orders");' +
     'const verify=async(delta)=>{for(const d of expected){const row=await outside.findOne({_id:Int32(d._id)});if(!row||Number(row.amount)!==d.amount+delta)throw Error("MONGO_TRANSACTION_INVARIANT");}};' +
@@ -102,6 +109,7 @@ async function runMongoFixture(
     let target: OwnedTarget | undefined;
     let attempted = false;
     let journalPersisted = true;
+    let transactionProbeObserved = false;
     const stages: { name: string; checks: { id: string; expected: number; actual: number; result: "PASS" | "FAIL" }[] }[] = [];
     const append = async (event: object) => {
       if (!journalPersisted || seq >= 128) throw Error("MONGO_JOURNAL_BLOCKED");
@@ -269,12 +277,12 @@ async function runMongoFixture(
             for (const [i,command] of phase.commands.entries()) {
               const statementSha256=digest(command);
               await append({phase:"statement-intent",stage:phase.name,ordinal:i+1,statementSha256});
-              const program = "transactionProbe" in command
-              ? transactionProbeProgram(command, runnerPassword)
-              : checkedCommand(command,runnerPassword);
+              const probe = "transactionProbe" in command && command.transactionProbe === "abort-and-commit";
+            const program = probe ? transactionProbeProgram(command, runnerPassword) : checkedCommand(command,runnerPassword);
             if ((await shell(program)).ok!==1)
                 throw Error("MONGO_COMMAND_FAILED");
               await append({phase:"statement-observed",stage:phase.name,ordinal:i+1,statementSha256});
+              if (probe) transactionProbeObserved = true;
             }
             for (const check of phase.checks) {
               const response=await shell(checkedCommand(check.command,runnerPassword,check.field));
@@ -328,7 +336,7 @@ async function runMongoFixture(
     try { await append({phase:"terminal",result:state.result,cleanup:state.cleanup,cancelled:signal?.aborted===true}); }
     catch { state.result="INCONCLUSIVE"; }
     return {kind:"mongodb-owned-rehearsal",runId,planSha256,sourceSha256,version:policy.version,
-      result:state.result,cleanup:state.cleanup,journalPersisted,stages,topology:compiled.topology,transactionProbeObserved:compiled.transactionProbeRequired && stages.some(stage => stage.name==="setup" && stage.checks.length===compiled.beforeChecks.length),independentRestore:false,
+      result:state.result,cleanup:state.cleanup,journalPersisted,stages,topology:compiled.topology,transactionProbeObserved,independentRestore:false,
       release:"INCONCLUSIVE",executable:false};
 }
 

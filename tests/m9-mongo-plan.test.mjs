@@ -85,3 +85,13 @@ test("replica fixture requires explicit typed abort/commit probe and retains leg
   assert.equal(replica.setup.at(-1).documents.length, 2);
   assert.throws(() => compileMongoFixturePlan({ ...input, topology: "sharded" }));
 });
+
+test("replica plan and runtime topology are visible in all locales without implying a probe ran", () => {
+  for (const locale of ["en", "es-AR", "pt-BR"]) {
+    const preview = projectProductResult(locale, "mongoFixturePlan", { kind:"mongodb-fixture-plan-review", topology:"single-node-replica", transactionProbeRequired:true });
+    assert.ok(preview.metrics.some(row => row[1] === "single-node-replica"));
+    assert.ok(preview.metrics.some(row => row[1] === "NOT RUN"));
+    const observed = projectProductResult(locale, "mongoRehearse", { kind:"mongodb-owned-rehearsal", topology:"single-node-replica", transactionProbeObserved:true });
+    assert.ok(observed.metrics.some(row => row[1] === "PASS"));
+  }
+});

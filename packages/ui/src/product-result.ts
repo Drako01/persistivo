@@ -299,6 +299,12 @@ const m5Copy = {
     metric: "Métrica",
   },
 } as const;
+const mongoTopologyCopy = {
+  en: { topology: "MongoDB topology", probe: "DML transaction probe" },
+  "es-AR": { topology: "Topología MongoDB", probe: "Prueba de transacción DML" },
+  "pt-BR": { topology: "Topologia MongoDB", probe: "Teste de transação DML" },
+} as const;
+
 export function projectProductResult(
   locale: Locale,
   action: ProductResult["action"],
@@ -411,6 +417,12 @@ export function projectProductResult(
       [t.cleanup, allowed(r.cleanup, outcomes)],
       [t.digest, hash(r.planSha256)],
     );
+    if (r.kind === "mongodb-owned-rehearsal" && r.topology !== undefined) {
+      const copy = mongoTopologyCopy[locale];
+      metrics.push([copy.topology, allowed(r.topology, ["standalone", "single-node-replica"])]);
+      if (r.topology === "single-node-replica")
+        metrics.push([copy.probe, r.transactionProbeObserved === true ? "PASS" : "NOT RUN"]);
+    }
     const stages = [...list(r.stages),...list(record(r.restore).stages)];
     if (r.archiveSha256) metrics.push([t.digest,hash(r.archiveSha256)]);
     metric(t.stages, stages.length);
@@ -428,6 +440,12 @@ export function projectProductResult(
   if (r.kind === "mongodb-fixture-plan-review" || r.kind === "sqlserver-fixture-plan-review") {
     metrics.push([t.engine, r.kind === "mongodb-fixture-plan-review" ? "MongoDB" : "SQL Server"], [t.release, "INCONCLUSIVE"], [t.digest, hash(r.planSha256)]);
     metric(t.records, r.rows);
+    if (r.kind === "mongodb-fixture-plan-review" && r.topology !== undefined) {
+      const copy = mongoTopologyCopy[locale];
+      metrics.push([copy.topology, allowed(r.topology, ["standalone", "single-node-replica"])]);
+      if (r.topology === "single-node-replica")
+        metrics.push([copy.probe, "NOT RUN"]);
+    }
     table(t.stages, [t.stage, t.count], list(r.phases), (v) => [
       allowed(v.name, ["setup", "up", "down", "forward"]), bounded(v.commands),
     ]);
