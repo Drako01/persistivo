@@ -21,3 +21,8 @@ Fixed deterministic synthetic plan, exact ID/value/count/sum invariants, typed c
 ## Qualification
 
 Run the exact candidate's Windows/WSL and installed VSIX matrix, independent real SQL Server fixture and TLS metadata runner, plus four-engine regressions. No PASS before observed results. No claim of broad T-SQL grammar support, production backup restoration, Windows Docker or remote runtime.
+
+
+### Static index and constraint projection
+
+Typed projections include index key order, clustering, included columns, online declaration, composite foreign keys, referential actions, and source spans. They are evidence of declared syntax, not proof of locking behavior or execution. Native catalog captures can be directly compared. Terminal journal reason codes and cleanup bindings remain fail-closed.

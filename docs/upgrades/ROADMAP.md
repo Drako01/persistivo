@@ -383,3 +383,6 @@ Los incrementos de RF-25, RF-41, RF-45/46 y RF-47–49 registrados en [CONTINUIT
 
 
 RF-41, RF-45.2 y RF-46.2–46.4: ampliaciones candidatas en [continuidad](../CONTINUITY_STATE.md). RFC independientes [SQL Server](../M9_SQLSERVER_RFC.md) y [MongoDB](../M9_MONGODB_RFC.md). Los criterios originales de salida se conservan; ningún PASS nuevo.
+
+
+RF-41/43, RF-45/46, RF-47–50 y M8: ampliaciones acumulativas descritas en [continuidad](../CONTINUITY_STATE.md). Conservados todos los criterios de cierre y las casillas de aceptación; sin PR intermedio.

@@ -21,3 +21,8 @@ Native mongodump/mongorestore of the synthetic collection, private bounded archi
 ## Qualification
 
 Exact candidate real standalone and single-node replica fixtures and independent restore, denied approval/cancel, data regression, TLS metadata runner, journal plan binding, installed host and localized CLI/UI. Only observed verified evidence can support a capability claim. Unsupported topologies and arbitrary application migration programs remain outside the executable contract.
+
+
+### Document findings in enterprise review
+
+Native catalog and document analysis use consistent collection/index identity digests. Enterprise projection binds engine/version/scope and the captured identities before carrying document findings into organization policy. Partial absence does not establish resolution. Journal terminal reasons are bounded, localized diagnostics rather than raw server errors.

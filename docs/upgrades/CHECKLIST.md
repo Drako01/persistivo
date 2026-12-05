@@ -510,3 +510,16 @@ Las verificaciones de formato, compilación, tests, runtime, CLI/host, coverage,
 
 `CODE_COMPLETE=NO`; `LOCAL_VALIDATION=NOT_RUN`; `QUALIFICATION_GO=NO`; `PRODUCTION_GO=NO`; `PR_CREATED=NO`; `PUBLICATION_AUTHORIZED=NO`.
 
+
+
+## Continuidad acumulativa 1.0.0 — RF-41–50 (2026-12-04)
+
+Código hasta `bdbf8756477190589ebcdc18897d58cb4ad2ef11`, rama `feat/m6-m8-integral-product-delivery`. Sin PR intermedio.
+
+- RF-41/43: descubrimiento Flyway U por versión normalizada; selección de fases schemaVersion 2 con SHA-256 de los exports físicos, publicación create-only y onboarding EN/es-AR/pt-BR; Goose habilitado en los cuatro dialectos del adapter. Repeatables conservan revisión de discovery/ledger independiente; no se genera selección de fases que los omita.
+- RF-45.2: proyección T-SQL de índices, constraints y FK compuestas, acciones referenciales y ubicación exacta del statement; navegación en host, sin ejecución de SQL arbitrario.
+- RF-45.3/46.3: causas de terminación M9 cerradas y localizadas, validación de cleanup/terminal, comprobaciones Mongo de tipo escalar, identificación consistente de índices entre metadata y análisis documental. SQL Server compara también capturas nativas.
+- RF-47–50: findings Mongo incorporados al portfolio con binding de motor, scope e identidades; ausencia parcial no resuelve hallazgos. UI muestra gate, historial, impacto y remediaciones; export Markdown; MCP local expone revisión y gate, y configuración explícita del Harness.
+- M8.02–05: gate de aceptación 1.0.0 exige evidencias del owner Windows/WSL/contratos con SHA, aceptación humana/operador/visual y SHA del VSIX 0.5.0. Quality comprueba upgrade del VSIX previo exacto y publish requiere ambos recibos de upgrade; se conservan los cuatro checks obligatorios. acceptance permanece pending, sin fabricar resultados.
+
+Regresiones escritas; formato, compilación, tests, cobertura, host, matriz real, compatibilidad externa y publicación NOT_RUN para este SHA. Checkout directo bloqueado por DNS; conector GitHub permite desarrollo. No hay calificación de código completo: quedan pendientes de reconciliación integral los casos y contratos exigidos por M6–M10, particularmente pruebas adversariales/UX, paridad de todos los flujos y matriz/aceptación. No pedir validación parcial al owner. CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO; PUBLICATION_AUTHORIZED=NO; PR_CREATED=NO.
