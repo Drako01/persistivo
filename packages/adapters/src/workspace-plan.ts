@@ -4,7 +4,7 @@ import type { WorkspaceCompensation } from "../../core/src/m4-workspace-compensa
 import { compileM4Policy } from "../../core/src/m4-policy.js";
 import { compilePostgresInvariantChecks } from "../../core/src/relational-plan.js";
 import type { CompiledCheck } from "../../core/src/relational-plan.js";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { realpath } from "node:fs/promises";
 import { analyzeProject, loadProject } from "./metadata-analysis.js";
 import { exactRecord } from "../../core/src/rehearsal-contract.js";
@@ -201,9 +201,14 @@ export async function buildWorkspacePlan(
   root: string,
   projectFile: string,
   allowCompensation = true,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
-  const { selected, verify } = await rootGuard(root),
-    { project, report } = await analyzeProject(selected, projectFile);
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== resolve(root))
+    throw Error("ENGINE_CONFIG_ROOT_MISMATCH");
+  const { selected, verify } = guard;
+  await verify();
+  const { project, report } = await analyzeProject(selected, projectFile);
   if (
     report.duplicates.length ||
     report.gaps.length ||
@@ -291,13 +296,17 @@ export async function buildWorkspacePlan(
     await verifyWorkspaceCompensation(
       selected,
       plan,
-      await buildWorkspacePlan(selected, compensation.project, false),
+      await buildWorkspacePlan(selected, compensation.project, false, guard),
     );
   await verify();
   return plan;
 }
-export async function workspacePlanSummary(root: string, projectFile: string) {
-  const p = await buildWorkspacePlan(root, projectFile);
+export async function workspacePlanSummary(
+  root: string,
+  projectFile: string,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
+) {
+  const p = await buildWorkspacePlan(root, projectFile, true, binding);
   return {
     kind: "workspace-plan-review" as const,
     planSha256: p.planSha256,

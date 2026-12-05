@@ -30,6 +30,22 @@ exports.runV1Smoke = async function ({ workspace, installed, dispatch, render, p
       assert.ok(!exportProductResult(result, locale, "json").content.includes(marker));
     }
   };
+  for (const [engine, version] of profiles) {
+    for (const variant of ["safe", "regressed"]) {
+      const args = [root, engine, version, variant];
+      const preview = await run(["demo-preview", ...args], 3);
+      const receipt = await run(["demo-publish", ...args, preview.approvalSha256], 0);
+      projection("onboarding", receipt);
+      assert.equal((await run(["demo-verify", ...args], 3)).verified, true);
+      const folder = join(root, receipt.directory);
+      const selection = await run(["project-selected", folder], 3);
+      assert.equal(selection.engine, engine);
+      const review = await run(["project-selected-review", folder, selection.sha256], 3);
+      assert.equal(review.executable, false);
+      assert.equal(review.engine, engine);
+      assert.equal((await dispatch(["demo-publish", ...args, preview.approvalSha256])).code, 4);
+    }
+  }
   const up = "CREATE TABLE " + marker + "(id int);";
   const down = "DROP TABLE " + marker + ";";
   write("001_init.up.sql", up);
@@ -96,11 +112,10 @@ exports.runV1Smoke = async function ({ workspace, installed, dispatch, render, p
   }
   write("draft.json", { schemaVersion: 1, kind: "persistivo-organization-policy-draft",
     maxCritical: 0, maxHigh: 0, maxDrift: 0, requireComplete: true });
-  const policy = await run(["enterprise-policy-prepare", root, "draft.json"], 0);
-  const { saveNewReviewedConfiguration } = await installed("adapters/src/engine-config-publication.js");
-  await saveNewReviewedConfiguration(root, "organization-policy.json", policy);
+  const policy = await run(["enterprise-policy-preview", root, "draft.json"], 3);
+  await run(["enterprise-policy-publish", root, "draft.json", policy.approvalSha256], 0);
   const original = fs.readFileSync(join(root, "organization-policy.json"));
-  await assert.rejects(saveNewReviewedConfiguration(root, "organization-policy.json", policy));
+  assert.equal((await dispatch(["enterprise-policy-publish", root, "draft.json", policy.approvalSha256])).code, 4);
   assert.deepEqual(fs.readFileSync(join(root, "organization-policy.json")), original);
   write("portfolio.json", { schemaVersion: 1, kind: "persistivo-enterprise-portfolio",
     snapshots: [{ schemaVersion: 1, kind: "persistivo-enterprise-snapshot",
@@ -127,5 +142,6 @@ exports.runV1Smoke = async function ({ workspace, installed, dispatch, render, p
   assert.equal(fs.readFileSync(join(root, "001_init.up.sql"), "utf8"), up);
   assert.equal(fs.readFileSync(join(root, "001_init.down.sql"), "utf8"), down);
   return { offlineEngineProfiles: profiles.length, frameworkPhases: "PASS",
-    nativeExchange: "PASS", m9Plans: "PASS", enterprise: "PASS", mcpContract: "PASS" };
+    nativeExchange: "PASS", m9Plans: "PASS", enterprise: "PASS", mcpContract: "PASS",
+    syntheticDemos: "PASS", selectedProjects: "PASS", policyPublication: "PASS" };
 };

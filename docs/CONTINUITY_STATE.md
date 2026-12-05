@@ -1069,3 +1069,7 @@ Recognize default typed synthetic plans for MySQL, MariaDB, SQLite, SQL Server a
 ### RF-39/43 — offline source profile CLI parity
 
 Shared M9 profile preparation is used by the editor and the new source-profile-preview/publish commands. Strict draft schema rejects credentials, binds exact draft bytes, workspace identity, certificate and normalized profile, then creates only the reviewed profile. CLI preview is redacted, no DNS or connection; actual capture remains separately authorized. Regression cases cover four successful engine profile preparations, SQL Server certificate/IP mismatch, altered input/certificate and duplicate publication. Tests NOT_RUN.
+
+### RF-43/44 / M7–M8 — selected PostgreSQL plan and installed lifecycle
+
+Selected legacy PostgreSQL projects with integrity declarations route to the workspace planner rather than the incompatible static-only schema. The editor retains the initial workspace identity through selection and review. Installed smoke now exercises all twelve demo variants, selected-project review and exact policy publication from installed code, and v1 qualification requires their receipts. No release authority; tests NOT_RUN.

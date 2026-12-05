@@ -57,6 +57,22 @@ test("six synthetic demo projects are reviewed, published create-only and accept
                 ? () => inspectSqlServerFixturePlan(folder, "sqlserver-plan.json")
                 : () => inspectRelationalPlan(folder, "relational.json");
         assert.ok(await inspect());
+        const selected = JSON.parse(
+          (await dispatch(["project-selected", folder])).stdout,
+        );
+        assert.equal(selected.status, "configured");
+        assert.equal(selected.engine, engine);
+        const selectedReview = await dispatch([
+          "project-selected-review",
+          folder,
+          selected.sha256,
+        ]);
+        assert.equal(selectedReview.code, 3, selectedReview.stderr);
+        const selectedReport = JSON.parse(selectedReview.stdout);
+        assert.equal(selectedReport.executable, false);
+        assert.equal(selectedReport.engine, engine);
+        if (engine === "postgresql")
+          assert.equal(selectedReport.action, "workspacePlan");
         assert.equal((await dispatch(request)).code, 4);
         assert.deepEqual(
           JSON.parse(await readFile(join(folder, "demo-receipt.json"), "utf8")),

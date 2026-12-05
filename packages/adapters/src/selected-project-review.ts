@@ -1,3 +1,5 @@
+import { resolve } from "node:path";
+import { workspacePlanSummary } from "./workspace-plan.js";
 import { rootGuard } from "./runtime-journal-store.js";
 import { inspectSelectedProject } from "./selected-project.js";
 import { analyzeEngineProject } from "./engine-project.js";
@@ -10,8 +12,12 @@ export async function reviewSelectedProject(
   root: string,
   expectedSha256: string,
   onSources?: (targets: readonly (FindingTarget | null)[]) => void,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
-  const guard = await rootGuard(root);
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== resolve(root))
+    throw Error("ENGINE_CONFIG_ROOT_MISMATCH");
+  await guard.verify();
   const selected = await inspectSelectedProject(root, guard);
   if (selected.status !== "configured" || selected.sha256 !== expectedSha256)
     throw Error("ENGINE_CONFIG_CHANGED");
@@ -32,7 +38,12 @@ export async function reviewSelectedProject(
               action: "relationalPlan" as const,
               report: await inspectRelationalPlan(root, selected.file, guard),
             }
-          : {
+          : selected.workspacePlan
+            ? {
+                action: "workspacePlan" as const,
+                report: await workspacePlanSummary(root, selected.file, guard),
+              }
+            : {
               action: "engineProject" as const,
               report: await analyzeEngineProject(
                 root,
@@ -42,9 +53,12 @@ export async function reviewSelectedProject(
                 guard,
               ),
             };
-  const observed = "configSha256" in review.report
-    ? review.report.configSha256
-    : review.report.sourceSha256;
+  const observed =
+    "configSha256" in review.report
+      ? review.report.configSha256
+      : "projectSha256" in review.report
+        ? review.report.projectSha256
+        : review.report.sourceSha256;
   const latest = await inspectSelectedProject(root, guard);
   if (
     observed !== expectedSha256 ||

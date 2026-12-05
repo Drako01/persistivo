@@ -23,7 +23,7 @@ import {
   type ProjectSelection,
 } from "../../adapters/src/selected-project.js";
 import { reviewSelectedProject } from "../../adapters/src/selected-project-review.js";
-import { analyzeEngineProject } from "../../adapters/src/engine-project.js";
+import { rootGuard } from "../../adapters/src/runtime-journal-store.js";
 import {
   relationalFailure,
   type RelationalFailure,
@@ -350,7 +350,8 @@ export function activate(
       const filesystemRoot = projectPath(picked.uri);
       resetSources();
       selection = undefined;
-      const inspected = await inspectSelectedProject(filesystemRoot);
+      const binding = await rootGuard(filesystemRoot);
+      const inspected = await inspectSelectedProject(filesystemRoot, binding);
       if (!projectValid()) return;
       selection = inspected;
       reviewCache.bind(root, selectionBinding(inspected));
@@ -371,9 +372,10 @@ export function activate(
             (value) => {
               targets = value;
             },
+            binding,
           );
         if (!projectValid()) return;
-        const latest = await inspectSelectedProject(filesystemRoot);
+        const latest = await inspectSelectedProject(filesystemRoot, binding);
         if (!projectValid()) return;
         if (
           result.configSha256 !== expected ||

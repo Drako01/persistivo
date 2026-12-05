@@ -10,6 +10,9 @@ test("v1 release requires all installed offline integration receipts", () => {
     m9Plans: "PASS",
     enterprise: "PASS",
     mcpContract: "PASS",
+    syntheticDemos: "PASS",
+    selectedProjects: "PASS",
+    policyPublication: "PASS",
   };
   assert.equal(verifyV1InstalledScope({}, "0.5.0"), true);
   assert.equal(verifyV1InstalledScope({}, "1.0.0"), false);

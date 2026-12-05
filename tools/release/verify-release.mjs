@@ -19,7 +19,8 @@ export function verifyV1InstalledScope(qualification, version) {
   if (Number(version.split(".")[0]) < 1) return true;
   const v1 = qualification?.v1;
   return v1?.offlineEngineProfiles === 6 &&
-    ["frameworkPhases", "nativeExchange", "m9Plans", "enterprise", "mcpContract"]
+    ["frameworkPhases", "nativeExchange", "m9Plans", "enterprise", "mcpContract",
+      "syntheticDemos", "selectedProjects", "policyPublication"]
       .every(key => v1[key] === "PASS");
 }
 

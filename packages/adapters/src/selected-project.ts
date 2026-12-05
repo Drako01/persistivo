@@ -20,6 +20,7 @@ export type ProjectSelection =
       file: string;
       engine: ProductEngineFamily;
       fixture?: true;
+      workspacePlan?: true;
       version: string;
       candidate: boolean;
       sha256: string;
@@ -125,6 +126,10 @@ export async function inspectSelectedProject(
       version: profile.version,
       candidate: profile.versionStatus === "candidate",
       sha256: selected.sha256,
+      ...(selected.file === "persistivo.json" &&
+      "integrity" in selected.config && selected.config.integrity
+        ? { workspacePlan: true as const }
+        : {}),
       ...(![engineConfigFilename, "persistivo.json"].includes(selected.file)
         ? { fixture: true as const }
         : {}),

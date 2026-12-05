@@ -92,7 +92,7 @@ export async function publishSourceProfile(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  const prepared = await prepareSourceProfile(guard.selected, draft, guard);
+  const prepared = await prepareSourceProfile(root, draft, guard);
   if (
     createHash("sha256")
       .update(JSON.stringify(prepared.profile, null, 2) + "\n")
