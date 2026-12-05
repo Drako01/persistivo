@@ -452,6 +452,8 @@ export function projectProductResult(
       metrics.push([t.digest, hash(r.sourceSha256)]);
       metric(t.count, list(r.batches).length);
       const transactions = record(r.transactions);
+      const dependencies = record(r.dependencies);
+      table(t.dependencies,[t.from,t.to,t.kind,t.digest],list(dependencies.edges), e=>[bounded(record(e.from).statement),bounded(record(e.to).statement),allowed(e.operation,["alter","drop","write","foreign-key","index"]),hash(e.identitySha256)]);
       table(t.stages, [t.from,t.to,t.statements,t.result], list(transactions.groups), g => [bounded(record(g.begin).batch),bounded(record(g.end).batch),bounded(g.statements),allowed(g.outcome,["declared-commit","declared-rollback","unknown"])]);
       table(t.findings,[t.ordinal,t.line,t.rule],list(transactions.findings),g=>[bounded(record(g.at).batch),bounded(record(g.at).statement),allowed(g.code,["NESTED_TRANSACTION_UNSUPPORTED","UNMATCHED_TRANSACTION_END","TRANSACTION_SEMANTICS_UNKNOWN","UNCLOSED_TRANSACTION"])]);
       table(t.migrations, [t.ordinal, t.line, t.digest], list(r.batches), (b) => [

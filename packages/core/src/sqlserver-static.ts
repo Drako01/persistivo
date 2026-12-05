@@ -1,12 +1,12 @@
 import { splitSqlServerBatches } from "./sqlserver-batches.js";
 
-type Token = { kind: "word" | "identifier" | "literal" | "symbol" | "number"; text: string };
+type Token = { kind: "word" | "identifier" | "literal" | "symbol" | "number"; text: string; identity?: string };
 function tokenize(source: string): Token[] {
   const tokens: Token[] = [];
   let i = 0;
-  const push = (kind: Token["kind"], text: string) => {
+  const push = (kind: Token["kind"], text: string, identity?: string) => {
     if (tokens.length >= 100000) throw Error("TSQL_TOKEN_LIMIT");
-    tokens.push({ kind, text });
+    tokens.push(identity === undefined ? { kind, text } : { kind, text, identity });
   };
   while (i < source.length) {
     const c = source[i]!;
@@ -29,7 +29,7 @@ function tokenize(source: string): Token[] {
     if (c === "'" || c === '"' || c === "[") {
       const close = c === "[" ? "]" : c;
       let closed = false;
-      i++;
+      const start = ++i;
       while (i < source.length) {
         if (source[i++] === close) {
           if (source[i] === close) i++;
@@ -37,7 +37,7 @@ function tokenize(source: string): Token[] {
         }
       }
       if (!closed) throw Error("TSQL_UNTERMINATED_SOURCE");
-      push(c === "'" ? "literal" : "identifier", "");
+      push(c === "'" ? "literal" : "identifier", "", c === "[" ? source.slice(start, i - 1).replace(/\]\]/g, "]") : undefined);
       continue;
     }
     if (/\d/.test(c)) {
@@ -49,7 +49,7 @@ function tokenize(source: string): Token[] {
     if (/[A-Za-z_@#]/.test(c)) {
       const start = i++;
       while (i < source.length && /[A-Za-z0-9_@$#]/.test(source[i]!)) i++;
-      push("word", source.slice(start, i).toUpperCase());
+      push("word", source.slice(start, i).toUpperCase(), source.slice(start, i));
       continue;
     }
     push("symbol", c);
@@ -212,11 +212,55 @@ function classify(tokens: readonly Token[]) {
   return { kind, risk, ...base, semantic,columns,references,transaction };
 }
 
+export type SqlServerReference = {
+  batch: number;
+  statement: number;
+  operation: "create" | "alter" | "drop" | "write" | "foreign-key" | "index";
+  identity: readonly [string, string] | null;
+};
+
+/** Explicit two-part table names only. Do not infer default schema, case
+ * folding, aliases, quoted-identifier session settings or cross-database scope. */
+function collectReferences(tokens: readonly Token[], kind: string, batch: number,
+  statement: number, emit: (reference: SqlServerReference) => void) {
+  const words = tokens.map(t => t.kind === "word" ? t.text : "");
+  const name = (index: number): readonly [string, string] | null => {
+    if (!identifier(tokens,index) || tokens[index+1]?.text !== "." ||
+        !identifier(tokens,index+2) || tokens[index+3]?.text === ".") return null;
+    const a = tokens[index]?.identity, b = tokens[index+2]?.identity;
+    if (!a || !b || a.length > 128 || b.length > 128) return null;
+    return [a,b];
+  };
+  const add = (operation: SqlServerReference["operation"], index: number) =>
+    emit({ batch, statement, operation, identity: name(index) });
+  switch (kind) {
+    case "create-table": add("create", 2); break;
+    case "alter-table": add("alter", 2); break;
+    case "drop-table": add("drop", words[2] === "IF" && words[3] === "EXISTS" ? 4 : 2); break;
+    case "truncate-table": add("write", 2); break;
+    case "insert": add("write", words[1] === "INTO" ? 2 : 1); break;
+    case "update": add("write", 1); break;
+    case "delete": add("write", words[1] === "FROM" ? 2 : 1); break;
+    case "create-index": case "drop-index": {
+      const index = words.indexOf("ON");
+      add("index", index < 0 ? tokens.length : index + 1);
+      break;
+    }
+  }
+  if (kind === "create-table" || kind === "alter-table")
+    for (const [i, word] of words.entries()) if (word === "REFERENCES") add("foreign-key", i+1);
+}
+
 /** Lexical risk hints only, not a grammar proof or an executable plan. */
-export function inspectSqlServerStatic(sql: string) {
-  return splitSqlServerBatches(sql).map((batch) => {
+export function inspectSqlServerStatic(sql: string, onReference?: (reference: SqlServerReference) => void) {
+  return splitSqlServerBatches(sql).map((batch, batchIndex) => {
     const tokens = tokenize(sql.slice(batch.start, batch.end));
-    const statements = [];
+    const statements: ReturnType<typeof classify>[] = [];
+    const append = (part: Token[]) => {
+      const result = classify(part);
+      statements.push(result);
+      if (onReference) collectReferences(part, result.kind, batchIndex+1, statements.length, onReference);
+    };
     let start = 0, depth = 0;
     for (let i = 0; i < tokens.length; i++) {
       const t = tokens[i]!;
@@ -224,13 +268,13 @@ export function inspectSqlServerStatic(sql: string) {
       if (t.text === "(") { if (++depth > 64) throw Error("TSQL_GROUP_LIMIT"); }
       else if (t.text === ")") { if (--depth < 0) throw Error("TSQL_UNBALANCED_GROUP"); }
       else if (t.text === ";" && depth === 0) {
-        if (i > start) statements.push(classify(tokens.slice(start, i)));
+        if (i > start) append(tokens.slice(start, i));
         start = i + 1;
       }
       if (statements.length > 10000) throw Error("TSQL_STATEMENT_LIMIT");
     }
     if (depth !== 0) throw Error("TSQL_UNBALANCED_GROUP");
-    if (start < tokens.length) statements.push(classify(tokens.slice(start)));
+    if (start < tokens.length) append(tokens.slice(start));
     return { ...batch, statements };
   });
 }

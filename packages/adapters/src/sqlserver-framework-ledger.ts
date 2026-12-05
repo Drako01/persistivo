@@ -1,3 +1,4 @@
+import { sqlServerDependencyCollector } from "./sqlserver-static-dependencies.js";
 import { exactRecord } from "../../core/src/rehearsal-contract.js";
 import { frameworkId, frameworks, sqlPath, frameworkPath, parseFrameworkLedger, type Framework } from "../../core/src/framework-manifest.js";
 import { compareFrameworkLedger } from "../../core/src/framework-ledger.js";
@@ -33,6 +34,7 @@ export async function reviewSqlServerFramework(root: string, manifestFile: strin
     throw Error("TSQL_FRAMEWORK_DUPLICATE");
   let total = 0, statements = 0;
   const files = [];
+  const collector = sqlServerDependencyCollector();
   for (const [i, e] of entries.entries()) {
     await guard.verify();
     const bytes = await readBounded(await checkedPath(guard.selected, e.path), limits.bytes - total);
@@ -40,7 +42,7 @@ export async function reviewSqlServerFramework(root: string, manifestFile: strin
     if (hash(bytes) !== e.sha256) throw Error("FRAMEWORK_SOURCE_CHANGED");
     const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     if (framework === "goose" && /--\s*\+goose\b/i.test(text)) throw Error("GOOSE_NATIVE_PHASES_REQUIRE_SEPARATE_REVIEW");
-    const batches = inspectSqlServerStatic(text);
+    const batches = inspectSqlServerStatic(text, ref => collector.capture(i + 1, ref));
     const count = batches.reduce((n, b) => n + b.statements.length, 0);
     statements += count;
     if (statements > 10000) throw Error("TSQL_FRAMEWORK_LIMIT");
@@ -59,6 +61,6 @@ export async function reviewSqlServerFramework(root: string, manifestFile: strin
     throw Error("FRAMEWORK_LEDGER_CHANGED");
   await guard.verify();
   return { kind: "sqlserver-framework-review", framework, version: r.version, files,
-    manifestSha256: hash(raw.bytes), ledgerSha256: hash(ledgerInput.bytes), ledger: review, dependencies,
+    manifestSha256: hash(raw.bytes), ledgerSha256: hash(ledgerInput.bytes), ledger: review, dependencies, staticDependencies: collector.review(),
     statements, totalBytes: total, provenance: "declared-unverified", verdict: "INCONCLUSIVE", executable: false };
 }

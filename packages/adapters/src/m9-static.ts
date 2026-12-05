@@ -1,3 +1,4 @@
+import { sqlServerDependencyCollector } from "./sqlserver-static-dependencies.js";
 import { reviewSqlServerTransactions } from "../../core/src/sqlserver-transaction-review.js";
 import { join } from "node:path";
 import { realpath } from "node:fs/promises";
@@ -14,7 +15,8 @@ export async function reviewSqlServerBatches(root: string, file: string) {
   const path = await checkedPath(guard.selected, file);
   const bytes = await readBounded(path, limits.bytes);
   const sql = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  const parsed = inspectSqlServerStatic(sql);
+  const collector = sqlServerDependencyCollector();
+  const parsed = inspectSqlServerStatic(sql, ref => collector.capture(1, ref));
   const batches = parsed.map((batch, i) => ({
     ordinal: i + 1,
     firstLine: batch.firstLine,
@@ -31,6 +33,7 @@ export async function reviewSqlServerBatches(root: string, file: string) {
     sourceSha256: hash(bytes),
     batches,
     transactions: reviewSqlServerTransactions(parsed),
+    dependencies: collector.review(),
     verdict: "INCONCLUSIVE",
     executable: false,
   };
