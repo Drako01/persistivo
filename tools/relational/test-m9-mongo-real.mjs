@@ -112,3 +112,6 @@ const replicaJournal = await reviewM9Journal(root,"mongodb",replica.runId,replic
 assert.equal(replicaJournal.topology,"single-node-replica");
 assert.equal(replicaJournal.planBound,true);
 console.log("M9_MONGO_SINGLE_NODE_REPLICA=PASS");
+
+const { testM9CrashRecovery } = await import("./test-m9-crash-recovery.mjs");
+await testM9CrashRecovery("mongodb", plan, digest, approval);

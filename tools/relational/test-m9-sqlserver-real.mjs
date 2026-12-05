@@ -94,3 +94,6 @@ assert.equal(partialJournal.cancelled,true);
 assert.ok(partialJournal.trace.some(e=>e.phase==="statement-observed"&&e.stage==="up"));
 assert.ok(!partialJournal.trace.some(e=>e.stage==="down"));
 console.log("M9_SQLSERVER_INDEPENDENT_RESTORE=PASS");
+
+const { testM9CrashRecovery } = await import("./test-m9-crash-recovery.mjs");
+await testM9CrashRecovery("sqlserver", plan, digest, approval);

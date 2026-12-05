@@ -16,7 +16,7 @@ function log(platform) {
   }else{
     lines.push("SQLITE_REAL=PASS","PRIOR_VSIX_SHA256="+priorSha256,"V1_INSTALLED_UPGRADE=PASS",
       "V1_OFFLINE_QUALITY=PASS SOURCE_SHA="+sourceSha,"V1_"+platform.toUpperCase()+"_ACCEPTANCE=NOT_RUN");
-    if(platform==="wsl")lines.push("LOCAL_DOCKER=PASS","M3_DOCKER_MATRIX=PASS SOURCE_SHA="+sourceSha,"M4_DOCKER_MATRIX=PASS SOURCE_SHA="+sourceSha,"M5_SERVER_MATRIX=PASS SOURCE_SHA="+sourceSha,"MYSQL_TLS=PASS","MARIADB_TLS=PASS","M9_MONGO_STANDALONE_FIXTURE=PASS","M9_MONGO_INDEPENDENT_RESTORE=PASS","M9_MONGO_SINGLE_NODE_REPLICA=PASS","M9_SQLSERVER_DEVELOPER_FIXTURE=PASS","M9_SQLSERVER_INDEPENDENT_RESTORE=PASS","M9_MONGODB_TLS_SOURCE_REAL=PASS","M9_SQLSERVER_TLS_SOURCE_REAL=PASS");
+    if(platform==="wsl")lines.push("LOCAL_DOCKER=PASS","M3_DOCKER_MATRIX=PASS SOURCE_SHA="+sourceSha,"M4_DOCKER_MATRIX=PASS SOURCE_SHA="+sourceSha,"M5_SERVER_MATRIX=PASS SOURCE_SHA="+sourceSha,"MYSQL_TLS=PASS","MARIADB_TLS=PASS","M9_MONGO_STANDALONE_FIXTURE=PASS","M9_MONGO_INDEPENDENT_RESTORE=PASS","M9_MONGO_SINGLE_NODE_REPLICA=PASS","M9_SQLSERVER_DEVELOPER_FIXTURE=PASS","M9_SQLSERVER_INDEPENDENT_RESTORE=PASS","M9_MONGO_CRASH_RECOVERY=PASS","M9_SQLSERVER_CRASH_RECOVERY=PASS","M9_MONGODB_TLS_SOURCE_REAL=PASS","M9_SQLSERVER_TLS_SOURCE_REAL=PASS");
     lines.push("V1_"+platform.toUpperCase()+"_IMPLEMENTED_SCOPE=PASS");
   }
   return Buffer.from([...lines,"EXIT_CODE=0","LAST_STAGE=RESULTADO","FINAL_SOURCE_SHA="+sourceSha,"FINISHED_AT=2026-12-04T00:00:00Z"].join("\n"));
@@ -50,5 +50,11 @@ test("stable acceptance rejects missing or mismatched offline and relational mat
   }
   for (const platform of ["windows","wsl"]) {
     assert.throws(() => inspectValidationLog(Buffer.from(log(platform).toString().replace("V1_OFFLINE_QUALITY=PASS SOURCE_SHA="+sourceSha,"")) ,platform,sourceSha,priorSha256),/upgrade or runtime/);
+  }
+});
+
+test("qualification requires native crash recovery for both M9 engines", () => {
+  for (const marker of ["M9_MONGO_CRASH_RECOVERY=PASS", "M9_SQLSERVER_CRASH_RECOVERY=PASS"]) {
+    assert.throws(() => inspectValidationLog(Buffer.from(log("wsl").toString().replace(marker, "")), "wsl", sourceSha, priorSha256), /engine coverage/);
   }
 });
