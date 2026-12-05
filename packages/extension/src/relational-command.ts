@@ -500,18 +500,17 @@ export async function relationalCommand(
       if (!file || !current()) return;
       const version = await ask(t.version);
       if (!version || !current()) return;
-      const { liquibaseTextManifest } = await import("../../adapters/src/liquibase-text.js");
-      const manifest = await liquibaseTextManifest(root, file, version, engine);
+      const { previewFrameworkManifest, publishFrameworkManifest } = await import("../../adapters/src/framework-manifest-publication.js");
+      const { rootGuard } = await import("../../adapters/src/runtime-journal-store.js");
+      const binding = await rootGuard(root);
+      const selection = { kind: "liquibase" as const, file, version, engine };
+      const preview = await previewFrameworkManifest(root, selection, binding);
       if (!current()) return;
-      await show(manifest, true);
+      await show(preview.manifest, true);
       if (!current()) return;
       const approval = await vscode.window.showInformationMessage(t.createFramework, { modal: true }, t.create);
       if (approval !== t.create || !current()) return;
-      const verified = await liquibaseTextManifest(root, file, version, engine);
-      if (JSON.stringify(manifest) !== JSON.stringify(verified)) throw Error("FRAMEWORK_SELECTION_CHANGED");
-      if (!current()) return;
-      const { saveNewReviewedConfiguration } = await import("../../adapters/src/engine-config-publication.js");
-      await saveNewReviewedConfiguration(root, "framework.json", verified, current);
+      await publishFrameworkManifest(root, selection, preview.approvalSha256, current, binding);
       if (!current()) return;
       const { analyzeEngineFramework } = await import("../../adapters/src/engine-framework.js");
       let targets: readonly (FindingTarget | null)[] | undefined;
@@ -522,35 +521,17 @@ export async function relationalCommand(
     if (action === "engineFrameworkSetup") {
       const file = await ask(t.selection, "framework-selection.json");
       if (!file || !current()) return;
-      const { previewFrameworkSelection } = await import(
-        "../../adapters/src/m6-framework-selection.js"
-      );
-      const preview = await previewFrameworkSelection(root, file);
+      const { previewFrameworkManifest, publishFrameworkManifest } = await import("../../adapters/src/framework-manifest-publication.js");
+      const { rootGuard } = await import("../../adapters/src/runtime-journal-store.js");
+      const binding = await rootGuard(root);
+      const selection = { kind: "sql-export" as const, file };
+      const preview = await previewFrameworkManifest(root, selection, binding);
       if (!current()) return;
       await show(preview.manifest, true);
       if (!current()) return;
-      const approval = await vscode.window.showInformationMessage(
-        t.createFramework,
-        { modal: true },
-        t.create,
-      );
+      const approval = await vscode.window.showInformationMessage(t.createFramework, { modal: true }, t.create);
       if (approval !== t.create || !current()) return;
-      const verified = await previewFrameworkSelection(root, file);
-      if (
-        verified.selectionSha256 !== preview.selectionSha256 ||
-        verified.manifestSha256 !== preview.manifestSha256
-      )
-        throw Error("FRAMEWORK_SELECTION_CHANGED");
-      if (!current()) return;
-      const { saveNewReviewedConfiguration } = await import(
-        "../../adapters/src/engine-config-publication.js"
-      );
-      await saveNewReviewedConfiguration(
-        root,
-        "framework.json",
-        verified.manifest,
-        current,
-      );
+      await publishFrameworkManifest(root, selection, preview.approvalSha256, current, binding);
       if (!current()) return;
       const { analyzeEngineFramework } = await import(
         "../../adapters/src/engine-framework.js"

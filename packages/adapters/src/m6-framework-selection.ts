@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { readLocalJson, readBounded } from "./local-file.js";
 import { checkedPath } from "./framework-analysis.js";
 import { rootGuard } from "./runtime-journal-store.js";
@@ -11,8 +12,10 @@ import {
 } from "../../core/src/native-framework.js";
 import { gooseVersion } from "../../core/src/goose-native.js";
 
-export async function previewFrameworkSelection(root: string, file: string) {
-  const guard = await rootGuard(root);
+export async function previewFrameworkSelection(root: string, file: string, binding?: Awaited<ReturnType<typeof rootGuard>>) {
+  const guard = binding ?? await rootGuard(root);
+  if (guard.selected !== resolve(root)) throw Error("FRAMEWORK_ROOT_MISMATCH");
+  await guard.verify();
   const raw = await readLocalJson(guard.selected, file, 262144);
   const input = exactRecord(raw.value, [
     "schemaVersion",

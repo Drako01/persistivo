@@ -64,3 +64,23 @@ test("Liquibase binds nested changelog-relative SQL and all declared relational 
     assert.equal((await dispatch(["liquibase-text-manifest",root,"../changes.xml","16.16"])).stdout,"");
   } finally { await rm(root,{recursive:true,force:true}); }
 });
+
+
+test("Liquibase publication binds changelog bytes even when normalized SQL manifest is identical", async () => {
+  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-liquibase-publish-")));
+  try {
+    await writeFile(join(root,"initial.sql"),"CREATE TABLE t(id INT);");
+    await writeFile(join(root,"changes.xml"),xml);
+    const args=[root,"changes.xml","16.16","postgresql"];
+    const preview=async()=>JSON.parse((await dispatch(["liquibase-manifest-preview",...args])).stdout);
+    const first=await preview();
+    await writeFile(join(root,"changes.xml"),xml+"\n");
+    const second=await preview();
+    assert.deepEqual(first.manifest,second.manifest);
+    assert.notEqual(first.approvalSha256,second.approvalSha256);
+    assert.equal((await dispatch(["liquibase-manifest-publish",...args,first.approvalSha256])).code,4);
+    assert.equal((await dispatch(["liquibase-manifest-publish",...args,second.approvalSha256])).code,0);
+    assert.equal((await dispatch(["engine-framework",root,"framework.json"])).stderr,"");
+    assert.equal((await dispatch(["liquibase-manifest-publish",...args,second.approvalSha256])).code,4);
+  } finally {await rm(root,{recursive:true,force:true});}
+});

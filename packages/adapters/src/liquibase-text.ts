@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { lstat, realpath } from "node:fs/promises";
 import { parseLiquibaseText } from "../../core/src/liquibase-text.js";
 import { parseLiquibaseChangelog } from "../../core/src/liquibase-native.js";
@@ -27,9 +27,11 @@ async function changelogPath(root: string, filename: string) {
   return path;
 }
 
-export async function liquibaseTextManifest(root: string, filename: string, version: string, engine: unknown = "postgresql") {
+export async function inspectLiquibaseText(root: string, filename: string, version: string, engine: unknown = "postgresql", binding?: Awaited<ReturnType<typeof rootGuard>>) {
   const profile = resolveEngine(engine).describe(version);
-  const guard = await rootGuard(root);
+  const guard = binding ?? await rootGuard(root);
+  if (guard.selected !== resolve(root)) throw Error("FRAMEWORK_ROOT_MISMATCH");
+  await guard.verify();
   const file = await changelogPath(guard.selected, filename);
   const raw = await readBounded(file, 262144);
   const text = new TextDecoder("utf-8", { fatal: true }).decode(raw);
@@ -58,5 +60,9 @@ export async function liquibaseTextManifest(root: string, filename: string, vers
   if (!(await readBounded(await changelogPath(guard.selected, filename), 262144)).equals(raw))
     throw Error("FRAMEWORK_SELECTION_CHANGED");
   await guard.verify();
-  return manifest;
+  return { manifest, selectionSha256: hash(raw), manifestSha256: hash(JSON.stringify(manifest)), executable: false as const };
+}
+
+export async function liquibaseTextManifest(root: string, filename: string, version: string, engine: unknown = "postgresql") {
+  return (await inspectLiquibaseText(root, filename, version, engine)).manifest;
 }
