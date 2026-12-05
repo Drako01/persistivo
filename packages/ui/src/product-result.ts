@@ -418,12 +418,24 @@ export function projectProductResult(
     ]);
     return { locale, action, metrics, tables };
   }
+  if (r.kind === "sqlserver-framework-review") {
+    metrics.push([t.engine, "SQL Server"], [t.kind, allowed(r.framework, ["flyway","liquibase","prisma","typeorm","alembic","goose","go-migrate"])], [t.release, "INCONCLUSIVE"]);
+    metric(t.statements, r.statements);
+    metric(t.bytes, r.totalBytes);
+    table(t.migrations, [t.ordinal,t.digest,t.count,t.statements], list(r.files), v => [bounded(v.ordinal),hash(v.sha256),bounded(v.batches),bounded(v.statements)]);
+    table(t.findings, [t.ordinal,t.rule], list(record(r.ledger).findings), v => [bounded(v.ordinal),allowed(v.code,["DUPLICATE","MISSING_LOCAL","NOT_APPLIED","NOT_LISTED","CHECKSUM_CHANGED","CHECKSUM_UNCOMPARABLE","FAILED","UNKNOWN_STATE","REORDERED"])]);
+    table(t.stages, [t.ordinal,t.from,t.to,t.count,t.result], list(r.files).flatMap(f=>list(record(record(f).transactions).groups).map(g=>({...record(g),ordinal:record(f).ordinal}))), v=>[bounded(v.ordinal),bounded(record(v.begin).batch),bounded(record(v.end).batch),bounded(v.statements),allowed(v.outcome,["declared-commit","declared-rollback","unknown"])]);
+    return {locale,action,metrics,tables};
+  }
   if (r.kind === "sqlserver-batch-review" || r.kind === "mongodb-metadata-comparison" || r.kind === "sqlserver-metadata-comparison") {
     const sqlServer = r.kind === "sqlserver-batch-review";
     metrics.push([t.engine, sqlServer || r.kind === "sqlserver-metadata-comparison" ? "SQL Server" : "MongoDB"], [t.release, "INCONCLUSIVE"]);
     if (sqlServer) {
       metrics.push([t.digest, hash(r.sourceSha256)]);
       metric(t.count, list(r.batches).length);
+      const transactions = record(r.transactions);
+      table(t.stages, [t.from,t.to,t.statements,t.result], list(transactions.groups), g => [bounded(record(g.begin).batch),bounded(record(g.end).batch),bounded(g.statements),allowed(g.outcome,["declared-commit","declared-rollback","unknown"])]);
+      table(t.findings,[t.ordinal,t.line,t.rule],list(transactions.findings),g=>[bounded(record(g.at).batch),bounded(record(g.at).statement),allowed(g.code,["NESTED_TRANSACTION_UNSUPPORTED","UNMATCHED_TRANSACTION_END","TRANSACTION_SEMANTICS_UNKNOWN","UNCLOSED_TRANSACTION"])]);
       table(t.migrations, [t.ordinal, t.line, t.digest], list(r.batches), (b) => [
         bounded(b.ordinal), bounded(b.firstLine), hash(b.sha256),
       ]);

@@ -27,6 +27,8 @@ export const operationGroups: readonly {
       "engineFramework",
       "engineFrameworkSetup",
       "frameworkDiscover",
+      "liquibaseTextManifest",
+      "sqlServerFramework",
       "sqlServerBatches",
       "scopedExchangeExport",
     ],

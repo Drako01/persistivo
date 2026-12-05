@@ -207,7 +207,9 @@ export async function relationalCommand(
       if (!runId || !current()) return;
       if (action === "m9Journal") {
         const { reviewM9Journal } = await import("../../adapters/src/m9-journal.js");
-        const result = await reviewM9Journal(root,family,runId);
+        const plan = await ask(t.optionalLedger, "");
+        if (plan === undefined || !current()) return;
+        const result = await reviewM9Journal(root,family,runId,plan || undefined);
         if (current()) await show(result);
         return;
       }
@@ -356,6 +358,40 @@ export async function relationalCommand(
       if (ledger === undefined || !current()) return;
       const report = ledger ? await discoverFlywayWithLedger(root, engine, version, directory, ledger) : await discoverFramework(root, framework, engine, version, directory);
       if (current()) await show(report);
+      return;
+    }
+    if (action === "sqlServerFramework") {
+      const manifest = await ask(t.config, "framework.json");
+      if (!manifest || !current()) return;
+      const ledger = await ask(t.optionalLedger, "ledger.json");
+      if (!ledger || !current()) return;
+      const { reviewSqlServerFramework } = await import("../../adapters/src/sqlserver-framework-ledger.js");
+      const result = await reviewSqlServerFramework(root, manifest, ledger);
+      if (current()) await show(result);
+      return;
+    }
+    if (action === "liquibaseTextManifest") {
+      const file = await ask(t.file, "changelog.xml");
+      if (!file || !current()) return;
+      const version = await ask(t.version);
+      if (!version || !current()) return;
+      const { liquibaseTextManifest } = await import("../../adapters/src/liquibase-text.js");
+      const manifest = await liquibaseTextManifest(root, file, version);
+      if (!current()) return;
+      await show(manifest, true);
+      if (!current()) return;
+      const approval = await vscode.window.showInformationMessage(t.createFramework, { modal: true }, t.create);
+      if (approval !== t.create || !current()) return;
+      const verified = await liquibaseTextManifest(root, file, version);
+      if (JSON.stringify(manifest) !== JSON.stringify(verified)) throw Error("FRAMEWORK_SELECTION_CHANGED");
+      if (!current()) return;
+      const { saveNewReviewedConfiguration } = await import("../../adapters/src/engine-config-publication.js");
+      await saveNewReviewedConfiguration(root, "framework.json", verified, current);
+      if (!current()) return;
+      const { analyzeEngineFramework } = await import("../../adapters/src/engine-framework.js");
+      let targets: readonly (FindingTarget | null)[] | undefined;
+      const result = await analyzeEngineFramework(root, "framework.json", undefined, value => { targets = value; });
+      if (current()) await show(result, false, targets);
       return;
     }
     if (action === "engineFrameworkSetup") {
