@@ -13,8 +13,12 @@ export async function previewHarnessMcpConfig(root:string){
  const cliSha256=hash(await readBounded(main,1024*1024));
  const command=await realpath(process.execPath);
  if(!isAbsolute(command)||!(await lstat(command)).isFile())throw Error("MCP_NODE_INVALID");
- const config={mcpServers:{persistivo:{type:"stdio",command,args:[main,"mcp-stdio",guard.selected]}}};
+ const server={type:"stdio",command,args:[main,"mcp-stdio",guard.selected]};
+ const config={mcpServers:{persistivo:server}};
+ const vscodeConfig={servers:{persistivo:server}};
+ const codexToml="[mcp_servers.persistivo]\ncommand = "+JSON.stringify(command)+"\nargs = "+JSON.stringify(server.args)+"\n";
+ const verification=[command,main,"enterprise-gate",guard.selected,"enterprise-portfolio.json","organization-policy.json"];
  await guard.verify();
  if(hash(await readBounded(main,1024*1024))!==cliSha256)throw Error("MCP_CLI_CHANGED");
- return {kind:"persistivo-harness-config-preview",cliSha256,config,localOnly:true,readOnly:true,activationRequired:true};
+ return {kind:"persistivo-harness-config-preview",cliSha256,config,vscodeConfig,codexToml,verification,readOnlyAgentPolicy:"preserve-host-policy",localOnly:true,readOnly:true,activationRequired:true};
 }
