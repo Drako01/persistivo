@@ -26,3 +26,24 @@ test("case ambiguity and cross-database references are not guessed", () => {
   assert.equal(result.unresolved.length,2);
   assert.equal(result.unresolved[1].identitySha256,null);
 });
+
+test("duplicate definitions never resurrect a resolved identity and forward candidates remain unresolved", () => {
+  const c = sqlServerDependencyCollector();
+  const add = (file, sql) => inspectSqlServerStatic(sql, ref => c.capture(file, ref));
+  add(1,"UPDATE dbo.Future SET id=1;");
+  add(2,"CREATE TABLE dbo.Future(id INT);");
+  add(3,"CREATE TABLE dbo.Future(id INT);");
+  add(4,"CREATE TABLE dbo.Future(id INT); UPDATE dbo.Future SET id=2;");
+  const report=c.review();
+  assert.equal(report.edges.length,0);
+  assert.equal(report.uncertain.length,3);
+  assert.equal(report.candidates.length,0);
+  const single=sqlServerDependencyCollector();
+  inspectSqlServerStatic("UPDATE dbo.Later SET id=1;",ref=>single.capture(1,ref));
+  inspectSqlServerStatic("CREATE TABLE dbo.Later(id INT);",ref=>single.capture(2,ref));
+  const forward=single.review();
+  assert.equal(forward.unresolved.length,1);
+  assert.equal(forward.candidates[0].to.file,2);
+  assert.equal(forward.edges.length,0);
+  assert.equal(forward.executable,false);
+});

@@ -156,3 +156,22 @@ test("absence is interpreted using the coverage of the snapshot where it occurs"
   assert.equal(reverse.findingChanges.find(c => c.identitySha256 === d("4")).change, "resolved");
   assert.equal(reverse.findingChanges.find(c => c.identitySha256 === d("3")).change, "unknown");
 });
+
+test("historical version transitions are explicit even without another environment", async () => {
+  const upgraded={...base,version:"8.0.2",capturedAt:"2026-12-03T00:00:00.000Z"};
+  const rollback={...base,capturedAt:"2026-12-04T00:00:00.000Z"};
+  const input={...portfolio,snapshots:[rollback,upgraded,base]};
+  const report=reviewEnterprisePortfolio(input,policy);
+  assert.deepEqual(report.versionTransitions.map(t=>[t.fromVersion,t.toVersion]),[["8.0.1","8.0.2"],["8.0.2","8.0.1"]]);
+  assert.equal(report.versionTransitionPolicyViolations,2);
+  assert.equal(report.verdict,"BLOCKED");
+  const {enterpriseGate,enterpriseJUnit,enterpriseMarkdown}=await import("../dist/packages/adapters/src/enterprise-review.js");
+  const bound={...report,portfolioSha256:d("e"),inputPolicySha256:d("f")};
+  assert.equal(enterpriseGate(bound).versionTransitions,2);
+  assert.ok(enterpriseGate(bound).violations>=2);
+  assert.match(enterpriseJUnit(bound),/version-transition-1/);
+  assert.match(enterpriseMarkdown(bound),/Historical version transitions/);
+  const {projectProductResult}=await import("../dist/packages/ui/src/product-result.js");
+  for(const locale of ["en","es-AR","pt-BR"])assert.ok(projectProductResult(locale,"enterpriseReview",report).tables.some(t=>t.rows.some(r=>r.includes("8.0.2"))));
+  assert.throws(()=>reviewEnterprisePortfolio({...portfolio,snapshots:[upgraded,base,{...base,version:"8.0.3"}]},policy),/ENTERPRISE_CURRENT_VERSION_AMBIGUOUS/);
+});

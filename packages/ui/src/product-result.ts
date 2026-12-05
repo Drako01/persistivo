@@ -425,6 +425,7 @@ export function projectProductResult(
     metric(t.count,r.changes);
     metric(t.unknown,r.unknownChanges);
     metric(t.history,r.historicalChanges);
+    metric({en:"Version transitions","es-AR":"Transiciones de versión","pt-BR":"Transições de versão"}[locale],r.versionTransitions);
     return {locale,action,metrics,tables};
   }
   if(r.kind==="persistivo-enterprise-review"){
@@ -440,6 +441,8 @@ export function projectProductResult(
       allowed(v.from,["development","staging","production"]),allowed(v.to,["development","staging","production"]),list(v.changes).length,allowed(v.verdict,outcomes),
     ]);
     table(t.drift,[t.digest,t.engine,t.from,t.to,t.version,t.status],list(r.incompatible),v=>[hash(v.projectSha256),allowed(v.engine,[...engines,"sqlserver","mongodb"]),allowed(v.from,["development","staging","production"]),allowed(v.to,["development","staging","production"]),[v.fromVersion,v.toVersion].map(x=>typeof x==="string"&&/^\d{1,3}(?:\.\d{1,6}){0,3}$/.test(x)?x:"—").join(" → "),allowed(v.reason,["version-mismatch"])]);
+    const transitionLabel = {en:"Version transitions","es-AR":"Transiciones de versión","pt-BR":"Transições de versão"}[locale];
+    table(transitionLabel,[t.digest,t.engine,t.kind,t.from,t.to,t.status],list(r.versionTransitions),v=>[hash(v.projectSha256),allowed(v.engine,[...engines,"sqlserver","mongodb"]),allowed(v.environment,["development","staging","production"]),typeof v.fromVersion==="string"&&/^\d{1,3}(?:\.\d{1,6}){0,3}$/.test(v.fromVersion)?v.fromVersion:"—",typeof v.toVersion==="string"&&/^\d{1,3}(?:\.\d{1,6}){0,3}$/.test(v.toVersion)?v.toVersion:"—",allowed(v.reason,["version-mismatch"])]);
     const histories = list(r.health).flatMap(h=>list(record(h).history).map(entry=>({...record(entry),projectSha256:record(h).projectSha256})));
     const reviews = [...histories,...list(r.comparisons).map(record)];
     table(t.findings,[t.digest,t.object,t.severity],reviews.flatMap(c=>list(record(c).regressions).map(f=>({...record(f),projectSha256:record(c).projectSha256}))),v=>[hash(v.projectSha256),hash(v.identitySha256),allowed(v.severity,riskLevels)]);
@@ -544,6 +547,11 @@ export function projectProductResult(
       metric(states.baseline, ledger.baselineObserved);
       if (Array.isArray(ledger.revertedOrdinals)) metric(states.reverted, ledger.revertedOrdinals.length);
     }
+    const deps = record(r.staticDependencies);
+    table(t.dependencies,[t.from,t.to,t.kind,t.digest],list(deps.edges),e=>[bounded(record(e.from).file),bounded(record(e.to).file),allowed(e.operation,["alter","drop","write","foreign-key","index"]),hash(e.identitySha256)]);
+    table(t.dependencies,[t.ordinal,t.line,t.kind,t.digest],list(deps.unresolved),e=>[bounded(e.file),bounded(e.statement),allowed(e.operation,["create","alter","drop","write","foreign-key","index"]),hash(e.identitySha256)]);
+    table(t.dependencies,[t.from,t.to,t.status,t.digest],list(deps.candidates),e=>[bounded(record(e.from).file),bounded(record(e.to).file),allowed(e.status,["forward"]),hash(e.identitySha256)]);
+    table(t.findings,[t.ordinal,t.line,t.rule,t.digest],list(deps.uncertain),e=>[bounded(record(e.at).file),bounded(record(e.at).statement),allowed(e.reason,["duplicate-definition","ambiguous-definition"]),hash(e.identitySha256)]);
     table(t.stages, [t.ordinal,t.from,t.to,t.count,t.result], list(r.files).flatMap(f=>list(record(record(f).transactions).groups).map(g=>({...record(g),ordinal:record(f).ordinal}))), v=>[bounded(v.ordinal),bounded(record(v.begin).batch),bounded(record(v.end).batch),bounded(v.statements),allowed(v.outcome,["declared-commit","declared-rollback","unknown"])]);
     return {locale,action,metrics,tables};
   }
@@ -571,6 +579,9 @@ export function projectProductResult(
       const transactions = record(r.transactions);
       const dependencies = record(r.dependencies);
       table(t.dependencies,[t.from,t.to,t.kind,t.digest],list(dependencies.edges), e=>[bounded(record(e.from).statement),bounded(record(e.to).statement),allowed(e.operation,["alter","drop","write","foreign-key","index"]),hash(e.identitySha256)]);
+      table(t.dependencies,[t.ordinal,t.line,t.kind,t.digest],list(dependencies.unresolved),e=>[bounded(e.batch),bounded(e.statement),allowed(e.operation,["create","alter","drop","write","foreign-key","index"]),hash(e.identitySha256)]);
+      table(t.dependencies,[t.from,t.to,t.status,t.digest],list(dependencies.candidates),e=>[bounded(record(e.from).batch),bounded(record(e.to).batch),allowed(e.status,["forward"]),hash(e.identitySha256)]);
+      table(t.findings,[t.ordinal,t.line,t.rule,t.digest],list(dependencies.uncertain),e=>[bounded(record(e.at).batch),bounded(record(e.at).statement),allowed(e.reason,["duplicate-definition","ambiguous-definition"]),hash(e.identitySha256)]);
       table(t.stages, [t.from,t.to,t.statements,t.result], list(transactions.groups), g => [bounded(record(g.begin).batch),bounded(record(g.end).batch),bounded(g.statements),allowed(g.outcome,["declared-commit","declared-rollback","unknown"])]);
       table(t.findings,[t.ordinal,t.line,t.rule],list(transactions.findings),g=>[bounded(record(g.at).batch),bounded(record(g.at).statement),allowed(g.code,["NESTED_TRANSACTION_UNSUPPORTED","UNMATCHED_TRANSACTION_END","TRANSACTION_SEMANTICS_UNKNOWN","UNCLOSED_TRANSACTION"])]);
       table(t.migrations, [t.ordinal, t.line, t.digest], list(r.batches), (b) => [

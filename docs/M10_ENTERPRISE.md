@@ -34,3 +34,7 @@ Portfolio publication is optional and create-only: `enterprise-portfolio-preview
 Coverage is evaluated on the side where an identity is absent: a known complete earlier capture establishes addition even if the later inventory is partial, and a complete later capture establishes removal even if the earlier inventory is partial. Overall comparison coverage still requires both inventories to be complete. The MCP session binds workspace directory identity at initialization and rechecks it during review and before returning results; replacing the selected directory requires a new session. This does not claim protection against arbitrary transient filesystem replacement on hostile hosts.
 
 Portfolio approval also binds the workspace directory identity (not just its path). The publisher reuses the same root guard and rechecks the selection and imported metadata before its create-only hard link; Linux directory entries are synced. A replaced workspace requires fresh approval.
+
+### RF-45.2 / RF-47–49 candidate integration
+
+SQL Server dependency review retains ambiguous definitions instead of resurrecting their identity after a third CREATE, exposes unique forward candidates as unresolved, and projects dependency diagnostics in Control Center. Enterprise timelines expose version changes and reject ambiguous timestamps; strict coverage gates block uncomparable transitions. JSON, Markdown, JUnit and Control Center carry the result. Regression tests written, exact-head NOT_RUN; CODE_COMPLETE=NO. No PR or release.

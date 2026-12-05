@@ -40,6 +40,8 @@ export function enterpriseMarkdown(report:Awaited<ReturnType<typeof enterpriseRe
     ...report.comparisons.map(c=>"- "+c.engine+" "+c.from+" → "+c.to+": "+c.changes.length+" changes ("+c.unknownDrift+" unknown), "+c.impacted.length+" potentially affected objects; "+c.verdict+". "+c.violations.join(", ")),
     "", "## Incompatible environments",
     ...report.incompatible.map(c=>"- "+c.projectSha256+" / "+c.engine+" "+c.from+" ("+c.fromVersion+") → "+c.to+" ("+c.toVersion+"): version-mismatch"),
+    "", "## Historical version transitions",
+    ...report.versionTransitions.map(c=>"- "+c.projectSha256+" / "+c.engine+" / "+c.environment+": "+c.fromVersion+" ("+c.fromCapturedAt+") → "+c.toVersion+" ("+c.toCapturedAt+"): version-mismatch"),
     "", "## Policy violations",
     ...[...report.health,...report.comparisons].flatMap(c=>c.violations.map(v=>"- "+c.projectSha256+" / "+c.engine+": "+v)),
     "", "## Historical changes and cross-environment review",
@@ -56,7 +58,7 @@ export function enterpriseMarkdown(report:Awaited<ReturnType<typeof enterpriseRe
 /** CI may reject observations; it never promotes imported data to release authority. */
 export function enterpriseGate(report: Awaited<ReturnType<typeof enterpriseReview>>) {
   const violations = report.health.reduce((n, h) => n + h.violations.length, 0) +
-    report.comparisons.reduce((n, c) => n + c.violations.length, 0) + report.incompatiblePolicyViolations;
+    report.comparisons.reduce((n, c) => n + c.violations.length, 0) + report.incompatiblePolicyViolations + report.versionTransitionPolicyViolations;
   const changes = report.comparisons.reduce((n, c) => n + c.changes.length, 0);
   const unknownChanges = report.comparisons.reduce((n, c) => n + c.unknownDrift, 0);
   const unknownHistoryChanges = report.health.reduce((n, h) => n + h.historicalUnknownDrift, 0);
@@ -65,7 +67,7 @@ export function enterpriseGate(report: Awaited<ReturnType<typeof enterpriseRevie
     schemaVersion: 1, kind: "persistivo-enterprise-gate",
     portfolioSha256: report.portfolioSha256, policySha256: report.policySha256,
     inputPolicySha256: report.inputPolicySha256, verdict: report.verdict,
-    projects: report.projects, snapshots: report.snapshots, violations, changes, unknownChanges, unknownHistoryChanges,historicalChanges,incompatibleComparisons:report.incompatible.length,
+    projects: report.projects, snapshots: report.snapshots, violations, changes, unknownChanges, unknownHistoryChanges,historicalChanges,incompatibleComparisons:report.incompatible.length,versionTransitions:report.versionTransitions.length,
     release: "INCONCLUSIVE", publicationAuthorized: false, executable: false,
     provenance: "external-unverified"
   };
@@ -88,6 +90,7 @@ export function enterpriseJUnit(report:Awaited<ReturnType<typeof enterpriseRevie
   report.health.forEach((h,i)=>append("health-"+(i+1),h.violations));
   report.comparisons.forEach((c,i)=>append("comparison-"+(i+1),c.violations));
   report.incompatible.forEach((_,i)=>append("incompatible-"+(i+1),report.incompatiblePolicyViolations?["version-mismatch"]:[]));
+  report.versionTransitions.forEach((_,i)=>append("version-transition-"+(i+1),report.versionTransitionPolicyViolations?["version-mismatch"]:[]));
   // Separate release gate ensures a consumer cannot interpret zero failures as approval.
   cases.push('<testcase classname="persistivo.enterprise" name="release"><error message="No release authority"/></testcase>');
   return '<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="persistivo.enterprise" tests="'+cases.length+'" failures="'+failures+'" skipped="'+skipped+'" errors="1"><properties><property name="policySha256" value="'+gate.policySha256+'"/><property name="portfolioSha256" value="'+gate.portfolioSha256+'"/></properties>'+cases.join("")+'</testsuite>\n';

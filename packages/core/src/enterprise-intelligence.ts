@@ -133,13 +133,23 @@ export function reviewEnterprisePortfolio(input:unknown,policyInput:unknown){
   // Historical versions remain in health; cross-environment comparisons use
   // only the current snapshot of each environment. Never compare a stale
   // version as if it represented the current deployment.
-  const current = new Map<string, Snapshot>();
+  const timelines = new Map<string, Snapshot[]>();
   for (const snapshot of snapshots) {
     const key = [snapshot.projectSha256, snapshot.scopeSha256, snapshot.engine, snapshot.environment].join(":");
-    const prior = current.get(key);
-    if (prior?.capturedAt === snapshot.capturedAt && prior.version !== snapshot.version)
-      throw Error("ENTERPRISE_CURRENT_VERSION_AMBIGUOUS");
-    if (!prior || prior.capturedAt < snapshot.capturedAt) current.set(key, snapshot);
+    const timeline = timelines.get(key) ?? [];
+    timeline.push(snapshot);
+    timelines.set(key, timeline);
+  }
+  const current = new Map<string, Snapshot>();
+  const versionTransitions: { projectSha256:string; scopeSha256:string; engine:string; environment:string; fromVersion:string; toVersion:string; fromCapturedAt:string; toCapturedAt:string; reason:"version-mismatch" }[] = [];
+  for (const [key,timeline] of timelines) {
+    timeline.sort((a,b)=>a.capturedAt.localeCompare(b.capturedAt));
+    for (let i=1;i<timeline.length;i++) {
+      const previous=timeline[i-1]!, next=timeline[i]!;
+      if (previous.capturedAt===next.capturedAt) throw Error("ENTERPRISE_CURRENT_VERSION_AMBIGUOUS");
+      if (previous.version!==next.version) versionTransitions.push({projectSha256:next.projectSha256,scopeSha256:next.scopeSha256,engine:next.engine,environment:next.environment,fromVersion:previous.version,toVersion:next.version,fromCapturedAt:previous.capturedAt,toCapturedAt:next.capturedAt,reason:"version-mismatch"});
+    }
+    current.set(key,timeline.at(-1)!);
   }
   const latest=[...current.values()];
   const comparisons=[];
@@ -162,8 +172,9 @@ export function reviewEnterprisePortfolio(input:unknown,policyInput:unknown){
       ...comparison,drift,unknownDrift,violations,verdict:violations.length?"BLOCKED":"INCONCLUSIVE"});
   }
   return {schemaVersion:1,kind:"persistivo-enterprise-review",policySha256:p.policySha256,
-    projects:new Set(snapshots.map(s=>s.projectSha256)).size,snapshots:snapshots.length,health,comparisons,incompatible,
-    verdict:health.some(h=>h.violations.length)||comparisons.some(c=>c.violations.length)||(p.requireComplete&&incompatible.length>0)?"BLOCKED":"INCONCLUSIVE",
+    projects:new Set(snapshots.map(s=>s.projectSha256)).size,snapshots:snapshots.length,health,comparisons,incompatible,versionTransitions,
+    verdict:health.some(h=>h.violations.length)||comparisons.some(c=>c.violations.length)||(p.requireComplete&&(incompatible.length>0||versionTransitions.length>0))?"BLOCKED":"INCONCLUSIVE",
     incompatiblePolicyViolations:p.requireComplete?incompatible.length:0,
+    versionTransitionPolicyViolations:p.requireComplete?versionTransitions.length:0,
     provenance:"external-unverified",release:"INCONCLUSIVE",executable:false};
 }
