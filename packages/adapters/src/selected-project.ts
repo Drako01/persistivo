@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { lstat } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { rootGuard } from "./runtime-journal-store.js";
 import { readLocalJson } from "./local-file.js";
 import {
@@ -8,17 +8,18 @@ import {
   verifyStaticReviewFiles,
 } from "./static-review-evidence.js";
 import { parseProjectConfig } from "../../core/src/project-config.js";
-import {
-  resolveEngine,
-  type EngineFamily,
-} from "../../core/src/engine-registry.js";
+import { describeProductEngine, type ProductEngineFamily } from "../../core/src/product-engine-registry.js";
+import { compileRelationalPlan } from "../../core/src/relational-plan.js";
+import { parseMongoFixturePlan } from "../../core/src/mongodb-plan.js";
+import { parseSqlServerFixturePlan } from "../../core/src/sqlserver-fixture-plan.js";
 import { engineConfigFilename } from "./engine-config-publication.js";
 export type ProjectSelection =
   | { status: "missing" | "invalid" | "conflict" }
   | {
       status: "configured";
       file: string;
-      engine: EngineFamily;
+      engine: ProductEngineFamily;
+      fixture?: true;
       version: string;
       candidate: boolean;
       sha256: string;
@@ -28,10 +29,19 @@ function missing(error: unknown) {
 }
 export async function inspectSelectedProject(
   root: string,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
 ): Promise<ProjectSelection> {
   try {
-    const guard = await rootGuard(root),
-      names = [engineConfigFilename, "persistivo.json"];
+    const guard = binding ?? (await rootGuard(root));
+    if (guard.selected !== resolve(root)) throw Error("PROJECT_ROOT_CHANGED");
+    await guard.verify();
+    const names = [
+      engineConfigFilename,
+      "persistivo.json",
+      "relational.json",
+      "mongo-plan.json",
+      "sqlserver-plan.json",
+    ];
     const files = [];
     for (const file of names) {
       await guard.verify();
@@ -41,7 +51,11 @@ export async function inspectSelectedProject(
         if (missing(error)) continue;
         throw error;
       }
-      const raw = await readLocalJson(guard.selected, file, 16384);
+      const raw = await readLocalJson(
+        guard.selected,
+        file,
+        file === "relational.json" ? 262144 : 16384,
+      );
       const staticConfig =
         file === engineConfigFilename
           ? parseStaticReviewConfig(raw.value)
@@ -60,7 +74,13 @@ export async function inspectSelectedProject(
               : {}),
             ...(staticConfig.policy ? { policy: staticConfig.policy } : {}),
           }
-        : parseProjectConfig(raw.value);
+        : file === "persistivo.json"
+          ? parseProjectConfig(raw.value)
+          : file === "relational.json"
+            ? compileRelationalPlan(raw.value)
+            : file === "mongo-plan.json"
+              ? { ...parseMongoFixturePlan(raw.value), engine: "mongodb" as const }
+              : { ...parseSqlServerFixturePlan(raw.value), engine: "sqlserver" as const };
       files.push({
         file,
         config,
@@ -79,21 +99,25 @@ export async function inspectSelectedProject(
         }
         continue;
       }
-      const latest = await readLocalJson(guard.selected, f.file, 16384);
+      const latest = await readLocalJson(
+        guard.selected,
+        f.file,
+        f.file === "relational.json" ? 262144 : 16384,
+      );
       if (createHash("sha256").update(latest.bytes).digest("hex") !== f.sha256)
         return { status: "invalid" };
     }
     await guard.verify();
     if (!files.length) return { status: "missing" };
     if (
-      files.length === 2 &&
-      JSON.stringify(files[0]!.config) !== JSON.stringify(files[1]!.config)
+      files.length > 2 ||
+      (files.length === 2 &&
+        (files.some((f) => ![engineConfigFilename, "persistivo.json"].includes(f.file)) ||
+          JSON.stringify(files[0]!.config) !== JSON.stringify(files[1]!.config)))
     )
       return { status: "conflict" };
     const selected = files[0]!,
-      profile = resolveEngine(selected.config.engine).describe(
-        selected.config.version,
-      );
+      profile = describeProductEngine(selected.config.engine, selected.config.version);
     return {
       status: "configured",
       file: selected.file,
@@ -101,6 +125,9 @@ export async function inspectSelectedProject(
       version: profile.version,
       candidate: profile.versionStatus === "candidate",
       sha256: selected.sha256,
+      ...(![engineConfigFilename, "persistivo.json"].includes(selected.file)
+        ? { fixture: true as const }
+        : {}),
     };
   } catch {
     return { status: "invalid" };

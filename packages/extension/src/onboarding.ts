@@ -119,7 +119,7 @@ export async function onboard(
       verify,
     );
     await guard.verify();
-  if (current()) return { ...report, configSha256: saved.sha256 };
+    if (current()) return { ...report, configSha256: saved.sha256 };
   }
   await verify();
   if (current()) return report;
@@ -273,10 +273,12 @@ export async function onboardM9(
     engine === "mongodb"
       ? await (
           await import("../../adapters/src/m9-mongo-plan.js")
-        ).inspectMongoFixturePlan(root, file)
+        ).inspectMongoFixturePlan(root, file, guard)
       : await (
           await import("../../adapters/src/m9-sqlserver-plan.js")
-        ).inspectSqlServerFixturePlan(root, file);
+        ).inspectSqlServerFixturePlan(root, file, guard);
+  await guard.verify();
+  if (report.sourceSha256 !== saved.sha256) throw Error("ENGINE_CONFIG_CHANGED");
   if (current()) return { ...report, configSha256: saved.sha256 };
 }
 

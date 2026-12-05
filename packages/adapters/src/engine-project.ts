@@ -7,6 +7,7 @@ import {
   staticReviewFilename,
   verifyStaticReviewFiles,
 } from "./static-review-evidence.js";
+import { resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { resolveEngine } from "../../core/src/engine-registry.js";
 import { readEngineDirectoryReview } from "./engine-analysis.js";
@@ -19,9 +20,12 @@ export async function analyzeEngineProject(
   file: string,
   waiver?: string,
   onSources?: (targets: readonly (FindingTarget | null)[]) => void,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
-  const guard = await rootGuard(root),
-    raw = await readLocalJson(guard.selected, file, 16384),
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== resolve(root)) throw Error("ENGINE_CONFIG_ROOT_MISMATCH");
+  await guard.verify();
+  const raw = await readLocalJson(guard.selected, file, 16384),
     {
       project: r,
       evidence: selection,
@@ -39,6 +43,7 @@ export async function analyzeEngineProject(
     r.engine,
     r.version,
     r.directory,
+    guard,
   );
   if (
     hash((await readLocalJson(guard.selected, file, 16384)).bytes) !==

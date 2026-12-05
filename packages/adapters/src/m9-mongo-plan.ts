@@ -1,10 +1,17 @@
 import { compileMongoFixturePlan } from "../../core/src/mongodb-plan.js";
+import { resolve } from "node:path";
 import { rootGuard } from "./runtime-journal-store.js";
 import { readLocalJson } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
 
-export async function inspectMongoFixturePlan(root: string, file: string) {
-  const guard = await rootGuard(root);
+export async function inspectMongoFixturePlan(
+  root: string,
+  file: string,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
+) {
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== resolve(root)) throw Error("ENGINE_CONFIG_ROOT_MISMATCH");
+  await guard.verify();
   const raw = await readLocalJson(guard.selected, file, 16384);
   const plan = compileMongoFixturePlan(raw.value);
   const sourceSha256 = hash(raw.bytes);

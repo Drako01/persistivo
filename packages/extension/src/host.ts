@@ -22,6 +22,7 @@ import {
   inspectSelectedProject,
   type ProjectSelection,
 } from "../../adapters/src/selected-project.js";
+import { reviewSelectedProject } from "../../adapters/src/selected-project-review.js";
 import { analyzeEngineProject } from "../../adapters/src/engine-project.js";
 import {
   relationalFailure,
@@ -364,10 +365,9 @@ export function activate(
         }
         let targets: readonly (FindingTarget | null)[] | undefined;
         const expected = selection.sha256,
-          result = await analyzeEngineProject(
+          result = await reviewSelectedProject(
             filesystemRoot,
-            selection.file,
-            undefined,
+            expected,
             (value) => {
               targets = value;
             },
@@ -388,17 +388,23 @@ export function activate(
         if (targets) {
           sources = targets;
           sourceRoot = root;
-        } else rememberSources(result, root);
+        }
         state = {
           kind: "product",
-          result: projectProductResult(locale(), "engineProject", result),
+          result: projectProductResult(locale(), result.action, result.report),
         };
         return {
           kind: "offline-project-review" as const,
-          engine: result.report.profile.family,
-          version: result.report.profile.version,
-          migrations: result.report.migrations.length,
-          findings: result.report.totalFindings,
+          engine: result.engine,
+          version: result.version,
+          migrations:
+            result.action === "engineProject"
+              ? result.report.report.migrations.length
+              : 0,
+          findings:
+            result.action === "engineProject"
+              ? result.report.report.totalFindings
+              : 0,
           release: "INCONCLUSIVE" as const,
           executable: false as const,
         };

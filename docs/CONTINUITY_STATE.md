@@ -1061,3 +1061,7 @@ Demo verification reconstructs the expected recipe and checks exact file invento
 ### M7 / RNF-08, RNF-11 — exact-result focus and filters
 
 Webview saved focus and filters are bound to an exact host-rendered result digest, not table dimensions. Changed results cannot restore stale source/run row focus; fallback is the operation status landmark. New demo inventory and receipt mismatches use the existing localized stale diagnostics. Regression written, not executed. Human WCAG review remains independent.
+
+### RF-39/43/45.4/46.4 — selected fixture review
+
+Recognize default typed synthetic plans for MySQL, MariaDB, SQLite, SQL Server and MongoDB in the selected project. Mixed configurations fail closed instead of silently picking an engine. CLI project-selected and project-selected-review and editor share exact source-bound read-only review; selected configuration is checked before and after, with the original workspace guard. Tests cover all five fixture engines, changed bytes and conflicts. New HEAD NOT_RUN; no authority or release changes.
