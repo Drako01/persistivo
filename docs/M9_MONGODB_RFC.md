@@ -41,3 +41,5 @@ Native crash-recovery qualification now covers abrupt process loss after the fir
 ### RF-45.2 / RF-46.2 — redacted index and dependency evolution
 
 Mongo catalog comparisons expose individual index changes; missing collections remain unknown at index level, and absence under partial inventory is not deletion. Document comparisons retain both previous and current dependency observations, including unknown disappearance and changed declared-field status. SQL Server risk changes respect missing-side coverage and propagate possible dependency impact even when only risk metadata changed. CLI and localized Control Center share the same results; stale Prisma and approval errors have localized closed diagnostics. Tests written; owner execution pending. No execution or publication authority.
+
+Array item schemas now expose nested redacted type and constraint observations under tagged identities distinct from literal field paths. Multikey index relationships and tuple/conditional validation remain partial. Malformed or inverted constraint bounds are never classified as supported metadata. No validator expression is executed.

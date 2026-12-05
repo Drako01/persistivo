@@ -221,11 +221,74 @@ function shape(tokens: readonly Token[], i: number) {
     return null;
   return { name, parameters, max, next };
 }
+// Grammar keywords cannot stand in for unquoted identifiers in this subset.
+const syntaxWords = new Set([
+  "ADD",
+  "ALL",
+  "ALTER",
+  "AND",
+  "AS",
+  "ASC",
+  "BEGIN",
+  "BETWEEN",
+  "BY",
+  "CASCADE",
+  "CHECK",
+  "CLUSTERED",
+  "COLUMN",
+  "COMMIT",
+  "CONSTRAINT",
+  "CREATE",
+  "DEFAULT",
+  "DELETE",
+  "DESC",
+  "DISTINCT",
+  "DROP",
+  "EXISTS",
+  "FOREIGN",
+  "FROM",
+  "GROUP",
+  "HAVING",
+  "IDENTITY",
+  "IN",
+  "INDEX",
+  "INSERT",
+  "INTO",
+  "IS",
+  "JOIN",
+  "KEY",
+  "LIKE",
+  "NONCLUSTERED",
+  "NOT",
+  "NULL",
+  "ON",
+  "OR",
+  "ORDER",
+  "PRIMARY",
+  "REFERENCES",
+  "ROLLBACK",
+  "SAVE",
+  "SELECT",
+  "SET",
+  "TABLE",
+  "TOP",
+  "TRAN",
+  "TRANSACTION",
+  "TRUNCATE",
+  "UNION",
+  "UNIQUE",
+  "UPDATE",
+  "VALUES",
+  "WHERE",
+  "WITH",
+]);
 function identifier(tokens: readonly Token[], i: number) {
   const token = tokens[i];
   return (
-    !!token &&
+    !!token?.identity &&
+    token.identity.length <= 128 &&
     ((token.kind === "word" &&
+      !syntaxWords.has(token.text) &&
       !token.text.startsWith("@") &&
       !token.text.startsWith("#")) ||
       token.kind === "identifier")
@@ -295,7 +358,7 @@ function keyList(tokens: readonly Token[], start: number, directions: boolean) {
   let i = start + 1;
   for (;;) {
     if (!identifier(tokens, i) || keys.length >= 32) return null;
-    const identity = tokens[i]?.identity;
+    const identity = tokens[i]?.identity?.toUpperCase();
     if (!identity || identities.has(identity)) return null;
     identities.add(identity);
     i++;
@@ -383,7 +446,7 @@ function tableConstraint(
   if (kind === "check") {
     if (
       tokens[i]?.text !== "(" ||
-      tokens.at(-1)?.text !== ")" ||
+      groupEnd(tokens, i) !== tokens.length ||
       tokens.length - i < 3
     )
       return null;
@@ -531,6 +594,7 @@ function columnProjection(tokens: readonly Token[]): ColumnProjection | null {
     } else return null;
     constraints.push(word);
   }
+  if (nullable === "yes" && constraints.includes("PRIMARY")) return null;
   return {
     type: type.name,
     parameters: type.parameters,
@@ -566,7 +630,7 @@ function dmlProjection(
     tokens[index]?.kind === "symbol" && tokens[index]?.text === value;
   const column = () => {
     if (!identifier(tokens, i) || !tokens[i]?.identity) return null;
-    return tokens[i++]!.identity!;
+    return tokens[i++]!.identity!.toUpperCase();
   };
   const target = () => {
     const end = qualified(tokens, i);
@@ -604,7 +668,8 @@ function dmlProjection(
     if (!word(i++, "WHERE") || !column()) return false;
     if (symbol(i, "=")) {
       i++;
-      if (!scalar()) return false;
+      // NULL comparison semantics depend on session settings; do not infer.
+      if (word(i, "NULL") || !scalar()) return false;
       predicate = "equality";
     } else if (word(i, "IS")) {
       i++;
@@ -750,6 +815,7 @@ function classify(tokens: readonly Token[]) {
     const parts = next < 0 ? null : splitColumns(tokens, next);
     if (parts) {
       let valid = true;
+      const columnNames = new Set<string>();
       for (const part of parts) {
         let pos = 0;
         if (part[pos]?.text === "CONSTRAINT") {
@@ -781,14 +847,20 @@ function classify(tokens: readonly Token[]) {
           break;
         }
         const column = columnProjection(part);
-        if (!column) {
+        const identity = part[0]?.identity?.toUpperCase();
+        if (!column || !identity || columnNames.has(identity)) {
           valid = false;
           break;
         }
+        columnNames.add(identity);
         references += column.constraints.includes("REFERENCES") ? 1 : 0;
         columns.push(column);
       }
-      if (valid && columns.length) semantic = "typed-column-projection";
+      const primaryKeys =
+        columns.filter((c) => c.constraints.includes("PRIMARY")).length +
+        tableConstraints.filter((c) => c.kind === "primary-key").length;
+      if (valid && columns.length && primaryKeys <= 1)
+        semantic = "typed-column-projection";
       else {
         columns.length = 0;
         tableConstraints.length = 0;
@@ -893,6 +965,7 @@ function classify(tokens: readonly Token[]) {
       (head === "SAVE" || head === "ROLLBACK") &&
       ["TRAN", "TRANSACTION"].includes(second ?? "") &&
       name?.kind === "word" &&
+      identifier(tokens, 2) &&
       name.identity &&
       /^[A-Za-z_][A-Za-z0-9_]{0,31}$/.test(name.identity)
     ) {

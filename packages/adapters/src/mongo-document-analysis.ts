@@ -60,7 +60,9 @@ export function analyzeMongoDocuments(raw: unknown, scopeSha256: string) {
       constraintsSha256: string;
     }[] = [];
     let unsupported = false;
-    const visit = (schema: unknown, path: string[], required: boolean) => {
+    // A tagged item segment cannot collide with any literal BSON field name.
+    type Segment = string | { arrayItem: true };
+    const visit = (schema: unknown, path: Segment[], required: boolean) => {
       if (++nodes > 10000 || path.length > 16)
         throw Error("MONGO_DOCUMENT_LIMIT");
       const s = record(schema);
@@ -101,6 +103,8 @@ export function analyzeMongoDocuments(raw: unknown, scopeSha256: string) {
             : [s.bsonType];
       if (
         types.length > 32 ||
+        (s.bsonType !== undefined && !types.length) ||
+        new Set(types).size !== types.length ||
         types.some((t) => typeof t !== "string" || !bsonTypes.has(t))
       )
         unsupported = true;
@@ -172,7 +176,14 @@ export function analyzeMongoDocuments(raw: unknown, scopeSha256: string) {
         if (requiredNames.some((key) => !Object.hasOwn(properties, key)))
           unsupported = true;
       } else if (requiredNames.length) unsupported = true;
-      if (s.items !== undefined) unsupported = true; // item schemas are not claimed as field coverage
+      if (s.items !== undefined) {
+        // Item schemas expose bounded typed observations, not multikey index
+        // semantics or complete validation. Tuple/conditional schemas remain
+        // opaque and their exact definitions are retained in the parent digest.
+        unsupported = true;
+        if (normalizedTypes.includes("array") && record(s.items))
+          visit(s.items, [...path, { arrayItem: true }], true);
+      }
       if (
         s.additionalProperties !== undefined &&
         typeof s.additionalProperties !== "boolean"
@@ -185,10 +196,29 @@ export function analyzeMongoDocuments(raw: unknown, scopeSha256: string) {
         unsupported = true;
       if (s.uniqueItems !== undefined && typeof s.uniqueItems !== "boolean")
         unsupported = true;
+      if (
+        s.pattern !== undefined &&
+        (typeof s.pattern !== "string" || s.pattern.length > 1024)
+      )
+        unsupported = true;
       for (const key of ["minLength", "maxLength", "minItems", "maxItems"]) {
         if (
           s[key] !== undefined &&
           (number(s[key]) === null || number(s[key])! < 0)
+        )
+          unsupported = true;
+      }
+      for (const [low, high] of [
+        ["minLength", "maxLength"],
+        ["minItems", "maxItems"],
+        ["minimum", "maximum"],
+      ] as const) {
+        const min = number(s[low]),
+          max = number(s[high]);
+        if (
+          (s[low] !== undefined && min === null) ||
+          (s[high] !== undefined && max === null) ||
+          (min !== null && max !== null && min > max)
         )
           unsupported = true;
       }

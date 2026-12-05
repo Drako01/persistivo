@@ -374,3 +374,28 @@ test("T-SQL literal-only data projections retain cardinalities and predicates wi
     await rm(root, { recursive: true, force: true });
   }
 });
+
+
+test("T-SQL typed review rejects ambiguous identifiers and contradictory declarations", async () => {
+  const { inspectSqlServerStatic } = await import(
+    "../dist/packages/core/src/sqlserver-static.js"
+  );
+  const statement = (sql) => inspectSqlServerStatic(sql)[0].statements[0];
+  for (const sql of [
+    "SELECT DISTINCT FROM dbo.t;",
+    "SELECT NULL FROM dbo.t;",
+    "UPDATE dbo.t SET a=1,A=2;",
+    "DELETE FROM dbo.t WHERE a=NULL;",
+    "CREATE TABLE dbo.t (id INT, ID INT);",
+    "CREATE TABLE dbo.t (id INT NULL PRIMARY KEY);",
+    "CREATE TABLE dbo.t (a INT PRIMARY KEY, b INT PRIMARY KEY);",
+    "CREATE INDEX i ON dbo.t (a,A);",
+    "CREATE TABLE dbo.t (a INT, CHECK (a>0) (a<10));",
+  ])
+    assert.equal(statement(sql).semantic, "lexical-only", sql);
+  assert.equal(
+    statement("SELECT [DISTINCT] FROM dbo.t;").semantic,
+    "typed-dml-projection",
+  );
+  assert.equal(statement("SAVE TRAN SELECT;").transaction, "unknown");
+});

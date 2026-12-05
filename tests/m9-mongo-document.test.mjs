@@ -458,3 +458,47 @@ test("MongoDB drift preserves individual index changes and previous dependency o
       ),
     );
 });
+
+
+test("MongoDB nested array item types remain distinct from literal field names", async () => {
+  const { compareMongoDocumentAnalysis } = await import(
+    "../dist/packages/core/src/mongodb-document-policy.js"
+  );
+  const before = structuredClone(raw);
+  const properties =
+    before.collections[0].options.validator.$jsonSchema.properties;
+  properties["private-field"] = {
+    bsonType: "array",
+    items: {
+      bsonType: "object",
+      properties: { private_nested: { bsonType: "int" } },
+    },
+  };
+  const after = structuredClone(before);
+  after.collections[0].options.validator.$jsonSchema.properties[
+    "private-field"
+  ].items.properties.private_nested.bsonType = "long";
+  const a = analyzeMongoDocuments(before, scope),
+    b = analyzeMongoDocuments(after, scope);
+  assert.equal(a.collections[0].validator, "partial");
+  assert.equal(a.collections[0].fields.length, 4);
+  const nested = a.collections[0].fields[3];
+  assert.deepEqual(nested.bsonTypes, ["int"]);
+  const review = compareMongoDocumentAnalysis(a, b);
+  assert.ok(
+    review.findings.some(
+      (f) =>
+        f.identitySha256 === nested.identitySha256 &&
+        f.code === "BSON_TYPE_CHANGE_REVIEW",
+    ),
+  );
+  assert.doesNotMatch(JSON.stringify([a, b, review]), /private[_-]/);
+  const malformed = structuredClone(raw);
+  malformed.collections[0].options.validator.$jsonSchema.properties[
+    "private-field"
+  ] = { bsonType: "string", minLength: 10, maxLength: 2 };
+  assert.equal(
+    analyzeMongoDocuments(malformed, scope).collections[0].validator,
+    "partial",
+  );
+});

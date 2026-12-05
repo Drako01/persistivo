@@ -1041,3 +1041,7 @@ The SQL Server batch and framework reviewers distinguish explicit savepoints and
 ### RF-43 / RNF-11 — onboarding source and workspace binding
 
 The project setup menu now routes to the existing source configuration, credential management and engine capability operations as well as framework workflows. SQL Server and MongoDB fixture onboarding offers all three supported synthetic scenarios. Directory review retains its original workspace and verifies source inventory before publishing; source-profile and credential prompts retain the original workspace identity. Added adversarial onboarding tests. Exact new HEAD validation remains pending; prior Windows PASS belongs to 0aa66bf only. No acceptance or release change.
+
+### RF-45.2 / RF-46.2 — conservative grammar and nested schema review
+
+Typed SQL Server declarations now reject ambiguous identifier and constraint forms. MongoDB nested array items retain typed observations without claiming multikey dependencies; invalid bounds remain partial. Regression tests written, new HEAD NOT_RUN. No scope or authority reduction; no PR or release.
