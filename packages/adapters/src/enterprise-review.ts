@@ -35,7 +35,8 @@ export function enterpriseMarkdown(report:Awaited<ReturnType<typeof enterpriseRe
     "", "## Historical changes and cross-environment review",
     ...[...report.health.flatMap(h=>h.history.map(c=>({...c,projectSha256:h.projectSha256,engine:h.engine}))),...report.comparisons].flatMap(c=>[
       "- "+c.projectSha256+" / "+c.engine+": "+c.changes.length+" changes, "+c.regressions.length+" regressions, "+c.impacted.length+" impacted objects.",
-      ...c.regressions.map(f=>"  - Regression: "+f.identitySha256+" ("+f.severity+")"),
+      ...c.findingChanges.filter(f=>f.change!=="unchanged").map(f=>"  - Finding: "+f.identitySha256+" "+f.change+" ("+(f.before??"—")+" → "+(f.after??"—")+")"),
+      ...c.unknownDependencies.map(id=>"  - Unresolved dependency: "+id),
       ...c.remediation.map(r=>"  - "+r.identitySha256+": "+r.action+" (review required)"),
     ]),
     "", "Remediation requires human review. No SQL or document mutation is generated."];

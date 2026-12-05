@@ -60,14 +60,24 @@ export function compareEnterpriseSnapshots(before:unknown,after:unknown){
     return x.definitionSha256!==y.definitionSha256||JSON.stringify(x.dependencies)!==JSON.stringify(y.dependencies)?
       [{identitySha256:id,kind:"changed"}]:[];
   });
+  // A missing finding in a partial observation does not prove novelty or
+  // resolution. A directly observed severity transition remains comparable.
   const oldFindings=new Map(a.findings.map(f=>[f.identitySha256,f.severity]));
-  const regressions=b.findings.filter(f=>!oldFindings.has(f.identitySha256)||
-    severities.indexOf(f.severity)<severities.indexOf(oldFindings.get(f.identitySha256)!));
   const nextFindings=new Map(b.findings.map(f=>[f.identitySha256,f.severity]));
-  const resolutions=a.findings.filter(f=>complete&&(!nextFindings.has(f.identitySha256)||severities.indexOf(nextFindings.get(f.identitySha256)!)>severities.indexOf(f.severity)));
-  const unknownFindings=complete?[]:a.findings.filter(f=>!nextFindings.has(f.identitySha256));
-  const unknownDependencies=[...new Set([...a.objects,...b.objects].flatMap(o=>o.dependencies.filter(d=>!left.has(d)||!right.has(d))))].sort();
-  const impacted=new Set(changes.map(c=>c.identitySha256));
+  const findingChanges=[...new Set([...oldFindings.keys(),...nextFindings.keys()])].sort().map(identitySha256=>{
+    const before=oldFindings.get(identitySha256)??null;
+    const after=nextFindings.get(identitySha256)??null;
+    const change=before===null?(complete?"introduced":"unknown"):
+      after===null?(complete?"resolved":"unknown"):
+      severities.indexOf(after)<severities.indexOf(before)?"escalated":
+      severities.indexOf(after)>severities.indexOf(before)?"reduced":"unchanged";
+    return {identitySha256,before,after,change};
+  });
+  const regressions=b.findings.filter(f=>findingChanges.some(c=>c.identitySha256===f.identitySha256&&(c.change==="introduced"||c.change==="escalated")));
+  const resolutions=a.findings.filter(f=>findingChanges.some(c=>c.identitySha256===f.identitySha256&&(c.change==="resolved"||c.change==="reduced")));
+  const unknownFindings=findingChanges.filter(c=>c.change==="unknown").map(c=>({identitySha256:c.identitySha256,severity:c.after??c.before!}));
+  const unknownDependencies=[...new Set([...a.objects.flatMap(o=>o.dependencies.filter(d=>!left.has(d))),...b.objects.flatMap(o=>o.dependencies.filter(d=>!right.has(d)))])].sort();
+  const impacted=new Set([...changes.map(c=>c.identitySha256),...unknownDependencies]);
   const reverse=new Map<string,string[]>();
   for(const o of [...a.objects,...b.objects])for(const dependency of o.dependencies){
     const links=reverse.get(dependency)??[];links.push(o.identitySha256);reverse.set(dependency,links);
@@ -76,7 +86,7 @@ export function compareEnterpriseSnapshots(before:unknown,after:unknown){
   for(let i=0;i<queue.length;i++)for(const consumer of reverse.get(queue[i]!)??[]){
     if(!impacted.has(consumer)){impacted.add(consumer);queue.push(consumer);}
   }
-  return {complete,changes,regressions,resolutions,unknownFindings,unknownDependencies,impacted:[...impacted].sort(),
+  return {complete,changes,regressions,resolutions,unknownFindings,findingChanges,unknownDependencies,impacted:[...impacted].sort(),
     remediation:changes.map(c=>({identitySha256:c.identitySha256,
       action:c.kind==="unknown"?"collect-metadata":c.kind==="removed"?"review-removal":"review-change",
       requiresApproval:true})),provenance:"external-unverified",executable:false};
@@ -111,7 +121,8 @@ export function reviewEnterprisePortfolio(input:unknown,policyInput:unknown){
     const historicalUnknownDrift=history.reduce((n,c)=>n+c.changes.filter(x=>x.kind==="unknown").length,0);
     const violations=[...(critical>p.maxCritical?["critical-limit"]:[]),...(high>p.maxHigh?["high-limit"]:[]),
       ...(drift>p.maxDrift?["drift-limit"]:[]),...(p.requireComplete&&latest.coverage!=="declared-complete"?["coverage"]:[]),
-      ...(p.requireComplete&&history.some(comparison=>!comparison.complete)?["history-coverage"]:[])];
+      ...(p.requireComplete&&history.some(comparison=>!comparison.complete)?["history-coverage"]:[]),
+      ...(p.requireComplete&&(latest.objects.some(o=>o.dependencies.some(d=>!latest.objects.some(target=>target.identitySha256===d)))||history.some(c=>c.unknownDependencies.length>0))?["dependency-coverage"]:[])];
     return {projectSha256:latest.projectSha256,scopeSha256:latest.scopeSha256,engine:latest.engine,
       version:latest.version,environment:latest.environment,capturedAt:latest.capturedAt,critical,high,drift,unknownDrift,historicalDrift,historicalUnknownDrift,
       coverage:latest.coverage,violations,history,verdict:violations.length?"BLOCKED":"INCONCLUSIVE"};
@@ -141,7 +152,8 @@ export function reviewEnterprisePortfolio(input:unknown,policyInput:unknown){
     const drift=comparison.changes.filter(c=>c.kind!=="unknown").length;
     const unknownDrift=comparison.changes.filter(c=>c.kind==="unknown").length;
     const violations=[...(drift>p.maxDrift?["drift-limit"]:[]),
-      ...(p.requireComplete&&!comparison.complete?["comparison-coverage"]:[])];
+      ...(p.requireComplete&&!comparison.complete?["comparison-coverage"]:[]),
+      ...(p.requireComplete&&comparison.unknownDependencies.length?["dependency-coverage"]:[])];
     comparisons.push({projectSha256:a.projectSha256,scopeSha256:a.scopeSha256,engine:a.engine,
       version:a.version,from:a.environment,to:b.environment,fromCapturedAt:a.capturedAt,toCapturedAt:b.capturedAt,
       ...comparison,drift,unknownDrift,violations,verdict:violations.length?"BLOCKED":"INCONCLUSIVE"});

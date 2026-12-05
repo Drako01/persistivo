@@ -107,3 +107,25 @@ test("cross-environment comparisons never substitute historical versions for cur
   assert.ok(result.health.some(h=>h.version==="8.0.1"&&h.environment==="development"));
   assert.throws(()=>reviewEnterprisePortfolio({...portfolio,snapshots:[next,{...next,version:"8.0.2"}]},policy),/ENTERPRISE_CURRENT_VERSION_AMBIGUOUS/);
 });
+
+test("finding changes distinguish observed severity transitions from incomplete inventories",()=>{
+  const initial={...base,coverage:"partial",findings:[{identitySha256:d("3"),severity:"high"},{identitySha256:d("4"),severity:"high"},{identitySha256:d("5"),severity:"low"}]};
+  const after={...next,coverage:"partial",findings:[{identitySha256:d("2"),severity:"critical"},{identitySha256:d("4"),severity:"low"},{identitySha256:d("5"),severity:"critical"}]};
+  const review=compareEnterpriseSnapshots(initial,after);
+  assert.deepEqual(review.regressions.map(f=>f.identitySha256),[d("5")]);
+  assert.deepEqual(review.resolutions.map(f=>f.identitySha256),[d("4")]);
+  assert.deepEqual(review.unknownFindings.map(f=>f.identitySha256),[d("2"),d("3")]);
+  assert.deepEqual(review.findingChanges.map(f=>f.change),["unknown","unknown","reduced","escalated"]);
+});
+test("unresolved dependencies propagate impact without treating newly present references as missing",()=>{
+  const newObject={identitySha256:d("7"),definitionSha256:d("8"),dependencies:[]};
+  const added={...next,objects:[...next.objects,newObject]};
+  assert.deepEqual(compareEnterpriseSnapshots(base,added).unknownDependencies,[]);
+  const broken={...next,objects:[{...next.objects[1],dependencies:[d("9")]}],findings:[]};
+  const review=compareEnterpriseSnapshots(base,broken);
+  assert.deepEqual(review.unknownDependencies,[d("9")]);
+  assert.ok(review.impacted.includes(d("e")));
+  const report=reviewEnterprisePortfolio({...portfolio,snapshots:[broken]},policy);
+  assert.ok(report.health[0].violations.includes("dependency-coverage"));
+  assert.equal(report.verdict,"BLOCKED");
+});

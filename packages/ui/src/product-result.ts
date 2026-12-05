@@ -425,7 +425,7 @@ export function projectProductResult(
   if(r.kind==="persistivo-enterprise-review"){
     metrics.push([t.release,"INCONCLUSIVE"],[t.result,allowed(r.verdict,outcomes)],[t.digest,hash(r.policySha256)]);
     metric(t.records,r.projects);
-    const policyCodes=["critical-limit","high-limit","drift-limit","coverage","history-coverage","comparison-coverage"];
+    const policyCodes=["critical-limit","high-limit","drift-limit","coverage","history-coverage","comparison-coverage","dependency-coverage"];
     table(t.history,[t.digest,t.engine,t.kind,t.severity,t.count,t.result],list(r.health),v=>[
       hash(v.projectSha256),allowed(v.engine,[...engines,"sqlserver","mongodb"]),
       allowed(v.environment,["development","staging","production"]),bounded(v.critical),bounded(v.drift),allowed(v.verdict,outcomes),
@@ -438,7 +438,8 @@ export function projectProductResult(
     const histories = list(r.health).flatMap(h=>list(record(h).history).map(entry=>({...record(entry),projectSha256:record(h).projectSha256})));
     const reviews = [...histories,...list(r.comparisons).map(record)];
     table(t.findings,[t.digest,t.object,t.severity],reviews.flatMap(c=>list(record(c).regressions).map(f=>({...record(f),projectSha256:record(c).projectSha256}))),v=>[hash(v.projectSha256),hash(v.identitySha256),allowed(v.severity,riskLevels)]);
-    table(t.findings,[t.digest,t.object,t.severity,t.status],reviews.flatMap(c=>["resolutions","unknownFindings"].flatMap(k=>list(record(c)[k]).map(f=>({...record(f),projectSha256:record(c).projectSha256,state:k==="resolutions"?"resolved":"unknown"})))),v=>[hash(v.projectSha256),hash(v.identitySha256),allowed(v.severity,riskLevels),allowed(v.state,["resolved","unknown"])]);
+    table(t.findings,[t.digest,t.object,t.from,t.to,t.status],reviews.flatMap(c=>list(record(c).findingChanges).map(f=>({...record(f),projectSha256:record(c).projectSha256}))),v=>[hash(v.projectSha256),hash(v.identitySha256),allowed(v.before,riskLevels),allowed(v.after,riskLevels),allowed(v.change,["introduced","resolved","escalated","reduced","unchanged","unknown"])]);
+    table(t.dependencies,[t.digest,t.object,t.status],reviews.flatMap(c=>list(record(c).unknownDependencies).map(id=>({projectSha256:record(c).projectSha256,id}))),v=>[hash(v.projectSha256),hash(v.id),"UNKNOWN"]);
     table(t.dependencies,[t.digest,t.object],reviews.flatMap(c=>list(record(c).impacted).map(id=>({projectSha256:record(c).projectSha256,id}))),v=>[hash(v.projectSha256),hash(v.id)]);
     table(t.components,[t.digest,t.object,t.rule],reviews.flatMap(c=>list(record(c).remediation).map(remedy=>({...record(remedy),projectSha256:record(c).projectSha256}))),v=>[hash(v.projectSha256),hash(v.identitySha256),allowed(v.action,["collect-metadata","review-removal","review-change"])]);
     table(t.findings,[t.digest,t.rule], [...list(r.health),...list(r.comparisons)].flatMap(c=>list(record(c).violations).map(code=>({projectSha256:record(c).projectSha256,code}))),v=>[hash(v.projectSha256),allowed(v.code,policyCodes)]);
