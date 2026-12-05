@@ -1048,8 +1048,12 @@ Typed SQL Server declarations now reject ambiguous identifier and constraint for
 
 ### RF-39/43 — six-engine synthetic demo publication
 
-A deterministic demo generator builds the existing PostgreSQL workspace, relational typed-plan, SQL Server or MongoDB fixture contracts, with positive and missing-backfill scenarios. CLI and the localized onboarding menu share an exact workspace-bound preview/create-only adapter. No server startup, network, credentials or runtime consent is implied. Publication never overwrites a directory; interrupted creation retains a new folder without a success receipt for manual inspection. Added planner and UI regression cases. New HEAD validation pending.
+A deterministic demo generator builds the existing PostgreSQL workspace, relational typed-plan, SQL Server or MongoDB fixture contracts, with positive and missing-backfill scenarios. CLI and the localized onboarding menu share an exact workspace-bound preview/create-only adapter. No server startup, network, credentials or runtime consent is implied. Publication never overwrites a directory; interrupted creation retains its new folder for manual inspection; any receipt must be verified against the original fixture inventory and bytes before use. Added planner and UI regression cases. New HEAD validation pending.
 
 ### RF-47–49 / RNF-11 — enterprise policy publication parity
 
 Shared CLI/UI exact-byte and workspace-bound policy preview/publication; create-only output, adversarial replay tests, localized policy metrics and visible portfolio creation status. New HEAD validation pending; no release approval.
+
+### RF-39/43, RNF-11, M8 — demo integrity and candidate documentation
+
+Demo verification reconstructs the expected recipe and checks exact file inventory, contents, original workspace identity and receipt. CLI demo-verify is read-only; it returns INCONCLUSIVE for release and cannot authorize a runtime. Historical Windows evidence for `0aa66bfb8acd83ffb4557d71317fc44cc9129bef`: 1259 PASS / 7 SKIP / 0 FAIL, SQLite real and upgrade PASS; this is not a qualification of the newer HEAD. WSL, native consumer matrix and visual/operator acceptance remain pending. New tests written but not executed. No release acceptance modification.

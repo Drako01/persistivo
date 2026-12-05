@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, realpath, readFile, rm, mkdir } from "node:fs/promises";
+import { mkdtemp, realpath, readFile, rm, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { dispatch } from "../dist/packages/cli/src/commands.js";
@@ -40,6 +40,14 @@ test("six synthetic demo projects are reviewed, published create-only and accept
         const receipt = JSON.parse(result.stdout);
         assert.equal(receipt.executable, false);
         assert.deepEqual(receipt.files, review.files);
+        const verify = await dispatch(["demo-verify", ...args]);
+        assert.equal(verify.code, 3, verify.stderr);
+        assert.equal(JSON.parse(verify.stdout).verified, true);
+        const fixture = join(folder, receipt.files[0].path);
+        const original = await readFile(fixture);
+        await writeFile(fixture, Buffer.concat([original, Buffer.from("\n")]));
+        assert.equal((await dispatch(["demo-verify", ...args])).code, 4);
+        await writeFile(fixture, original);
         const inspect =
           engine === "postgresql"
             ? () => buildWorkspacePlan(folder, "persistivo.json")

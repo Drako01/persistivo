@@ -2,6 +2,9 @@
 
 ## [1.0.0] — Unreleased candidate
 
+- Add six-engine deterministic demo preview, create-only publication and read-only verification; integrate source, credentials and capability review in onboarding.
+- Harden typed SQL Server grammar and nested MongoDB array observations; share exact-byte/workspace-bound Enterprise policy publication across CLI and editor.
+
 - Add localized framework onboarding, workspace- and source-bound CLI/editor publication, and Prisma provider-lock review.
 - Add typed T-SQL data observations, per-index MongoDB drift and dependency evolution, historical enterprise policy observations, strict native output decoding and MCP lifecycle guards.
 - Bind local qualification logs to exact verified VSIX bytes and reject contradictory evidence; retain owner and CI gates.

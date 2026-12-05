@@ -13,6 +13,10 @@ principal do VS Code. PostgreSQL, MySQL, MariaDB e SQLite têm capacidades indep
 
 O ramo acumulativo incorpora ensaios sintéticos SQL Server Developer e MongoDB standalone e replica set de um nó, revisão de journal, limpeza e restauração nativa independente. Os novos runtimes ainda não foram qualificados. A captura metadata-only das fontes e a revisão de evolução documental possuem implementações candidatas; cobertura semântica e qualificação integrada continuam pendentes. A versão publicada de quatro motores permanece inalterada.
 
+### Demonstração e políticas do candidato
+
+Em um projeto vazio confiável, use a configuração do projeto e selecione a demonstração sintética para revisar e criar uma nova pasta de qualquer um dos seis motores. Escolha um fixture bem-sucedido ou deliberadamente regressivo. Nenhum serviço é iniciado. Os equivalentes CLI são `demo-preview ROOT ENGINE VERSION safe|regressed`, `demo-publish ROOT ENGINE VERSION VARIANT APPROVAL_SHA256` e `demo-verify ROOT ENGINE VERSION VARIANT` (somente leitura). Abra a pasta gerada como workspace independente. Para políticas Enterprise, `enterprise-policy-preview ROOT DRAFT` e `enterprise-policy-publish ROOT DRAFT APPROVAL_SHA256` compartilham o fluxo de aprovação create-only do editor. O runtime exige aprovações separadas. A qualificação do candidato exato continua pendente; resultados Windows anteriores não se aplicam a novos commits.
+
 ## Evidência e quality gates — M5 (candidato 0.5.0)
 
 O ramo cumulativo incorpora evidência redigida e selada, comparação com baseline explícito, arquivos limitados e gates fail-closed. Evidência local ou importada não autoriza publicação. O candidato 0.5.0 inclui cancelamento nativo explícito, seleção de baseline histórico por SHA-256 e diagnósticos redigidos. Qualificação local Windows e WSL aprovada; a publicação oficial exige CI do HEAD exato e verificação do artefato. Inclui timestamps dos journals, comparação de catálogos, políticas locais por escopo, histórico e exportações com consentimento. Consulte [rastreabilidade M5](https://github.com/Drako01/persistivo/blob/main/docs/M5_EVIDENCE_QUALITY.md).

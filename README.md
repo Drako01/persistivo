@@ -14,6 +14,10 @@ Control Center in VS Code. PostgreSQL, MySQL, MariaDB and SQLite have independen
 
 SQL Server Developer and MongoDB standalone and single-node replica synthetic rehearsal, journal review, cleanup and independent native restore are being implemented on the cumulative branch. The new runtimes have not been qualified. Metadata-only source capture and document evolution review have candidate implementations; semantic coverage and integrated qualification remain pending. The published four-engine version is unchanged.
 
+### Candidate demo and policy workflow
+
+In a trusted empty project, use **Project setup → Synthetic demo** to review and create a new sample folder for any of the six engines. Choose a successful or deliberately regressed synthetic fixture. No service is started. The CLI equivalents are `demo-preview ROOT ENGINE VERSION safe|regressed`, `demo-publish ROOT ENGINE VERSION VARIANT APPROVAL_SHA256` and read-only `demo-verify ROOT ENGINE VERSION VARIANT`. Open the generated folder as its own workspace. For Enterprise policies, `enterprise-policy-preview ROOT DRAFT` and `enterprise-policy-publish ROOT DRAFT APPROVAL_SHA256` share the editor's create-only approval flow. All runtime operations still require separate approvals. Exact candidate qualification is pending; earlier Windows results do not transfer to new commits.
+
 ## Evidence and quality gates — M5 (0.5.0 candidate)
 
 The cumulative development branch adds sealed redacted evidence, explicit baseline regression reviews, bounded archives and fail-closed gates. Local and imported evidence cannot authorize publication. The 0.5.0 candidate includes explicit native cancellation, archived baseline selection by SHA-256 and redacted review diagnostics. Local Windows and WSL qualification passed; official release requires exact-head CI and artifact verification. The branch includes journal timestamps, catalog comparisons, scoped policies, run history, and consent-bound exports. See [M5 implementation traceability](https://github.com/Drako01/persistivo/blob/main/docs/M5_EVIDENCE_QUALITY.md).

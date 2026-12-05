@@ -1,8 +1,8 @@
-import { mkdir, open } from "node:fs/promises";
+import { mkdir, open, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { syntheticDemo } from "../../core/src/synthetic-demo.js";
 import { rootGuard } from "./runtime-journal-store.js";
-import { readBounded } from "./local-file.js";
+import { readBounded, readLocalJson } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
 
 type Guard = Awaited<ReturnType<typeof rootGuard>>;
@@ -116,18 +116,7 @@ export async function publishSyntheticDemo(
       )
         throw Error("DEMO_FILE_CHANGED");
     }
-    const receipt = {
-      kind: "synthetic-demo-publication",
-      engine: preview.engine,
-      version,
-      variant: preview.variant,
-      directory: preview.directory,
-      files: preview.files,
-      approvalSha256: preview.approvalSha256,
-      created: true,
-      executable: false,
-      release: "INCONCLUSIVE",
-    };
+    const receipt = demoReceipt(preview);
     await write(
       guard,
       "demo-receipt.json",
@@ -136,8 +125,80 @@ export async function publishSyntheticDemo(
     await sync(parent);
     await active();
     await guard.verify();
+    await verifySyntheticDemo(root, engine, version, variant, parent);
+    await active();
     return receipt;
   } catch {
     throw Error("DEMO_PARTIAL");
   }
+}
+
+function demoReceipt(preview: Awaited<ReturnType<typeof previewSyntheticDemo>>) {
+  return {
+    kind: "synthetic-demo-publication",
+    engine: preview.engine,
+    version: preview.version,
+    variant: preview.variant,
+    directory: preview.directory,
+    files: preview.files,
+    approvalSha256: preview.approvalSha256,
+    created: true,
+    executable: false,
+    release: "INCONCLUSIVE",
+  };
+}
+
+/** Read-only verification of the original deterministic fixture, not runtime evidence. */
+export async function verifySyntheticDemo(
+  root: string,
+  engine: unknown,
+  version: string,
+  variant: unknown,
+  binding?: Guard,
+) {
+  const parent = binding ?? (await rootGuard(root));
+  const preview = await previewSyntheticDemo(root, engine, version, variant, parent);
+  const folder = await rootGuard(join(parent.selected, preview.directory));
+  const expected = demoReceipt(preview);
+  const expectedReceipt = JSON.stringify(expected, null, 2) + "\n";
+  const checkInventory = async (dir: Guard, expectedNames: string[]) => {
+    await parent.verify();
+    await dir.verify();
+    const names = (await readdir(dir.selected)).sort();
+    if (JSON.stringify(names) !== JSON.stringify(expectedNames.sort()))
+      throw Error("DEMO_INVENTORY_CHANGED");
+    await dir.verify();
+  };
+  const rootNames = ["demo-receipt.json"];
+  const nested = preview.files.filter((f) => f.path.startsWith("migrations/"));
+  const migrations = nested.length
+    ? await rootGuard(join(folder.selected, "migrations"))
+    : undefined;
+  if (migrations) rootNames.push("migrations");
+  for (const file of preview.files) {
+    const inMigrations = file.path.startsWith("migrations/");
+    const dir = inMigrations ? migrations! : folder;
+    const name = inMigrations ? file.path.slice(11) : file.path;
+    if (!inMigrations) rootNames.push(name);
+    await parent.verify();
+    await folder.verify();
+    await dir.verify();
+    const bytes = await readBounded(join(dir.selected, name), 262144);
+    if (bytes.length !== file.bytes || hash(bytes) !== file.sha256)
+      throw Error("DEMO_FILE_CHANGED");
+    await dir.verify();
+  }
+  await checkInventory(folder, rootNames);
+  if (migrations)
+    await checkInventory(
+      migrations,
+      nested.map((f) => f.path.slice(11)),
+    );
+  const receipt = await readLocalJson(folder.selected, "demo-receipt.json", 16384);
+  if (!receipt.bytes.equals(Buffer.from(expectedReceipt)))
+    throw Error("DEMO_RECEIPT_CHANGED");
+  await migrations?.verify();
+  await folder.verify();
+  await parent.verify();
+  return { ...expected, verified: true as const };
 }

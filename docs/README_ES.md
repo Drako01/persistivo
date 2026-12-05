@@ -13,6 +13,10 @@ Control Center central en VS Code. PostgreSQL, MySQL, MariaDB y SQLite tienen ca
 
 La rama acumulativa incorpora ensayos sintéticos SQL Server Developer y MongoDB standalone y replica set de un nodo, revisión de journal, limpieza y restauración nativa independiente. Los runtimes nuevos no están calificados. La captura metadata-only de fuentes y la revisión de evolución documental tienen implementaciones candidatas; la cobertura semántica y la calificación integrada siguen pendientes. La versión publicada de cuatro motores no cambia.
 
+### Demo y políticas del candidato
+
+En un proyecto vacío de confianza, usá la configuración de proyecto y elegí la demo sintética para revisar y crear una carpeta nueva de cualquiera de los seis motores. Seleccioná un fixture exitoso o deliberadamente regresivo. No se inicia ningún servicio. Los equivalentes CLI son `demo-preview ROOT ENGINE VERSION safe|regressed`, `demo-publish ROOT ENGINE VERSION VARIANT APPROVAL_SHA256` y `demo-verify ROOT ENGINE VERSION VARIANT` (solo lectura). Abrí la carpeta generada como workspace independiente. Para políticas Enterprise, `enterprise-policy-preview ROOT DRAFT` y `enterprise-policy-publish ROOT DRAFT APPROVAL_SHA256` comparten el flujo create-only del editor. El runtime requiere aprobaciones independientes. La calificación del candidato exacto sigue pendiente; los resultados Windows anteriores no se trasladan a commits nuevos.
+
 ## Evidencia y quality gates — M5 (candidato 0.5.0)
 
 La rama acumulativa incorpora evidencia redactada y sellada, comparación contra baseline explícito, archivos acotados y gates fail-closed. La evidencia local o importada no autoriza publicación. El candidato 0.5.0 incorpora cancelación nativa explícita, selección de baseline histórico por SHA-256 y diagnósticos redactados. Calificación local Windows y WSL aprobada; la publicación oficial requiere CI del HEAD exacto y verificación del artefacto. Incluye timestamps de journals, comparación de catálogos, políticas locales por alcance, historial y exportaciones con consentimiento. Ver [trazabilidad M5](https://github.com/Drako01/persistivo/blob/main/docs/M5_EVIDENCE_QUALITY.md).
