@@ -193,6 +193,38 @@ jobs:
           path: ${{ runner.temp }}/persistivo-open-vsx-receipt.json
           if-no-files-found: error
           retention-days: 90
+  distribution-dossier:
+    needs: [authorize, artifact, github-release, marketplace, open-vsx]
+    if: always() && needs.authorize.outputs.publish == 'true' && needs.artifact.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22.16.0"
+      - name: Verify distribution without uploading or rebuilding any package
+        env:
+          VERSION: ${{ needs.authorize.outputs.version }}
+          EXPECTED_SHA: ${{ needs.artifact.outputs.sha256 }}
+          SOURCE_SHA: ${{ needs.authorize.outputs.source_sha }}
+          QUALIFICATION_RUN_ID: ${{ needs.authorize.outputs.run_id }}
+          GITHUB_RELEASE_RESULT: ${{ needs.github-release.result }}
+          MARKETPLACE_RESULT: ${{ needs.marketplace.result }}
+          OPEN_VSX_RESULT: ${{ needs.open-vsx.result }}
+        run: |
+          node tools/release/distribution-dossier.mjs > "$RUNNER_TEMP/persistivo-distribution-dossier.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: persistivo-distribution-dossier
+          path: ${{ runner.temp }}/persistivo-distribution-dossier.json
+          if-no-files-found: error
+          retention-days: 90
   github-release:
     needs: [authorize, artifact]
     runs-on: ubuntu-24.04
