@@ -1,3 +1,14 @@
+## M6–M10 — continuación de implementación (2026-12-04 ART)
+
+Rama `feat/m6-m8-integral-product-delivery`, último checkpoint de código anterior a este registro `d475229901f818f7227346eb4cadf93ace10b692`. Candidato 1.0.0, sin PR ni publicación intermedia.
+
+- M6: descubrimiento acotado de Flyway/Prisma/go-migrate/Goose, fases up/down y verificación de archivos, Liquibase XML/YAML subconjunto seguro, conciliación nativa de repetibles Flyway. UI/CLI conectadas, sin ejecución de SQL importado. Runner Probato PR contra importador SARIF fijado por SHA, completando los seis runners candidatos de contratos. Todos NOT_RUN.
+- M7/M9: lecturas no bloqueantes, lock exclusivo durante backup/restore independiente, estado desconocido si se interrumpe el destino, vinculación del journal al plan compilado y checks exactos, relectura de cadena. Pruebas adversariales agregadas. SQL Server: revisión de grupos transaccionales declarados, ledger asociado al motor/version, rollback/savepoint sintéticos, transporte SQLCMD acotado UTF-16LE hexadecimal con longitud comprobada. Control Center en EN/ES/PT.
+- Pendientes: cobertura completa y paridad de frameworks, fixtures TLS reales de ambos motores M9, semántica SQL y documental restante, matriz E2E instalada, hardening M7, integración CI opt-in, cierre M8 y ejecución real de contratos M6 y Harness M10. No asumir cierre a partir de los tests escritos.
+- Build, format, typecheck, tests, cobertura, matrices reales y VSIX: NOT_RUN; checkout local bloqueado por DNS. Commits efectuados mediante GitHub. No pedir validaciones parciales al owner.
+
+`CODE_COMPLETE=NO`; `PRODUCTION_GO=NO`. Conservar 0.5.0 publicada.
+
 ## M6–M10 — continuidad acumulativa 1.0.0 (2026-12-04 ART)
 
 Rama `feat/m6-m8-integral-product-delivery`. Checkpoint funcional `5bd5f281ac7ed85dacfc9f534616ca6f21aac811`. Se interpreta el último mandato del owner como aprobación del alcance M10 Enterprise Database Intelligence & Automation RF-47–50. Sin PR intermedio ni release. Manifest candidato 1.0.0; aceptación pending.

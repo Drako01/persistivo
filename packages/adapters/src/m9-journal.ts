@@ -126,6 +126,7 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
     if(i===0){
       if(event.phase!=="review")throw Error("M9_JOURNAL_REVIEW");
       sourceSha256=sha256(event.sourceSha256);imageDigest=String(event.imageDigest);version=String(event.version);
+      if (!(family === "mongodb" ? /^8\.0\.\d{1,3}$/ : /^16\.0\.\d{1,6}\.\d{1,5}$/).test(version)) throw Error("M9_EVENT_VERSION");
       if(event.transfer!==undefined)transfer=String(event.transfer);
       if(planInput){
         const compiled=family==="mongodb"?compileMongoFixturePlan(planInput.value):compileSqlServerFixturePlan(planInput.value);

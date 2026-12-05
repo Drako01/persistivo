@@ -57,3 +57,40 @@ test("M9 journal rejects forged early PASS and skipped approval",async()=>{
     await assert.rejects(()=>reviewM9Journal(root,"mongodb",runId),/TERMINAL/);
   }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test("M9 bound journal rejects a forged command even with a valid chain",async()=>{
+  const {compileMongoFixturePlan}=await import("../dist/packages/core/src/mongodb-plan.js");
+  const {mongoRuntimePolicy}=await import("../dist/packages/core/src/mongodb-runtime-policy.js");
+  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-m9-bound-")));
+  try{
+    const plan={schemaVersion:1,kind:"mongodb-synthetic-plan",version:"8.0.0",seed:42,rows:8,variant:"safe"};
+    const bytes=JSON.stringify(plan),sourceSha256=hash(bytes),imageDigest="sha256:"+d("c");
+    await writeFile(join(root,"plan.json"),bytes);
+    const compiled=compileMongoFixturePlan(plan),policy=mongoRuntimePolicy(plan.version,imageDigest);
+    const planSha256=hash(JSON.stringify({sourceSha256,compiled,policy}));
+    const events=[
+      {phase:"review",sourceSha256,version:plan.version,imageDigest},
+      {phase:"provision-approved",approvalSha256:d("d")},
+      {phase:"create-intent",imageSha256:d("e")},
+      {phase:"created",targetSha256:d("f")},
+      {phase:"execute-approved",approvalSha256:d("d")},
+      {phase:"bootstrap-intent"},
+      {phase:"bootstrap-observed",roleVerified:true,versionVerified:true},
+      {phase:"statement-intent",stage:"setup",ordinal:1,statementSha256:hash(JSON.stringify(compiled.setup[0]))},
+    ];
+    const write=async()=>{
+      let previous=null;
+      for(const [i,event] of events.entries()){
+        const entry=JSON.stringify({schemaVersion:1,kind:"mongodb-owned-checkpoint",runId,seq:i+1,previousSha256:previous,planSha256,at:new Date(1760000000000+i).toISOString(),event});
+        await writeFile(join(root,"m9-mongo-"+runId+"-"+String(i+1).padStart(3,"0")+".json"),entry);
+        previous=hash(entry);
+      }
+    };
+    await write();
+    assert.equal((await reviewM9Journal(root,"mongodb",runId,"plan.json")).planBound,true);
+    events.at(-1).statementSha256=d("1");
+    await write();
+    assert.equal((await reviewM9Journal(root,"mongodb",runId)).planBound,false);
+    await assert.rejects(()=>reviewM9Journal(root,"mongodb",runId,"plan.json"),/M9_JOURNAL_STATEMENT_BINDING/);
+  }finally{await rm(root,{recursive:true,force:true});}
+});

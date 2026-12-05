@@ -47,7 +47,7 @@ try{
   const filename="V001__remove.sql";
   await writeFile(join(temporary,filename),sql);
   await writeFile(join(temporary,"framework.json"),JSON.stringify({schemaVersion:1,kind:"framework-sql-export",framework:"flyway",engine:"postgresql",version:"16.16",entries:[{id:"1",path:filename,sha256:createHash("sha256").update(sql).digest("hex"),dependsOn:[]}]}));
-  const actual=await dispatch(["exchange-probato-sarif",temporary,"framework.json","--include-paths"]);
+  const actual=await dispatch(["exchange-probato-sarif",temporary,"framework.json","--include-source-paths"]);
   assert.equal(actual.stderr,"");
   assert.doesNotMatch(actual.stdout,/secret_canary/);
   const engine=new native.ReviewEngine([],"contract-fixture");

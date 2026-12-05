@@ -469,3 +469,7 @@ Código: `acdd6e912fabc524892b7a0d6748b22196821065`. Ver [continuidad](../CONTIN
 
 
 Checkpoint adicional: código funcional candidato documentado en CONTINUITY_STATE; ningún criterio nuevo acreditado hasta revisión y ejecución exactas.
+
+## Incremento candidato 1.0.0 — 2026-12-04
+
+Referencia de código: `d475229901f818f7227346eb4cadf93ace10b692`. Descubrimiento nativo y revisión de fases, Liquibase XML/YAML restringido, ledger Flyway repetibles, seis runners de contrato escritos, grupos transaccionales y ledger SQL Server, lock de restore y journal vinculado a plan. Estado EN_CURSO; pruebas NOT_RUN. No marcar casillas PASS ni sustituir evidencia histórica. Ver CONTINUITY_STATE.
