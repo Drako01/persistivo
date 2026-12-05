@@ -1,5 +1,5 @@
 import { createHash, X509Certificate } from "node:crypto";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { readBounded } from "./local-file.js";
 import { rootGuard } from "./runtime-journal-store.js";
 import { parseSourceProfile } from "./postgres-source.js";
@@ -17,8 +17,11 @@ export type SourceDraft = {
   caFile: string;
   clientSha256: string;
 };
-export async function prepareSourceProfile(root: string, draft: SourceDraft) {
-  const guard = await rootGuard(root);
+export async function prepareSourceProfile(root: string, draft: SourceDraft,
+  binding?: Awaited<ReturnType<typeof rootGuard>>) {
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== resolve(root)) throw Error("SOURCE_ROOT_MISMATCH");
+  await guard.verify();
   if (!/^[A-Za-z0-9_-]{1,80}\.pem$/.test(draft.caFile))
     throw Error("INVALID_SOURCE_CA");
   const ca = await readBounded(join(guard.selected, draft.caFile), 65536),
@@ -81,7 +84,8 @@ export async function publishSourceProfile(
   expectedSha256: string,
   current: () => boolean,
 ) {
-  const prepared = await prepareSourceProfile(root, draft);
+  const guard = await rootGuard(root);
+  const prepared = await prepareSourceProfile(guard.selected, draft, guard);
   if (
     createHash("sha256")
       .update(JSON.stringify(prepared.profile, null, 2) + "\n")
@@ -95,5 +99,7 @@ export async function publishSourceProfile(
     prepared.file,
     prepared.profile,
     current,
+    guard,
+    prepared.verify,
   );
 }

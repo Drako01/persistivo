@@ -86,6 +86,7 @@ export async function configureSource(
   );
   if (!current()) return;
   if (answer !== t.create) return { engine, version, digest, created: false };
+  await prepared.verify();
   const saved = await publishSourceProfile(root, draft, digest, current);
   return { engine, version, digest: saved.sha256, created: true };
 }
@@ -124,8 +125,12 @@ async function configureM9Source(vscode:typeof VSCode,locale:Locale,root:string,
   const answer=await vscode.window.showInformationMessage(t.confirm+" m9-source.json · SHA-256 "+digest,{modal:true},t.create);
   if(!current())return;
   if(answer!==t.create)return {engine,version,digest,created:false};
-  await guard.verify();
-  if(createHash("sha256").update(await readBounded(certificatePath,65536)).digest("hex")!==profile.certificateSha256)throw Error("M9_SOURCE_CERTIFICATE_CHANGED");
-  const saved=await (await import("../../adapters/src/engine-config-publication.js")).saveNewReviewedConfiguration(root,"m9-source.json",profile,current);
+  const verifyCertificate = async () => {
+    await guard.verify();
+    if(createHash("sha256").update(await readBounded(certificatePath,65536)).digest("hex")!==profile.certificateSha256)throw Error("M9_SOURCE_CERTIFICATE_CHANGED");
+    await guard.verify();
+  };
+  await verifyCertificate();
+  const saved=await (await import("../../adapters/src/engine-config-publication.js")).saveNewReviewedConfiguration(root,"m9-source.json",profile,current,guard,verifyCertificate);
   return {engine,version,digest:saved.sha256,created:true};
 }

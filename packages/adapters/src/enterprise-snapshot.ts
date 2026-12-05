@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { exactRecord, sha256 } from "../../core/src/rehearsal-contract.js";
 import { normalizeCatalog } from "../../core/src/catalog.js";
 import { importCatalogCapture } from "../../core/src/catalog-capture.js";
@@ -60,8 +61,11 @@ export function projectEnterpriseCatalog(input:unknown,projectSha256:string,envi
   return parseEnterpriseSnapshot({schemaVersion:1,kind:"persistivo-enterprise-snapshot",projectSha256,scopeSha256,engine,version,environment,capturedAt,coverage:"partial",objects,findings:[]});
 }
 
-export async function previewEnterprisePortfolio(root:string,selection:string){
-  const guard=await rootGuard(root);
+export async function previewEnterprisePortfolio(root:string,selection:string,
+  binding?: Awaited<ReturnType<typeof rootGuard>>){
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== resolve(root)) throw Error("ENTERPRISE_ROOT_MISMATCH");
+  await guard.verify();
   const raw=await readLocalJson(guard.selected,selection,16384);
   const config=exactRecord(raw.value,["schemaVersion","kind","sources"]);
   if(config.schemaVersion!==1||config.kind!=="persistivo-enterprise-selection"||!Array.isArray(config.sources)||!config.sources.length||config.sources.length>40)throw Error("ENTERPRISE_SELECTION");
@@ -75,6 +79,7 @@ export async function previewEnterprisePortfolio(root:string,selection:string){
   const inputs:{file:string;sha256:string}[]=[],snapshots=[];
   let total=raw.bytes.length;
   for(const source of sources){
+    await guard.verify();
     const a=await readLocalJson(guard.selected,source.file,1024*1024);
     total+=a.bytes.length;if(total>5*1024*1024)throw Error("ENTERPRISE_INPUT_LIMIT");
     inputs.push({file:source.file,sha256:hash(a.bytes)});
@@ -84,13 +89,16 @@ export async function previewEnterprisePortfolio(root:string,selection:string){
   if(new Set(ids).size!==ids.length)throw Error("ENTERPRISE_DUPLICATE");
   await guard.verify();
   if(!(await readLocalJson(guard.selected,selection,16384)).bytes.equals(raw.bytes))throw Error("ENTERPRISE_INPUT_CHANGED");
-  for(const input of inputs)if(hash((await readLocalJson(guard.selected,input.file,1024*1024)).bytes)!==input.sha256)throw Error("ENTERPRISE_INPUT_CHANGED");
+  for(const input of inputs){
+    await guard.verify();
+    if(hash((await readLocalJson(guard.selected,input.file,1024*1024)).bytes)!==input.sha256)throw Error("ENTERPRISE_INPUT_CHANGED");
+  }
   await guard.verify();
   const portfolio=parseEnterprisePortfolio({schemaVersion:1,kind:"persistivo-enterprise-portfolio",snapshots});
   if(Buffer.byteLength(JSON.stringify(portfolio)+"\n")>1024*1024)throw Error("ENTERPRISE_OUTPUT_LIMIT");
   const selectionSha256=hash(raw.bytes);
   const sourceSetSha256=digest(inputs);
-  const approvalSha256=digest({action:"create-enterprise-portfolio",projectSha256:hash(guard.selected),selectionSha256,sourceSetSha256,portfolio});
+  const approvalSha256=digest({action:"create-enterprise-portfolio",projectSha256:hash(guard.selected),workspaceSha256:guard.identitySha256,selectionSha256,sourceSetSha256,portfolio});
   return {kind:"enterprise-portfolio-preview",portfolio,selectionSha256,sourceSetSha256,approvalSha256,release:"INCONCLUSIVE",executable:false};
 }
 export async function prepareEnterprisePortfolio(root:string,selection:string){
@@ -100,10 +108,14 @@ export async function publishEnterprisePortfolio(root:string,selection:string,ap
   const guard=await rootGuard(root);
   const approved=sha256(approval);
   if(!current())throw Error("ENTERPRISE_PORTFOLIO_CANCELLED");
-  const preview=await previewEnterprisePortfolio(guard.selected,selection);
+  const preview=await previewEnterprisePortfolio(guard.selected,selection,guard);
   if(preview.approvalSha256!==approved)throw Error("ENTERPRISE_PORTFOLIO_APPROVAL_STALE");
   if(!current())throw Error("ENTERPRISE_PORTFOLIO_CANCELLED");
   await guard.verify();
   const {saveNewReviewedConfiguration}=await import("./engine-config-publication.js");
-  return saveNewReviewedConfiguration(guard.selected,"enterprise-portfolio.json",preview.portfolio,current);
+  const verifyInputs = async () => {
+    if ((await previewEnterprisePortfolio(guard.selected, selection, guard)).approvalSha256 !== approved)
+      throw Error("ENTERPRISE_PORTFOLIO_APPROVAL_STALE");
+  };
+  return saveNewReviewedConfiguration(guard.selected,"enterprise-portfolio.json",preview.portfolio,current,guard,verifyInputs);
 }

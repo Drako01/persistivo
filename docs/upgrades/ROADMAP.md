@@ -400,3 +400,5 @@ RF-41/43: fases Flyway repeatable incluidas sin inferir down, ledger nativo de r
 RF-48/RF-50: corrected asymmetric metadata coverage semantics and workspace identity binding for the MCP session; regression tests added. No scope reduction or qualification promotion.
 
 RF-45/46 and M7: archive transfer now rejects corrupt or unbound captures before destination provisioning; journal parsing and history cancellation strengthened. Original criteria remain intact.
+
+M6/M7/M10: create-only configuration publication preserves a shared root identity across review and publication and rechecks bound inputs immediately before linking. No qualification promotion.

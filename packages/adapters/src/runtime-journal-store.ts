@@ -34,7 +34,8 @@ export async function rootGuard(root: string) {
     )
       throw new Error("JOURNAL_ROOT_CHANGED");
   };
-  return { selected, verify };
+  const identitySha256 = hash(JSON.stringify([selected, before.dev.toString(), before.ino.toString()]));
+  return { selected, verify, identitySha256 };
 }
 async function syncDirectory(path: string) {
   if (process.platform !== "linux") return; // file sync only on other platforms

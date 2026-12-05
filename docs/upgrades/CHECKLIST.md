@@ -537,3 +537,5 @@ RF-41/43: fases Flyway repeatable incluidas sin inferir down, ledger nativo de r
 RF-48/RF-50: side-specific absence semantics and session-bound MCP root identity implemented with regression tests. Exact-head execution NOT_RUN; criteria and qualification gates unchanged.
 
 RF-45.3/RF-46.3/RNF-01.1/RNF-02.1: pre-destination archive and origin binding validation, buffer wiping on rejection, exact journal enum validation and cancellable history/journal review implemented. Regression tests written; exact-head NOT_RUN.
+
+RF-41/RF-43/RF-47/RNF-01.1/RNF-11.1: root-identity-bound approval for framework phases and enterprise portfolios, pre-publication input verification, CA rechecks and Linux directory sync. Regression tests written, exact-head NOT_RUN.

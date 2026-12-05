@@ -116,3 +116,31 @@ test("Flyway phase selection retains repeatable reruns, order and unknown rollba
     }
   }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test("framework approval cannot be replayed in an identical or replaced workspace", async () => {
+  const { rename, readdir } = await import("node:fs/promises");
+  const { previewFrameworkPhaseSelection, publishFrameworkPhaseSelection } =
+    await import("../dist/packages/adapters/src/framework-phase-review.js");
+  const parent = await realpath(await mkdtemp(join(tmpdir(), "persistivo-phase-identity-")));
+  const root = join(parent, "workspace"), other = join(parent, "other");
+  const draft = {schemaVersion:1,kind:"framework-phase-selection",framework:"alembic",engine:"postgresql",version:"16.16",entries:[{id:"a1234",up:"up.sql",down:null,dependsOn:[],nativeCombined:false}]};
+  async function populate(dir) {
+    await mkdir(dir);
+    await writeFile(join(dir,"draft.json"), JSON.stringify(draft));
+    await writeFile(join(dir,"up.sql"), "SELECT 1;");
+  }
+  try {
+    await populate(root);
+    await populate(other);
+    const approved = await previewFrameworkPhaseSelection(root, "draft.json");
+    await assert.rejects(publishFrameworkPhaseSelection(other, "draft.json", approved.approvalSha256), /FRAMEWORK_SELECTION_CHANGED/);
+    await rename(root, join(parent,"original"));
+    await populate(root);
+    await assert.rejects(publishFrameworkPhaseSelection(root, "draft.json", approved.approvalSha256), /FRAMEWORK_SELECTION_CHANGED/);
+    assert.deepEqual((await readdir(root)).sort(), ["draft.json","up.sql"]);
+    const fresh = await previewFrameworkPhaseSelection(root, "draft.json");
+    assert.equal((await publishFrameworkPhaseSelection(root,"draft.json",fresh.approvalSha256)).created,true);
+  } finally {
+    await rm(parent, {recursive:true,force:true});
+  }
+});

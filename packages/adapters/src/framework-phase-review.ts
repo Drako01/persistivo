@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { reviewFlywayDiscoveryLedger } from "../../core/src/flyway-discovery-ledger.js";
 import { maxReviewSources } from "../../core/src/review-source-slots.js";
 import { exactRecord, sha256 } from "../../core/src/rehearsal-contract.js";
@@ -84,9 +85,12 @@ export function parseFrameworkPhaseSelection(input: unknown) {
 
 /** Review explicitly exported phases without executing SQL. */
 export async function reviewFrameworkPhases(root: string, selection: string, ledgerFile?: string,
-  onSources?: (targets: readonly (FindingTarget | null)[]) => void) {
+  onSources?: (targets: readonly (FindingTarget | null)[]) => void,
+  binding?: Awaited<ReturnType<typeof rootGuard>>) {
   if (ledgerFile === selection) throw Error("FRAMEWORK_PHASE_SELECTION");
-  const guard = await rootGuard(root);
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== resolve(root)) throw Error("FRAMEWORK_ROOT_MISMATCH");
+  await guard.verify();
   const raw = await readLocalJson(guard.selected, selection, 262144);
   const {manifest, framework, entries, bound} = parseFrameworkPhaseSelection(raw.value);
   const adapter=resolveEngine(manifest.profile.family);
@@ -167,11 +171,14 @@ export async function reviewFrameworkPhases(root: string, selection: string, led
 }
 
 /** Bind explicit framework exports to their reviewed bytes, without executing SQL. */
-export async function previewFrameworkPhaseSelection(root: string, selection: string) {
-  const guard = await rootGuard(root);
+export async function previewFrameworkPhaseSelection(root: string, selection: string,
+  binding?: Awaited<ReturnType<typeof rootGuard>>) {
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== resolve(root)) throw Error("FRAMEWORK_ROOT_MISMATCH");
+  await guard.verify();
   const raw = await readLocalJson(guard.selected, selection, 262144);
   const parsed = parseFrameworkPhaseSelection(raw.value);
-  const report = await reviewFrameworkPhases(guard.selected, selection);
+  const report = await reviewFrameworkPhases(guard.selected, selection, undefined, undefined, guard);
   if (report.selectionSha256 !== hash(raw.bytes)) throw Error("FRAMEWORK_SELECTION_CHANGED");
   const manifest = {
     schemaVersion: 2,
@@ -197,6 +204,7 @@ export async function previewFrameworkPhaseSelection(root: string, selection: st
   await guard.verify();
   const approvalSha256 = hash(JSON.stringify({
     action: "create-framework-phase-selection",
+    workspaceSha256: guard.identitySha256,
     selectionSha256: report.selectionSha256,
     manifest,
   }));
@@ -206,8 +214,14 @@ export async function previewFrameworkPhaseSelection(root: string, selection: st
 /** Only publish a fresh, explicitly approved selection; never overwrite a file. */
 export async function publishFrameworkPhaseSelection(root: string, selection: string, approval: string, current: () => boolean = () => true) {
   if (!current()) throw Error("ENGINE_CONFIG_CANCELLED");
-  const preview = await previewFrameworkPhaseSelection(root, selection);
-  if (preview.approvalSha256 !== sha256(approval)) throw Error("FRAMEWORK_SELECTION_CHANGED");
+  const guard = await rootGuard(root);
+  const approved = sha256(approval);
+  const preview = await previewFrameworkPhaseSelection(guard.selected, selection, guard);
+  if (preview.approvalSha256 !== approved) throw Error("FRAMEWORK_SELECTION_CHANGED");
+  const verifyInputs = async () => {
+    if ((await previewFrameworkPhaseSelection(guard.selected, selection, guard)).approvalSha256 !== approved)
+      throw Error("FRAMEWORK_SELECTION_CHANGED");
+  };
   const { saveNewReviewedConfiguration } = await import("./engine-config-publication.js");
-  return saveNewReviewedConfiguration(root, "framework-phases.json", preview.manifest, current);
+  return saveNewReviewedConfiguration(guard.selected, "framework-phases.json", preview.manifest, current, guard, verifyInputs);
 }

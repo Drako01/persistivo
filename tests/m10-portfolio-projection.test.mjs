@@ -77,3 +77,29 @@ test("enterprise portfolio publication is create-only and binds original source 
   assert.equal(await readFile(join(root,"enterprise-portfolio.json"),"utf8"),saved);
  }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test("enterprise portfolio approval is invalidated by replacement of an identical workspace", async () => {
+  const { mkdir, rename, readdir } = await import("node:fs/promises");
+  const { previewEnterprisePortfolio, publishEnterprisePortfolio } =
+    await import("../dist/packages/adapters/src/enterprise-snapshot.js");
+  const parent = await realpath(await mkdtemp(join(tmpdir(), "persistivo-portfolio-identity-")));
+  const root = join(parent, "workspace");
+  const selection = {schemaVersion:1,kind:"persistivo-enterprise-selection",sources:[{file:"mongo.json",projectSha256:project,environment:"development",capturedAt:at}]};
+  async function populate() {
+    await mkdir(root);
+    await writeFile(join(root,"mongo.json"),JSON.stringify(mongo));
+    await writeFile(join(root,"selection.json"),JSON.stringify(selection));
+  }
+  try {
+    await populate();
+    const approved = await previewEnterprisePortfolio(root,"selection.json");
+    await rename(root,join(parent,"original"));
+    await populate();
+    await assert.rejects(publishEnterprisePortfolio(root,"selection.json",approved.approvalSha256),/APPROVAL_STALE/);
+    assert.deepEqual((await readdir(root)).sort(),["mongo.json","selection.json"]);
+    const fresh = await previewEnterprisePortfolio(root,"selection.json");
+    assert.equal((await publishEnterprisePortfolio(root,"selection.json",fresh.approvalSha256)).created,true);
+  } finally {
+    await rm(parent,{recursive:true,force:true});
+  }
+});

@@ -25,3 +25,5 @@ A versioned Persistivo manifest explicitly declares order, IDs, SHA-256 of exact
 The central editor now groups all operations by intent and exposes framework analysis, ledger and exchange review through host-mediated prompts. No execution controls. Real VS Code host and accessibility visual acceptance pending.
 
 The [native ingestion candidate](NATIVE_RELEASE_ENGINEERING.md) adds bounded path/version draft generation and a strict Liquibase JSON sqlFile subset; the original export profiles and execution restrictions remain unchanged.
+
+Framework phase create-only approvals are now bound to the canonical workspace directory identity and the exact reviewed bytes. Replacing the workspace or copying the draft to another directory requires a new approval; selected inputs are revalidated immediately before publication.

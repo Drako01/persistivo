@@ -934,3 +934,7 @@ Baseline `d3035e1eb226614ea0d39c33238731b2d34bd0a5`. Corrected asymmetric absenc
 ### RF-45/RF-46 runtime and journal correction
 
 Baseline `331d425dbb89a39762c7632fbf9340b8726cfc1c`. Implemented pre-destination archive validation against origin report, zeroization on failed/duplicate capture, strict enum validation in journal, cancellation checkpoints and changed readability detection for history. Targeted tests added, NOT_RUN. No PR or release; code and qualification gates remain NO.
+
+### M6/M7/M10 approval and persistence correction
+
+Baseline `2d926898bb1e1b99e827b372c9664afb34698400`. Implemented workspace identity binding and revalidation for framework-phase and enterprise portfolio approvals, reused root guards for publication and certificate rechecks, Linux directory fsync. Regression cases cover copy/replacement replay and stale inputs. Code and qualification gates remain NO; execution NOT_RUN. No PR or release.

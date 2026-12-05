@@ -9,7 +9,7 @@ import { parseSourceProfile } from "./postgres-source.js";
 import { parseServerSource } from "./server-source.js";
 import { createHash, randomBytes } from "node:crypto";
 import { link, lstat, open, realpath, unlink } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { parseEngineProjectConfig } from "../../core/src/engine-project-config.js";
 import { readLocalJson } from "./local-file.js";
 import { rootGuard } from "./runtime-journal-store.js";
@@ -43,6 +43,8 @@ export async function saveNewReviewedConfiguration(
     | "enterprise-portfolio.json",
   config: unknown,
   current: () => boolean = () => true,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
+  verifyInputs?: () => Promise<void>,
 ) {
   if (
     ![
@@ -71,7 +73,13 @@ export async function saveNewReviewedConfiguration(
   else if(file==="organization-policy.json")verifyOrganizationPolicy(config);
   else if(file==="enterprise-portfolio.json")config=parseEnterprisePortfolio(config);
   else parseServerSource(config);
-  const guard = await rootGuard(root);
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== resolve(root)) throw Error("ENGINE_CONFIG_ROOT_MISMATCH");
+  const syncDirectory = async () => {
+    if (process.platform !== "linux") return;
+    const directory = await open(guard.selected, "r");
+    try { await directory.sync(); } finally { await directory.close(); }
+  };
   const bytes = (file==="enterprise-portfolio.json"?JSON.stringify(config):JSON.stringify(config, null, 2)) + "\n",
     sha256 = createHash("sha256").update(bytes).digest("hex");
   const temp = join(
@@ -111,10 +119,14 @@ export async function saveNewReviewedConfiguration(
       throw Error("ENGINE_CONFIG_TEMP_CHANGED");
     await guard.verify();
     if (!current()) throw Error("ENGINE_CONFIG_CANCELLED");
+    await verifyInputs?.();
+    await guard.verify();
+    if (!current()) throw Error("ENGINE_CONFIG_CANCELLED");
     await link(temp, target);
     const written = await readLocalJson(guard.selected, file, maxBytes);
     if (createHash("sha256").update(written.bytes).digest("hex") !== sha256)
       throw Error("ENGINE_CONFIG_PUBLISH_CHANGED");
+    await syncDirectory();
     await guard.verify();
     return { file, sha256, created: true as const };
   } finally {
@@ -136,5 +148,6 @@ export async function saveNewReviewedConfiguration(
     if ((await lstat(temp)).isSymbolicLink() || (await realpath(temp)) !== temp)
       throw Error("ENGINE_CONFIG_TEMP_RESIDUAL");
     await unlink(temp);
+    await syncDirectory();
   }
 }
