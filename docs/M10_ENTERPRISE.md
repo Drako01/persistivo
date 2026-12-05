@@ -13,3 +13,8 @@ The input schema is defined in enterprise-intelligence.ts; policySha256 is SHA-2
 `enterprise-portfolio ROOT SELECTION` prepares an imported, redacted portfolio using all six native catalog formats. The selection is a bounded JSON object with schemaVersion 1, kind persistivo-enterprise-selection and sources (file, projectSha256, environment, capturedAt). Each source is a project-root JSON file. It is always classified partial; it does not authenticate a production snapshot.
 
 `mcp-harness-config ROOT` previews a stdio configuration for the installed CLI, compatible with the mcpServers layout. It does not change the IDE, start a process or connect to any database. Review the exact path and command before adding its config object to the trusted Harness configuration. The tests exercise the actual compiled server as a subprocess; the IDE itself still needs native host acceptance.
+
+
+## Policy coverage across scopes
+
+Strict organization policies now require complete declared coverage for every historical comparison, not only the latest snapshot. Cross-environment comparisons expose version, timestamps, known/unknown drift, explicit violations and their own verdict. The consolidated gate counts both health and comparison violations; a comparison-only violation can never report zero violations. Declared coverage is not authenticated evidence, and no enterprise outcome authorizes publication.

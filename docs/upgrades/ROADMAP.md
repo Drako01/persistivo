@@ -375,3 +375,8 @@ M3 en desarrollo en `feat/m3-isolated-rehearsal-030`, checkpoint de código `37d
 ## Continuidad de implementación
 
 La rama acumulativa incorpora código M9 de fixtures, runtime, journal, cleanup, backup/restore nativos y operaciones CLI/UI. Ver [continuidad](../CONTINUITY_STATE.md) y [checklist](CHECKLIST.md) para trazabilidad y límites. No equivale a cierre de M9 ni M6–M10; aceptación pendiente, sin release intermedia.
+
+
+### Reconciliación de alcance candidato 1.0.0
+
+Los incrementos de RF-25, RF-41, RF-45/46 y RF-47–49 registrados en [CONTINUITY_STATE](../CONTINUITY_STATE.md) agregan invariantes, revisión nativa y gates, sin cambiar los criterios de salida ni acreditar las casillas. M6–M10 siguen abiertos hasta completar código restante y calificación exacta.

@@ -1,3 +1,17 @@
+## Continuidad acumulativa M6–M10 — 2026-12-04 ART
+
+Código hasta `a913d53fb11389af8c74a177fc558d2499302907` en `feat/m6-m8-integral-product-delivery` (sin PR ni release intermedios). Incrementos:
+
+- `d5515b4`: RF-46.3/46.4, RF-25.2: verificación nativa MongoDB de pares sintéticos ID/importe, tipos escalares BSON, variante negativa same-total, proyección CLI/UI y journal. La igualdad de suma/conteo no implica integridad.
+- `5e17bd2`: RF-45.3/45.4, RF-25.2: caso same-total equivalente en SQL Server, consulta de pares exactos, verificación de tipo/nulabilidad e índice real; ambos runtimes bloquean up cuando setup presenta una aserción FAIL, y el revisor de journal rechaza un avance posterior a ese fallo.
+- `32e830d`: RF-46.3, RNF-01/06: observaciones MongoDB estrictas, números sin coerción de null/strings, cursor completo, índice primario y secundario esperados, validadores sin restricciones adicionales no reconocidas.
+- `8c1b12c`: RF-47–49, cobertura estricta de historial y comparaciones de entornos, violaciones explícitas, veredictos por comparación y recuento coherente en el gate, sin autoridad de release.
+- `a913d53`: RF-41.1–41.4, vínculo de versión Flyway undo/up y orden nativo para Flyway, Prisma, go-migrate y goose; regresiones positivas/negativas escritas.
+
+Pruebas nuevas y ampliadas en tests/m9-mongo-plan.test.mjs, tests/m9-mongo-observation.test.mjs, tests/m9-sqlserver-plan.test.mjs, tests/m10-enterprise.test.mjs, tests/m10-policy.test.mjs y tests/m6-framework-phases.test.mjs. Los dos runners reales M9 incluyen el escenario same-total, que exige detectar dos pares alterados aun con suma correcta; down no repara una pérdida de datos no contemplada por su plan. No se ejecutaron en este entorno. Los cambios en checks y hashes de plan M9 requieren regenerar planes y evidencias de candidatos previos; no se altera evidencia histórica.
+
+Estado: EN_CURSO, CODE_COMPLETE=NO, LOCAL_VALIDATION=NOT_RUN, QUALIFICATION_GO=NO, PRODUCTION_GO=NO, PR_CREATED=NO, PUBLICATION_AUTHORIZED=NO. Los planes externos F: son inaccesibles; se conservaron copias versionadas. DNS bloquea checkout directo; implementación mediante GitHub sin transferir PASS previos. Pendiente: topologías MongoDB adicionales, semántica avanzada de ambos motores, paridad restante de frameworks y UX, hardening RNF y gates M8; no abrir PR hasta cierre funcional real.
+
 ## M6–M10 — incremento acumulativo 1.0.0 (2026-12-04 ART)
 
 Mandato del owner: continuar escritura de código sin depender de calificación local del asistente. La verificación se reserva al owner al cierre. Rama `feat/m6-m8-integral-product-delivery`, código anterior a este registro `894dfd9e83be773b1358c441f929f9a3f44ed5f4`. No se abrió PR ni se publicó release.
