@@ -102,7 +102,7 @@ export function compileMongoFixturePlan(input: unknown) {
         { $eq: ["$_id", _id] }, { $eq: ["$amount", amount] },
       ] })) },
     ] }] } } }, field: "n", expected: 0 },
-    { id: "invalid-currency", command: { count: collection, query: { currency: { $exists: true, $ne: "ARS" } } }, field: "n", expected: 0 },
+    { id: "invalid-currency", command: { count: collection, query: { $expr: { $and: [{ $ne: [{ $type: "$currency" }, "missing"] }, { $or: [{ $ne: [{ $type: "$currency" }, "string"] }, { $ne: ["$currency", "ARS"] }] }] } } }, field: "n", expected: 0 },
   ];
   return {
     plan,

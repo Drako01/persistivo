@@ -514,14 +514,21 @@ export function projectProductResult(
       table(t.migrations, [t.ordinal, t.line, t.digest], list(r.batches), (b) => [
         bounded(b.ordinal), bounded(b.firstLine), hash(b.sha256),
       ]);
-      table(t.findings,[t.ordinal,t.kind,t.severity,t.component],
-        list(r.batches).flatMap(b=>list(record(b).statements).map(s=>({...record(s),ordinal:record(b).ordinal}))),
-        v=>[bounded(v.ordinal),allowed(v.kind,["create-table","create-index","alter-table","drop-table","drop-index","truncate-table","insert","update","delete","transaction-control","unknown","unsupported"]),
+      const statementRows = list(r.batches).flatMap(b=>list(record(b).statements).map(s=>({...record(s),ordinal:record(b).ordinal})));
+      table(t.findings,[t.ordinal,t.line,t.kind,t.severity,t.component], statementRows,
+        v=>[bounded(v.ordinal),bounded(v.line),allowed(v.kind,["create-table","create-index","alter-table","drop-table","drop-index","truncate-table","insert","update","delete","transaction-control","unknown","unsupported"]),
           allowed(v.risk,["unknown","potentially-destructive","schema-change","data-change"]),
           list(v.features).slice(0,10).map(f=>allowed(f,["PRIMARY","FOREIGN","UNIQUE","CHECK","DEFAULT","IDENTITY","REFERENCES","NULL","ONLINE","TRANSACTION"])).join(", ")]);
+      if(statementRows.length){
+        const findingsTable=tables.at(-1)!;
+        findingsTable.sourceLinked=true;
+        findingsTable.sourceIndexes=statementRows.slice(0,200).map(v=>typeof v.sourceIndex==="number"&&Number.isInteger(v.sourceIndex)&&v.sourceIndex>=0&&v.sourceIndex<maxReviewSources?v.sourceIndex:null);
+      }
       table(t.components,[t.ordinal,t.kind,t.count,t.status],
         list(r.batches).flatMap(b=>list(record(b).statements).flatMap(s=>list(record(s).columns).map(c=>({...record(c),ordinal:record(b).ordinal})))),
         v=>[bounded(v.ordinal),allowed(v.type,["BIGINT","INT","SMALLINT","TINYINT","BIT","DECIMAL","NUMERIC","MONEY","SMALLMONEY","FLOAT","REAL","DATE","DATETIME","DATETIME2","DATETIMEOFFSET","TIME","CHAR","VARCHAR","NCHAR","NVARCHAR","BINARY","VARBINARY","UNIQUEIDENTIFIER","XML","ROWVERSION"]),v.max===true?"MAX":list(v.parameters).map(bounded).join(", "),allowed(v.nullable,["yes","no","unspecified"])]);
+      table(t.components,[t.ordinal,t.kind,t.count,t.status],statementRows.filter(s=>s.index!==null&&s.index!==undefined),v=>{const i=record(v.index);return [bounded(v.ordinal),allowed(i.clustering,["clustered","nonclustered","unspecified"]),list(i.keys).length,allowed(i.online,["on","off","unspecified"])];});
+      table(t.components,[t.ordinal,t.kind,t.count,t.from,t.to],statementRows.flatMap(s=>list(s.tableConstraints).map(c=>({...record(c),ordinal:s.ordinal}))),v=>[bounded(v.ordinal),allowed(v.kind,["primary-key","foreign-key","unique","check"]),bounded(v.columns),allowed(v.onDelete,["NO ACTION","CASCADE","SET NULL","SET DEFAULT","unspecified"]),allowed(v.onUpdate,["NO ACTION","CASCADE","SET NULL","SET DEFAULT","unspecified"])]);
     } else {
       metrics.push([t.digest, hash(r.beforeSha256)], [t.digest, hash(r.afterSha256)]);
       metric(t.count, list(r.changes).length);

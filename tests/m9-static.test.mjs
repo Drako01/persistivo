@@ -92,3 +92,31 @@ test("bounded T-SQL column projection preserves type dimensions and omits identi
  assert.equal(inspectSqlServerStatic("ALTER TABLE dbo.a ADD b INT;")[0].statements[0].risk,"schema-change");
  assert.equal(inspectSqlServerStatic("ALTER TABLE dbo.a ALTER COLUMN b VARCHAR(20) NOT NULL;")[0].statements[0].columns[0].parameters[0],20);
 });
+
+test("T-SQL typed index and composite foreign-key projections preserve source coordinates", async () => {
+  const {inspectSqlServerStatic}=await import("../dist/packages/core/src/sqlserver-static.js");
+  const sql="-- header\r\nCREATE UNIQUE NONCLUSTERED INDEX private_idx ON dbo.t (id DESC, code ASC) INCLUDE (other) WITH (ONLINE=ON);\r\nGO\r\n  ALTER TABLE dbo.child ADD CONSTRAINT private_fk FOREIGN KEY (a,b) REFERENCES dbo.parent (a,b) ON DELETE CASCADE ON UPDATE NO ACTION;";
+  const [first,second]=inspectSqlServerStatic(sql);
+  assert.deepEqual(first.statements[0].index,{unique:true,clustering:"nonclustered",keys:["DESC","ASC"],included:1,online:"on"});
+  assert.equal(first.statements[0].line,2);
+  assert.equal(second.statements[0].line,4);
+  assert.equal(second.statements[0].column,3);
+  assert.deepEqual(second.statements[0].tableConstraints,[{kind:"foreign-key",columns:2,referencedColumns:2,onDelete:"CASCADE",onUpdate:"NO ACTION"}]);
+  assert.doesNotMatch(JSON.stringify([first,second]),/private_idx|private_fk/);
+  assert.equal(inspectSqlServerStatic("CREATE INDEX i ON dbo.t (a) WHERE a=1;")[0].statements[0].index,null);
+  assert.equal(inspectSqlServerStatic("ALTER TABLE dbo.t ADD FOREIGN KEY(a,b) REFERENCES dbo.p(a);")[0].statements[0].tableConstraints.length,0);
+  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-tsql-spans-")));
+  try{
+    await writeFile(join(root,"migration.sql"),sql);
+    const {reviewSqlServerBatches}=await import("../dist/packages/adapters/src/m9-static.js");
+    let targets;
+    const report=await reviewSqlServerBatches(root,"migration.sql",value=>{targets=value;});
+    assert.equal(targets[1].line,4);
+    assert.equal(targets[1].column,3);
+    const {projectProductResult}=await import("../dist/packages/ui/src/product-result.js");
+    for(const locale of ["en","es-AR","pt-BR"]){
+      const view=projectProductResult(locale,"sqlServerBatches",report);
+      assert.deepEqual(view.tables.find(t=>t.sourceLinked).sourceIndexes,[0,1]);
+    }
+  } finally {await rm(root,{recursive:true,force:true});}
+});

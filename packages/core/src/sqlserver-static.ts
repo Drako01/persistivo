@@ -1,14 +1,15 @@
 import { splitSqlServerBatches } from "./sqlserver-batches.js";
 
-type Token = { kind: "word" | "identifier" | "literal" | "symbol" | "number"; text: string; identity?: string };
+type Token = { kind: "word" | "identifier" | "literal" | "symbol" | "number"; text: string; identity?: string; start: number; end: number };
 function tokenize(source: string): Token[] {
   const tokens: Token[] = [];
-  let i = 0;
+  let i = 0, offset = 0;
   const push = (kind: Token["kind"], text: string, identity?: string) => {
     if (tokens.length >= 100000) throw Error("TSQL_TOKEN_LIMIT");
-    tokens.push(identity === undefined ? { kind, text } : { kind, text, identity });
+    tokens.push(identity === undefined ? { kind, text, start: offset, end: i } : { kind, text, identity, start: offset, end: i });
   };
   while (i < source.length) {
+    offset = i;
     const c = source[i]!;
     if (/\s/.test(c)) { i++; continue; }
     if (source.startsWith("--", i)) {
@@ -52,8 +53,8 @@ function tokenize(source: string): Token[] {
       push("word", source.slice(start, i).toUpperCase(), source.slice(start, i));
       continue;
     }
-    push("symbol", c);
     i++;
+    push("symbol", c);
   }
   return tokens;
 }
@@ -133,6 +134,104 @@ function splitColumns(tokens:readonly Token[],start:number){
   }
   return null;
 }
+type IndexProjection = {
+  unique: boolean;
+  clustering: "clustered" | "nonclustered" | "unspecified";
+  keys: ("ASC" | "DESC")[];
+  included: number;
+  online: "on" | "off" | "unspecified";
+};
+type ConstraintProjection = {
+  kind: "primary-key" | "foreign-key" | "unique" | "check";
+  columns: number | null;
+  referencedColumns: number | null;
+  onDelete: "NO ACTION" | "CASCADE" | "SET NULL" | "SET DEFAULT" | "unspecified";
+  onUpdate: "NO ACTION" | "CASCADE" | "SET NULL" | "SET DEFAULT" | "unspecified";
+};
+function keyList(tokens: readonly Token[], start: number, directions: boolean) {
+  if (tokens[start]?.text !== "(") return null;
+  const keys: ("ASC" | "DESC")[] = [];
+  let i = start + 1;
+  for (;;) {
+    if (!identifier(tokens, i) || keys.length >= 32) return null;
+    i++;
+    let order: "ASC" | "DESC" = "ASC";
+    if (directions && ["ASC","DESC"].includes(tokens[i]?.text ?? "")) order = tokens[i++]!.text as "ASC" | "DESC";
+    keys.push(order);
+    if (tokens[i]?.text === ")") return { keys, next: i + 1 };
+    if (tokens[i++]?.text !== ",") return null;
+  }
+}
+function indexProjection(tokens: readonly Token[]): IndexProjection | null {
+  let i = 1;
+  const unique = tokens[i]?.text === "UNIQUE";
+  if (unique) i++;
+  let clustering: IndexProjection["clustering"] = "unspecified";
+  if (tokens[i]?.text === "CLUSTERED" || tokens[i]?.text === "NONCLUSTERED")
+    clustering = tokens[i++]!.text === "CLUSTERED" ? "clustered" : "nonclustered";
+  if (tokens[i++]?.text !== "INDEX" || !identifier(tokens,i++) || tokens[i++]?.text !== "ON") return null;
+  i = qualified(tokens,i);
+  if (i < 0) return null;
+  const columns = keyList(tokens,i,true);
+  if (!columns) return null;
+  i = columns.next;
+  let included = 0;
+  if (tokens[i]?.text === "INCLUDE") {
+    const extra = keyList(tokens,i+1,false);
+    if (!extra) return null;
+    included = extra.keys.length; i = extra.next;
+  }
+  let online: IndexProjection["online"] = "unspecified";
+  if (tokens[i]?.text === "WITH") {
+    if (tokens[i+1]?.text !== "(" || tokens[i+2]?.text !== "ONLINE" || tokens[i+3]?.text !== "=" ||
+        !["ON","OFF"].includes(tokens[i+4]?.text ?? "") || tokens[i+5]?.text !== ")") return null;
+    online = tokens[i+4]!.text === "ON" ? "on" : "off";
+    i += 6;
+  }
+  if (i !== tokens.length) return null;
+  return {unique,clustering,keys:columns.keys,included,online};
+}
+function tableConstraint(tokens: readonly Token[]): ConstraintProjection | null {
+  let i=0;
+  if(tokens[i]?.text==="CONSTRAINT") {
+    if(!identifier(tokens,++i))return null;
+    i++;
+  }
+  const head=tokens[i++]?.text;
+  const kind=head==="PRIMARY"?"primary-key":head==="FOREIGN"?"foreign-key":head==="UNIQUE"?"unique":head==="CHECK"?"check":null;
+  if(!kind)return null;
+  const result:ConstraintProjection={kind,columns:null,referencedColumns:null,onDelete:"unspecified",onUpdate:"unspecified"};
+  if(kind==="check") {
+    if(tokens[i]?.text!=="(" || tokens.at(-1)?.text!==")" || tokens.length-i<3)return null;
+    return result;
+  }
+  if((kind==="primary-key"||kind==="foreign-key")&&tokens[i++]?.text!=="KEY")return null;
+  if(kind!=="foreign-key"&&["CLUSTERED","NONCLUSTERED"].includes(tokens[i]?.text??""))i++;
+  const keys=keyList(tokens,i,kind!=="foreign-key");
+  if(!keys)return null;
+  result.columns=keys.keys.length;i=keys.next;
+  if(kind==="foreign-key"){
+    if(tokens[i++]?.text!=="REFERENCES")return null;
+    i=qualified(tokens,i);
+    if(i<0)return null;
+    const ref=keyList(tokens,i,false);
+    if(!ref||ref.keys.length!==result.columns)return null;
+    result.referencedColumns=ref.keys.length;i=ref.next;
+    while(tokens[i]?.text==="ON"){
+      const operation=tokens[i+1]?.text;
+      const field=operation==="DELETE"?"onDelete":operation==="UPDATE"?"onUpdate":null;
+      if(!field||result[field]!=="unspecified")return null;
+      i+=2;
+      if(tokens[i]?.text==="CASCADE"){result[field]="CASCADE";i++;}
+      else {
+        const action=tokens[i]?.text+" "+tokens[i+1]?.text;
+        if(action!=="NO ACTION"&&action!=="SET NULL"&&action!=="SET DEFAULT")return null;
+        result[field]=action;i+=2;
+      }
+    }
+  }
+  return i===tokens.length?result:null;
+}
 function classify(tokens: readonly Token[]) {
   const words = tokens.map((t) => t.kind === "word" ? t.text : "");
   const has = (word: string) => words.includes(word);
@@ -143,10 +242,12 @@ function classify(tokens: readonly Token[]) {
   const base={features,declaredTypes};
   if (words.some((w) => blocked.has(w) || w.startsWith("XP_") || w.startsWith("#"))||
       words.some(w=>["IF","WHILE","CURSOR","TRY","CATCH","GOTO","WAITFOR","RAISERROR","THROW","OUTPUT","OPENXML","OPENJSON","BULK"].includes(w)))
-    return { kind: "unsupported", risk: "unknown", ...base, semantic:"unsupported",columns:[],references:0,transaction:"unknown" };
+    return { kind: "unsupported", risk: "unknown", ...base, semantic:"unsupported",columns:[],references:0,transaction:"unknown",tableConstraints:[] as ConstraintProjection[],index:null as IndexProjection | null };
   let kind = "unknown", risk = "unknown", semantic="lexical-only";
   const columns:{type:string;parameters:number[];max:boolean;nullable:"yes"|"no"|"unspecified";constraints:string[]}[]=[];
   let references=0;
+  const tableConstraints: ConstraintProjection[] = [];
+  let index: IndexProjection | null = null;
   if (head === "CREATE" && second === "TABLE") {
     kind="create-table";risk="schema-change";
     const next=qualified(tokens,2);
@@ -159,6 +260,9 @@ function classify(tokens: readonly Token[]) {
           if(!identifier(part,1)){valid=false;break;}pos=2;
         }
         if(["PRIMARY","FOREIGN","UNIQUE","CHECK"].includes(part[pos]?.text??"")){
+          const constraint=tableConstraint(part);
+          if(!constraint){valid=false;break;}
+          tableConstraints.push(constraint);
           const refs=part.filter(t=>t.kind==="word"&&t.text==="REFERENCES").length;
           references+=refs;continue;
         }
@@ -172,14 +276,20 @@ function classify(tokens: readonly Token[]) {
         columns.push({type:type.name,parameters:type.parameters,max:type.max,nullable,constraints});
       }
       if(valid&&columns.length)semantic="typed-column-projection";
-      else {columns.length=0;references=0;}
+      else {columns.length=0;tableConstraints.length=0;references=0;}
     }
-  } else if (head === "CREATE" && (second === "INDEX" || (second === "UNIQUE" && words[2] === "INDEX"))) {
+  } else if (head === "CREATE" && words.slice(1,4).includes("INDEX")) {
     kind="create-index";risk="schema-change";
+    index=indexProjection(tokens);
+    if(index)semantic="typed-index-projection";
   } else if (head === "ALTER" && second === "TABLE") {
     kind = "alter-table";
     const next=qualified(tokens,2),verb=next>=0?words[next]:undefined;
     risk=verb==="ADD"?"schema-change":verb==="DROP"||verb==="ALTER"?"potentially-destructive":"unknown";
+    if(next>=0&&verb==="ADD"){
+      const constraint=tableConstraint(tokens.slice(next+1));
+      if(constraint){tableConstraints.push(constraint);semantic="typed-constraint-projection";references=constraint.kind==="foreign-key"?1:0;}
+    }
     if(next>=0&&verb==="ALTER"&&words[next+1]==="COLUMN"&&identifier(tokens,next+2)){
       const type=shape(tokens,next+3);
       if(type){
@@ -209,7 +319,7 @@ function classify(tokens: readonly Token[]) {
   } else if (words.some(word => ["BEGIN", "COMMIT", "ROLLBACK", "SAVE", "TRANSACTION", "IMPLICIT_TRANSACTIONS", "XACT_ABORT"].includes(word))) {
     transaction = "unknown";
   }
-  return { kind, risk, ...base, semantic,columns,references,transaction };
+  return { kind, risk, ...base, semantic,columns,references,transaction,tableConstraints,index };
 }
 
 export type SqlServerReference = {
@@ -253,12 +363,22 @@ function collectReferences(tokens: readonly Token[], kind: string, batch: number
 
 /** Lexical risk hints only, not a grammar proof or an executable plan. */
 export function inspectSqlServerStatic(sql: string, onReference?: (reference: SqlServerReference) => void) {
+  const starts=[0];
+  for(let i=0;i<sql.length;i++)if(sql[i]==="\n"||(sql[i]==="\r"&&sql[i+1]!=="\n"))starts.push(i+1);
+  const position=(offset:number)=>{
+    let lo=0,hi=starts.length;
+    while(lo+1<hi){const mid=(lo+hi)>>>1;if(starts[mid]!<=offset)lo=mid;else hi=mid;}
+    return {line:lo+1,column:offset-starts[lo]!+1};
+  };
+  let totalStatements=0;
   return splitSqlServerBatches(sql).map((batch, batchIndex) => {
     const tokens = tokenize(sql.slice(batch.start, batch.end));
-    const statements: ReturnType<typeof classify>[] = [];
+    const statements: (ReturnType<typeof classify> & {span:{start:number;end:number};line:number;column:number})[] = [];
     const append = (part: Token[]) => {
       const result = classify(part);
-      statements.push(result);
+      if(++totalStatements>10000)throw Error("TSQL_STATEMENT_LIMIT");
+      const start=batch.start+part[0]!.start,end=batch.start+part.at(-1)!.end;
+      statements.push({...result,span:{start,end},...position(start)});
       if (onReference) collectReferences(part, result.kind, batchIndex+1, statements.length, onReference);
     };
     let start = 0, depth = 0;

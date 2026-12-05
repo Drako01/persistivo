@@ -10,18 +10,26 @@ import { inspectSqlServerStatic } from "../../core/src/sqlserver-static.js";
 import { compareMongoMetadata } from "../../core/src/mongodb-metadata.js";
 import { compareMongoDocumentAnalysis } from "../../core/src/mongodb-document-policy.js";
 import { limits } from "../../core/src/migrations.js";
+import { maxReviewSources } from "../../core/src/review-source-slots.js";
+import type { FindingTarget } from "./finding-targets.js";
 
-export async function reviewSqlServerBatches(root: string, file: string) {
+export async function reviewSqlServerBatches(root: string, file: string, onSources?: (targets: readonly FindingTarget[]) => void) {
   const guard = await rootGuard(root);
   const path = await checkedPath(guard.selected, file);
   const bytes = await readBounded(path, limits.bytes);
-  const sql = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  const sql = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
   const collector = sqlServerDependencyCollector();
   const parsed = inspectSqlServerStatic(sql, ref => collector.capture(1, ref));
+  const targets: FindingTarget[] = [];
+  const sourceSha256 = hash(bytes);
   const batches = parsed.map((batch, i) => ({
     ordinal: i + 1,
     firstLine: batch.firstLine,
-    statements: batch.statements,
+    statements: batch.statements.map(statement => {
+      const sourceIndex=targets.length<maxReviewSources?targets.length:null;
+      if(sourceIndex!==null)targets.push({relativePath:file,sha256:sourceSha256,bytes:bytes.length,line:statement.line,column:statement.column});
+      return {...statement,sourceIndex};
+    }),
     sha256: hash(sql.slice(batch.start, batch.end)),
   }));
   await guard.verify();
@@ -29,9 +37,10 @@ export async function reviewSqlServerBatches(root: string, file: string) {
       hash(await readBounded(await checkedPath(guard.selected, file), limits.bytes)) !== hash(bytes))
     throw Error("TSQL_SOURCE_CHANGED");
   await guard.verify();
+  onSources?.(targets);
   return {
     kind: "sqlserver-batch-review",
-    sourceSha256: hash(bytes),
+    sourceSha256,
     batches,
     transactions: reviewSqlServerTransactions(parsed),
     dependencies: collector.review(),

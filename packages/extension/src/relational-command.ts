@@ -321,8 +321,9 @@ export async function relationalCommand(
         "../../adapters/src/m9-static.js"
       );
       if (action === "sqlServerBatches") {
-        const result = await reviewSqlServerBatches(root, file);
-        if (current()) await show(result);
+        let targets: readonly FindingTarget[] | undefined;
+        const result = await reviewSqlServerBatches(root, file, value => { targets = value; });
+        if (current()) await show(result, false, targets);
       } else {
         const after = await ask(t.after, "after.json");
         if (!after || !current()) return;
