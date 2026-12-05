@@ -723,3 +723,7 @@ Native metadata captures now preserve separate redacted digests for tables, colu
 ### RF-41/43/45/46/50 / RNF-11 — workspace identity across interactive reviews
 
 Framework discovery, explicit phases and manifest publication now retain the original workspace identity before host prompts through review, approval, create-only publication and final review. M9 catalog/static review and Harness MCP configuration preview accept the same pre-prompt binding. Replacing a selected directory cannot redirect these operations to another workspace. CLI signatures remain backward compatible. Adversarial regression tests added; exact-head tests not run. No change to release or runtime authority; CODE_COMPLETE remains NO. Baseline 67ba00b4ba0d218d13538948b1a7ee4e224d2e78.
+
+### RF-46.2 — index visibility and wildcard dependency review
+
+Native MongoDB projections retain hidden index state (including explicitly unknown malformed metadata). Comparison reports hide/unhide as review-only operational changes without inferring loss of uniqueness or TTL enforcement. Legacy projections without visibility remain readable. Native wildcard key patterns are identified and never mapped to an exact declared field dependency. The localized Control Center exposes these diagnostics and retains collection identity in dependency changes. Regression tests written; execution NOT_RUN. No authority or acceptance change. Baseline e164953c8615000e9f9b91bc7f89a2ba1bb5540d.

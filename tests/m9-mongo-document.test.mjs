@@ -502,3 +502,74 @@ test("MongoDB nested array item types remain distinct from literal field names",
     "partial",
   );
 });
+
+
+test("MongoDB hidden index transitions preserve enforcement and never infer wildcard field dependencies", async () => {
+  const { compareMongoDocumentAnalysis, parseMongoDocumentAnalysis } =
+    await import("../dist/packages/core/src/mongodb-document-policy.js");
+  const { projectProductResult } = await import(
+    "../dist/packages/ui/src/product-result.js"
+  );
+  const before = structuredClone(raw);
+  before.collections[0].indexes[0].unique = true;
+  const after = structuredClone(before);
+  after.collections[0].indexes[0].hidden = true;
+  const a = analyzeMongoDocuments(before, scope);
+  const b = analyzeMongoDocuments(after, scope);
+  assert.equal(a.collections[0].indexes[0].hidden, false);
+  assert.equal(b.collections[0].indexes[0].hidden, true);
+  assert.equal(b.collections[0].indexes[0].unique, true);
+  assert.equal(b.collections[0].indexes[0].ttlSeconds, 3600);
+  const report = compareMongoDocumentAnalysis(a, b);
+  assert.ok(report.findings.some((f) => f.code === "INDEX_HIDDEN_REVIEW"));
+  assert.ok(
+    !report.findings.some((f) => f.code === "UNIQUENESS_RELAXED_REVIEW"),
+  );
+  assert.ok(
+    compareMongoDocumentAnalysis(b, a).findings.some(
+      (f) => f.code === "INDEX_VISIBLE_REVIEW",
+    ),
+  );
+  const legacy = structuredClone(a);
+  delete legacy.collections[0].indexes[0].hidden;
+  assert.ok(
+    !compareMongoDocumentAnalysis(legacy, a).findings.some(
+      (f) => f.code === "INDEX_VISIBLE_REVIEW",
+    ),
+  );
+  const malformed = structuredClone(after);
+  malformed.collections[0].indexes[0].hidden = "true";
+  const unknown = analyzeMongoDocuments(malformed, scope);
+  assert.equal(unknown.collections[0].indexes[0].hidden, null);
+  unknown.collections[0].findings = [];
+  assert.ok(
+    parseMongoDocumentAnalysis(unknown).collections[0].findings.includes(
+      "UNSUPPORTED_METADATA",
+    ),
+  );
+  assert.ok(
+    compareMongoDocumentAnalysis(a, unknown).findings.some(
+      (f) => f.code === "INDEX_VISIBILITY_UNKNOWN",
+    ),
+  );
+  const wildcard = structuredClone(raw);
+  wildcard.collections[0].indexes = [
+    { name: "private-wildcard", key: { "$**": 1 } },
+  ];
+  wildcard.collections[0].options.validator.$jsonSchema.properties["$**"] = {
+    bsonType: "string",
+  };
+  const w = analyzeMongoDocuments(wildcard, scope);
+  assert.equal(w.collections[0].indexes[0].columns[0].kind, "wildcard");
+  assert.equal(
+    compareMongoDocumentAnalysis(w, w).dependencies[0].status,
+    "unknown-field",
+  );
+  for (const locale of ["en", "es-AR", "pt-BR"])
+    assert.ok(
+      projectProductResult(locale, "mongoMetadataCompare", report).tables.some(
+        (t) => t.rows.some((row) => row.includes("INDEX_HIDDEN_REVIEW")),
+      ),
+    );
+  assert.doesNotMatch(JSON.stringify([a, b, w, report]), /private-|secret-/);
+});

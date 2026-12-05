@@ -123,6 +123,10 @@ export function parseMongoDocumentAnalysis(input: unknown) {
             !!value &&
             typeof value === "object" &&
             Object.hasOwn(value, "definitionSha256");
+          const hasHidden =
+            !!value &&
+            typeof value === "object" &&
+            Object.hasOwn(value, "hidden");
           const i = exactRecord(value, [
             "identitySha256",
             "columns",
@@ -131,6 +135,7 @@ export function parseMongoDocumentAnalysis(input: unknown) {
             "partial",
             "ttlSeconds",
             ...(hasDefinition ? ["definitionSha256"] : []),
+            ...(hasHidden ? ["hidden"] : []),
           ]);
           const columns = unique(
             array(i.columns, 32).map((value) => {
@@ -151,6 +156,9 @@ export function parseMongoDocumentAnalysis(input: unknown) {
               : {}),
             columns,
             unique: bool(i.unique),
+            ...(hasHidden
+              ? { hidden: i.hidden === null ? null : bool(i.hidden) }
+              : {}),
             sparse: bool(i.sparse),
             partial: bool(i.partial),
             ttlSeconds:
@@ -204,7 +212,10 @@ export function parseMongoDocumentAnalysis(input: unknown) {
         validator === "partial" ||
         validationAction === "unknown" ||
         validationLevel === "unknown" ||
-        indexes.some((i) => i.columns.some((k) => k.kind === "UNKNOWN"))
+        indexes.some(
+          (i) =>
+            i.hidden === null || i.columns.some((k) => k.kind === "UNKNOWN"),
+        )
       )
         findings.add("UNSUPPORTED_METADATA");
       return {
@@ -239,9 +250,12 @@ export function mongoIndexDependencies(analysis: Analysis) {
         collectionSha256: c.identitySha256,
         indexSha256: i.identitySha256,
         fieldSha256: k.identitySha256,
-        status: fields.has(k.identitySha256)
-          ? "declared-field"
-          : "unknown-field",
+        status:
+          k.kind !== "wildcard" &&
+          k.kind !== "UNKNOWN" &&
+          fields.has(k.identitySha256)
+            ? "declared-field"
+            : "unknown-field",
       })),
     );
   });
@@ -388,6 +402,18 @@ export function compareMongoDocumentAnalysis(before: unknown, after: unknown) {
         emit(id, key, "UNIQUENESS_PRECHECK_REQUIRED", "high");
       if (x?.unique && !y.unique)
         emit(id, key, "UNIQUENESS_RELAXED_REVIEW", "high");
+      const visibilityKnown =
+        typeof x?.hidden === "boolean" && typeof y.hidden === "boolean";
+      const visibilityChanged = visibilityKnown && x!.hidden !== y.hidden;
+      if (visibilityChanged)
+        emit(
+          id,
+          key,
+          y.hidden ? "INDEX_HIDDEN_REVIEW" : "INDEX_VISIBLE_REVIEW",
+          "medium",
+        );
+      if (x && (x.hidden === null || y.hidden === null))
+        emit(id, key, "INDEX_VISIBILITY_UNKNOWN", "unknown");
       if (
         x?.ttlSeconds !== null &&
         x?.ttlSeconds !== undefined &&
@@ -397,6 +423,7 @@ export function compareMongoDocumentAnalysis(before: unknown, after: unknown) {
       if (
         x &&
         (definitionChanged ||
+          visibilityChanged ||
           JSON.stringify(x.columns) !== JSON.stringify(y.columns) ||
           x.unique !== y.unique ||
           x.sparse !== y.sparse ||

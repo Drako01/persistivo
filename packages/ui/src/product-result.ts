@@ -1776,6 +1776,9 @@ export function projectProductResult(
           "TTL_DELETION_REVIEW",
           "UNIQUENESS_PRECHECK_REQUIRED",
           "INDEX_DEFINITION_CHANGE_REVIEW",
+          "INDEX_HIDDEN_REVIEW",
+          "INDEX_VISIBLE_REVIEW",
+          "INDEX_VISIBILITY_UNKNOWN",
         ]),
         allowed(f.severity, ["high", "medium", "unknown"]),
       ],
@@ -1793,9 +1796,10 @@ export function projectProductResult(
     );
     table(
       t.dependencies,
-      [t.object, t.from, t.to, t.status],
+      [t.object, t.digest, t.from, t.to, t.status],
       list(r.dependencyChanges),
       (d) => [
+        hash(d.collectionSha256),
         hash(d.indexSha256),
         hash(d.fieldSha256),
         [d.before, d.after]

@@ -243,16 +243,19 @@ export function analyzeMongoDocuments(raw: unknown, scopeSha256: string) {
       const columns = Object.entries(key).map(([name, direction]) => {
         const n = number(direction);
         const kind =
-          n === 1
-            ? "ASC"
-            : n === -1
-              ? "DESC"
-              : typeof direction === "string" &&
-                  ["hashed", "text", "2d", "2dsphere", "wildcard"].includes(
-                    direction,
-                  )
-                ? direction
-                : "UNKNOWN";
+          n === 1 &&
+          (name === "$**" || name.endsWith(".$**"))
+            ? "wildcard"
+            : n === 1
+              ? "ASC"
+              : n === -1
+                ? "DESC"
+                : typeof direction === "string" &&
+                    ["hashed", "text", "2d", "2dsphere", "wildcard"].includes(
+                      direction,
+                    )
+                  ? direction
+                  : "UNKNOWN";
         if (kind === "UNKNOWN") unsupported = true;
         return {
           identitySha256: digest([identitySha256, identifier(name).split(".")]),
@@ -262,6 +265,7 @@ export function analyzeMongoDocuments(raw: unknown, scopeSha256: string) {
       if (
         (index.unique !== undefined && typeof index.unique !== "boolean") ||
         (index.sparse !== undefined && typeof index.sparse !== "boolean") ||
+        (index.hidden !== undefined && typeof index.hidden !== "boolean") ||
         (index.partialFilterExpression !== undefined &&
           !record(index.partialFilterExpression))
       )
@@ -277,6 +281,12 @@ export function analyzeMongoDocuments(raw: unknown, scopeSha256: string) {
         definitionSha256: mongoIndexDefinitionSha256(index),
         columns,
         unique: index.unique === true,
+        hidden:
+          index.hidden === undefined
+            ? false
+            : typeof index.hidden === "boolean"
+              ? index.hidden
+              : null,
         sparse: index.sparse === true,
         partial: index.partialFilterExpression !== undefined,
         ttlSeconds: ttl !== null && ttl >= 0 ? ttl : null,
