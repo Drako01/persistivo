@@ -597,3 +597,78 @@ test("incompatible versions retain exact scope and observation times", async () 
     }).includes(stage.version + " / " + stage.capturedAt),
   );
 });
+
+
+test("enterprise unresolved edges retain each consumer and exact observation side", async () => {
+  const missing = {
+    ...base,
+    objects: base.objects.map((o) => ({ ...o, dependencies: [d("9")] })),
+  };
+  const repaired = { ...next, findings: [] };
+  const comparison = compareEnterpriseSnapshots(missing, repaired);
+  assert.deepEqual(comparison.unknownDependencies, [d("9")]);
+  assert.deepEqual(comparison.unresolvedDependencyEdges, [
+    {
+      objectSha256: d("c"),
+      dependencySha256: d("9"),
+      side: "before",
+    },
+    {
+      objectSha256: d("e"),
+      dependencySha256: d("9"),
+      side: "before",
+    },
+  ]);
+  const report = reviewEnterprisePortfolio(
+    { ...portfolio, snapshots: [missing, repaired] },
+    { ...policy, maxDrift: 100 },
+  );
+  assert.equal(
+    report.health[0].observations[0].unresolvedDependencyEdges.length,
+    2,
+  );
+  assert.deepEqual(
+    report.health[0].observations[1].unresolvedDependencyEdges,
+    [],
+  );
+  const { enterpriseMarkdown } = await import(
+    "../dist/packages/adapters/src/enterprise-review.js"
+  );
+  assert.ok(
+    enterpriseMarkdown({
+      ...report,
+      portfolioSha256: d("a"),
+      inputPolicySha256: d("b"),
+    }).includes(d("e") + " → " + d("9")),
+  );
+  const { projectProductResult } = await import(
+    "../dist/packages/ui/src/product-result.js"
+  );
+  for (const locale of ["en", "es-AR", "pt-BR"])
+    assert.ok(
+      projectProductResult(locale, "enterpriseReview", report).tables.some(
+        (t) =>
+          t.rows.some(
+            (row) =>
+              row.includes(d("e")) &&
+              row.includes(d("9")) &&
+              row.includes(missing.capturedAt),
+          ),
+      ),
+    );
+});
+
+test("a complete observation after a partial baseline cannot imply complete history", () => {
+  const partial = { ...base, coverage: "partial" };
+  const complete = { ...next, findings: [] };
+  const report = reviewEnterprisePortfolio(
+    { ...portfolio, snapshots: [partial, complete] },
+    { ...policy, maxDrift: 100 },
+  );
+  assert.deepEqual(report.health[0].observations[0].violations, ["coverage"]);
+  assert.deepEqual(report.health[0].observations[1].violations, [
+    "history-coverage",
+  ]);
+  assert.deepEqual(report.health[0].violations, ["history-coverage"]);
+  assert.equal(report.verdict, "BLOCKED");
+});

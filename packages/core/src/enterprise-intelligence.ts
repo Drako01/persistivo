@@ -123,6 +123,19 @@ export function parseEnterpriseSnapshot(value: unknown) {
   };
 }
 type Snapshot = ReturnType<typeof parseEnterpriseSnapshot>;
+
+function unresolvedEdges(snapshot: Snapshot) {
+  const identities = new Set(snapshot.objects.map((o) => o.identitySha256));
+  return snapshot.objects.flatMap((object) =>
+    object.dependencies
+      .filter((id) => !identities.has(id))
+      .map((dependencySha256) => ({
+        objectSha256: object.identitySha256,
+        dependencySha256,
+      })),
+  );
+}
+
 export function compareEnterpriseSnapshots(before: unknown, after: unknown) {
   const a = parseEnterpriseSnapshot(before),
     b = parseEnterpriseSnapshot(after);
@@ -222,11 +235,18 @@ export function compareEnterpriseSnapshots(before: unknown, after: unknown) {
       identitySha256: c.identitySha256,
       severity: c.after ?? c.before!,
     }));
+  const unresolvedDependencyEdges = [
+    ...unresolvedEdges(a).map((edge) => ({
+      ...edge,
+      side: "before" as const,
+    })),
+    ...unresolvedEdges(b).map((edge) => ({
+      ...edge,
+      side: "after" as const,
+    })),
+  ];
   const unknownDependencies = [
-    ...new Set([
-      ...a.objects.flatMap((o) => o.dependencies.filter((d) => !left.has(d))),
-      ...b.objects.flatMap((o) => o.dependencies.filter((d) => !right.has(d))),
-    ]),
+    ...new Set(unresolvedDependencyEdges.map((e) => e.dependencySha256)),
   ].sort();
   const impacted = new Set([
     ...changes.map((c) => c.identitySha256),
@@ -257,6 +277,7 @@ export function compareEnterpriseSnapshots(before: unknown, after: unknown) {
     findingChanges,
     findingActions,
     unknownDependencies,
+    unresolvedDependencyEdges,
     impacted: [...impacted].sort(),
     remediation: changes.map((c) => ({
       identitySha256: c.identitySha256,
@@ -384,15 +405,9 @@ export function reviewEnterprisePortfolio(
           : history[index - 1]!.changes.filter(
               (change) => change.kind !== "unknown",
             ).length;
-      const observedIds = new Set(
-        snapshot.objects.map((o) => o.identitySha256),
-      );
+      const unresolvedDependencyEdges = unresolvedEdges(snapshot);
       const unresolvedDependencies = [
-        ...new Set(
-          snapshot.objects.flatMap((o) =>
-            o.dependencies.filter((d) => !observedIds.has(d)),
-          ),
-        ),
+        ...new Set(unresolvedDependencyEdges.map((e) => e.dependencySha256)),
       ].sort();
       const violations = [
         ...(p.requireComplete && unresolvedDependencies.length
@@ -406,6 +421,9 @@ export function reviewEnterprisePortfolio(
         ...(p.requireComplete && snapshot.coverage !== "declared-complete"
           ? ["coverage"]
           : []),
+        ...(p.requireComplete && index > 0 && !history[index - 1]!.complete
+          ? ["history-coverage"]
+          : []),
       ];
       return {
         capturedAt: snapshot.capturedAt,
@@ -414,6 +432,7 @@ export function reviewEnterprisePortfolio(
         drift: observedDrift,
         coverage: snapshot.coverage,
         unresolvedDependencies,
+        unresolvedDependencyEdges,
         violations,
         verdict: violations.length ? "BLOCKED" : "INCONCLUSIVE",
       };

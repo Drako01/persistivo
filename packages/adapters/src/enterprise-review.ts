@@ -98,6 +98,31 @@ export function enterpriseMarkdown(
       ),
     ),
     "",
+    "## Unresolved dependencies by observation",
+    ...report.health.flatMap((h) =>
+      h.observations.flatMap((o) =>
+        o.unresolvedDependencyEdges.map(
+          (edge) =>
+            "- " +
+            h.projectSha256 +
+            " / " +
+            h.scopeSha256 +
+            " / " +
+            h.engine +
+            " " +
+            h.version +
+            " / " +
+            h.environment +
+            " / " +
+            o.capturedAt +
+            ": " +
+            edge.objectSha256 +
+            " → " +
+            edge.dependencySha256,
+        ),
+      ),
+    ),
+    "",
     "## Current finding reviews",
     ...report.health.flatMap((h) =>
       h.findingActions.map(
@@ -262,7 +287,15 @@ export function enterpriseMarkdown(
             (f.after ?? "—") +
             ")",
         ),
-      ...c.unknownDependencies.map((id) => "  - Unresolved dependency: " + id),
+      ...c.unresolvedDependencyEdges.map(
+        (edge) =>
+          "  - Unresolved dependency (" +
+          edge.side +
+          "): " +
+          edge.objectSha256 +
+          " → " +
+          edge.dependencySha256,
+      ),
       ...c.findingActions.map(
         (f) =>
           "  - Finding review: " +

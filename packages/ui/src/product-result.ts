@@ -1190,16 +1190,46 @@ export function projectProductResult(
         ]),
       ],
     );
+    const unresolvedLabel = {
+      en: "Unresolved dependencies by observation",
+      "es-AR": "Dependencias no resueltas por observación",
+      "pt-BR": "Dependências não resolvidas por observação",
+    }[locale];
     table(
-      t.dependencies,
-      [t.digest, t.object, t.status],
-      reviews.flatMap((c) =>
-        list(record(c).unknownDependencies).map((id) => ({
-          projectSha256: record(c).projectSha256,
-          id,
-        })),
+      unresolvedLabel,
+      [
+        t.digest,
+        scopeLabel,
+        t.engine,
+        t.version,
+        t.kind,
+        t.to,
+        t.object,
+        t.dependencies,
+      ],
+      list(r.health).flatMap((h) =>
+        list(record(h).observations).flatMap((o) =>
+          list(record(o).unresolvedDependencyEdges).map((edge) => ({
+            ...record(edge),
+            projectSha256: record(h).projectSha256,
+            scopeSha256: record(h).scopeSha256,
+            engine: record(h).engine,
+            version: record(h).version,
+            environment: record(h).environment,
+            capturedAt: record(o).capturedAt,
+          })),
+        ),
       ),
-      (v) => [hash(v.projectSha256), hash(v.id), "UNKNOWN"],
+      (v) => [
+        hash(v.projectSha256),
+        hash(v.scopeSha256),
+        allowed(v.engine, engines),
+        versionText(v.version),
+        allowed(v.environment, ["development", "staging", "production"]),
+        iso(v.capturedAt),
+        hash(v.objectSha256),
+        hash(v.dependencySha256),
+      ],
     );
     table(
       t.dependencies,
