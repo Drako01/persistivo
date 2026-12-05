@@ -27,3 +27,6 @@ MongoDB metadata capture document findings are retained in portfolio snapshots u
 
 
 Enterprise review now supports consolidated JUnit in addition to JSON and Markdown. Unverified cases are skipped, policy violations fail, and the release case remains an error. Cross-environment version mismatches are reported separately, and strict coverage policies block them. Aggregate historical drift and partial unresolved findings remain distinct from the latest comparison. Core portfolio and output budgets reject excessive input rather than silently truncate evidence.
+
+
+Portfolio publication is optional and create-only: `enterprise-portfolio-preview ROOT SELECTION` produces the exact approval SHA-256, and `enterprise-portfolio-publish ROOT SELECTION APPROVAL_SHA256` rechecks source bytes, selected workspace and normalized portfolio before creating enterprise-portfolio.json. Control Center follows the same preview/confirmation flow. Existing evidence is never overwritten. No database connection, release authority or implicit publication.

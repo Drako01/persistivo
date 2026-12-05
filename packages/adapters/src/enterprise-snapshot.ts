@@ -5,7 +5,7 @@ import { parseRelationalCatalog } from "../../core/src/relational-catalog.js";
 import { bindMongoDocumentCapture } from "../../core/src/mongodb-capture-binding.js";
 import { parseMongoMetadata } from "../../core/src/mongodb-metadata.js";
 import { parseSqlServerCatalog } from "../../core/src/sqlserver-catalog.js";
-import { parseEnterpriseSnapshot } from "../../core/src/enterprise-intelligence.js";
+import { parseEnterpriseSnapshot, parseEnterprisePortfolio } from "../../core/src/enterprise-intelligence.js";
 import { rootGuard } from "./runtime-journal-store.js";
 import { readLocalJson } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
@@ -60,7 +60,7 @@ export function projectEnterpriseCatalog(input:unknown,projectSha256:string,envi
   return parseEnterpriseSnapshot({schemaVersion:1,kind:"persistivo-enterprise-snapshot",projectSha256,scopeSha256,engine,version,environment,capturedAt,coverage:"partial",objects,findings:[]});
 }
 
-export async function prepareEnterprisePortfolio(root:string,selection:string){
+export async function previewEnterprisePortfolio(root:string,selection:string){
   const guard=await rootGuard(root);
   const raw=await readLocalJson(guard.selected,selection,16384);
   const config=exactRecord(raw.value,["schemaVersion","kind","sources"]);
@@ -86,7 +86,24 @@ export async function prepareEnterprisePortfolio(root:string,selection:string){
   if(!(await readLocalJson(guard.selected,selection,16384)).bytes.equals(raw.bytes))throw Error("ENTERPRISE_INPUT_CHANGED");
   for(const input of inputs)if(hash((await readLocalJson(guard.selected,input.file,1024*1024)).bytes)!==input.sha256)throw Error("ENTERPRISE_INPUT_CHANGED");
   await guard.verify();
-  const portfolio={schemaVersion:1,kind:"persistivo-enterprise-portfolio",snapshots};
-  if(Buffer.byteLength(JSON.stringify(portfolio))>1024*1024)throw Error("ENTERPRISE_OUTPUT_LIMIT");
-  return portfolio;
+  const portfolio=parseEnterprisePortfolio({schemaVersion:1,kind:"persistivo-enterprise-portfolio",snapshots});
+  if(Buffer.byteLength(JSON.stringify(portfolio)+"\n")>1024*1024)throw Error("ENTERPRISE_OUTPUT_LIMIT");
+  const selectionSha256=hash(raw.bytes);
+  const sourceSetSha256=digest(inputs);
+  const approvalSha256=digest({action:"create-enterprise-portfolio",projectSha256:hash(guard.selected),selectionSha256,sourceSetSha256,portfolio});
+  return {kind:"enterprise-portfolio-preview",portfolio,selectionSha256,sourceSetSha256,approvalSha256,release:"INCONCLUSIVE",executable:false};
+}
+export async function prepareEnterprisePortfolio(root:string,selection:string){
+  return (await previewEnterprisePortfolio(root,selection)).portfolio;
+}
+export async function publishEnterprisePortfolio(root:string,selection:string,approval:unknown,current:()=>boolean=()=>true){
+  const guard=await rootGuard(root);
+  const approved=sha256(approval);
+  if(!current())throw Error("ENTERPRISE_PORTFOLIO_CANCELLED");
+  const preview=await previewEnterprisePortfolio(guard.selected,selection);
+  if(preview.approvalSha256!==approved)throw Error("ENTERPRISE_PORTFOLIO_APPROVAL_STALE");
+  if(!current())throw Error("ENTERPRISE_PORTFOLIO_CANCELLED");
+  await guard.verify();
+  const {saveNewReviewedConfiguration}=await import("./engine-config-publication.js");
+  return saveNewReviewedConfiguration(guard.selected,"enterprise-portfolio.json",preview.portfolio,current);
 }

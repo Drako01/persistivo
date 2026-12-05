@@ -1,3 +1,4 @@
+import { parseEnterprisePortfolio } from "../../core/src/enterprise-intelligence.js";
 import { verifyOrganizationPolicy } from "./enterprise-policy.js";
 import { parseM9Source } from "../../core/src/m9-source-contract.js";
 import { parseMongoFixturePlan } from "../../core/src/mongodb-plan.js";
@@ -38,7 +39,8 @@ export async function saveNewReviewedConfiguration(
     | "m9-source.json"
     | "mongo-plan.json"
     | "sqlserver-plan.json"
-    | "organization-policy.json",
+    | "organization-policy.json"
+    | "enterprise-portfolio.json",
   config: unknown,
   current: () => boolean = () => true,
 ) {
@@ -53,6 +55,7 @@ export async function saveNewReviewedConfiguration(
       "mongo-plan.json",
       "sqlserver-plan.json",
       "organization-policy.json",
+      "enterprise-portfolio.json",
     ].includes(file)
   )
     throw Error("INVALID_CONFIG_NAME");
@@ -66,15 +69,16 @@ export async function saveNewReviewedConfiguration(
   else if(file==="mongo-plan.json")parseMongoFixturePlan(config);
   else if(file==="sqlserver-plan.json")parseSqlServerFixturePlan(config);
   else if(file==="organization-policy.json")verifyOrganizationPolicy(config);
+  else if(file==="enterprise-portfolio.json")config=parseEnterprisePortfolio(config);
   else parseServerSource(config);
   const guard = await rootGuard(root);
-  const bytes = JSON.stringify(config, null, 2) + "\n",
+  const bytes = (file==="enterprise-portfolio.json"?JSON.stringify(config):JSON.stringify(config, null, 2)) + "\n",
     sha256 = createHash("sha256").update(bytes).digest("hex");
   const temp = join(
     guard.selected,
     ".persistivo-config-" + randomBytes(16).toString("hex") + ".tmp",
   );
-  const maxBytes = file === "framework.json" || file === "framework-phases.json" ? 262144 : 16384;
+  const maxBytes = file==="enterprise-portfolio.json"?1024*1024:file === "framework.json" || file === "framework-phases.json" ? 262144 : 16384;
   if (Buffer.byteLength(bytes) > maxBytes) throw Error("CONFIG_BYTE_LIMIT");
   const target = join(guard.selected, file);
   await guard.verify();

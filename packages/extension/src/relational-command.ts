@@ -22,6 +22,7 @@ const copy = {
   en: {
     engine: "Database engine",
     createPolicy: "Create organization-policy.json without replacing an existing policy?",
+    createPortfolio: "Create enterprise-portfolio.json without replacing existing evidence?",
     version: "Exact engine version",
     dir: "Project-relative SQL directory",
     file: "Project-relative JSON rehearsal plan",
@@ -59,6 +60,7 @@ const copy = {
   "es-AR": {
     engine: "Motor de base de datos",
     createPolicy: "¿Crear organization-policy.json sin reemplazar una política existente?",
+    createPortfolio: "¿Crear enterprise-portfolio.json sin reemplazar evidencia existente?",
     version: "Versión exacta del motor",
     dir: "Directorio SQL relativo al proyecto",
     file: "Plan JSON de ensayo relativo al proyecto",
@@ -96,6 +98,7 @@ const copy = {
   "pt-BR": {
     engine: "Motor de banco de dados",
     createPolicy: "Criar organization-policy.json sem substituir uma política existente?",
+    createPortfolio: "Criar enterprise-portfolio.json sem substituir evidência existente?",
     version: "Versão exata do motor",
     dir: "Diretório SQL relativo ao projeto",
     file: "Plano JSON de ensaio relativo ao projeto",
@@ -193,10 +196,17 @@ export async function relationalCommand(
     if(action==="enterprisePortfolio"){
       const selection=await ask(t.file,"enterprise-selection.json");
       if(!selection||!current())return;
-      const result=await (await import("../../adapters/src/enterprise-snapshot.js")).prepareEnterprisePortfolio(root,selection);
+      const {previewEnterprisePortfolio,publishEnterprisePortfolio}=await import("../../adapters/src/enterprise-snapshot.js");
+      const preview=await previewEnterprisePortfolio(root,selection);
       if(!current())return;
-      const document=await vscode.workspace.openTextDocument({language:"json",content:JSON.stringify(result,null,2)+"\n"});
-      if(current())await vscode.window.showTextDocument(document,{viewColumn:vscode.ViewColumn.Beside,preview:true});
+      await show(preview);
+      if(!current())return;
+      const approval=await vscode.window.showInformationMessage(t.createPortfolio,{modal:true},t.create);
+      if(approval!==t.create||!current())return;
+      const answer=await ask(t.approve);
+      if(!current()||answer!==preview.approvalSha256)return;
+      const saved=await publishEnterprisePortfolio(root,selection,answer,current);
+      if(current())await show(saved,true);
       return;
     }
     if (action === "enterprisePolicy") {

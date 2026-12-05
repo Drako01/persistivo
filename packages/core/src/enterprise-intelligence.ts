@@ -81,8 +81,7 @@ export function compareEnterpriseSnapshots(before:unknown,after:unknown){
       action:c.kind==="unknown"?"collect-metadata":c.kind==="removed"?"review-removal":"review-change",
       requiresApproval:true})),provenance:"external-unverified",executable:false};
 }
-export function reviewEnterprisePortfolio(input:unknown,policyInput:unknown){
-  const p=parseOrganizationPolicy(policyInput);
+export function parseEnterprisePortfolio(input:unknown){
   const r=exactRecord(input,["schemaVersion","kind","snapshots"]);
   if(r.schemaVersion!==1||r.kind!=="persistivo-enterprise-portfolio")throw Error("ENTERPRISE_PORTFOLIO");
   const snapshots=unique(array(r.snapshots,40).map(parseEnterpriseSnapshot),s=>[s.projectSha256,s.scopeSha256,s.engine,s.version,s.environment,s.capturedAt].join(":"));
@@ -90,6 +89,11 @@ export function reviewEnterprisePortfolio(input:unknown,policyInput:unknown){
   const totalObjects=snapshots.reduce((n,s)=>n+s.objects.length,0);
   const totalEdges=snapshots.reduce((n,s)=>n+s.objects.reduce((k,o)=>k+o.dependencies.length,0),0);
   if(totalObjects>10000||totalEdges>50000)throw Error("ENTERPRISE_PORTFOLIO_BUDGET");
+  return {schemaVersion:1 as const,kind:"persistivo-enterprise-portfolio" as const,snapshots};
+}
+export function reviewEnterprisePortfolio(input:unknown,policyInput:unknown){
+  const p=parseOrganizationPolicy(policyInput);
+  const {snapshots}=parseEnterprisePortfolio(input);
   const groups=new Map<string,Snapshot[]>();
   for(const s of snapshots){
     const key=[s.projectSha256,s.scopeSha256,s.engine,s.version,s.environment].join(":");

@@ -53,3 +53,27 @@ test("MongoDB native capture findings flow into enterprise policy and remain sco
   assert.equal(compareEnterpriseSnapshots(projected,after).unknownFindings.length,2);
   assert.equal(compareEnterpriseSnapshots({...projected,coverage:"declared-complete"},{...after,coverage:"declared-complete"}).resolutions.length,2);
 });
+
+test("enterprise portfolio publication is create-only and binds original source bytes and workspace",async()=>{
+ const {previewEnterprisePortfolio,publishEnterprisePortfolio}=await import("../dist/packages/adapters/src/enterprise-snapshot.js");
+ const {dispatch}=await import("../dist/packages/cli/src/commands.js");
+ const {readFile}=await import("node:fs/promises");
+ const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-portfolio-publication-")));
+ try{
+  await writeFile(join(root,"mongo.json"),JSON.stringify(mongo));
+  await writeFile(join(root,"selection.json"),JSON.stringify({schemaVersion:1,kind:"persistivo-enterprise-selection",sources:[{file:"mongo.json",projectSha256:project,environment:"development",capturedAt:at}]}));
+  const preview=await previewEnterprisePortfolio(root,"selection.json");
+  const cli=await dispatch(["enterprise-portfolio-preview",root,"selection.json"]);
+  assert.equal(JSON.parse(cli.stdout).approvalSha256,preview.approvalSha256);
+  await writeFile(join(root,"mongo.json"),JSON.stringify(mongo)+"\n");
+  await assert.rejects(publishEnterprisePortfolio(root,"selection.json",preview.approvalSha256),/APPROVAL_STALE/);
+  const current=await previewEnterprisePortfolio(root,"selection.json");
+  await assert.rejects(publishEnterprisePortfolio(root,"selection.json",current.approvalSha256,()=>false),/CANCELLED/);
+  const result=await dispatch(["enterprise-portfolio-publish",root,"selection.json",current.approvalSha256]);
+  assert.equal(result.code,0);
+  const saved=await readFile(join(root,"enterprise-portfolio.json"),"utf8");
+  assert.deepEqual(JSON.parse(saved),current.portfolio);
+  assert.equal((await dispatch(["enterprise-portfolio-publish",root,"selection.json",current.approvalSha256])).code,4);
+  assert.equal(await readFile(join(root,"enterprise-portfolio.json"),"utf8"),saved);
+ }finally{await rm(root,{recursive:true,force:true});}
+});

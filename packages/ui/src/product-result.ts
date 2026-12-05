@@ -405,6 +405,13 @@ export function projectProductResult(
     }
     return {locale,action,metrics,tables};
   }
+  if(r.kind==="enterprise-portfolio-preview"){
+    metrics.push([t.release,"INCONCLUSIVE"],[t.digest,hash(r.approvalSha256)]);
+    const snapshots=list(record(r.portfolio).snapshots);
+    metric(t.records,snapshots.length);
+    table(t.catalog,[t.digest,t.engine,t.kind,t.count,t.status],snapshots,v=>[hash(v.projectSha256),allowed(v.engine,[...engines,"mongodb","sqlserver"]),allowed(v.environment,["development","staging","production"]),list(v.objects).length,allowed(v.coverage,["partial"])]);
+    return {locale,action,metrics,tables};
+  }
   if (r.kind === "persistivo-enterprise-gate") {
     metrics.push([t.release,"INCONCLUSIVE"],[t.result,allowed(r.verdict,outcomes)],[t.digest,hash(r.policySha256)]);
     metric(t.records,r.snapshots);
