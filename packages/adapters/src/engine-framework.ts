@@ -91,7 +91,7 @@ export function parseEngineFramework(input: unknown) {
   return { framework, profile, entries };
 }
 export function reviewEngineFrameworkLedger(
-  manifest: ReturnType<typeof parseEngineFramework>,
+  manifest: Pick<ReturnType<typeof parseEngineFramework>, "framework" | "entries">,
   input: unknown,
 ) {
   if (!input || typeof input !== "object" || Array.isArray(input))

@@ -43,3 +43,44 @@ test("SQL Server declared framework history binds exact bytes, engine and versio
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("SQL Server supports all seven framework native ledger contracts without native script execution", async () => {
+  const { mkdir } = await import("node:fs/promises");
+  const { dirname } = await import("node:path");
+  const { projectProductResult } = await import("../dist/packages/ui/src/product-result.js");
+  const root = await realpath(await mkdtemp(join(tmpdir(), "persistivo-tsql-native-ledger-")));
+  const sql = "CREATE TABLE dbo.private_canary(id INT);";
+  const sha256 = createHash("sha256").update(sql).digest("hex");
+  const native = (framework,rows) => ({schemaVersion:2,kind:"native-ledger-projection",framework,coverage:"partial",rows});
+  const state = (framework,state) => ({schemaVersion:1,kind:"native-state-projection",framework,state});
+  const matrix = [
+    ["flyway","1","V1__initial.sql",native("flyway",[{installed_rank:1,version:"1",checksum:42,success:true}])],
+    ["liquibase","owner.1","liquibase.sql",native("liquibase",[{id:"1",author:"owner",orderexecuted:1,md5sum:null,exectype:"EXECUTED"}])],
+    ["prisma","20261204000000","20261204000000_initial/migration.sql",native("prisma",[{migration_name:"20261204000000_initial",checksum:sha256,finished:true,rolled_back:false}])],
+    ["typeorm","Init1760000000000","typeorm.sql",state("typeorm",{rows:[{id:1,timestamp:"1760000000000",name:"Init1760000000000"}]})],
+    ["alembic","abc123","alembic.sql",state("alembic",{heads:["abc123"]})],
+    ["go-migrate","1","001_initial.up.sql",state("go-migrate",{version:"1",dirty:true})],
+    ["goose","1","001_initial.sql",state("goose",{rows:[{id:1,version_id:"0",is_applied:true},{id:2,version_id:"1",is_applied:false}]})],
+  ];
+  try {
+    for(const [framework,id,path,ledger] of matrix){
+      await mkdir(dirname(join(root,path)),{recursive:true});
+      await writeFile(join(root,path),sql);
+      const manifest={schemaVersion:1,kind:"framework-sql-export",framework,engine:"sqlserver",version:"16.0.1000.6",entries:[{id,path,sha256,dependsOn:[]}]};
+      await writeFile(join(root,"manifest.json"),JSON.stringify(manifest));
+      await writeFile(join(root,"ledger.json"),JSON.stringify({schemaVersion:1,engine:"sqlserver",version:manifest.version,ledger}));
+      const result=await dispatch(["sqlserver-framework",root,"manifest.json","ledger.json"]);
+      assert.equal(result.stderr,"",framework);
+      const report=JSON.parse(result.stdout);
+      assert.equal(report.ledger.framework,framework);
+      assert.equal(report.executable,false);
+      assert.doesNotMatch(result.stdout,/private_canary/);
+      if(framework==="go-migrate"){
+        assert.equal(report.ledger.dirty,true);
+        for(const locale of ["en","es-AR","pt-BR"])
+          assert.ok(projectProductResult(locale,"sqlServerFramework",report).metrics.some(row=>row[1]===true));
+      }
+      if(framework==="goose")assert.deepEqual(report.ledger.revertedOrdinals,[1]);
+    }
+  } finally { await rm(root,{recursive:true,force:true}); }
+});

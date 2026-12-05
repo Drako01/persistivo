@@ -1,7 +1,7 @@
 import { sqlServerDependencyCollector } from "./sqlserver-static-dependencies.js";
 import { exactRecord } from "../../core/src/rehearsal-contract.js";
-import { frameworkId, frameworks, sqlPath, frameworkPath, parseFrameworkLedger, type Framework } from "../../core/src/framework-manifest.js";
-import { compareFrameworkLedger } from "../../core/src/framework-ledger.js";
+import { frameworkId, frameworks, sqlPath, frameworkPath, type Framework } from "../../core/src/framework-manifest.js";
+import { reviewEngineFrameworkLedger } from "./engine-framework.js";
 import { limits } from "../../core/src/migrations.js";
 import { sha256 } from "../../core/src/rehearsal-contract.js";
 import { inspectSqlServerStatic } from "../../core/src/sqlserver-static.js";
@@ -53,7 +53,7 @@ export async function reviewSqlServerFramework(root: string, manifestFile: strin
   const ledger = exactRecord(ledgerInput.value, ["schemaVersion", "engine", "version", "ledger"]);
   if (ledger.schemaVersion !== 1 || ledger.engine !== "sqlserver" || ledger.version !== r.version)
     throw Error("TSQL_FRAMEWORK_LEDGER_BINDING");
-  const review = compareFrameworkLedger({ framework, entries }, parseFrameworkLedger(ledger.ledger));
+  const review = reviewEngineFrameworkLedger({ framework, entries }, ledger.ledger);
   const { inspectFrameworkDependencies } = await import("../../core/src/framework-dependencies.js");
   const dependencies = inspectFrameworkDependencies(entries);
   await verifyFrameworkInputs(guard, manifestFile, hash(raw.bytes), entries);

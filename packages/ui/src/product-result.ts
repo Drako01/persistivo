@@ -468,7 +468,21 @@ export function projectProductResult(
     metric(t.statements, r.statements);
     metric(t.bytes, r.totalBytes);
     table(t.migrations, [t.ordinal,t.digest,t.count,t.statements], list(r.files), v => [bounded(v.ordinal),hash(v.sha256),bounded(v.batches),bounded(v.statements)]);
-    table(t.findings, [t.ordinal,t.rule], list(record(r.ledger).findings), v => [bounded(v.ordinal),allowed(v.code,["DUPLICATE","MISSING_LOCAL","NOT_APPLIED","NOT_LISTED","CHECKSUM_CHANGED","CHECKSUM_UNCOMPARABLE","FAILED","UNKNOWN_STATE","REORDERED"])]);
+    const ledger = record(r.ledger);
+    table(t.findings, [t.ordinal,t.rule], list(ledger.findings), v => [bounded(v.ordinal),allowed(v.code,["DUPLICATE","MISSING_LOCAL","NOT_APPLIED","NOT_LISTED","CHECKSUM_CHANGED","CHECKSUM_UNCOMPARABLE","FAILED","UNKNOWN_STATE","REORDERED"])]);
+    if (ledger.kind === "native-state-review") {
+      const states = {
+        en: { dirty: "Dirty version", current: "Matched current version", heads: "Unknown heads", versions: "Unknown versions", baseline: "Baseline observed", reverted: "Reverted revisions" },
+        "es-AR": { dirty: "Versión inconsistente", current: "Versión actual encontrada", heads: "Heads desconocidos", versions: "Versiones desconocidas", baseline: "Baseline observado", reverted: "Revisiones revertidas" },
+        "pt-BR": { dirty: "Versão inconsistente", current: "Versão atual encontrada", heads: "Heads desconhecidos", versions: "Versões desconhecidas", baseline: "Baseline observado", reverted: "Revisões revertidas" },
+      }[locale];
+      metric(states.dirty, ledger.dirty);
+      metric(states.current, ledger.matchedCurrent);
+      metric(states.heads, ledger.unknownHeads);
+      metric(states.versions, ledger.unknownVersions);
+      metric(states.baseline, ledger.baselineObserved);
+      if (Array.isArray(ledger.revertedOrdinals)) metric(states.reverted, ledger.revertedOrdinals.length);
+    }
     table(t.stages, [t.ordinal,t.from,t.to,t.count,t.result], list(r.files).flatMap(f=>list(record(record(f).transactions).groups).map(g=>({...record(g),ordinal:record(f).ordinal}))), v=>[bounded(v.ordinal),bounded(record(v.begin).batch),bounded(record(v.end).batch),bounded(v.statements),allowed(v.outcome,["declared-commit","declared-rollback","unknown"])]);
     return {locale,action,metrics,tables};
   }
