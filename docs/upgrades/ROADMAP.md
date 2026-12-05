@@ -380,3 +380,6 @@ La rama acumulativa incorpora código M9 de fixtures, runtime, journal, cleanup,
 ### Reconciliación de alcance candidato 1.0.0
 
 Los incrementos de RF-25, RF-41, RF-45/46 y RF-47–49 registrados en [CONTINUITY_STATE](../CONTINUITY_STATE.md) agregan invariantes, revisión nativa y gates, sin cambiar los criterios de salida ni acreditar las casillas. M6–M10 siguen abiertos hasta completar código restante y calificación exacta.
+
+
+RF-41, RF-45.2 y RF-46.2–46.4: ampliaciones candidatas en [continuidad](../CONTINUITY_STATE.md). RFC independientes [SQL Server](../M9_SQLSERVER_RFC.md) y [MongoDB](../M9_MONGODB_RFC.md). Los criterios originales de salida se conservan; ningún PASS nuevo.

@@ -1,0 +1,23 @@
+# RFC M9 — MongoDB document adapter
+
+Status: implemented candidate subset; exact qualification NOT_RUN. RF-46.1–46.4. No production authority.
+
+## Independent document model
+
+MongoDB 8.0 exact version and digest, not a relational dialect. Fixed synthetic orders model with BSON Int32 keys/amounts, strict JSON Schema validator, explicit expand/backfill/contract, secondary index, down/forward and count/exact key-value/type/index/validator invariants. No arbitrary JavaScript, BSON operators, imported scripts, documents or production data are executed.
+
+## Topology
+
+Standalone and explicitly selected single-node replica set. The latter uses network-none, tmpfs keyfile with restricted permissions, fixed replica name and localhost member, exact primary verification before credentials/bootstrap, and fixed two-document abort/commit/restoration DML probes. No DDL transaction claim, distributed transaction, replication durability, failover or sharding claim. Topology is included in the plan/policy, approvals and journal and cannot be swapped during cleanup. The actual MongoDB build, image digest and container identity must match.
+
+## Metadata and evolution
+
+Source connection is independent metadata-only TLS with pinned IP, trusted mongosh, approved certificate/client digest and fixed least-privilege role. Only catalog/validator/index metadata is queried. Redacted document analysis preserves declared BSON type and required state, constraints digest, index key order, uniqueness, sparsity, partial/TTL semantics. Comparison detects risk of validator removal/weakening, required/type/constraint change, TTL deletion and uniqueness preconditions, with partial absence explicitly unknown. Index-to-field dependency status is declarative, never evidence of business relationship. No raw names, values or credentials in projected evidence.
+
+## Recovery
+
+Native mongodump/mongorestore of the synthetic collection, private bounded archive, separately approved distinct target, exact post-restore observations and exact owned cleanup. Transactions are probed only on the replica topology; no inference from standalone. Same-total and missing-backfill negative variants remain distinct. Interrupted or failed writes are not automatically replayed.
+
+## Qualification
+
+Exact candidate real standalone and single-node replica fixtures and independent restore, denied approval/cancel, data regression, TLS metadata runner, journal plan binding, installed host and localized CLI/UI. Only observed verified evidence can support a capability claim. Unsupported topologies and arbitrary application migration programs remain outside the executable contract.

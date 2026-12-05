@@ -11,7 +11,7 @@ principal do VS Code. PostgreSQL, MySQL, MariaDB e SQLite têm capacidades indep
 
 ## Candidato de desenvolvimento 1.0.0 — não publicado
 
-O ramo acumulativo incorpora ensaios sintéticos SQL Server Developer e MongoDB standalone, revisão de journal, limpeza e restauração nativa independente. Os novos runtimes ainda não foram qualificados. Captura metadata-only das fontes, semântica completa e qualificação integrada continuam pendentes. A versão publicada de quatro motores permanece inalterada.
+O ramo acumulativo incorpora ensaios sintéticos SQL Server Developer e MongoDB standalone e replica set de um nó, revisão de journal, limpeza e restauração nativa independente. Os novos runtimes ainda não foram qualificados. A captura metadata-only das fontes e a revisão de evolução documental possuem implementações candidatas; cobertura semântica e qualificação integrada continuam pendentes. A versão publicada de quatro motores permanece inalterada.
 
 ## Evidência e quality gates — M5 (candidato 0.5.0)
 

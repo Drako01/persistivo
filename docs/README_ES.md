@@ -11,7 +11,7 @@ Control Center central en VS Code. PostgreSQL, MySQL, MariaDB y SQLite tienen ca
 
 ## Candidato de desarrollo 1.0.0 — sin publicar
 
-La rama acumulativa incorpora ensayos sintéticos SQL Server Developer y MongoDB standalone, revisión de journal, limpieza y restauración nativa independiente. Los runtimes nuevos no están calificados. Pendientes captura metadata-only de fuentes, semántica completa y calificación integrada. La versión publicada de cuatro motores no cambia.
+La rama acumulativa incorpora ensayos sintéticos SQL Server Developer y MongoDB standalone y replica set de un nodo, revisión de journal, limpieza y restauración nativa independiente. Los runtimes nuevos no están calificados. La captura metadata-only de fuentes y la revisión de evolución documental tienen implementaciones candidatas; la cobertura semántica y la calificación integrada siguen pendientes. La versión publicada de cuatro motores no cambia.
 
 ## Evidencia y quality gates — M5 (candidato 0.5.0)
 

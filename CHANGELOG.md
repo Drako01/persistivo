@@ -2,6 +2,9 @@
 
 ## [1.0.0] — Unreleased candidate
 
+- Add isolated MongoDB single-node replica DML transaction probes, topology-bound journal and independent restore, and redacted document evolution policy.
+- Extend Liquibase JSON/XML/YAML and Goose native phase review across four relational dialects; share seven native framework ledger contracts with SQL Server.
+
 - Expand the owner-authorized scope to M6–M10 in one cumulative delivery; SQL Server and MongoDB require independent implementation and qualification.
 - Add bounded SQL Server batch review and declared MongoDB metadata comparison; these commands are offline, nonexecutable and unverified.
 - Add scoped ecosystem exchange and reviewed framework manifest creation, native Vinculivo and opt-in Probato SARIF export.

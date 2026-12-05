@@ -1,0 +1,23 @@
+# RFC M9 — SQL Server adapter
+
+Status: implemented candidate subset; exact qualification NOT_RUN. RF-45.1–45.4. No production authority.
+
+## Profile and isolation
+
+SQL Server 2022 Developer, explicit exact 16.0 build and official MCR image digest, Linux amd64 local Docker only. The operator explicitly accepts the Developer nonproduction license. No implicit pull, host mounts, published ports, shared network, privileged mode or persistent volumes. Fixed CPU/memory/tmpfs budgets, exact target/nonce/daemon identity before every operation, two separate approvals and private receipts. Credentials travel through stdin, never argv, journal or UI.
+
+## Source
+
+Metadata-only approved TLS via exact trusted sqlcmd client and certificate digest, fixed database/schema/role and pinned IP; least privilege verified. No business rows, arbitrary SQL or mutation. Catalog projections hash table/column/constraint/index/FK identities and definitions; absent metadata under partial coverage remains unknown. Loopback self-signed TLS exception is confined to the owned synthetic target.
+
+## Static semantics
+
+T-SQL GO batch boundaries, quoted identifiers, nested comments, restricted type/column projection, constraint/index lexical risk, exact qualified dependencies, explicit unnamed transaction grouping. No stored procedure, dynamic SQL, SQLCMD include, bulk I/O or unverified execution. Native framework ledger exports for seven frameworks reuse existing contracts. Imported native checksums are not raw source-byte checksums. Unrecognized grammar remains unknown, not safe.
+
+## Owned runtime and evidence
+
+Fixed deterministic synthetic plan, exact ID/value/count/sum invariants, typed currency transition, nullable/index checks, transaction rollback and savepoint probes, explicit down and forward, native BACKUP/RESTORE to a distinct approved disposable target. The same-total negative variant proves that aggregate equality alone cannot establish integrity. Unknown transport outcomes are never retried. Journal intent/result and exact cleanup; interrupted cleanup remains Linux-only and requires new approval.
+
+## Qualification
+
+Run the exact candidate's Windows/WSL and installed VSIX matrix, independent real SQL Server fixture and TLS metadata runner, plus four-engine regressions. No PASS before observed results. No claim of broad T-SQL grammar support, production backup restoration, Windows Docker or remote runtime.

@@ -494,3 +494,19 @@ Pruebas nuevas y ampliadas en tests/m9-mongo-plan.test.mjs, tests/m9-mongo-obser
 
 Estado: EN_CURSO, CODE_COMPLETE=NO, LOCAL_VALIDATION=NOT_RUN, QUALIFICATION_GO=NO, PRODUCTION_GO=NO, PR_CREATED=NO, PUBLICATION_AUTHORIZED=NO. Los planes externos F: son inaccesibles; se conservaron copias versionadas. DNS bloquea checkout directo; implementación mediante GitHub sin transferir PASS previos. Pendiente: topologías MongoDB adicionales, semántica avanzada de ambos motores, paridad restante de frameworks y UX, hardening RNF y gates M8; no abrir PR hasta cierre funcional real.
 
+
+
+## Continuidad M6–M10 — 2026-12-04 ART
+
+Código hasta `70b4bdf71524daf8df70a7b8faf97851022c838f` sobre `feat/m6-m8-integral-product-delivery`. Mandato owner: una única entrega funcional 1.0.0; validación local a cargo del owner después de cierre de código. Sin PR/release intermedio.
+
+- `39088b2`, `dc901f8`: RF-46.3/46.4, RNF-01/06 — MongoDB replica set de un nodo aislado en el mismo contenedor network-none, keyfile efímero, inicialización y verificación de primary, probes transaccionales DML abort/commit, plan/hash, approvals, journal, recovery y restore independiente vinculados a topología; onboarding y proyección EN/es-AR/pt-BR. Runner real candidato ampliado; no se afirma ACID global, failover ni sharding.
+- `cfb9dd0`: RF-46.2 — comparación de proyecciones de documento/validator/index, cambios de tipo/requeridos, debilitamiento de validación, TTL, unique y dependencias de índice; hashes/redacción, cobertura parcial y ausencia desconocida. CLI y Control Center comparten el contrato, sin mutaciones.
+- `e26e07b`: RF-41 — Liquibase JSON/XML/YAML con rutas locales relativas al changelog y cuatro dialectos, CLI/UI; Goose native Up/Down revisado por lexer del motor, sin aceptar delimitadores ni scripts ambiguos.
+- `70b4bdf`: RF-45.2 — SQL Server usa los mismos siete contratos de ledger nativo (Flyway, Liquibase, Prisma, TypeORM, Alembic, go-migrate y Goose); no interpreta checksum nativo como SHA de bytes. Nuevas pruebas de matriz y proyección UI.
+- RFC independientes: [SQL Server](../M9_SQLSERVER_RFC.md) y [MongoDB](../M9_MONGODB_RFC.md), decisiones de diseño y límites, no evidencia de calificación.
+
+Las verificaciones de formato, compilación, tests, runtime, CLI/host, coverage, benchmark, upgrade/VSIX y contratos externos de estos SHAs permanecen NOT_RUN. Checkout directo continúa sin resolver github.com; los commits se publicaron mediante GitHub. No solicitar validaciones intermedias al owner. No transferir PASS anteriores. Los hashes de plan MongoDB cambiaron por la nueva topología explícita; evidencias antiguas siguen históricas. Pendientes: reconciliar toda la semántica de T-SQL/contratos tipados y cobertura restante, paridad UX/CLI y hardening RNF del candidato; cierre de código por RF y posterior calificación real. El alcance no se reduce para marcar cierre.
+
+`CODE_COMPLETE=NO`; `LOCAL_VALIDATION=NOT_RUN`; `QUALIFICATION_GO=NO`; `PRODUCTION_GO=NO`; `PR_CREATED=NO`; `PUBLICATION_AUTHORIZED=NO`.
+

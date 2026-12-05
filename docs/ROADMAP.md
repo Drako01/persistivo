@@ -637,3 +637,8 @@ RF-16–23: subset implementado y sometido a calificación local integral Window
 - [ ] RF-50 Local read-only MCP and explicit ArmoTuSitio IDE Harness integration.
 
 See [the cumulative roadmap](upgrades/ROADMAP.md) and [continuity](CONTINUITY_STATE.md). Candidate implementations do not establish acceptance.
+
+
+### M9 candidate contracts
+
+See [SQL Server RFC](M9_SQLSERVER_RFC.md), [MongoDB RFC](M9_MONGODB_RFC.md) and [continuity](CONTINUITY_STATE.md). The single-node replica topology, native framework ledgers, document policy and multi-dialect framework review are implementation candidates, not qualified features. M6–M10 remain open.

@@ -36,3 +36,11 @@ See [POSTGRES_CATALOG_CAPTURE](POSTGRES_CATALOG_CAPTURE.md). A manually reviewed
 Code checkpoint `6ce9c220d3c9b9cab593516fbe8412a62f981aed`: [Quality 46795096928](https://github.com/Drako01/persistivo/actions/runs/46795096928). This is the final expanded code qualification (including native lock contention and localized failure taxonomy). Consult the actual run conclusion; do not infer PASS from its existence. The documentation-only successor must also satisfy the required matrix before integration.
 
 Owner-only gates remain NOT RUN: actual owner-host Docker configuration, actual VS Code Extension Host interaction and installed VSIX. No production readiness or release certification follows from CI; PRODUCTION_GO=NO.
+
+
+## M9 independent candidate RFCs
+
+- [SQL Server 16.0 (Developer, nonproduction)](M9_SQLSERVER_RFC.md)
+- [MongoDB 8.0 standalone and single-node replica](M9_MONGODB_RFC.md)
+
+Implementation candidates only. Qualification remains independent by capability, exact version, topology and platform. No production mutation or remote Docker authority.

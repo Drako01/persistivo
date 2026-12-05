@@ -12,7 +12,7 @@ Control Center in VS Code. PostgreSQL, MySQL, MariaDB and SQLite have independen
 
 ## Development candidate 1.0.0 — not released
 
-SQL Server Developer and MongoDB standalone synthetic rehearsal, journal review, cleanup and independent native restore are being implemented on the cumulative branch. The new runtimes have not been qualified. External source metadata capture, full semantic coverage and integrated qualification remain pending. The published four-engine version is unchanged.
+SQL Server Developer and MongoDB standalone and single-node replica synthetic rehearsal, journal review, cleanup and independent native restore are being implemented on the cumulative branch. The new runtimes have not been qualified. Metadata-only source capture and document evolution review have candidate implementations; semantic coverage and integrated qualification remain pending. The published four-engine version is unchanged.
 
 ## Evidence and quality gates — M5 (0.5.0 candidate)
 

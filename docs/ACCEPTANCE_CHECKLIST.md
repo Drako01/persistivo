@@ -692,3 +692,8 @@ RF-16–23: subset implementado y sometido a calificación local integral Window
 | RF-50 | Parcial / NOT RUN | Local MCP stdio and actual Harness host qualification |
 
 No change to existing release gates. The single 1.0.0 delivery requires all agreed criteria.
+
+
+### M9 candidate update — RF-45/46
+
+See [continuity](CONTINUITY_STATE.md) and the independent [SQL Server](M9_SQLSERVER_RFC.md) / [MongoDB](M9_MONGODB_RFC.md) contracts. Candidate code and tests are present for the new scope; exact-head verification NOT_RUN. No new acceptance gate is marked PASS. No partial PR.
