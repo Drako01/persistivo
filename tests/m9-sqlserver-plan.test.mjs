@@ -50,7 +50,19 @@ test("SQL Server CLI and UI share typed plan inspection and never expose SQL",as
       const ui=projectProductResult(locale,"sqlServerFixturePlan",JSON.parse(result.stdout));
       assert.ok(ui.metrics.some(row=>row[1]==="SQL Server"));
       assert.equal(ui.tables[0].rows.length,4);
-      assert.equal(ui.tables[1].rows.length,5);
+      assert.equal(ui.tables[1].rows.length,6);
+      assert.ok(ui.tables[1].rows.some(row=>row[0]==="key-value-mismatch"));
     }
   }finally{await rm(root,{recursive:true,force:true});}
+});
+
+test("SQL Server checks exact synthetic values and full expected index shape", () => {
+  const compiled = compileSqlServerFixturePlan({ ...plan, variant: "same-total" });
+  assert.ok(compiled.up.some(sql => sql.includes("CASE [id] WHEN 1")));
+  const check = compiled.afterChecks.find(c => c.id === "key-value-mismatch");
+  assert.equal(check.expected, 0);
+  assert.match(check.sql, /NOT EXISTS .*expected\.\[id\]=actual\.\[id\] AND expected\.\[amount\]=actual\.\[amount\]/);
+  assert.deepEqual(compiled.beforeChecks.find(c => c.id === check.id), check);
+  assert.match(compiled.afterChecks.find(c => c.id === "currency-index").sql, /is_disabled=0/);
+  assert.match(compiled.afterChecks.find(c => c.id === "nullable-currency").sql, /system_type_id=175/);
 });

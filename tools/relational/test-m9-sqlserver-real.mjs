@@ -29,7 +29,7 @@ const approve = async (review) => {
   }
   return true;
 };
-for (const variant of ["safe", "regressed"]) {
+for (const variant of ["safe", "regressed", "same-total"]) {
   const filename = variant + ".json";
   await writeFile(join(root,filename), JSON.stringify({...plan,variant}), {flag:"wx"});
   const result = await rehearseSqlServerFixture(root,filename,digest,approve);
@@ -38,7 +38,14 @@ for (const variant of ["safe", "regressed"]) {
   assert.equal(result.journalPersisted,true);
   assert.equal(result.result,variant==="safe"?"PASS":"FAIL");
   assert.equal(result.stages.length,4);
-  assert.equal(result.stages[2].checks.every(c=>c.result==="PASS"),true);
+  assert.equal(result.stages[2].checks.every(c=>c.result==="PASS"),variant!=="same-total");
+  if (variant === "same-total") {
+    for (const stage of result.stages.slice(1)) {
+      assert.equal(stage.checks.find(c => c.id === "amount-sum").result, "PASS");
+      assert.equal(stage.checks.find(c => c.id === "key-value-mismatch").actual, 2);
+      assert.equal(stage.checks.find(c => c.id === "key-value-mismatch").result, "FAIL");
+    }
+  }
   if(variant==="regressed") assert.equal(result.stages[1].checks.find(c=>c.id==="missing-currency").result,"FAIL");
   const names=(await readdir(root)).filter(n=>n.startsWith("m9-mssql-"+result.runId+"-")).sort();
   assert.ok(names.length>10);

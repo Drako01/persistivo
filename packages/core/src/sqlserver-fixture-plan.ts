@@ -4,7 +4,7 @@ export function parseSqlServerFixturePlan(input: unknown) {
   const r = exactRecord(input, ["schemaVersion","kind","version","seed","rows","variant","license"]);
   if (r.schemaVersion !== 1 || r.kind !== "sqlserver-synthetic-plan" ||
       typeof r.version !== "string" || !/^16\.0\.[0-9]{1,6}\.[0-9]{1,5}$/.test(r.version) ||
-      (r.variant !== "safe" && r.variant !== "regressed") ||
+      (r.variant !== "safe" && r.variant !== "regressed" && r.variant !== "same-total") ||
       r.license !== "developer-nonproduction")
     throw Error("SQLSERVER_PLAN_INVALID");
   return {
@@ -32,10 +32,13 @@ export function compileSqlServerFixturePlan(input: unknown) {
   ];
   const up=[
     "ALTER TABLE [fixture].[orders] ADD [currency] char(3) NULL;",
-    ...(plan.variant==="safe"?[
+    ...(plan.variant!=="regressed"?[
       "UPDATE [fixture].[orders] SET [currency]='ARS' WHERE [currency] IS NULL;",
       "ALTER TABLE [fixture].[orders] ALTER COLUMN [currency] char(3) NOT NULL;",
     ]:[]),
+    ...(plan.variant === "same-total" ? [
+      "UPDATE [fixture].[orders] SET [amount]=CASE [id] WHEN 1 THEN "+(values[0]![1]+1)+" WHEN 2 THEN "+(values[1]![1]-1)+" END WHERE [id] IN (1,2);",
+    ] : []),
     "CREATE INDEX [currency_idx] ON [fixture].[orders] ([currency]);",
   ];
   const down=[
@@ -45,14 +48,15 @@ export function compileSqlServerFixturePlan(input: unknown) {
   const base=[
     {id:"row-count",sql:"SELECT COUNT_BIG(*) FROM [fixture].[orders];",expected:plan.rows},
     {id:"amount-sum",sql:"SELECT COALESCE(SUM(CONVERT(bigint,[amount])),0) FROM [fixture].[orders];",expected:sum},
+    {id:"key-value-mismatch",sql:"SELECT COUNT_BIG(*) FROM [fixture].[orders] AS actual WHERE NOT EXISTS (SELECT 1 FROM (VALUES "+values.map(v=>"("+v.join(",")+")").join(",")+") AS expected([id],[amount]) WHERE expected.[id]=actual.[id] AND expected.[amount]=actual.[amount]);",expected:0},
   ];
   return {
     plan,setup,up,down,forward:[...up],
     beforeChecks:[...base,{id:"currency-column",sql:"SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID(N'fixture.orders') AND name=N'currency';",expected:0}],
     afterChecks:[...base,
       {id:"missing-currency",sql:"SELECT COUNT_BIG(*) FROM [fixture].[orders] WHERE [currency] IS NULL OR [currency]<>'ARS';",expected:0},
-      {id:"nullable-currency",sql:"SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID(N'fixture.orders') AND name=N'currency' AND is_nullable=1;",expected:0},
-      {id:"currency-index",sql:"SELECT COUNT(*) FROM sys.indexes WHERE object_id=OBJECT_ID(N'fixture.orders') AND name=N'currency_idx';",expected:1},
+      {id:"nullable-currency",sql:"SELECT CASE WHEN EXISTS (SELECT 1 FROM sys.columns WHERE object_id=OBJECT_ID(N'fixture.orders') AND name=N'currency' AND is_nullable=0 AND system_type_id=175 AND max_length=3) THEN 0 ELSE 1 END;",expected:0},
+      {id:"currency-index",sql:"SELECT COUNT(*) FROM sys.indexes AS i WHERE i.object_id=OBJECT_ID(N'fixture.orders') AND i.name=N'currency_idx' AND i.type=2 AND i.is_unique=0 AND i.is_disabled=0 AND i.is_hypothetical=0 AND i.has_filter=0 AND (SELECT COUNT(*) FROM sys.index_columns AS ic WHERE ic.object_id=i.object_id AND ic.index_id=i.index_id AND (ic.key_ordinal>0 OR ic.is_included_column=1))=1 AND EXISTS (SELECT 1 FROM sys.index_columns AS ic JOIN sys.columns AS c ON c.object_id=ic.object_id AND c.column_id=ic.column_id WHERE ic.object_id=i.object_id AND ic.index_id=i.index_id AND ic.key_ordinal=1 AND ic.is_descending_key=0 AND c.name=N'currency');",expected:1},
     ],
   };
 }

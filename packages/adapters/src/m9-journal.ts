@@ -99,11 +99,11 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
   const prelude=["review","provision-approved","create-intent","created",
     ...(family==="sqlserver"?["bootstrap-intent","execute-approved"]:["execute-approved","bootstrap-intent"]),
     "bootstrap-observed"];
-  let preludeIndex=0,stageIndex=0,ordinal=0;
+  let preludeIndex=0,stageIndex=0,ordinal=0,setupFailed=false;
   const stageChecks=new Set<string>();
   const expectedChecks=(index:number)=>family==="mongodb"?["row-count","missing-currency","amount-sum","currency-index","currency-validator","invalid-amount","invalid-currency","key-value-mismatch"]:
-    transfer!=="destination"&&index%2===0?["row-count","amount-sum","currency-column"]:
-      ["row-count","amount-sum","missing-currency","nullable-currency","currency-index"];
+    transfer!=="destination"&&index%2===0?["row-count","amount-sum","key-value-mismatch","currency-column"]:
+      ["row-count","amount-sum","key-value-mismatch","missing-currency","nullable-currency","currency-index"];
   const completeStage=()=>ordinal>0&&expectedChecks(stageIndex).every(id=>stageChecks.has(id))&&
     (!boundStages||ordinal===(transfer==="destination"?1:boundStages[stageIndex]!.commands.length));
   for(const [i,file] of files.entries()){
@@ -158,7 +158,7 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
         if(!["statement-intent","statement-observed","check-observed"].includes(String(event.phase)))
           throw Error("M9_JOURNAL_PRELUDE");
         if(event.stage!==activeStages[stageIndex]){
-          if(stageIndex>=activeStages.length-1||!completeStage()||pending||
+          if(stageIndex>=activeStages.length-1||!completeStage()||pending||setupFailed||
             event.stage!==activeStages[stageIndex+1]||event.phase!=="statement-intent")
             throw Error("M9_JOURNAL_STAGE_ORDER");
           stageIndex++;ordinal=0;stageChecks.clear();
@@ -199,7 +199,7 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
     }
     if(event.phase==="check-observed"){
       if(pending||!targetSha256)throw Error("M9_JOURNAL_CHECK");
-      checks++;if(event.result==="FAIL")failed++;
+      checks++;if(event.result==="FAIL"){failed++;if(event.stage==="setup")setupFailed=true;}
     }
     if(event.phase==="terminal"){
       if(event.result==="PASS"&&(pending||failed||!checks||!targetSha256||event.cleanup!=="CLEANED"||event.cancelled!==false||preludeIndex!==prelude.length||stageIndex!==activeStages.length-1||!completeStage()||(transfer==="origin"&&backupState!==2)))

@@ -206,8 +206,13 @@ async function runSqlServerFixture(
               stage.checks.push(observation);
               await append({phase:"check-observed",stage:phase.name,...observation});
             }
+            if (phase.name === "setup" && stage.checks.some(check => check.result === "FAIL")) {
+              state.result = "BLOCKED";
+              break;
+            }
           }
-          state.result=stages.every(stage=>stage.checks.every(check=>check.result==="PASS")) ? "PASS" : "FAIL";
+          if (state.result !== "BLOCKED")
+            state.result=stages.every(stage=>stage.checks.every(check=>check.result==="PASS")) ? "PASS" : "FAIL";
           if(mode.kind==="origin"&&state.result==="PASS"){
             state.result="INCONCLUSIVE";
             await append({phase:"backup-intent"});
