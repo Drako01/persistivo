@@ -189,8 +189,8 @@ export async function dispatch(args: readonly string[]): Promise<CliResult> {
     if (!root || !file || !extra || (args.length !== 4 && args.length !== 5) || !["mongodb","sqlserver"].includes(file))
       return invalid();
     try {
-      const { reviewM9Journal } = await import("../../adapters/src/m9-journal.js");
-      return success(json(await reviewM9Journal(root,file,extra,runId)),4);
+      const { reviewM9JournalWithRecovery } = await import("../../adapters/src/m9-journal-review.js");
+      return success(json(await reviewM9JournalWithRecovery(root,file,extra,runId)),4);
     } catch {
       return { code:4,stdout:"",stderr:"M9_JOURNAL_BLOCKED\n" };
     }

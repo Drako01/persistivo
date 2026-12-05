@@ -476,6 +476,12 @@ export function projectProductResult(
       metrics.push([t.result,allowed(r.claimedResult,outcomes)],[t.cleanup,allowed(r.cleanup,outcomes)],
         [t.digest,hash(r.chainSha256)]);
       metric(t.records,r.records);metric(t.observed,r.observed);metric(t.failed,r.failed);
+      const recoveryCopy={en:{review:"Cleanup evidence",observation:"Recovery observation"}, "es-AR":{review:"Evidencia de limpieza",observation:"Observación de recuperación"}, "pt-BR":{review:"Evidência de limpeza",observation:"Observação de recuperação"}}[locale];
+      metrics.push([recoveryCopy.review,allowed(r.cleanupReviewStatus,["NONE","BOUND","UNBOUND","CORRUPT"])],[recoveryCopy.observation,allowed(r.recoveryObservation,["DECLARED_ABSENT","UNKNOWN"])]);
+      table(recoveryCopy.review,[t.id,t.digest,t.count,t.status],list(r.cleanupAttempts),a=>[
+        typeof a.attemptId==="string"&&/^[a-f0-9]{32}$/.test(a.attemptId)?a.attemptId:"—",hash(a.chainSha256),bounded(a.removed),a.completed===true&&a.uncertain===false&&bounded(a.removed)!==0?"CLEANED":"UNKNOWN"]);
+      table(recoveryCopy.observation,[t.object,t.kind,t.result],list(r.cleanupAttempts).flatMap(a=>list(record(a).observations)),o=>[hash(o.targetSha256),allowed(o.action,["container","file","directory"]),allowed(o.outcome,["ABSENT","UNKNOWN"])]);
+
       table(t.stages,[t.ordinal,t.stage,t.kind,t.digest,t.result],list(r.trace),v=>[bounded(v.seq),allowed(v.stage,["setup","up","down","forward","restore"]),allowed(v.phase,["review","provision-approved","create-intent","created","execute-approved","bootstrap-intent","bootstrap-observed","restore-intent","restore-observed","backup-intent","backup-observed","statement-intent","statement-observed","check-observed","terminal"]),hash(v.statementSha256),allowed(v.result,outcomes)]);
       table(t.checks,[t.stage,t.id,m5Copy[locale].expected,m5Copy[locale].actual,t.result],list(r.trace).filter(v=>record(v).phase==="check-observed"),v=>[allowed(v.stage,["setup","up","down","forward","restore"]),allowed(v.checkId,["row-count","amount-sum","missing-currency","currency-column","nullable-currency","currency-index","currency-validator","invalid-amount","invalid-currency","key-value-mismatch"]),bounded(v.expected),bounded(v.actual),allowed(v.result,outcomes)]);
       if(runtimeFailureCodes.includes(r.reason as RelationalFailure))metrics.push([t.status,relationalFailureMessage(locale,r.reason as RelationalFailure)]);

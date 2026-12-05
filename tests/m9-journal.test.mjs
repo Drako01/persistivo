@@ -190,3 +190,47 @@ test("M9 journal does not coerce arrays or objects to authorized enum values", a
     await rm(root, {recursive:true,force:true});
   }
 });
+
+test("M9 cleanup observations bind exact journal and target without altering original result",async()=>{
+  const {reviewM9JournalWithRecovery}=await import("../dist/packages/adapters/src/m9-journal-review.js");
+  const {createCleanupAttempt}=await import("../dist/packages/adapters/src/cleanup-attempt.js");
+  const {projectProductResult}=await import("../dist/packages/ui/src/product-result.js");
+  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-m9-cleanup-review-")));
+  try {
+    const events=[
+      {phase:"review",sourceSha256:d("b"),version:"8.0.0",imageDigest:"sha256:"+d("c")},
+      {phase:"provision-approved",approvalSha256:d("d")},
+      {phase:"create-intent",imageSha256:d("e")},
+      {phase:"created",targetSha256:d("f")},
+      {phase:"terminal",result:"INCONCLUSIVE",cleanup:"UNKNOWN",cancelled:true,reason:"INTERRUPTED"},
+    ];
+    let previous=null;
+    for(const [i,event] of events.entries()){
+      const raw=JSON.stringify({schemaVersion:1,kind:"mongodb-owned-checkpoint",runId,seq:i+1,previousSha256:previous,planSha256:d("2"),at:new Date(1760000000000+i).toISOString(),event});
+      await writeFile(join(root,"m9-mongo-"+runId+"-"+String(i+1).padStart(3,"0")+".json"),raw);
+      previous=hash(raw);
+    }
+    const before=await reviewM9JournalWithRecovery(root,"mongodb",runId);
+    assert.equal(before.cleanupReviewStatus,"NONE");
+    const create=parentChainSha256=>createCleanupAttempt(root,{runId,parentChainSha256,approvalSha256:d("3"),receiptSha256:d("4")});
+    const wrong=await create(d("9"));
+    await wrong.remove("container",d("f"),async()=>{},async()=>true);
+    await wrong.finish("CLEANED");
+    assert.equal((await reviewM9JournalWithRecovery(root,"mongodb",runId)).recoveryObservation,"UNKNOWN");
+    const correct=await create(previous);
+    await correct.remove("container",d("f"),async()=>{},async()=>true);
+    await correct.finish("CLEANED");
+    const after=await reviewM9JournalWithRecovery(root,"mongodb",runId);
+    assert.equal(after.cleanupReviewStatus,"UNBOUND");
+    assert.equal(after.recoveryObservation,"DECLARED_ABSENT");
+    assert.equal(after.claimedResult,"INCONCLUSIVE");
+    assert.equal(after.cleanup,"UNKNOWN");
+    assert.equal(after.cleanupAuthorized,false);
+    assert.equal(after.resumeAuthorized,false);
+    assert.equal(after.chainSha256,previous);
+    const cli=JSON.parse((await dispatch(["m9-journal",root,"mongodb",runId])).stdout);
+    assert.equal(cli.recoveryObservation,"DECLARED_ABSENT");
+    for(const locale of ["en","es-AR","pt-BR"])
+      assert.ok(projectProductResult(locale,"m9Journal",after).metrics.some(row=>row.includes("DECLARED_ABSENT")));
+  } finally {await rm(root,{recursive:true,force:true});}
+});

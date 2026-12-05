@@ -33,7 +33,7 @@ export async function reviewM9History(root:string,familyInput:unknown,afterInput
   for(const item of eligible.slice(0,pageSize)){
     await active();
     try{
-      const review=await reviewM9Journal(guard.selected,family,item.id,undefined,current);
+      const review=await reviewM9Journal(guard.selected,family,item.id,undefined,current,guard);
       runs.push({runId:item.id,status:review.complete?"terminal":"incomplete",claimedResult:review.claimedResult,cleanup:review.cleanup,
         records:review.records,checks:review.checks,failed:review.failed,chainSha256:review.chainSha256,
         startedAt:review.trace[0]?.at??null,finishedAt:review.complete?review.trace.at(-1)?.at??null:null,
@@ -47,12 +47,12 @@ export async function reviewM9History(root:string,familyInput:unknown,afterInput
   for(const run of runs){
     await active();
     if (run.chainSha256 === null) {
-      const readable = await reviewM9Journal(guard.selected, family, run.runId, undefined, current).then(() => true, () => false);
+      const readable = await reviewM9Journal(guard.selected, family, run.runId, undefined, current, guard).then(() => true, () => false);
       await active();
       if (readable) throw Error("M9_JOURNAL_CHANGED");
       continue;
     }
-    const observed=await reviewM9Journal(guard.selected,family,run.runId,undefined,current);
+    const observed=await reviewM9Journal(guard.selected,family,run.runId,undefined,current,guard);
     if(observed.chainSha256!==run.chainSha256)throw Error("M9_JOURNAL_CHANGED");
   }
   const final=await inventory();

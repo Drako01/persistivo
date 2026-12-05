@@ -247,7 +247,7 @@ export async function relationalCommand(
       const family=await vscode.window.showQuickPick(["mongodb","sqlserver"],{placeHolder:t.engine});
       if(!family||!current())return;
       const {reviewM9History}=await import("../../adapters/src/m9-history.js");
-      const {reviewM9Journal}=await import("../../adapters/src/m9-journal.js");
+      const {reviewM9JournalWithRecovery}=await import("../../adapters/src/m9-journal-review.js");
       let cursor:string|undefined;
       const nextLabel=({en:"Next page","es-AR":"Página siguiente","pt-BR":"Próxima página"})[locale];
       while(current()){
@@ -263,7 +263,7 @@ export async function relationalCommand(
         if(!picked.runId){cursor=history.nextCursor??undefined;continue;}
         const plan=await ask(t.optionalPlan,"");
         if(plan===undefined||!current())return;
-        const result=await reviewM9Journal(root,family,picked.runId,plan||undefined);
+        const result=await reviewM9JournalWithRecovery(root,family,picked.runId,plan||undefined,current);
         if(result.chainSha256!==picked.chainSha256)throw Error("M9_JOURNAL_CHANGED");
         if(current())await show(result);
         return;
@@ -280,7 +280,7 @@ export async function relationalCommand(
       const plan=await ask(t.file,family==="mongodb"?"mongo-plan.json":"sqlserver-plan.json");
       if(!plan||!current())return;
       const {reviewM9RestorePair}=await import("../../adapters/src/m9-journal.js");
-      const result=await reviewM9RestorePair(root,family,origin,destination,plan);
+      const result=await reviewM9RestorePair(root,family,origin,destination,plan,current);
       if(current())await show(result);
       return;
     }
@@ -290,10 +290,10 @@ export async function relationalCommand(
       const runId = await ask(t.run);
       if (!runId || !current()) return;
       if (action === "m9Journal") {
-        const { reviewM9Journal } = await import("../../adapters/src/m9-journal.js");
+        const { reviewM9JournalWithRecovery } = await import("../../adapters/src/m9-journal-review.js");
         const plan = await ask(t.optionalPlan, "");
         if (plan === undefined || !current()) return;
-        const result = await reviewM9Journal(root,family,runId,plan || undefined);
+        const result = await reviewM9JournalWithRecovery(root,family,runId,plan || undefined,current);
         if (current()) await show(result);
         return;
       }

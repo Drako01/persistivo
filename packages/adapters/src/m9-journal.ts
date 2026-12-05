@@ -1,4 +1,5 @@
 import { opendir } from "node:fs/promises";
+import { resolve } from "node:path";
 import { compileMongoFixturePlan, mongoTopology } from "../../core/src/mongodb-plan.js";
 import { compileSqlServerFixturePlan } from "../../core/src/sqlserver-fixture-plan.js";
 import { mongoRuntimePolicy } from "../../core/src/mongodb-runtime-policy.js";
@@ -69,9 +70,10 @@ function validateEvent(input:unknown){
   if(phase==="check-observed"&&event.result!==(event.actual===event.expected?"PASS":"FAIL"))throw Error("M9_CHECK_MISMATCH");
   return event;
 }
-export async function reviewM9Journal(root:string,familyInput:unknown,runInput:unknown,planFile?:string,current:()=>boolean=()=>true){
+export async function reviewM9Journal(root:string,familyInput:unknown,runInput:unknown,planFile?:string,current:()=>boolean=()=>true,binding?:Awaited<ReturnType<typeof rootGuard>>){
   if (!current()) throw Error("M9_JOURNAL_CANCELLED");
-  const family=m9Family(familyInput),runId=m9RunId(runInput),guard=await rootGuard(root);
+  const family=m9Family(familyInput),runId=m9RunId(runInput),guard=binding??await rootGuard(root);
+  if(guard.selected!==resolve(root))throw Error("M9_JOURNAL_ROOT_CHANGED");
   const active = async () => {
     if (!current()) throw Error("M9_JOURNAL_CANCELLED");
     await guard.verify();
@@ -243,12 +245,13 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
 
 /** Independent restore evidence is an exact pair of local journal chains.
  * A structurally consistent pair is still unsigned and cannot authorize release. */
-export async function reviewM9RestorePair(root:string,familyInput:unknown,originInput:unknown,destinationInput:unknown,planFile:string){
+export async function reviewM9RestorePair(root:string,familyInput:unknown,originInput:unknown,destinationInput:unknown,planFile:string,current:()=>boolean=()=>true){
+  if(!current())throw Error("M9_JOURNAL_CANCELLED");
   const family=m9Family(familyInput),originId=m9RunId(originInput),destinationId=m9RunId(destinationInput);
   if(originId===destinationId)throw Error("M9_RESTORE_TARGET_REUSED");
   const guard=await rootGuard(root);
-  const origin=await reviewM9Journal(guard.selected,family,originId,planFile);
-  const destination=await reviewM9Journal(guard.selected,family,destinationId,planFile);
+  const origin=await reviewM9Journal(guard.selected,family,originId,planFile,current,guard);
+  const destination=await reviewM9Journal(guard.selected,family,destinationId,planFile,current,guard);
   const checks=[
     {id:"distinct-targets",passed:!!origin.targetSha256&&!!destination.targetSha256&&origin.targetSha256!==destination.targetSha256},
     {id:"plan-binding",passed:origin.planBound&&destination.planBound&&origin.planSha256===destination.planSha256&&origin.sourceSha256===destination.sourceSha256},
@@ -259,8 +262,8 @@ export async function reviewM9RestorePair(root:string,familyInput:unknown,origin
     {id:"temporal-order",passed:origin.complete&&Date.parse(origin.trace.at(-1)!.at)<=Date.parse(destination.trace[0]!.at)},
   ];
   await guard.verify();
-  const a=await reviewM9Journal(guard.selected,family,originId,planFile);
-  const b=await reviewM9Journal(guard.selected,family,destinationId,planFile);
+  const a=await reviewM9Journal(guard.selected,family,originId,planFile,current,guard);
+  const b=await reviewM9Journal(guard.selected,family,destinationId,planFile,current,guard);
   if(a.chainSha256!==origin.chainSha256||b.chainSha256!==destination.chainSha256)throw Error("M9_JOURNAL_CHANGED");
   await guard.verify();
   return {kind:"m9-restore-pair-review",family,originRunId:originId,destinationRunId:destinationId,
