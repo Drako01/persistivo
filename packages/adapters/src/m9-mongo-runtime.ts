@@ -14,6 +14,7 @@ import {
   verifyMongoTarget,
   verifyMongoLive,
   mongoShellArgs,
+  mongoshFileProgram,
 } from "../../core/src/mongodb-runtime-policy.js";
 import { parseStrictJson } from "../../core/src/strict-json.js";
 import { record, type OwnedTarget } from "../../core/src/docker-inspection.js";
@@ -347,7 +348,13 @@ async function runMongoFixture(
           useOwned(authority, digest(t), () => call(args, timeout, input));
         const shell = (script: string) =>
           useOwned(authority, digest(t), async () =>
-            resultOf(await call(mongoShellArgs(t.id), 15000, script)),
+            resultOf(
+              await call(
+                mongoShellArgs(t.id),
+                15000,
+                mongoshFileProgram(script),
+              ),
+            ),
           );
         let ready = false;
         for (let i = 0; i < 20; i++) {

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { Script } from "node:vm";
 import { parseM9Source } from "../dist/packages/core/src/m9-source-contract.js";
 import {
   sqlServerMetadataProgram,
@@ -53,6 +54,8 @@ test("source profiles and fixed catalog programs reject injected SQL and never o
     program,
     /tlsAllowInvalid|\.find\(|insertOne|dropDatabase/,
   );
+  // mongosh --file rejects top-level await; the program must be a classic script.
+  assert.doesNotThrow(() => new Script(program));
 });
 test("native metadata normalization hashes identities, validators and dependencies", () => {
   const p = parseM9Source(base);

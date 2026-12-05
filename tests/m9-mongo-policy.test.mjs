@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { Script } from "node:vm";
 import {
   mongoRuntimePolicy,
   inspectMongoImage,
@@ -8,6 +9,7 @@ import {
   verifyMongoTarget,
   verifyMongoLive,
   mongoShellArgs,
+  mongoshFileProgram,
 } from "../dist/packages/core/src/mongodb-runtime-policy.js";
 const digest = "sha256:" + "a".repeat(64),
   image = "sha256:" + "b".repeat(64);
@@ -152,4 +154,20 @@ test("single-node replica policy binds keyfile and startup exactly", () => {
   assert.throws(() => mongoCreateArgs(image, target.nonce, "sharded"));
   value[0].Config.Cmd[1] += " --noauth";
   assert.throws(() => verifyMongoTarget(value, target, "single-node-replica"));
+});
+
+test("mongosh file programs never use top-level await", () => {
+  const body =
+    'const conn = new Mongo("mongodb://127.0.0.1:27017/");' +
+    'const result = await conn.getDB("admin").runCommand({ ping: 1 });' +
+    'if (Number(result.ok) !== 1) throw Error("REJECTED");';
+  assert.throws(() => new Script(body), SyntaxError);
+  const program = mongoshFileProgram(body);
+  assert.doesNotThrow(() => new Script(program));
+  assert.match(program, /^\(async \(\) => \{\n/);
+  assert.throws(() => mongoshFileProgram("  "), /MONGO_PROGRAM_INVALID/);
+  assert.throws(
+    () => mongoshFileProgram("print(1)\0"),
+    /MONGO_PROGRAM_INVALID/,
+  );
 });

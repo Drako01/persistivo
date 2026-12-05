@@ -4,6 +4,7 @@ import {
   parseM9Source,
 } from "../../core/src/m9-source-contract.js";
 import { isIP } from "node:net";
+import { mongoshFileProgram } from "../../core/src/mongodb-runtime-policy.js";
 
 // Fixed catalog-only program. The caller may never supply SQL or shell source.
 export function sqlServerMetadataProgram(p: M9Source) {
@@ -146,30 +147,32 @@ export function mongoMetadataProgram(
     "&directConnection=true&tls=true&tlsCAFile=" +
     encodeURIComponent(certificate) +
     "&serverSelectionTimeoutMS=5000&connectTimeoutMS=5000&socketTimeoutMS=10000&retryReads=false&retryWrites=false";
-  return [
-    "config.set('enableTelemetry',false);config.set('disableLogging',true);config.set('updateURL','');config.set('disableSchemaSampling',true);",
-    "const session=new Mongo(" +
-      JSON.stringify(uri) +
-      ").getDB(" +
-      JSON.stringify(p.database) +
-      ");",
-    "const checked=async cmd=>{const r=await session.runCommand(cmd);if(Number(r.ok)!==1)throw Error('METADATA_COMMAND');return r;};",
-    "const auth=(await checked({connectionStatus:1,showPrivileges:true})).authInfo;",
-    "const database=" +
-      JSON.stringify(p.database) +
-      ",role=" +
-      JSON.stringify(p.role) +
-      ",version=" +
-      JSON.stringify(p.version) +
-      ";",
-    "if(!auth||auth.authenticatedUsers.length!==1||auth.authenticatedUsers[0].db!==database||auth.authenticatedUsers[0].user!==role)throw Error('METADATA_IDENTITY');",
-    "const privileges=auth.authenticatedUserPrivileges;if(!Array.isArray(privileges)||!privileges.length||privileges.length>64)throw Error('METADATA_PRIVILEGE');",
-    "const actions=new Set();for(const p of privileges){if(Object.keys(p.resource).length!==2||p.resource.db!==database||p.resource.collection!==''||!Array.isArray(p.actions)||p.actions.some(a=>!['listCollections','listIndexes'].includes(a)))throw Error('METADATA_PRIVILEGE');for(const a of p.actions)actions.add(a);}",
-    "if(actions.size!==2)throw Error('METADATA_PRIVILEGE');",
-    "const build=await checked({buildInfo:1});if(build.version!==version)throw Error('METADATA_VERSION');",
-    "const readBatch=(r,limit)=>{if(!r.cursor||String(r.cursor.id)!=='0'||!Array.isArray(r.cursor.firstBatch)||r.cursor.firstBatch.length>limit)throw Error('METADATA_LIMIT');return r.cursor.firstBatch;};",
-    "const collections=readBatch(await checked({listCollections:1,filter:{type:'collection'},cursor:{batchSize:101},nameOnly:false,authorizedCollections:false}),100);",
-    "const rows=[];for(const item of collections){if(typeof item.name!=='string'||item.name.startsWith('system.')||item.name.length>255)throw Error('METADATA_SCOPE');const indexes=readBatch(await checked({listIndexes:item.name,cursor:{batchSize:65}}),64);rows.push({name:item.name,options:item.options??{},indexes});}",
-    "print('PERSISTIVO_M9 '+EJSON.stringify({version,collections:rows},{relaxed:false}));",
-  ].join("\n");
+  return mongoshFileProgram(
+    [
+      "await config.set('enableTelemetry',false);await config.set('disableLogging',true);await config.set('updateURL','');await config.set('disableSchemaSampling',true);",
+      "const session=new Mongo(" +
+        JSON.stringify(uri) +
+        ").getDB(" +
+        JSON.stringify(p.database) +
+        ");",
+      "const checked=async cmd=>{const r=await session.runCommand(cmd);if(Number(r.ok)!==1)throw Error('METADATA_COMMAND');return r;};",
+      "const auth=(await checked({connectionStatus:1,showPrivileges:true})).authInfo;",
+      "const database=" +
+        JSON.stringify(p.database) +
+        ",role=" +
+        JSON.stringify(p.role) +
+        ",version=" +
+        JSON.stringify(p.version) +
+        ";",
+      "if(!auth||auth.authenticatedUsers.length!==1||auth.authenticatedUsers[0].db!==database||auth.authenticatedUsers[0].user!==role)throw Error('METADATA_IDENTITY');",
+      "const privileges=auth.authenticatedUserPrivileges;if(!Array.isArray(privileges)||!privileges.length||privileges.length>64)throw Error('METADATA_PRIVILEGE');",
+      "const actions=new Set();for(const p of privileges){if(Object.keys(p.resource).length!==2||p.resource.db!==database||p.resource.collection!==''||!Array.isArray(p.actions)||p.actions.some(a=>!['listCollections','listIndexes'].includes(a)))throw Error('METADATA_PRIVILEGE');for(const a of p.actions)actions.add(a);}",
+      "if(actions.size!==2)throw Error('METADATA_PRIVILEGE');",
+      "const build=await checked({buildInfo:1});if(build.version!==version)throw Error('METADATA_VERSION');",
+      "const readBatch=(r,limit)=>{if(!r.cursor||String(r.cursor.id)!=='0'||!Array.isArray(r.cursor.firstBatch)||r.cursor.firstBatch.length>limit)throw Error('METADATA_LIMIT');return r.cursor.firstBatch;};",
+      "const collections=readBatch(await checked({listCollections:1,filter:{type:'collection'},cursor:{batchSize:101},nameOnly:false,authorizedCollections:false}),100);",
+      "const rows=[];for(const item of collections){if(typeof item.name!=='string'||item.name.startsWith('system.')||item.name.length>255)throw Error('METADATA_SCOPE');const indexes=readBatch(await checked({listIndexes:item.name,cursor:{batchSize:65}}),64);rows.push({name:item.name,options:item.options??{},indexes});}",
+      "print('PERSISTIVO_M9 '+EJSON.stringify({version,collections:rows},{relaxed:false}));",
+    ].join("\n"),
+  );
 }

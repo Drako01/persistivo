@@ -268,6 +268,14 @@ export function verifyMongoLive(
     throw Error("MONGO_LIVE_BUDGETS");
 }
 
+/** mongosh rejects top-level `await` in `--file` mode; every internally
+ * compiled program runs inside one async function so a rejection still exits
+ * nonzero and no output is printed after a failed command. */
+export function mongoshFileProgram(body: string) {
+  if (!body.trim() || body.includes("\0")) throw Error("MONGO_PROGRAM_INVALID");
+  return "(async () => {\n" + body + "\n})();\n";
+}
+
 export function mongoShellArgs(id: string) {
   return [
     "container",
