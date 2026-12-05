@@ -19,7 +19,9 @@ export async function readBounded(
   if (before.size > BigInt(maxBytes)) throw new Error("BYTE_LIMIT");
   const file = await open(
     path,
-    constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0),
+    constants.O_RDONLY |
+      (constants.O_NOFOLLOW ?? 0) |
+      (constants.O_NONBLOCK ?? 0),
   );
   try {
     const initial = await file.stat({ bigint: true });
@@ -53,7 +55,9 @@ export async function readBounded(
     }
     const verification = await open(
       path,
-      constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0),
+      constants.O_RDONLY |
+        (constants.O_NOFOLLOW ?? 0) |
+        (constants.O_NONBLOCK ?? 0),
     );
     try {
       const identity = await verification.stat({ bigint: true });

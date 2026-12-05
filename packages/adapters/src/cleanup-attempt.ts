@@ -55,7 +55,8 @@ function validate(e: Event) {
   } else if (e.phase === "intent" || e.phase === "observed") {
     sha256(e.targetSha256);
     if (
-      typeof e.action !== "string" || !["container", "file", "directory"].includes(e.action) ||
+      typeof e.action !== "string" ||
+      !["container", "file", "directory"].includes(e.action) ||
       (e.phase === "intent"
         ? e.outcome !== null
         : e.outcome !== "ABSENT" && e.outcome !== "UNKNOWN")
@@ -172,19 +173,19 @@ export async function reviewCleanupAttempt(
   };
   await active();
   const prefix =
-      "cleanup-" + runtimeRunId(runId) + "-" + runtimeRunId(attemptId) + "-";
+    "cleanup-" + runtimeRunId(runId) + "-" + runtimeRunId(attemptId) + "-";
   const inventory = async () => {
     await active();
     const names: string[] = [];
     let count = 0;
     for await (const item of await opendir(guard.selected)) {
       if (!current()) throw Error("CLEANUP_REVIEW_CANCELLED");
-    if (++count > 10000) throw Error("CLEANUP_JOURNAL_LIMIT");
-    if (!item.name.startsWith(prefix)) continue;
-    if (!item.isFile() || item.isSymbolicLink() || names.length >= 12)
-      throw Error("CLEANUP_JOURNAL_INVALID");
-    names.push(item.name);
-  }
+      if (++count > 10000) throw Error("CLEANUP_JOURNAL_LIMIT");
+      if (!item.name.startsWith(prefix)) continue;
+      if (!item.isFile() || item.isSymbolicLink() || names.length >= 12)
+        throw Error("CLEANUP_JOURNAL_INVALID");
+      names.push(item.name);
+    }
     return names.sort();
   };
   const names = await inventory();
@@ -197,9 +198,14 @@ export async function reviewCleanupAttempt(
     removed = 0,
     identity: string | null = null;
   let parentChainSha256: string | null = null;
-  let receiptSha256: string | null = null, approvalSha256: string | null = null;
+  let receiptSha256: string | null = null,
+    approvalSha256: string | null = null;
   const targets = new Set<string>();
-  const observations: { targetSha256: string; action: Action; outcome: "ABSENT" | "UNKNOWN" }[] = [];
+  const observations: {
+    targetSha256: string;
+    action: Action;
+    outcome: "ABSENT" | "UNKNOWN";
+  }[] = [];
   for (const [i, name] of names.entries()) {
     if (name !== filename(runId, attemptId, i + 1) || completed || uncertain)
       throw Error("CLEANUP_JOURNAL_CHAIN");
@@ -259,7 +265,11 @@ export async function reviewCleanupAttempt(
       )
         throw Error("CLEANUP_JOURNAL_CHAIN");
       pending = null;
-      observations.push({targetSha256: event.targetSha256!, action: event.action!, outcome: event.outcome as "ABSENT" | "UNKNOWN"});
+      observations.push({
+        targetSha256: event.targetSha256!,
+        action: event.action!,
+        outcome: event.outcome as "ABSENT" | "UNKNOWN",
+      });
       if (event.outcome === "UNKNOWN") uncertain = true;
       else removed++;
     } else if (event.phase === "completed") {
@@ -272,9 +282,13 @@ export async function reviewCleanupAttempt(
   }
   for (const [name, digest] of digests) {
     await active();
-    if (hash((await readLocalJson(guard.selected, name, 8192)).bytes) !== digest) throw Error("CLEANUP_JOURNAL_CHANGED");
+    if (
+      hash((await readLocalJson(guard.selected, name, 8192)).bytes) !== digest
+    )
+      throw Error("CLEANUP_JOURNAL_CHANGED");
   }
-  if (JSON.stringify(await inventory()) !== JSON.stringify(names)) throw Error("CLEANUP_JOURNAL_CHANGED");
+  if (JSON.stringify(await inventory()) !== JSON.stringify(names))
+    throw Error("CLEANUP_JOURNAL_CHANGED");
   await active();
   return {
     runId,
@@ -296,8 +310,12 @@ export async function reviewCleanupAttempt(
 }
 
 /** Offline review only: no imported attempt can authorize any deletion. */
-export async function reviewCleanupAttempts(root: string, runId: string,
-  current: () => boolean = () => true, binding?: Awaited<ReturnType<typeof rootGuard>>) {
+export async function reviewCleanupAttempts(
+  root: string,
+  runId: string,
+  current: () => boolean = () => true,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
+) {
   const guard = binding ?? (await rootGuard(root));
   if (guard.selected !== resolve(root)) throw Error("CLEANUP_ROOT_CHANGED");
   const prefix = "cleanup-" + runtimeRunId(runId) + "-";
@@ -308,26 +326,37 @@ export async function reviewCleanupAttempts(root: string, runId: string,
     let count = 0;
     for await (const item of await opendir(guard.selected)) {
       if (!current()) throw Error("CLEANUP_REVIEW_CANCELLED");
-    if (++count > 10000) throw Error("CLEANUP_JOURNAL_LIMIT");
-    if (!item.name.startsWith(prefix)) continue;
-    const match = /^([a-f0-9]{32})-\d{2}\.json$/.exec(
-      item.name.slice(prefix.length),
-    );
-    if (!match || !item.isFile() || item.isSymbolicLink())
-      throw Error("CLEANUP_JOURNAL_INVALID");
-    attempts.add(match[1]!);
-    if (attempts.size > 32) throw Error("CLEANUP_JOURNAL_LIMIT");
-  }
+      if (++count > 10000) throw Error("CLEANUP_JOURNAL_LIMIT");
+      if (!item.name.startsWith(prefix)) continue;
+      const match = /^([a-f0-9]{32})-\d{2}\.json$/.exec(
+        item.name.slice(prefix.length),
+      );
+      if (!match || !item.isFile() || item.isSymbolicLink())
+        throw Error("CLEANUP_JOURNAL_INVALID");
+      attempts.add(match[1]!);
+      if (attempts.size > 32) throw Error("CLEANUP_JOURNAL_LIMIT");
+    }
     return [...attempts].sort();
   };
   const ids = await inventory();
   const result = [];
-  for (const id of ids) result.push(await reviewCleanupAttempt(guard.selected, runId, id, current, guard));
+  for (const id of ids)
+    result.push(
+      await reviewCleanupAttempt(guard.selected, runId, id, current, guard),
+    );
   for (const review of result) {
-    const again = await reviewCleanupAttempt(guard.selected, runId, review.attemptId, current, guard);
-    if (again.chainSha256 !== review.chainSha256) throw Error("CLEANUP_JOURNAL_CHANGED");
+    const again = await reviewCleanupAttempt(
+      guard.selected,
+      runId,
+      review.attemptId,
+      current,
+      guard,
+    );
+    if (again.chainSha256 !== review.chainSha256)
+      throw Error("CLEANUP_JOURNAL_CHANGED");
   }
-  if (JSON.stringify(await inventory()) !== JSON.stringify(ids)) throw Error("CLEANUP_JOURNAL_CHANGED");
+  if (JSON.stringify(await inventory()) !== JSON.stringify(ids))
+    throw Error("CLEANUP_JOURNAL_CHANGED");
   await guard.verify();
   return result;
 }

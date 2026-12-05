@@ -113,70 +113,159 @@ export async function onboard(
   if (current()) return report;
 }
 
-export async function onboardM9(vscode: typeof VSCode, locale: Locale, root: string, current: () => boolean, engine: "sqlserver"|"mongodb") {
-  const t=copy[locale];
-  const words={
-    en:{rows:"Synthetic fixture rows (8–100)",seed:"Deterministic seed (0–4294967295)",save:"Create this new synthetic fixture plan? No connection or execution."},
-    "es-AR":{rows:"Filas sintéticas (8–100)",seed:"Semilla determinista (0–4294967295)",save:"¿Crear este plan sintético nuevo? No conecta ni ejecuta."},
-    "pt-BR":{rows:"Linhas sintéticas (8–100)",seed:"Semente determinística (0–4294967295)",save:"Criar este novo plano sintético? Sem conexão ou execução."},
+export async function onboardM9(
+  vscode: typeof VSCode,
+  locale: Locale,
+  root: string,
+  current: () => boolean,
+  engine: "sqlserver" | "mongodb",
+) {
+  const t = copy[locale];
+  const words = {
+    en: {
+      rows: "Synthetic fixture rows (8–100)",
+      seed: "Deterministic seed (0–4294967295)",
+      save: "Create this new synthetic fixture plan? No connection or execution.",
+    },
+    "es-AR": {
+      rows: "Filas sintéticas (8–100)",
+      seed: "Semilla determinista (0–4294967295)",
+      save: "¿Crear este plan sintético nuevo? No conecta ni ejecuta.",
+    },
+    "pt-BR": {
+      rows: "Linhas sintéticas (8–100)",
+      seed: "Semente determinística (0–4294967295)",
+      save: "Criar este novo plano sintético? Sem conexão ou execução.",
+    },
   }[locale];
-  const ask=async(prompt:string,value:string)=>current()?vscode.window.showInputBox({prompt,value,ignoreFocusOut:true}):undefined;
-  const version=await ask(t.version,engine==="mongodb"?"8.0.0":"16.0.1000.6");
-  if(!version||!current())return;
-  const rows=await ask(words.rows,"16"),seed=await ask(words.seed,"42");
-  if(rows===undefined||seed===undefined||!current())return;
-  if(!/^\d+$/.test(rows)||!/^\d+$/.test(seed))throw Error("M9_PLAN_INVALID");
-  const base={schemaVersion:1,version,rows:Number(rows),seed:Number(seed),variant:"safe"};
+  const ask = async (prompt: string, value: string) =>
+    current()
+      ? vscode.window.showInputBox({ prompt, value, ignoreFocusOut: true })
+      : undefined;
+  const version = await ask(
+    t.version,
+    engine === "mongodb" ? "8.0.0" : "16.0.1000.6",
+  );
+  if (!version || !current()) return;
+  const rows = await ask(words.rows, "16"),
+    seed = await ask(words.seed, "42");
+  if (rows === undefined || seed === undefined || !current()) return;
+  if (!/^\d+$/.test(rows) || !/^\d+$/.test(seed))
+    throw Error("M9_PLAN_INVALID");
+  const base = {
+    schemaVersion: 1,
+    version,
+    rows: Number(rows),
+    seed: Number(seed),
+    variant: "safe",
+  };
   const topologyCopy = {
-    en: { prompt: "MongoDB synthetic topology", standalone: "Standalone", replica: "Single-node replica set (DML transaction probe)" },
-    "es-AR": { prompt: "Topología sintética MongoDB", standalone: "Standalone", replica: "Replica set de un nodo (prueba de transacción DML)" },
-    "pt-BR": { prompt: "Topologia sintética MongoDB", standalone: "Standalone", replica: "Replica set de um nó (teste de transação DML)" },
+    en: {
+      prompt: "MongoDB synthetic topology",
+      standalone: "Standalone",
+      replica: "Single-node replica set (DML transaction probe)",
+    },
+    "es-AR": {
+      prompt: "Topología sintética MongoDB",
+      standalone: "Standalone",
+      replica: "Replica set de un nodo (prueba de transacción DML)",
+    },
+    "pt-BR": {
+      prompt: "Topologia sintética MongoDB",
+      standalone: "Standalone",
+      replica: "Replica set de um nó (teste de transação DML)",
+    },
   }[locale];
   let topology: "standalone" | "single-node-replica" = "standalone";
   if (engine === "mongodb") {
-    const choice = await vscode.window.showQuickPick([
-      { label: topologyCopy.standalone, value: "standalone" as const },
-      { label: topologyCopy.replica, value: "single-node-replica" as const },
-    ], { placeHolder: topologyCopy.prompt });
+    const choice = await vscode.window.showQuickPick(
+      [
+        { label: topologyCopy.standalone, value: "standalone" as const },
+        { label: topologyCopy.replica, value: "single-node-replica" as const },
+      ],
+      { placeHolder: topologyCopy.prompt },
+    );
     if (!choice || !current()) return;
     topology = choice.value;
   }
-  const plan=engine==="mongodb"?(await import("../../core/src/mongodb-plan.js")).parseMongoFixturePlan({...base,kind:"mongodb-synthetic-plan",topology}):
-    (await import("../../core/src/sqlserver-fixture-plan.js")).parseSqlServerFixturePlan({...base,kind:"sqlserver-synthetic-plan",license:"developer-nonproduction"});
-  const file=engine==="mongodb"?"mongo-plan.json":"sqlserver-plan.json";
-  const doc=await vscode.workspace.openTextDocument({language:"json",content:JSON.stringify(plan,null,2)+"\n"});
-  if(!current())return;
-  await vscode.window.showTextDocument(doc,{viewColumn:vscode.ViewColumn.Beside,preview:true});
-  if(!current())return;
-  const answer=await vscode.window.showInformationMessage(words.save+" "+file,{modal:true},t.create);
-  if(answer!==t.create||!current())return;
-  const saved=await (await import("../../adapters/src/engine-config-publication.js")).saveNewReviewedConfiguration(root,file,plan,current);
-  if(!current())return;
-  const report=engine==="mongodb"?await (await import("../../adapters/src/m9-mongo-plan.js")).inspectMongoFixturePlan(root,file):
-    await (await import("../../adapters/src/m9-sqlserver-plan.js")).inspectSqlServerFixturePlan(root,file);
-  if(current())return {...report,configSha256:saved.sha256};
+  const plan =
+    engine === "mongodb"
+      ? (await import("../../core/src/mongodb-plan.js")).parseMongoFixturePlan({
+          ...base,
+          kind: "mongodb-synthetic-plan",
+          topology,
+        })
+      : (
+          await import("../../core/src/sqlserver-fixture-plan.js")
+        ).parseSqlServerFixturePlan({
+          ...base,
+          kind: "sqlserver-synthetic-plan",
+          license: "developer-nonproduction",
+        });
+  const file = engine === "mongodb" ? "mongo-plan.json" : "sqlserver-plan.json";
+  const doc = await vscode.workspace.openTextDocument({
+    language: "json",
+    content: JSON.stringify(plan, null, 2) + "\n",
+  });
+  if (!current()) return;
+  await vscode.window.showTextDocument(doc, {
+    viewColumn: vscode.ViewColumn.Beside,
+    preview: true,
+  });
+  if (!current()) return;
+  const answer = await vscode.window.showInformationMessage(
+    words.save + " " + file,
+    { modal: true },
+    t.create,
+  );
+  if (answer !== t.create || !current()) return;
+  const saved = await (
+    await import("../../adapters/src/engine-config-publication.js")
+  ).saveNewReviewedConfiguration(root, file, plan, current);
+  if (!current()) return;
+  const report =
+    engine === "mongodb"
+      ? await (
+          await import("../../adapters/src/m9-mongo-plan.js")
+        ).inspectMongoFixturePlan(root, file)
+      : await (
+          await import("../../adapters/src/m9-sqlserver-plan.js")
+        ).inspectSqlServerFixturePlan(root, file);
+  if (current()) return { ...report, configSha256: saved.sha256 };
 }
 
-
 /** A single entry point for the seven supported framework workflows. */
-export async function chooseOnboardingWorkflow(vscode: typeof VSCode, locale: Locale, current: () => boolean):
-  Promise<"database" | RelationalAction | undefined> {
+export async function chooseOnboardingWorkflow(
+  vscode: typeof VSCode,
+  locale: Locale,
+  current: () => boolean,
+): Promise<"database" | RelationalAction | undefined> {
   const labels = {
-    en: { prompt: "Choose project setup", database: "Database engine / synthetic fixture",
+    en: {
+      prompt: "Choose project setup",
+      database: "Database engine / synthetic fixture",
       native: "Native SQL discovery — Flyway, Prisma, Goose, golang-migrate",
       liquibase: "Liquibase local changelog — JSON, XML, YAML",
       phases: "Explicit up/down SQL exports — all seven frameworks",
-      manifest: "Ordered SQL manifest — all seven frameworks" },
-    "es-AR": { prompt: "Elegí la configuración del proyecto", database: "Motor de base de datos / fixture sintética",
-      native: "Descubrimiento SQL nativo — Flyway, Prisma, Goose, golang-migrate",
+      manifest: "Ordered SQL manifest — all seven frameworks",
+    },
+    "es-AR": {
+      prompt: "Elegí la configuración del proyecto",
+      database: "Motor de base de datos / fixture sintética",
+      native:
+        "Descubrimiento SQL nativo — Flyway, Prisma, Goose, golang-migrate",
       liquibase: "Changelog local Liquibase — JSON, XML, YAML",
       phases: "Exportaciones SQL up/down explícitas — los siete frameworks",
-      manifest: "Manifiesto SQL ordenado — los siete frameworks" },
-    "pt-BR": { prompt: "Escolha a configuração do projeto", database: "Motor de banco de dados / fixture sintética",
+      manifest: "Manifiesto SQL ordenado — los siete frameworks",
+    },
+    "pt-BR": {
+      prompt: "Escolha a configuração do projeto",
+      database: "Motor de banco de dados / fixture sintética",
       native: "Descoberta SQL nativa — Flyway, Prisma, Goose, golang-migrate",
       liquibase: "Changelog local Liquibase — JSON, XML, YAML",
       phases: "Exportações SQL up/down explícitas — os sete frameworks",
-      manifest: "Manifesto SQL ordenado — os sete frameworks" },
+      manifest: "Manifesto SQL ordenado — os sete frameworks",
+    },
   }[locale];
   if (!current()) return;
   const choices: { label: string; value: "database" | RelationalAction }[] = [
@@ -186,6 +275,8 @@ export async function chooseOnboardingWorkflow(vscode: typeof VSCode, locale: Lo
     { label: labels.phases, value: "frameworkPhases" },
     { label: labels.manifest, value: "engineFrameworkSetup" },
   ];
-  const chosen = await vscode.window.showQuickPick(choices, { placeHolder: labels.prompt });
+  const chosen = await vscode.window.showQuickPick(choices, {
+    placeHolder: labels.prompt,
+  });
   if (current()) return chosen?.value;
 }

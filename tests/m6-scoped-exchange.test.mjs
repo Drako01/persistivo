@@ -60,7 +60,10 @@ test("scoped exchange binds four engine profiles and detects tampering", async (
         hash(result.stdout),
       ]);
       assert.equal(imported.stderr, "");
-      assert.equal(JSON.parse(imported.stdout).provenance, "external-unverified");
+      assert.equal(
+        JSON.parse(imported.stdout).provenance,
+        "external-unverified",
+      );
       const native = await dispatch([
         "exchange-vinculivo",
         root,

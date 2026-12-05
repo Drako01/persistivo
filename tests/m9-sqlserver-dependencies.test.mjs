@@ -5,45 +5,62 @@ import { sqlServerDependencyCollector } from "../dist/packages/adapters/src/sqls
 
 test("SQL Server dependency review binds qualified names across migrations without exposing names", () => {
   const c = sqlServerDependencyCollector();
-  inspectSqlServerStatic("CREATE TABLE [private].[Parent] (id INT PRIMARY KEY);", ref => c.capture(1,ref));
-  inspectSqlServerStatic("CREATE TABLE private.Child (id INT REFERENCES private.Parent(id));\nGO\nDROP TABLE private.Parent;", ref => c.capture(2,ref));
-  inspectSqlServerStatic("UPDATE private.Parent SET id=2; UPDATE Parent SET id=3;", ref => c.capture(3,ref));
+  inspectSqlServerStatic(
+    "CREATE TABLE [private].[Parent] (id INT PRIMARY KEY);",
+    (ref) => c.capture(1, ref),
+  );
+  inspectSqlServerStatic(
+    "CREATE TABLE private.Child (id INT REFERENCES private.Parent(id));\nGO\nDROP TABLE private.Parent;",
+    (ref) => c.capture(2, ref),
+  );
+  inspectSqlServerStatic(
+    "UPDATE private.Parent SET id=2; UPDATE Parent SET id=3;",
+    (ref) => c.capture(3, ref),
+  );
   const result = c.review();
-  assert.equal(result.edges.length,2);
-  assert.equal(result.edges[0].operation,"foreign-key");
-  assert.equal(result.edges[0].to.file,1);
-  assert.equal(result.edges[1].operation,"drop");
-  assert.equal(result.unresolved.length,2);
-  assert.equal(result.coverage,"partial");
-  assert.doesNotMatch(JSON.stringify(result),/private|Parent|Child/);
+  assert.equal(result.edges.length, 2);
+  assert.equal(result.edges[0].operation, "foreign-key");
+  assert.equal(result.edges[0].to.file, 1);
+  assert.equal(result.edges[1].operation, "drop");
+  assert.equal(result.unresolved.length, 2);
+  assert.equal(result.coverage, "partial");
+  assert.doesNotMatch(JSON.stringify(result), /private|Parent|Child/);
 });
 
 test("case ambiguity and cross-database references are not guessed", () => {
   const c = sqlServerDependencyCollector();
-  inspectSqlServerStatic("CREATE TABLE dbo.Sample (id INT); UPDATE dbo.sample SET id=1; DROP TABLE other.dbo.Sample;", ref => c.capture(1,ref));
+  inspectSqlServerStatic(
+    "CREATE TABLE dbo.Sample (id INT); UPDATE dbo.sample SET id=1; DROP TABLE other.dbo.Sample;",
+    (ref) => c.capture(1, ref),
+  );
   const result = c.review();
-  assert.equal(result.edges.length,0);
-  assert.equal(result.unresolved.length,2);
-  assert.equal(result.unresolved[1].identitySha256,null);
+  assert.equal(result.edges.length, 0);
+  assert.equal(result.unresolved.length, 2);
+  assert.equal(result.unresolved[1].identitySha256, null);
 });
 
 test("duplicate definitions never resurrect a resolved identity and forward candidates remain unresolved", () => {
   const c = sqlServerDependencyCollector();
-  const add = (file, sql) => inspectSqlServerStatic(sql, ref => c.capture(file, ref));
-  add(1,"UPDATE dbo.Future SET id=1;");
-  add(2,"CREATE TABLE dbo.Future(id INT);");
-  add(3,"CREATE TABLE dbo.Future(id INT);");
-  add(4,"CREATE TABLE dbo.Future(id INT); UPDATE dbo.Future SET id=2;");
-  const report=c.review();
-  assert.equal(report.edges.length,0);
-  assert.equal(report.uncertain.length,3);
-  assert.equal(report.candidates.length,0);
-  const single=sqlServerDependencyCollector();
-  inspectSqlServerStatic("UPDATE dbo.Later SET id=1;",ref=>single.capture(1,ref));
-  inspectSqlServerStatic("CREATE TABLE dbo.Later(id INT);",ref=>single.capture(2,ref));
-  const forward=single.review();
-  assert.equal(forward.unresolved.length,1);
-  assert.equal(forward.candidates[0].to.file,2);
-  assert.equal(forward.edges.length,0);
-  assert.equal(forward.executable,false);
+  const add = (file, sql) =>
+    inspectSqlServerStatic(sql, (ref) => c.capture(file, ref));
+  add(1, "UPDATE dbo.Future SET id=1;");
+  add(2, "CREATE TABLE dbo.Future(id INT);");
+  add(3, "CREATE TABLE dbo.Future(id INT);");
+  add(4, "CREATE TABLE dbo.Future(id INT); UPDATE dbo.Future SET id=2;");
+  const report = c.review();
+  assert.equal(report.edges.length, 0);
+  assert.equal(report.uncertain.length, 3);
+  assert.equal(report.candidates.length, 0);
+  const single = sqlServerDependencyCollector();
+  inspectSqlServerStatic("UPDATE dbo.Later SET id=1;", (ref) =>
+    single.capture(1, ref),
+  );
+  inspectSqlServerStatic("CREATE TABLE dbo.Later(id INT);", (ref) =>
+    single.capture(2, ref),
+  );
+  const forward = single.review();
+  assert.equal(forward.unresolved.length, 1);
+  assert.equal(forward.candidates[0].to.file, 2);
+  assert.equal(forward.edges.length, 0);
+  assert.equal(forward.executable, false);
 });

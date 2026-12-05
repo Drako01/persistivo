@@ -33,7 +33,10 @@ export async function interactiveServerSource(args: readonly string[]) {
   process.once("SIGINT", abort);
   input.on("SIGINT", abort);
   try {
-    const capture=command==="m9-source"?(await import("../../adapters/src/m9-source.js")).captureM9Source:captureServerSource;
+    const capture =
+      command === "m9-source"
+        ? (await import("../../adapters/src/m9-source.js")).captureM9Source
+        : captureServerSource;
     const report = await capture({
       root,
       profileFile,

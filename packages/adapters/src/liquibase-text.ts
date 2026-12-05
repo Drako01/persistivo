@@ -13,23 +13,33 @@ import { readBounded } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
 
 async function changelogPath(root: string, filename: string) {
-  if (!/\.(xml|yaml|yml|json)$/.test(filename)) throw Error("LIQUIBASE_TEXT_PATH");
+  if (!/\.(xml|yaml|yml|json)$/.test(filename))
+    throw Error("LIQUIBASE_TEXT_PATH");
   sqlPath(filename.replace(/\.(xml|yaml|yml|json)$/, ".sql"));
   const segments = filename.split("/");
   let path = root;
   for (const [i, part] of segments.entries()) {
     path = join(path, part);
     const stat = await lstat(path);
-    if (stat.isSymbolicLink() || await realpath(path) !== path ||
-        (i === segments.length - 1 ? !stat.isFile() : !stat.isDirectory()))
+    if (
+      stat.isSymbolicLink() ||
+      (await realpath(path)) !== path ||
+      (i === segments.length - 1 ? !stat.isFile() : !stat.isDirectory())
+    )
       throw Error("LIQUIBASE_TEXT_PATH");
   }
   return path;
 }
 
-export async function inspectLiquibaseText(root: string, filename: string, version: string, engine: unknown = "postgresql", binding?: Awaited<ReturnType<typeof rootGuard>>) {
+export async function inspectLiquibaseText(
+  root: string,
+  filename: string,
+  version: string,
+  engine: unknown = "postgresql",
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
+) {
   const profile = resolveEngine(engine).describe(version);
-  const guard = binding ?? await rootGuard(root);
+  const guard = binding ?? (await rootGuard(root));
   if (guard.selected !== resolve(root)) throw Error("FRAMEWORK_ROOT_MISMATCH");
   await guard.verify();
   const file = await changelogPath(guard.selected, filename);
@@ -37,32 +47,69 @@ export async function inspectLiquibaseText(root: string, filename: string, versi
   const text = new TextDecoder("utf-8", { fatal: true }).decode(raw);
   const selection = filename.endsWith(".json")
     ? parseLiquibaseChangelog(parseStrictJson(text), version, profile.family)
-    : parseLiquibaseText(text, filename.endsWith(".xml") ? "xml" : "yaml", version, profile.family);
-  const prefix = filename.includes("/") ? filename.slice(0, filename.lastIndexOf("/") + 1) : "";
+    : parseLiquibaseText(
+        text,
+        filename.endsWith(".xml") ? "xml" : "yaml",
+        version,
+        profile.family,
+      );
+  const prefix = filename.includes("/")
+    ? filename.slice(0, filename.lastIndexOf("/") + 1)
+    : "";
   const entries = [];
   let totalBytes = raw.length;
   for (const entry of selection.entries) {
     await guard.verify();
     const path = sqlPath(prefix + entry.path);
-    const bytes = await readBounded(await checkedPath(guard.selected, path), limits.bytes - totalBytes);
+    const bytes = await readBounded(
+      await checkedPath(guard.selected, path),
+      limits.bytes - totalBytes,
+    );
     totalBytes += bytes.length;
     new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     entries.push({ ...entry, path, dependsOn: [], sha256: hash(bytes) });
   }
-  const manifest = { schemaVersion: 1, kind: "framework-sql-export", framework: "liquibase",
-    engine: profile.family, version: selection.version, entries };
+  const manifest = {
+    schemaVersion: 1,
+    kind: "framework-sql-export",
+    framework: "liquibase",
+    engine: profile.family,
+    version: selection.version,
+    entries,
+  };
   parseEngineFramework(manifest);
   for (const entry of entries) {
     await guard.verify();
-    if (hash(await readBounded(await checkedPath(guard.selected, entry.path), limits.bytes)) !== entry.sha256)
+    if (
+      hash(
+        await readBounded(
+          await checkedPath(guard.selected, entry.path),
+          limits.bytes,
+        ),
+      ) !== entry.sha256
+    )
       throw Error("FRAMEWORK_SOURCE_CHANGED");
   }
-  if (!(await readBounded(await changelogPath(guard.selected, filename), 262144)).equals(raw))
+  if (
+    !(
+      await readBounded(await changelogPath(guard.selected, filename), 262144)
+    ).equals(raw)
+  )
     throw Error("FRAMEWORK_SELECTION_CHANGED");
   await guard.verify();
-  return { manifest, selectionSha256: hash(raw), manifestSha256: hash(JSON.stringify(manifest)), executable: false as const };
+  return {
+    manifest,
+    selectionSha256: hash(raw),
+    manifestSha256: hash(JSON.stringify(manifest)),
+    executable: false as const,
+  };
 }
 
-export async function liquibaseTextManifest(root: string, filename: string, version: string, engine: unknown = "postgresql") {
+export async function liquibaseTextManifest(
+  root: string,
+  filename: string,
+  version: string,
+  engine: unknown = "postgresql",
+) {
   return (await inspectLiquibaseText(root, filename, version, engine)).manifest;
 }

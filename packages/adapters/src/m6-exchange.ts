@@ -18,7 +18,10 @@ export async function exportScopedExchange(
 ) {
   const target = evidenceConsumer(consumer);
   const manifest = JSON.parse(
-    await readFile(new URL("../../../../package.json", import.meta.url), "utf8"),
+    await readFile(
+      new URL("../../../../package.json", import.meta.url),
+      "utf8",
+    ),
   ) as { version: unknown };
   const report = await analyzeEngineFramework(root, file);
   const findings = report.files.flatMap((entry) => entry.findings);
@@ -74,7 +77,9 @@ export async function importScopedExchange(
   if (hash(JSON.stringify(envelope.payload)) !== envelope.payloadSha256)
     throw Error("EXCHANGE_PAYLOAD_CHANGED");
   await guard.verify();
-  if (!(await readLocalJson(guard.selected, file, 65536)).bytes.equals(raw.bytes))
+  if (
+    !(await readLocalJson(guard.selected, file, 65536)).bytes.equals(raw.bytes)
+  )
     throw Error("EXCHANGE_INPUT_CHANGED");
   await guard.verify();
   return {

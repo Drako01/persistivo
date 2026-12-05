@@ -5,9 +5,14 @@ import { riskDescriptor } from "../../core/src/risk-descriptors.js";
 /** Explicitly requested paths are necessary for Probato PR to match changed files. */
 export async function exportProbatoSarif(root: string, file: string) {
   let targets: readonly (FindingTarget | null)[] = [];
-  const report = await analyzeEngineFramework(root, file, undefined, (value) => {
-    targets = value;
-  });
+  const report = await analyzeEngineFramework(
+    root,
+    file,
+    undefined,
+    (value) => {
+      targets = value;
+    },
+  );
   const findings = report.files.flatMap((entry) => entry.findings);
   if (findings.length > 10000 || findings.length > targets.length)
     throw Error("SARIF_SOURCE_LIMIT");
@@ -18,29 +23,39 @@ export async function exportProbatoSarif(root: string, file: string) {
       throw Error("SARIF_SOURCE_NOT_VERIFIED");
     return {
       ruleId: "persistivo/" + rule.id,
-      level: rule.severity === "critical" || rule.severity === "high"
-        ? "error"
-        : rule.severity === "medium"
-          ? "warning"
-          : "note",
+      level:
+        rule.severity === "critical" || rule.severity === "high"
+          ? "error"
+          : rule.severity === "medium"
+            ? "warning"
+            : "note",
       message: {
-        text: rule.id + ": static migration finding; execution and baseline unverified.",
+        text:
+          rule.id +
+          ": static migration finding; execution and baseline unverified.",
       },
-      locations: [{
-        physicalLocation: {
-          artifactLocation: {
-            uri: target.relativePath.split("/").map(encodeURIComponent).join("/"),
+      locations: [
+        {
+          physicalLocation: {
+            artifactLocation: {
+              uri: target.relativePath
+                .split("/")
+                .map(encodeURIComponent)
+                .join("/"),
+            },
+            region: { startLine: target.line, startColumn: target.column },
           },
-          region: { startLine: target.line, startColumn: target.column },
         },
-      }],
+      ],
     };
   });
   return {
     version: "2.1.0",
-    runs: [{
-      tool: { driver: { name: "Persistivo" } },
-      results,
-    }],
+    runs: [
+      {
+        tool: { driver: { name: "Persistivo" } },
+        results,
+      },
+    ],
   };
 }

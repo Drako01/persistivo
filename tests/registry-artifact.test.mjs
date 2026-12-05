@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { registryPackageUrl, verifyRegistryArtifact } from "../tools/release/verify-registry-artifact.mjs";
+import {
+  registryPackageUrl,
+  verifyRegistryArtifact,
+} from "../tools/release/verify-registry-artifact.mjs";
 
 const bytes = Buffer.from("synthetic fixture");
 const sha = createHash("sha256").update(bytes).digest("hex");
@@ -46,32 +49,54 @@ test("registry byte mismatches do not retry, overwrite or grant a receipt", asyn
 test("registry eventual visibility is bounded and redirects cannot escape trusted HTTPS endpoints", async () => {
   let attempts = 0;
   const receipt = await verifyRegistryArtifact("open-vsx", version, sha, {
-    fetcher: async () => ++attempts < 3 ? new Response(null, { status: 404 }) : new Response(bytes),
+    fetcher: async () =>
+      ++attempts < 3
+        ? new Response(null, { status: 404 })
+        : new Response(bytes),
     sleep,
   });
   assert.equal(receipt.result, "PASS");
   assert.equal(attempts, 3);
-  for (const url of ["http://open-vsx.org/file", "https://127.0.0.1/file", "https://open-vsx.org.evil.example/file", "https://user@open-vsx.org/file"]) {
+  for (const url of [
+    "http://open-vsx.org/file",
+    "https://127.0.0.1/file",
+    "https://open-vsx.org.evil.example/file",
+    "https://user@open-vsx.org/file",
+  ]) {
     let calls = 0;
-    await assert.rejects(verifyRegistryArtifact("open-vsx", version, sha, {
-      fetcher: async () => {
-        calls++;
-        return new Response(null, { status: 302, headers: { location: url } });
-      },
-      sleep,
-    }), /REGISTRY_REDIRECT_BLOCKED/);
+    await assert.rejects(
+      verifyRegistryArtifact("open-vsx", version, sha, {
+        fetcher: async () => {
+          calls++;
+          return new Response(null, {
+            status: 302,
+            headers: { location: url },
+          });
+        },
+        sleep,
+      }),
+      /REGISTRY_REDIRECT_BLOCKED/,
+    );
     assert.equal(calls, 1);
   }
-  await assert.rejects(verifyRegistryArtifact("open-vsx", version, sha, {
-    fetcher: async () => new Response(null, { status: 404 }), sleep, attempts: 2,
-  }), /REGISTRY_NOT_VISIBLE/);
-  await assert.rejects(verifyRegistryArtifact("open-vsx", version, sha, {
-    fetcher: async () => new Response(bytes, { headers: { "content-length": "999999999" } }),
-    sleep,
-  }), /REGISTRY_ARTIFACT_LIMIT/);
+  await assert.rejects(
+    verifyRegistryArtifact("open-vsx", version, sha, {
+      fetcher: async () => new Response(null, { status: 404 }),
+      sleep,
+      attempts: 2,
+    }),
+    /REGISTRY_NOT_VISIBLE/,
+  );
+  await assert.rejects(
+    verifyRegistryArtifact("open-vsx", version, sha, {
+      fetcher: async () =>
+        new Response(bytes, { headers: { "content-length": "999999999" } }),
+      sleep,
+    }),
+    /REGISTRY_ARTIFACT_LIMIT/,
+  );
   assert.throws(() => registryPackageUrl("open-vsx", "../latest"));
 });
-
 
 test("registry receipts reject contradictory transport metadata even for matching bytes", async () => {
   for (const headers of [
@@ -80,10 +105,16 @@ test("registry receipts reject contradictory transport metadata even for matchin
     { "content-encoding": "gzip" },
   ]) {
     let calls = 0;
-    await assert.rejects(verifyRegistryArtifact("open-vsx", version, sha, {
-      fetcher: async () => { calls++; return new Response(bytes, { headers }); },
-      sleep,
-    }), /REGISTRY_HTTP_REJECTED/);
+    await assert.rejects(
+      verifyRegistryArtifact("open-vsx", version, sha, {
+        fetcher: async () => {
+          calls++;
+          return new Response(bytes, { headers });
+        },
+        sleep,
+      }),
+      /REGISTRY_HTTP_REJECTED/,
+    );
     assert.equal(calls, 1);
   }
 });

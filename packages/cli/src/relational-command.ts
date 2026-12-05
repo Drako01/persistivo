@@ -7,8 +7,12 @@ export async function interactiveRelational(args: readonly string[]) {
   const [command, root, file, digest, selection] = positional;
   const cleanupWorkspace = command === "workspace-cleanup";
   const cleanupM9 = command === "m9-cleanup";
-  const mongo = command === "mongodb-rehearse" || command === "mongodb-rehearse-independent";
-  const sqlServer = command === "sqlserver-rehearse" || command === "sqlserver-rehearse-independent";
+  const mongo =
+    command === "mongodb-rehearse" ||
+    command === "mongodb-rehearse-independent";
+  const sqlServer =
+    command === "sqlserver-rehearse" ||
+    command === "sqlserver-rehearse-independent";
   const independent = command?.endsWith("-independent");
   const postgres =
     command === "workspace-rehearse" ||
@@ -22,7 +26,11 @@ export async function interactiveRelational(args: readonly string[]) {
       command !== "relational-rehearse" &&
       command !== "relational-cleanup") ||
     ((postgres || mongo || sqlServer) && !digest) ||
-    (cleanupM9 && (!digest || !selection || !["mongodb","sqlserver"].includes(digest) || positional.length !== 5)) ||
+    (cleanupM9 &&
+      (!digest ||
+        !selection ||
+        !["mongodb", "sqlserver"].includes(digest) ||
+        positional.length !== 5)) ||
     (cleanupWorkspace &&
       (!digest ||
         !selection ||
@@ -78,20 +86,35 @@ export async function interactiveRelational(args: readonly string[]) {
       );
     };
     if (cleanupM9) {
-      const { recoverM9Owned } = await import("../../adapters/src/m9-recovery.js");
-      const result = await recoverM9Owned(root,digest,file,selection,approve,cancel.signal);
-      process.stdout.write(JSON.stringify(result,null,2)+"\n");
+      const { recoverM9Owned } = await import(
+        "../../adapters/src/m9-recovery.js"
+      );
+      const result = await recoverM9Owned(
+        root,
+        digest,
+        file,
+        selection,
+        approve,
+        cancel.signal,
+      );
+      process.stdout.write(JSON.stringify(result, null, 2) + "\n");
       return 3;
     }
     if (sqlServer) {
       const m = await import("../../adapters/src/m9-sqlserver-runtime.js");
-      const result = await (independent?m.rehearseSqlServerFixtureIndependent:m.rehearseSqlServerFixture)(root, file, digest!, approve, cancel.signal);
+      const result = await (
+        independent
+          ? m.rehearseSqlServerFixtureIndependent
+          : m.rehearseSqlServerFixture
+      )(root, file, digest!, approve, cancel.signal);
       process.stdout.write(JSON.stringify(result, null, 2) + "\n");
       return result.result === "PASS" ? 0 : 4;
     }
     if (mongo) {
       const m = await import("../../adapters/src/m9-mongo-runtime.js");
-      const result = await (independent?m.rehearseMongoFixtureIndependent:m.rehearseMongoFixture)(root, file, digest!, approve, cancel.signal);
+      const result = await (
+        independent ? m.rehearseMongoFixtureIndependent : m.rehearseMongoFixture
+      )(root, file, digest!, approve, cancel.signal);
       process.stdout.write(JSON.stringify(result, null, 2) + "\n");
       return result.result === "PASS" ? 0 : 4;
     }

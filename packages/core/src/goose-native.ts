@@ -47,23 +47,36 @@ export function parseGooseSections(sql: string) {
 }
 /** Native phase boundaries are validated with the declared engine's own
  * lexer. Ambiguous delimiters or procedural directives remain unsupported. */
-export function parseGooseDialectSections(sql: string, family: EngineFamily | "sqlserver") {
+export function parseGooseDialectSections(
+  sql: string,
+  family: EngineFamily | "sqlserver",
+) {
   if (family === "postgresql") return parseGooseSections(sql);
   if (family === "sqlserver") {
-    const sections = splitGooseSections(sql).map(text => {
+    const sections = splitGooseSections(sql).map((text) => {
       const batches = inspectSqlServerStatic(text);
-      if (batches.length !== 1 || !batches[0]!.statements.length ||
-          batches[0]!.statements.some(statement => statement.kind === "unsupported" || !/^\s*;/.test(text.slice(statement.span.end))))
+      if (
+        batches.length !== 1 ||
+        !batches[0]!.statements.length ||
+        batches[0]!.statements.some(
+          (statement) =>
+            statement.kind === "unsupported" ||
+            !/^\s*;/.test(text.slice(statement.span.end)),
+        )
+      )
         throw Error("UNSUPPORTED_GOOSE_SECTION");
       return { text };
     });
     return { up: sections[0]!, down: sections[1]! };
   }
   const adapter = resolveEngine(family);
-  const sections = splitGooseSections(sql).map(text => {
+  const sections = splitGooseSections(sql).map((text) => {
     const inspection = adapter.inspect(text);
-    if (inspection.status !== "partial" || !inspection.statements.length ||
-        inspection.statements.some(s => text[s.span.end - 1] !== ";"))
+    if (
+      inspection.status !== "partial" ||
+      !inspection.statements.length ||
+      inspection.statements.some((s) => text[s.span.end - 1] !== ";")
+    )
       throw Error("UNSUPPORTED_GOOSE_SECTION");
     return { text };
   });

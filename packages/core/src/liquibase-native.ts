@@ -4,7 +4,11 @@ import { limits, declaredPostgres } from "./migrations.js";
 import { resolveEngine } from "./engine-registry.js";
 // Strict native Liquibase JSON subset: each changeset contains one SQL file,
 // no preconditions, substitutions, includes, rollback, contexts or native execution.
-export function parseLiquibaseChangelog(input: unknown, version: string, engine: unknown = "postgresql") {
+export function parseLiquibaseChangelog(
+  input: unknown,
+  version: string,
+  engine: unknown = "postgresql",
+) {
   const profile = resolveEngine(engine).describe(version);
   const r = exactRecord(input, ["databaseChangeLog"]);
   if (
@@ -39,7 +43,10 @@ export function parseLiquibaseChangelog(input: unknown, version: string, engine:
     throw Error("AMBIGUOUS_LIQUIBASE_CHANGESET");
   return {
     framework: "liquibase" as const,
-    version: profile.family === "postgresql" ? declaredPostgres(version).version : profile.version,
+    version:
+      profile.family === "postgresql"
+        ? declaredPostgres(version).version
+        : profile.version,
     entries,
   };
 }

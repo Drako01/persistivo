@@ -91,7 +91,10 @@ export function parseEngineFramework(input: unknown) {
   return { framework, profile, entries };
 }
 export function reviewEngineFrameworkLedger(
-  manifest: Pick<ReturnType<typeof parseEngineFramework>, "framework" | "entries">,
+  manifest: Pick<
+    ReturnType<typeof parseEngineFramework>,
+    "framework" | "entries"
+  >,
   input: unknown,
 ) {
   if (!input || typeof input !== "object" || Array.isArray(input))
@@ -196,7 +199,9 @@ export async function analyzeEngineFramework(
       inspection = adapter.inspect(sql);
     if (
       manifest.framework === "goose" &&
-      /--\s*\+goose\s+(?:Up|Down|StatementBegin|StatementEnd|NO TRANSACTION)\b/i.test(sql)
+      /--\s*\+goose\s+(?:Up|Down|StatementBegin|StatementEnd|NO TRANSACTION)\b/i.test(
+        sql,
+      )
     )
       throw Error("GOOSE_NATIVE_PHASES_REQUIRE_SEPARATE_REVIEW");
     const risks =

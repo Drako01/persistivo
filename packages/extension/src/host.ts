@@ -476,16 +476,37 @@ export function activate(
         return;
       }
       if (action === "onboarding") {
-        const workflow = await chooseOnboardingWorkflow(vscode, locale(), projectValid);
+        const workflow = await chooseOnboardingWorkflow(
+          vscode,
+          locale(),
+          projectValid,
+        );
         if (!workflow || !projectValid()) return;
         if (workflow !== "database") {
-          await relationalCommand(vscode, locale(), workflow, filesystemRoot, projectValid, context,
+          await relationalCommand(
+            vscode,
+            locale(),
+            workflow,
+            filesystemRoot,
+            projectValid,
+            context,
             (value, targets) => {
               if (!projectValid()) return;
-              if (targets) { sources = targets; sourceRoot = root; }
-              else rememberSources(value, root);
-              state = { kind: "product", result: projectProductResult(locale(), workflow, value) };
-            }, progress, reason => { if (projectValid()) state = { kind: "failed", reason }; }, selectedRun);
+              if (targets) {
+                sources = targets;
+                sourceRoot = root;
+              } else rememberSources(value, root);
+              state = {
+                kind: "product",
+                result: projectProductResult(locale(), workflow, value),
+              };
+            },
+            progress,
+            (reason) => {
+              if (projectValid()) state = { kind: "failed", reason };
+            },
+            selectedRun,
+          );
           return;
         }
         const result = await onboard(

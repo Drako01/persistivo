@@ -9,7 +9,10 @@ export async function inspectMongoFixturePlan(root: string, file: string) {
   const plan = compileMongoFixturePlan(raw.value);
   const sourceSha256 = hash(raw.bytes);
   await guard.verify();
-  if (hash((await readLocalJson(guard.selected, file, 16384)).bytes) !== sourceSha256)
+  if (
+    hash((await readLocalJson(guard.selected, file, 16384)).bytes) !==
+    sourceSha256
+  )
     throw Error("MONGO_PLAN_CHANGED");
   await guard.verify();
   return {

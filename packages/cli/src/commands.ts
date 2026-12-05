@@ -110,95 +110,217 @@ export async function dispatch(args: readonly string[]): Promise<CliResult> {
   const [command, root, file, extra, runId] = args;
   if (args.length === 1 && (command === "--help" || command === "-h"))
     return success(invalid().stderr, 0);
-  if(command==="exchange-orquestivo-intent"&&args.length===1){
-    const {orquestivoIntent}=await import("../../core/src/m6-native-contracts.js");
-    return success(json(orquestivoIntent()),3);
+  if (command === "exchange-orquestivo-intent" && args.length === 1) {
+    const { orquestivoIntent } = await import(
+      "../../core/src/m6-native-contracts.js"
+    );
+    return success(json(orquestivoIntent()), 3);
   }
-  if(command==="exchange-vivativo-attach"){
-    if(!root||args.length>3||file!==undefined&&!/^\d{1,5}$/.test(file))return invalid();
-    try{
-      const {vivativoAttachManifest}=await import("../../core/src/m6-native-contracts.js");
-      return success(json(vivativoAttachManifest(root,file===undefined?null:Number(file))),3);
-    }catch{return invalid();}
+  if (command === "exchange-vivativo-attach") {
+    if (
+      !root ||
+      args.length > 3 ||
+      (file !== undefined && !/^\d{1,5}$/.test(file))
+    )
+      return invalid();
+    try {
+      const { vivativoAttachManifest } = await import(
+        "../../core/src/m6-native-contracts.js"
+      );
+      return success(
+        json(
+          vivativoAttachManifest(
+            root,
+            file === undefined ? null : Number(file),
+          ),
+        ),
+        3,
+      );
+    } catch {
+      return invalid();
+    }
   }
-  if(command==="exchange-native-import"){
-    if(!root||!file||!extra||args.length!==4)return invalid();
-    try{
-      const {importNativeConsumerEvidence}=await import("../../adapters/src/m6-native-contracts.js");
-      return success(json(await importNativeConsumerEvidence(root,file,extra)),3);
-    }catch{return {code:4,stdout:"",stderr:"NATIVE_CONSUMER_BLOCKED\n"};}
+  if (command === "exchange-native-import") {
+    if (!root || !file || !extra || args.length !== 4) return invalid();
+    try {
+      const { importNativeConsumerEvidence } = await import(
+        "../../adapters/src/m6-native-contracts.js"
+      );
+      return success(
+        json(await importNativeConsumerEvidence(root, file, extra)),
+        3,
+      );
+    } catch {
+      return { code: 4, stdout: "", stderr: "NATIVE_CONSUMER_BLOCKED\n" };
+    }
   }
-  if(command==="mcp-harness-config"){
-    if(!root||args.length!==2)return invalid();
-    try{return success(json(await (await import("../../adapters/src/mcp-harness-config.js")).previewHarnessMcpConfig(root)),3);}
-    catch{return {code:4,stdout:"",stderr:"MCP_HARNESS_CONFIG_BLOCKED\n"};}
+  if (command === "mcp-harness-config") {
+    if (!root || args.length !== 2) return invalid();
+    try {
+      return success(
+        json(
+          await (
+            await import("../../adapters/src/mcp-harness-config.js")
+          ).previewHarnessMcpConfig(root),
+        ),
+        3,
+      );
+    } catch {
+      return { code: 4, stdout: "", stderr: "MCP_HARNESS_CONFIG_BLOCKED\n" };
+    }
   }
-  if(command==="enterprise-portfolio-preview"||command==="enterprise-portfolio-publish"){
-    const publish=command==="enterprise-portfolio-publish";
-    if(!root||!file||args.length!==(publish?4:3)||publish&&!extra)return invalid();
-    try{
-      const m=await import("../../adapters/src/enterprise-snapshot.js");
-      return publish?success(json(await m.publishEnterprisePortfolio(root,file,extra)),0):
-        success(json(await m.previewEnterprisePortfolio(root,file)),3);
-    }catch{return {code:4,stdout:"",stderr:"ENTERPRISE_PORTFOLIO_BLOCKED\n"};}
+  if (
+    command === "enterprise-portfolio-preview" ||
+    command === "enterprise-portfolio-publish"
+  ) {
+    const publish = command === "enterprise-portfolio-publish";
+    if (
+      !root ||
+      !file ||
+      args.length !== (publish ? 4 : 3) ||
+      (publish && !extra)
+    )
+      return invalid();
+    try {
+      const m = await import("../../adapters/src/enterprise-snapshot.js");
+      return publish
+        ? success(
+            json(await m.publishEnterprisePortfolio(root, file, extra)),
+            0,
+          )
+        : success(json(await m.previewEnterprisePortfolio(root, file)), 3);
+    } catch {
+      return { code: 4, stdout: "", stderr: "ENTERPRISE_PORTFOLIO_BLOCKED\n" };
+    }
   }
-  if(command==="enterprise-portfolio"){
-    if(!root||!file||args.length!==3)return invalid();
-    try{return success(json(await (await import("../../adapters/src/enterprise-snapshot.js")).prepareEnterprisePortfolio(root,file)),3);}
-    catch{return {code:4,stdout:"",stderr:"ENTERPRISE_PORTFOLIO_BLOCKED\n"};}
+  if (command === "enterprise-portfolio") {
+    if (!root || !file || args.length !== 3) return invalid();
+    try {
+      return success(
+        json(
+          await (
+            await import("../../adapters/src/enterprise-snapshot.js")
+          ).prepareEnterprisePortfolio(root, file),
+        ),
+        3,
+      );
+    } catch {
+      return { code: 4, stdout: "", stderr: "ENTERPRISE_PORTFOLIO_BLOCKED\n" };
+    }
   }
   if (command === "enterprise-policy-prepare") {
     if (!root || !file || args.length !== 3) return invalid();
     try {
-      const { previewOrganizationPolicy } = await import("../../adapters/src/enterprise-policy.js");
+      const { previewOrganizationPolicy } = await import(
+        "../../adapters/src/enterprise-policy.js"
+      );
       return success(json(await previewOrganizationPolicy(root, file)), 0);
-    } catch { return {code:4,stdout:"",stderr:"ENTERPRISE_POLICY_BLOCKED\n"}; }
+    } catch {
+      return { code: 4, stdout: "", stderr: "ENTERPRISE_POLICY_BLOCKED\n" };
+    }
   }
   if (command === "enterprise-gate") {
     if (!root || !file || !extra || args.length !== 4) return invalid();
     try {
-      const { enterpriseReview, enterpriseGate } = await import("../../adapters/src/enterprise-review.js");
+      const { enterpriseReview, enterpriseGate } = await import(
+        "../../adapters/src/enterprise-review.js"
+      );
       const gate = enterpriseGate(await enterpriseReview(root, file, extra));
       return success(json(gate), gate.verdict === "BLOCKED" ? 1 : 3);
-    } catch { return {code:4,stdout:"",stderr:"ENTERPRISE_GATE_BLOCKED\n"}; }
+    } catch {
+      return { code: 4, stdout: "", stderr: "ENTERPRISE_GATE_BLOCKED\n" };
+    }
   }
   if (command === "enterprise-review") {
-    if (!root || !file || !extra || args.length<4 || args.length>5 || !["json","markdown","junit"].includes(args[4]??"json")) return invalid();
-    try {
-      const { enterpriseReview,enterpriseMarkdown,enterpriseJUnit }=await import("../../adapters/src/enterprise-review.js");
-      const report=await enterpriseReview(root,file,extra);
-      return success(args[4]==="markdown"?enterpriseMarkdown(report):args[4]==="junit"?enterpriseJUnit(report):json(report),report.verdict==="BLOCKED"?4:3);
-    } catch { return {code:4,stdout:"",stderr:"ENTERPRISE_REVIEW_BLOCKED\n"}; }
-  }
-  if(command==="m9-history"){
-    if(!root||!file||args.length<3||args.length>4||!["mongodb","sqlserver"].includes(file))return invalid();
-    try{
-      const {reviewM9History}=await import("../../adapters/src/m9-history.js");
-      return success(json(await reviewM9History(root,file,extra)),4);
-    }catch{return {code:4,stdout:"",stderr:"M9_HISTORY_BLOCKED\n"};}
-  }
-  if(command==="m9-restore-review"){
-    if(!root||!file||!extra||!runId||!args[5]||args.length!==6)return invalid();
-    try{
-      const {reviewM9RestorePair}=await import("../../adapters/src/m9-journal.js");
-      const result=await reviewM9RestorePair(root,file,extra,runId,args[5]);
-      return success(json(result),4);
-    }catch{return {code:4,stdout:"",stderr:"M9_RESTORE_REVIEW_BLOCKED\n"};}
-  }
-  if (command === "m9-journal") {
-    if (!root || !file || !extra || (args.length !== 4 && args.length !== 5) || !["mongodb","sqlserver"].includes(file))
+    if (
+      !root ||
+      !file ||
+      !extra ||
+      args.length < 4 ||
+      args.length > 5 ||
+      !["json", "markdown", "junit"].includes(args[4] ?? "json")
+    )
       return invalid();
     try {
-      const { reviewM9JournalWithRecovery } = await import("../../adapters/src/m9-journal-review.js");
-      return success(json(await reviewM9JournalWithRecovery(root,file,extra,runId)),4);
+      const { enterpriseReview, enterpriseMarkdown, enterpriseJUnit } =
+        await import("../../adapters/src/enterprise-review.js");
+      const report = await enterpriseReview(root, file, extra);
+      return success(
+        args[4] === "markdown"
+          ? enterpriseMarkdown(report)
+          : args[4] === "junit"
+            ? enterpriseJUnit(report)
+            : json(report),
+        report.verdict === "BLOCKED" ? 4 : 3,
+      );
     } catch {
-      return { code:4,stdout:"",stderr:"M9_JOURNAL_BLOCKED\n" };
+      return { code: 4, stdout: "", stderr: "ENTERPRISE_REVIEW_BLOCKED\n" };
+    }
+  }
+  if (command === "m9-history") {
+    if (
+      !root ||
+      !file ||
+      args.length < 3 ||
+      args.length > 4 ||
+      !["mongodb", "sqlserver"].includes(file)
+    )
+      return invalid();
+    try {
+      const { reviewM9History } = await import(
+        "../../adapters/src/m9-history.js"
+      );
+      return success(json(await reviewM9History(root, file, extra)), 4);
+    } catch {
+      return { code: 4, stdout: "", stderr: "M9_HISTORY_BLOCKED\n" };
+    }
+  }
+  if (command === "m9-restore-review") {
+    if (!root || !file || !extra || !runId || !args[5] || args.length !== 6)
+      return invalid();
+    try {
+      const { reviewM9RestorePair } = await import(
+        "../../adapters/src/m9-journal.js"
+      );
+      const result = await reviewM9RestorePair(
+        root,
+        file,
+        extra,
+        runId,
+        args[5],
+      );
+      return success(json(result), 4);
+    } catch {
+      return { code: 4, stdout: "", stderr: "M9_RESTORE_REVIEW_BLOCKED\n" };
+    }
+  }
+  if (command === "m9-journal") {
+    if (
+      !root ||
+      !file ||
+      !extra ||
+      (args.length !== 4 && args.length !== 5) ||
+      !["mongodb", "sqlserver"].includes(file)
+    )
+      return invalid();
+    try {
+      const { reviewM9JournalWithRecovery } = await import(
+        "../../adapters/src/m9-journal-review.js"
+      );
+      return success(
+        json(await reviewM9JournalWithRecovery(root, file, extra, runId)),
+        4,
+      );
+    } catch {
+      return { code: 4, stdout: "", stderr: "M9_JOURNAL_BLOCKED\n" };
     }
   }
   if (command === "sqlserver-fixture-plan") {
     if (!root || !file || args.length !== 3) return invalid();
     try {
-      const { inspectSqlServerFixturePlan } = await import("../../adapters/src/m9-sqlserver-plan.js");
+      const { inspectSqlServerFixturePlan } = await import(
+        "../../adapters/src/m9-sqlserver-plan.js"
+      );
       return success(json(await inspectSqlServerFixturePlan(root, file)), 4);
     } catch {
       return { code: 4, stdout: "", stderr: "M9_SQLSERVER_PLAN_BLOCKED\n" };
@@ -207,34 +329,65 @@ export async function dispatch(args: readonly string[]): Promise<CliResult> {
   if (command === "mongodb-fixture-plan") {
     if (!root || !file || args.length !== 3) return invalid();
     try {
-      const { inspectMongoFixturePlan } = await import("../../adapters/src/m9-mongo-plan.js");
+      const { inspectMongoFixturePlan } = await import(
+        "../../adapters/src/m9-mongo-plan.js"
+      );
       return success(json(await inspectMongoFixturePlan(root, file)), 4);
     } catch {
       return { code: 4, stdout: "", stderr: "M9_MONGO_PLAN_BLOCKED\n" };
     }
   }
-  if(command==="sqlserver-metadata-compare"){
-    if(!root||!file||!extra||args.length!==4)return {code:2,stdout:"",stderr:"INVALID_ARGUMENTS\n"};
-    try{
-      return success(json(await (await import("../../adapters/src/m9-static.js")).reviewSqlServerCatalogs(root,file,extra)),4);
-    }catch{return {code:4,stdout:"",stderr:"M9_STATIC_REVIEW_BLOCKED\n"};}
+  if (command === "sqlserver-metadata-compare") {
+    if (!root || !file || !extra || args.length !== 4)
+      return { code: 2, stdout: "", stderr: "INVALID_ARGUMENTS\n" };
+    try {
+      return success(
+        json(
+          await (
+            await import("../../adapters/src/m9-static.js")
+          ).reviewSqlServerCatalogs(root, file, extra),
+        ),
+        4,
+      );
+    } catch {
+      return { code: 4, stdout: "", stderr: "M9_STATIC_REVIEW_BLOCKED\n" };
+    }
   }
-  if (command === "sqlserver-batches" || command === "mongodb-metadata-compare") {
-    if (!root || !file || (command === "sqlserver-batches" ? args.length !== 3 : args.length !== 4 || !extra))
+  if (
+    command === "sqlserver-batches" ||
+    command === "mongodb-metadata-compare"
+  ) {
+    if (
+      !root ||
+      !file ||
+      (command === "sqlserver-batches"
+        ? args.length !== 3
+        : args.length !== 4 || !extra)
+    )
       return invalid();
     try {
       const { reviewSqlServerBatches, reviewMongoMetadata } = await import(
         "../../adapters/src/m9-static.js"
       );
-      return success(json(command === "sqlserver-batches"
-        ? await reviewSqlServerBatches(root, file)
-        : await reviewMongoMetadata(root, file, extra!)), 4);
+      return success(
+        json(
+          command === "sqlserver-batches"
+            ? await reviewSqlServerBatches(root, file)
+            : await reviewMongoMetadata(root, file, extra!),
+        ),
+        4,
+      );
     } catch {
       return { code: 4, stdout: "", stderr: "M9_STATIC_REVIEW_BLOCKED\n" };
     }
   }
   if (command === "exchange-probato-sarif") {
-    if (!root || !file || args.length !== 4 || extra !== "--include-source-paths")
+    if (
+      !root ||
+      !file ||
+      args.length !== 4 ||
+      extra !== "--include-source-paths"
+    )
       return invalid();
     try {
       const { exportProbatoSarif } = await import(
@@ -257,19 +410,33 @@ export async function dispatch(args: readonly string[]): Promise<CliResult> {
     }
   }
   if (command === "liquibase-text-manifest") {
-    if (![4, 5].includes(args.length) || !root || !file || !extra) return invalid();
+    if (![4, 5].includes(args.length) || !root || !file || !extra)
+      return invalid();
     try {
-      const { liquibaseTextManifest } = await import("../../adapters/src/liquibase-text.js");
-      return success(json(await liquibaseTextManifest(root, file, extra, runId ?? "postgresql")), 4);
+      const { liquibaseTextManifest } = await import(
+        "../../adapters/src/liquibase-text.js"
+      );
+      return success(
+        json(
+          await liquibaseTextManifest(root, file, extra, runId ?? "postgresql"),
+        ),
+        4,
+      );
     } catch {
       return { code: 4, stdout: "", stderr: "LIQUIBASE_TEXT_BLOCKED\n" };
     }
   }
   if (command === "flyway-discover-ledger") {
-    if (args.length !== 6 || !root || !file || !extra || !runId || !args[5]) return invalid();
+    if (args.length !== 6 || !root || !file || !extra || !runId || !args[5])
+      return invalid();
     try {
-      const { discoverFlywayWithLedger } = await import("../../adapters/src/framework-discovery.js");
-      return success(json(await discoverFlywayWithLedger(root, file, extra, runId, args[5])), 4);
+      const { discoverFlywayWithLedger } = await import(
+        "../../adapters/src/framework-discovery.js"
+      );
+      return success(
+        json(await discoverFlywayWithLedger(root, file, extra, runId, args[5])),
+        4,
+      );
     } catch {
       return { code: 4, stdout: "", stderr: "FLYWAY_HISTORY_BLOCKED\n" };
     }
@@ -277,63 +444,137 @@ export async function dispatch(args: readonly string[]): Promise<CliResult> {
   if (command === "sqlserver-framework") {
     if (args.length !== 4 || !root || !file || !extra) return invalid();
     try {
-      const { reviewSqlServerFramework } = await import("../../adapters/src/sqlserver-framework-ledger.js");
-      return success(json(await reviewSqlServerFramework(root, file, extra)), 4);
+      const { reviewSqlServerFramework } = await import(
+        "../../adapters/src/sqlserver-framework-ledger.js"
+      );
+      return success(
+        json(await reviewSqlServerFramework(root, file, extra)),
+        4,
+      );
     } catch {
       return { code: 4, stdout: "", stderr: "TSQL_FRAMEWORK_BLOCKED\n" };
     }
   }
-  if (command === "framework-phase-preview" || command === "framework-phase-publish") {
+  if (
+    command === "framework-phase-preview" ||
+    command === "framework-phase-publish"
+  ) {
     const publish = command === "framework-phase-publish";
-    if (!root || !file || args.length !== (publish ? 4 : 3) || (publish && !extra)) return invalid();
+    if (
+      !root ||
+      !file ||
+      args.length !== (publish ? 4 : 3) ||
+      (publish && !extra)
+    )
+      return invalid();
     try {
-      const { previewFrameworkPhaseSelection, publishFrameworkPhaseSelection } = await import("../../adapters/src/framework-phase-review.js");
-      return success(json(publish ? await publishFrameworkPhaseSelection(root, file, extra!) : await previewFrameworkPhaseSelection(root, file)), publish ? 0 : 4);
-    } catch { return {code:4,stdout:"",stderr:"FRAMEWORK_PHASE_BLOCKED\n"}; }
+      const { previewFrameworkPhaseSelection, publishFrameworkPhaseSelection } =
+        await import("../../adapters/src/framework-phase-review.js");
+      return success(
+        json(
+          publish
+            ? await publishFrameworkPhaseSelection(root, file, extra!)
+            : await previewFrameworkPhaseSelection(root, file),
+        ),
+        publish ? 0 : 4,
+      );
+    } catch {
+      return { code: 4, stdout: "", stderr: "FRAMEWORK_PHASE_BLOCKED\n" };
+    }
   }
   if (command === "framework-phase-review") {
     if (!root || !file || args.length < 3 || args.length > 4) return invalid();
     try {
-      const { reviewFrameworkPhases } = await import("../../adapters/src/framework-phase-review.js");
+      const { reviewFrameworkPhases } = await import(
+        "../../adapters/src/framework-phase-review.js"
+      );
       return success(json(await reviewFrameworkPhases(root, file, extra)), 4);
-    } catch { return {code:4,stdout:"",stderr:"FRAMEWORK_PHASE_BLOCKED\n"}; }
+    } catch {
+      return { code: 4, stdout: "", stderr: "FRAMEWORK_PHASE_BLOCKED\n" };
+    }
   }
-  if (command === "framework-discovery-preview" || command === "framework-discovery-publish") {
+  if (
+    command === "framework-discovery-preview" ||
+    command === "framework-discovery-publish"
+  ) {
     const publish = command === "framework-discovery-publish";
-    const directory = args[5], approval = publish ? args[6] : undefined;
+    const directory = args[5],
+      approval = publish ? args[6] : undefined;
     const ledger = args[publish ? 7 : 6];
-    if (!root || !file || !extra || !runId || !directory || (publish && !approval) ||
-        args.length < (publish ? 7 : 6) || args.length > (publish ? 8 : 7)) return invalid();
-    const input = { framework: file, engine: extra, version: runId, directory, ...(ledger ? { ledger } : {}) };
+    if (
+      !root ||
+      !file ||
+      !extra ||
+      !runId ||
+      !directory ||
+      (publish && !approval) ||
+      args.length < (publish ? 7 : 6) ||
+      args.length > (publish ? 8 : 7)
+    )
+      return invalid();
+    const input = {
+      framework: file,
+      engine: extra,
+      version: runId,
+      directory,
+      ...(ledger ? { ledger } : {}),
+    };
     try {
-      const { previewNativeDiscovery, publishNativeDiscovery } = await import("../../adapters/src/framework-discovery.js");
+      const { previewNativeDiscovery, publishNativeDiscovery } = await import(
+        "../../adapters/src/framework-discovery.js"
+      );
       return publish
         ? success(json(await publishNativeDiscovery(root, input, approval!)), 0)
         : success(json(await previewNativeDiscovery(root, input)), 4);
-    } catch { return { code: 4, stdout: "", stderr: "FRAMEWORK_DISCOVERY_BLOCKED\n" }; }
-  }
-  if (command === "framework-discover") {
-    if (args.length !== 6 || !root || !file || !extra || !runId || !args[5]) return invalid();
-    try {
-      const { discoverFramework } = await import("../../adapters/src/framework-discovery.js");
-      return success(json(await discoverFramework(root, file, extra, runId, args[5])), 4);
     } catch {
       return { code: 4, stdout: "", stderr: "FRAMEWORK_DISCOVERY_BLOCKED\n" };
     }
   }
-  if (command === "framework-manifest-preview" || command === "framework-manifest-publish" ||
-      command === "liquibase-manifest-preview" || command === "liquibase-manifest-publish") {
-    const liquibase = command.startsWith("liquibase"), publish = command.endsWith("-publish");
-    if (!root || !file || args.length !== (liquibase ? 5 : 3) + Number(publish) ||
-        (liquibase && (!extra || !runId))) return invalid();
-    const selection = liquibase
-      ? {kind: "liquibase" as const, file, version: extra!, engine: runId!}
-      : {kind: "sql-export" as const, file};
+  if (command === "framework-discover") {
+    if (args.length !== 6 || !root || !file || !extra || !runId || !args[5])
+      return invalid();
     try {
-      const { previewFrameworkManifest, publishFrameworkManifest } = await import("../../adapters/src/framework-manifest-publication.js");
-      return publish ? success(json(await publishFrameworkManifest(root, selection, args.at(-1)!)), 0)
+      const { discoverFramework } = await import(
+        "../../adapters/src/framework-discovery.js"
+      );
+      return success(
+        json(await discoverFramework(root, file, extra, runId, args[5])),
+        4,
+      );
+    } catch {
+      return { code: 4, stdout: "", stderr: "FRAMEWORK_DISCOVERY_BLOCKED\n" };
+    }
+  }
+  if (
+    command === "framework-manifest-preview" ||
+    command === "framework-manifest-publish" ||
+    command === "liquibase-manifest-preview" ||
+    command === "liquibase-manifest-publish"
+  ) {
+    const liquibase = command.startsWith("liquibase"),
+      publish = command.endsWith("-publish");
+    if (
+      !root ||
+      !file ||
+      args.length !== (liquibase ? 5 : 3) + Number(publish) ||
+      (liquibase && (!extra || !runId))
+    )
+      return invalid();
+    const selection = liquibase
+      ? { kind: "liquibase" as const, file, version: extra!, engine: runId! }
+      : { kind: "sql-export" as const, file };
+    try {
+      const { previewFrameworkManifest, publishFrameworkManifest } =
+        await import("../../adapters/src/framework-manifest-publication.js");
+      return publish
+        ? success(
+            json(await publishFrameworkManifest(root, selection, args.at(-1)!)),
+            0,
+          )
         : success(json(await previewFrameworkManifest(root, selection)), 4);
-    } catch { return { code: 4, stdout: "", stderr: "FRAMEWORK_MANIFEST_BLOCKED\n" }; }
+    } catch {
+      return { code: 4, stdout: "", stderr: "FRAMEWORK_MANIFEST_BLOCKED\n" };
+    }
   }
   if (command === "framework-selection") {
     if (!root || !file || args.length !== 3) return invalid();
@@ -904,11 +1145,12 @@ export async function dispatch(args: readonly string[]): Promise<CliResult> {
         args.length === 3 &&
         root &&
         file
-      )
-        {
-          const {describeProductEngine}=await import("../../core/src/product-engine-registry.js");
-          return success(json(describeProductEngine(root,file)),3);
-        }
+      ) {
+        const { describeProductEngine } = await import(
+          "../../core/src/product-engine-registry.js"
+        );
+        return success(json(describeProductEngine(root, file)), 3);
+      }
       if (
         command === "engine-analyze" &&
         args.length === 5 &&

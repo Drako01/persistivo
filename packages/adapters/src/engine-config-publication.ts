@@ -65,28 +65,43 @@ export async function saveNewReviewedConfiguration(
   else if (file === "postgres-source.json") parseSourceProfile(config);
   else if (file === "framework.json") parseEngineFramework(config);
   else if (file === "framework-phases.json") {
-    if (!parseFrameworkPhaseSelection(config).bound) throw Error("FRAMEWORK_PHASE_BINDING");
-  }
-  else if(file==="m9-source.json")parseM9Source(config);
-  else if(file==="mongo-plan.json")parseMongoFixturePlan(config);
-  else if(file==="sqlserver-plan.json")parseSqlServerFixturePlan(config);
-  else if(file==="organization-policy.json")verifyOrganizationPolicy(config);
-  else if(file==="enterprise-portfolio.json")config=parseEnterprisePortfolio(config);
+    if (!parseFrameworkPhaseSelection(config).bound)
+      throw Error("FRAMEWORK_PHASE_BINDING");
+  } else if (file === "m9-source.json") parseM9Source(config);
+  else if (file === "mongo-plan.json") parseMongoFixturePlan(config);
+  else if (file === "sqlserver-plan.json") parseSqlServerFixturePlan(config);
+  else if (file === "organization-policy.json")
+    verifyOrganizationPolicy(config);
+  else if (file === "enterprise-portfolio.json")
+    config = parseEnterprisePortfolio(config);
   else parseServerSource(config);
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("ENGINE_CONFIG_ROOT_MISMATCH");
+  if (guard.selected !== resolve(root))
+    throw Error("ENGINE_CONFIG_ROOT_MISMATCH");
   const syncDirectory = async () => {
     if (process.platform !== "linux") return;
     const directory = await open(guard.selected, "r");
-    try { await directory.sync(); } finally { await directory.close(); }
+    try {
+      await directory.sync();
+    } finally {
+      await directory.close();
+    }
   };
-  const bytes = (file==="enterprise-portfolio.json"?JSON.stringify(config):JSON.stringify(config, null, 2)) + "\n",
+  const bytes =
+      (file === "enterprise-portfolio.json"
+        ? JSON.stringify(config)
+        : JSON.stringify(config, null, 2)) + "\n",
     sha256 = createHash("sha256").update(bytes).digest("hex");
   const temp = join(
     guard.selected,
     ".persistivo-config-" + randomBytes(16).toString("hex") + ".tmp",
   );
-  const maxBytes = file==="enterprise-portfolio.json"?1024*1024:file === "framework.json" || file === "framework-phases.json" ? 262144 : 16384;
+  const maxBytes =
+    file === "enterprise-portfolio.json"
+      ? 1024 * 1024
+      : file === "framework.json" || file === "framework-phases.json"
+        ? 262144
+        : 16384;
   if (Buffer.byteLength(bytes) > maxBytes) throw Error("CONFIG_BYTE_LIMIT");
   const target = join(guard.selected, file);
   await guard.verify();
@@ -103,18 +118,33 @@ export async function saveNewReviewedConfiguration(
     const verifyTemp = async () => {
       await guard.verify();
       const named = await lstat(temp, { bigint: true });
-      if (!named.isFile() || named.isSymbolicLink() || (await realpath(temp)) !== temp)
+      if (
+        !named.isFile() ||
+        named.isSymbolicLink() ||
+        (await realpath(temp)) !== temp
+      )
         throw Error("ENGINE_CONFIG_TEMP_CHANGED");
       const check = await open(temp, "r");
       try {
         const actual = await check.stat({ bigint: true });
-        if (!actual.isFile() || !actual.ino ||
-          actual.dev !== identity.dev || actual.ino !== identity.ino ||
+        if (
+          !actual.isFile() ||
+          !actual.ino ||
+          actual.dev !== identity.dev ||
+          actual.ino !== identity.ino ||
           actual.size !== BigInt(Buffer.byteLength(bytes)) ||
-          (process.platform !== "win32" && (actual.dev !== named.dev || actual.ino !== named.ino)))
+          (process.platform !== "win32" &&
+            (actual.dev !== named.dev || actual.ino !== named.ino))
+        )
           throw Error("ENGINE_CONFIG_TEMP_CHANGED");
-      } finally { await check.close(); }
-      if (createHash("sha256").update(await readBounded(temp, maxBytes)).digest("hex") !== sha256)
+      } finally {
+        await check.close();
+      }
+      if (
+        createHash("sha256")
+          .update(await readBounded(temp, maxBytes))
+          .digest("hex") !== sha256
+      )
         throw Error("ENGINE_CONFIG_TEMP_CHANGED");
       await guard.verify();
     };

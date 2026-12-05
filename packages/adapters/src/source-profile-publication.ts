@@ -17,8 +17,11 @@ export type SourceDraft = {
   caFile: string;
   clientSha256: string;
 };
-export async function prepareSourceProfile(root: string, draft: SourceDraft,
-  binding?: Awaited<ReturnType<typeof rootGuard>>) {
+export async function prepareSourceProfile(
+  root: string,
+  draft: SourceDraft,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
+) {
   const guard = binding ?? (await rootGuard(root));
   if (guard.selected !== resolve(root)) throw Error("SOURCE_ROOT_MISMATCH");
   await guard.verify();

@@ -21,8 +21,10 @@ import { reviewRelationalJournal } from "../../adapters/src/relational-journal.j
 const copy = {
   en: {
     engine: "Database engine",
-    createPolicy: "Create organization-policy.json without replacing an existing policy?",
-    createPortfolio: "Create enterprise-portfolio.json without replacing existing evidence?",
+    createPolicy:
+      "Create organization-policy.json without replacing an existing policy?",
+    createPortfolio:
+      "Create enterprise-portfolio.json without replacing existing evidence?",
     version: "Exact engine version",
     dir: "Project-relative SQL directory",
     file: "Project-relative JSON rehearsal plan",
@@ -46,21 +48,26 @@ const copy = {
     yes: "Store",
     config: "Engine configuration or manifest JSON",
     optionalLedger: "Optional engine-bound ledger JSON (leave blank to skip)",
-    optionalPlan: "Optional fixture plan JSON (leave blank for chain-only review)",
+    optionalPlan:
+      "Optional fixture plan JSON (leave blank for chain-only review)",
     waiver: "Engine-bound risk waiver JSON",
     selection: "Framework selection JSON with ordered SQL exports",
     createFramework: "Create framework.json without replacing existing files?",
-    createPhases: "Create framework-phases.json with the reviewed source digests, without replacing existing files?",
+    createPhases:
+      "Create framework-phases.json with the reviewed source digests, without replacing existing files?",
     create: "Create",
     consumer: "Select evidence consumer (file exchange only)",
-    sarifConfirm: "Include relative SQL file paths and line numbers for Probato PR SARIF? No SQL text is exported.",
+    sarifConfirm:
+      "Include relative SQL file paths and line numbers for Probato PR SARIF? No SQL text is exported.",
     exportPaths: "Include paths",
     sqlServerFile: "Project-relative T-SQL file",
   },
   "es-AR": {
     engine: "Motor de base de datos",
-    createPolicy: "¿Crear organization-policy.json sin reemplazar una política existente?",
-    createPortfolio: "¿Crear enterprise-portfolio.json sin reemplazar evidencia existente?",
+    createPolicy:
+      "¿Crear organization-policy.json sin reemplazar una política existente?",
+    createPortfolio:
+      "¿Crear enterprise-portfolio.json sin reemplazar evidencia existente?",
     version: "Versión exacta del motor",
     dir: "Directorio SQL relativo al proyecto",
     file: "Plan JSON de ensayo relativo al proyecto",
@@ -84,21 +91,27 @@ const copy = {
     yes: "Guardar",
     config: "Configuración o manifiesto del motor (JSON)",
     optionalLedger: "Ledger opcional vinculado al motor (vacío para omitir)",
-    optionalPlan: "Plan JSON opcional del fixture (vacío para revisar solo la cadena)",
+    optionalPlan:
+      "Plan JSON opcional del fixture (vacío para revisar solo la cadena)",
     waiver: "Política de excepciones del motor (JSON)",
     selection: "JSON de selección de framework con exportaciones SQL ordenadas",
-    createFramework: "¿Crear framework.json sin reemplazar archivos existentes?",
-    createPhases: "¿Crear framework-phases.json con los hashes revisados, sin reemplazar archivos existentes?",
+    createFramework:
+      "¿Crear framework.json sin reemplazar archivos existentes?",
+    createPhases:
+      "¿Crear framework-phases.json con los hashes revisados, sin reemplazar archivos existentes?",
     create: "Crear",
     consumer: "Seleccioná el consumidor (solo intercambio de archivos)",
-    sarifConfirm: "¿Incluir rutas SQL relativas y líneas para SARIF de Probato PR? No se exporta texto SQL.",
+    sarifConfirm:
+      "¿Incluir rutas SQL relativas y líneas para SARIF de Probato PR? No se exporta texto SQL.",
     exportPaths: "Incluir rutas",
     sqlServerFile: "Archivo T-SQL relativo al proyecto",
   },
   "pt-BR": {
     engine: "Motor de banco de dados",
-    createPolicy: "Criar organization-policy.json sem substituir uma política existente?",
-    createPortfolio: "Criar enterprise-portfolio.json sem substituir evidência existente?",
+    createPolicy:
+      "Criar organization-policy.json sem substituir uma política existente?",
+    createPortfolio:
+      "Criar enterprise-portfolio.json sem substituir evidência existente?",
     version: "Versão exata do motor",
     dir: "Diretório SQL relativo ao projeto",
     file: "Plano JSON de ensaio relativo ao projeto",
@@ -122,14 +135,17 @@ const copy = {
     yes: "Armazenar",
     config: "Configuração ou manifesto do motor (JSON)",
     optionalLedger: "Ledger opcional vinculado ao motor (vazio para omitir)",
-    optionalPlan: "Plano JSON opcional do fixture (vazio para revisar somente a cadeia)",
+    optionalPlan:
+      "Plano JSON opcional do fixture (vazio para revisar somente a cadeia)",
     waiver: "Política de exceções do motor (JSON)",
     selection: "JSON de seleção de framework com exportações SQL ordenadas",
     createFramework: "Criar framework.json sem substituir arquivos existentes?",
-    createPhases: "Criar framework-phases.json com os hashes revisados, sem substituir arquivos existentes?",
+    createPhases:
+      "Criar framework-phases.json com os hashes revisados, sem substituir arquivos existentes?",
     create: "Criar",
     consumer: "Selecione o consumidor (somente intercâmbio de arquivos)",
-    sarifConfirm: "Incluir caminhos SQL relativos e linhas para SARIF do Probato PR? Nenhum texto SQL é exportado.",
+    sarifConfirm:
+      "Incluir caminhos SQL relativos e linhas para SARIF do Probato PR? Nenhum texto SQL é exportado.",
     exportPaths: "Incluir caminhos",
     sqlServerFile: "Arquivo T-SQL relativo ao projeto",
   },
@@ -173,166 +189,260 @@ export async function relationalCommand(
       });
   };
   try {
-    if(action==="nativeConsumerImport"||action==="nativeConsumerExport"){
-      if(action==="nativeConsumerImport"){
-        const consumer=await vscode.window.showQuickPick(["noditrivo","contractivo"],{placeHolder:t.consumer});
-        if(!consumer||!current())return;
-        const file=await ask(t.file,"consumer-evidence.json");
-        if(!file||!current())return;
-        const {importNativeConsumerEvidence}=await import("../../adapters/src/m6-native-contracts.js");
-        const result=await importNativeConsumerEvidence(root,file,consumer);
-        if(current())await show(result);
-      }else{
-        const consumer=await vscode.window.showQuickPick(["orquestivo","vivativo"],{placeHolder:t.consumer});
-        if(!consumer||!current())return;
-        const m=await import("../../core/src/m6-native-contracts.js");
-        if(consumer==="orquestivo"){await show(m.orquestivoIntent());return;}
-        const engine=await vscode.window.showQuickPick(["postgresql","mysql","mariadb","sqlserver","mongodb"],{placeHolder:t.engine});
-        if(!engine||!current())return;
-        await show(m.vivativoAttachManifest(engine,null));
+    if (
+      action === "nativeConsumerImport" ||
+      action === "nativeConsumerExport"
+    ) {
+      if (action === "nativeConsumerImport") {
+        const consumer = await vscode.window.showQuickPick(
+          ["noditrivo", "contractivo"],
+          { placeHolder: t.consumer },
+        );
+        if (!consumer || !current()) return;
+        const file = await ask(t.file, "consumer-evidence.json");
+        if (!file || !current()) return;
+        const { importNativeConsumerEvidence } = await import(
+          "../../adapters/src/m6-native-contracts.js"
+        );
+        const result = await importNativeConsumerEvidence(root, file, consumer);
+        if (current()) await show(result);
+      } else {
+        const consumer = await vscode.window.showQuickPick(
+          ["orquestivo", "vivativo"],
+          { placeHolder: t.consumer },
+        );
+        if (!consumer || !current()) return;
+        const m = await import("../../core/src/m6-native-contracts.js");
+        if (consumer === "orquestivo") {
+          await show(m.orquestivoIntent());
+          return;
+        }
+        const engine = await vscode.window.showQuickPick(
+          ["postgresql", "mysql", "mariadb", "sqlserver", "mongodb"],
+          { placeHolder: t.engine },
+        );
+        if (!engine || !current()) return;
+        await show(m.vivativoAttachManifest(engine, null));
       }
       return;
     }
-    if(action==="enterprisePortfolio"){
-      const selection=await ask(t.file,"enterprise-selection.json");
-      if(!selection||!current())return;
-      const {previewEnterprisePortfolio,publishEnterprisePortfolio}=await import("../../adapters/src/enterprise-snapshot.js");
-      const preview=await previewEnterprisePortfolio(root,selection);
-      if(!current())return;
+    if (action === "enterprisePortfolio") {
+      const selection = await ask(t.file, "enterprise-selection.json");
+      if (!selection || !current()) return;
+      const { previewEnterprisePortfolio, publishEnterprisePortfolio } =
+        await import("../../adapters/src/enterprise-snapshot.js");
+      const preview = await previewEnterprisePortfolio(root, selection);
+      if (!current()) return;
       await show(preview);
-      if(!current())return;
-      const approval=await vscode.window.showInformationMessage(t.createPortfolio,{modal:true},t.create);
-      if(approval!==t.create||!current())return;
-      const answer=await ask(t.approve);
-      if(!current()||answer!==preview.approvalSha256)return;
-      const saved=await publishEnterprisePortfolio(root,selection,answer,current);
-      if(current())await show(saved,true);
+      if (!current()) return;
+      const approval = await vscode.window.showInformationMessage(
+        t.createPortfolio,
+        { modal: true },
+        t.create,
+      );
+      if (approval !== t.create || !current()) return;
+      const answer = await ask(t.approve);
+      if (!current() || answer !== preview.approvalSha256) return;
+      const saved = await publishEnterprisePortfolio(
+        root,
+        selection,
+        answer,
+        current,
+      );
+      if (current()) await show(saved, true);
       return;
     }
     if (action === "enterprisePolicy") {
       const draft = await ask(t.config, "organization-policy-draft.json");
       if (!draft || !current()) return;
-      const { previewOrganizationPolicy } = await import("../../adapters/src/enterprise-policy.js");
+      const { previewOrganizationPolicy } = await import(
+        "../../adapters/src/enterprise-policy.js"
+      );
       const policy = await previewOrganizationPolicy(root, draft);
       if (!current()) return;
       await show(policy, true);
       if (!current()) return;
-      const approval = await vscode.window.showInformationMessage(t.createPolicy, {modal:true}, t.create);
+      const approval = await vscode.window.showInformationMessage(
+        t.createPolicy,
+        { modal: true },
+        t.create,
+      );
       if (approval !== t.create || !current()) return;
       const confirmed = await previewOrganizationPolicy(root, draft);
-      if (confirmed.policySha256 !== policy.policySha256) throw Error("ENTERPRISE_POLICY_CHANGED");
+      if (confirmed.policySha256 !== policy.policySha256)
+        throw Error("ENTERPRISE_POLICY_CHANGED");
       if (!current()) return;
-      const { saveNewReviewedConfiguration } = await import("../../adapters/src/engine-config-publication.js");
-      await saveNewReviewedConfiguration(root, "organization-policy.json", confirmed, current);
+      const { saveNewReviewedConfiguration } = await import(
+        "../../adapters/src/engine-config-publication.js"
+      );
+      await saveNewReviewedConfiguration(
+        root,
+        "organization-policy.json",
+        confirmed,
+        current,
+      );
       if (current()) await show(confirmed, true);
       return;
     }
     if (action === "enterpriseHarnessConfig") {
-      const { previewHarnessMcpConfig } = await import("../../adapters/src/mcp-harness-config.js");
+      const { previewHarnessMcpConfig } = await import(
+        "../../adapters/src/mcp-harness-config.js"
+      );
       const result = await previewHarnessMcpConfig(root);
       if (current()) await show(result, true);
       return;
     }
     if (action === "enterpriseReview" || action === "enterpriseGate") {
-      const portfolio=await ask(t.file,"enterprise-portfolio.json");
-      if(!portfolio||!current())return;
-      const policy=await ask(t.file,"organization-policy.json");
-      if(!policy||!current())return;
-      const {enterpriseReview,enterpriseGate}=await import("../../adapters/src/enterprise-review.js");
-      const result=await enterpriseReview(root,portfolio,policy);
-      if(current())await show(action==="enterpriseGate"?enterpriseGate(result):result);
+      const portfolio = await ask(t.file, "enterprise-portfolio.json");
+      if (!portfolio || !current()) return;
+      const policy = await ask(t.file, "organization-policy.json");
+      if (!policy || !current()) return;
+      const { enterpriseReview, enterpriseGate } = await import(
+        "../../adapters/src/enterprise-review.js"
+      );
+      const result = await enterpriseReview(root, portfolio, policy);
+      if (current())
+        await show(
+          action === "enterpriseGate" ? enterpriseGate(result) : result,
+        );
       return;
     }
-    if(action==="m9History"){
-      const family=await vscode.window.showQuickPick(["mongodb","sqlserver"],{placeHolder:t.engine});
-      if(!family||!current())return;
-      const {reviewM9History}=await import("../../adapters/src/m9-history.js");
-      const {reviewM9JournalWithRecovery}=await import("../../adapters/src/m9-journal-review.js");
-      let cursor:string|undefined;
-      const nextLabel=({en:"Next page","es-AR":"Página siguiente","pt-BR":"Próxima página"})[locale];
-      while(current()){
-        const history=await reviewM9History(root,family,cursor,current);
-        if(!current())return;
+    if (action === "m9History") {
+      const family = await vscode.window.showQuickPick(
+        ["mongodb", "sqlserver"],
+        { placeHolder: t.engine },
+      );
+      if (!family || !current()) return;
+      const { reviewM9History } = await import(
+        "../../adapters/src/m9-history.js"
+      );
+      const { reviewM9JournalWithRecovery } = await import(
+        "../../adapters/src/m9-journal-review.js"
+      );
+      let cursor: string | undefined;
+      const nextLabel = {
+        en: "Next page",
+        "es-AR": "Página siguiente",
+        "pt-BR": "Próxima página",
+      }[locale];
+      while (current()) {
+        const history = await reviewM9History(root, family, cursor, current);
+        if (!current()) return;
         await show(history);
-        if(!current())return;
-        const choices=history.runs.filter(run=>run.status!=="unreadable").map(run=>({label:run.runId,description:run.claimedResult+" / "+run.cleanup,runId:run.runId,chainSha256:run.chainSha256}));
-        if(history.nextCursor)choices.push({label:nextLabel,description:"",runId:"",chainSha256:null});
-        if(!choices.length)return;
-        const picked=await vscode.window.showQuickPick(choices,{placeHolder:t.run});
-        if(!picked||!current())return;
-        if(!picked.runId){cursor=history.nextCursor??undefined;continue;}
-        const plan=await ask(t.optionalPlan,"");
-        if(plan===undefined||!current())return;
-        const result=await reviewM9JournalWithRecovery(root,family,picked.runId,plan||undefined,current);
-        if(result.chainSha256!==picked.chainSha256)throw Error("M9_JOURNAL_CHANGED");
-        if(current())await show(result);
+        if (!current()) return;
+        const choices = history.runs
+          .filter((run) => run.status !== "unreadable")
+          .map((run) => ({
+            label: run.runId,
+            description: run.claimedResult + " / " + run.cleanup,
+            runId: run.runId,
+            chainSha256: run.chainSha256,
+          }));
+        if (history.nextCursor)
+          choices.push({
+            label: nextLabel,
+            description: "",
+            runId: "",
+            chainSha256: null,
+          });
+        if (!choices.length) return;
+        const picked = await vscode.window.showQuickPick(choices, {
+          placeHolder: t.run,
+        });
+        if (!picked || !current()) return;
+        if (!picked.runId) {
+          cursor = history.nextCursor ?? undefined;
+          continue;
+        }
+        const plan = await ask(t.optionalPlan, "");
+        if (plan === undefined || !current()) return;
+        const result = await reviewM9JournalWithRecovery(
+          root,
+          family,
+          picked.runId,
+          plan || undefined,
+          current,
+        );
+        if (result.chainSha256 !== picked.chainSha256)
+          throw Error("M9_JOURNAL_CHANGED");
+        if (current()) await show(result);
         return;
       }
       return;
     }
-    if(action==="m9RestoreReview"){
-      const family=await vscode.window.showQuickPick(["mongodb","sqlserver"],{placeHolder:t.engine});
-      if(!family||!current())return;
-      const origin=await ask(t.run);
-      if(!origin||!current())return;
-      const destination=await ask(({en:"Destination journal run ID","es-AR":"ID del journal de destino","pt-BR":"ID do journal de destino"})[locale]);
-      if(!destination||!current())return;
-      const plan=await ask(t.file,family==="mongodb"?"mongo-plan.json":"sqlserver-plan.json");
-      if(!plan||!current())return;
-      const {reviewM9RestorePair}=await import("../../adapters/src/m9-journal.js");
-      const result=await reviewM9RestorePair(root,family,origin,destination,plan,current);
-      if(current())await show(result);
+    if (action === "m9RestoreReview") {
+      const family = await vscode.window.showQuickPick(
+        ["mongodb", "sqlserver"],
+        { placeHolder: t.engine },
+      );
+      if (!family || !current()) return;
+      const origin = await ask(t.run);
+      if (!origin || !current()) return;
+      const destination = await ask(
+        {
+          en: "Destination journal run ID",
+          "es-AR": "ID del journal de destino",
+          "pt-BR": "ID do journal de destino",
+        }[locale],
+      );
+      if (!destination || !current()) return;
+      const plan = await ask(
+        t.file,
+        family === "mongodb" ? "mongo-plan.json" : "sqlserver-plan.json",
+      );
+      if (!plan || !current()) return;
+      const { reviewM9RestorePair } = await import(
+        "../../adapters/src/m9-journal.js"
+      );
+      const result = await reviewM9RestorePair(
+        root,
+        family,
+        origin,
+        destination,
+        plan,
+        current,
+      );
+      if (current()) await show(result);
       return;
     }
     if (action === "m9Journal" || action === "m9Cleanup") {
-      const family = await vscode.window.showQuickPick(["mongodb","sqlserver"], { placeHolder:t.engine });
+      const family = await vscode.window.showQuickPick(
+        ["mongodb", "sqlserver"],
+        { placeHolder: t.engine },
+      );
       if (!family || !current()) return;
       const runId = await ask(t.run);
       if (!runId || !current()) return;
       if (action === "m9Journal") {
-        const { reviewM9JournalWithRecovery } = await import("../../adapters/src/m9-journal-review.js");
+        const { reviewM9JournalWithRecovery } = await import(
+          "../../adapters/src/m9-journal-review.js"
+        );
         const plan = await ask(t.optionalPlan, "");
         if (plan === undefined || !current()) return;
-        const result = await reviewM9JournalWithRecovery(root,family,runId,plan || undefined,current);
+        const result = await reviewM9JournalWithRecovery(
+          root,
+          family,
+          runId,
+          plan || undefined,
+          current,
+        );
         if (current()) await show(result);
         return;
       }
-      const file = await ask(t.file,family==="mongodb"?"mongo-plan.json":"sqlserver-plan.json");
-      if (!file || !current()) return;
-      const { recoverM9Owned } = await import("../../adapters/src/m9-recovery.js");
-      const result = await vscode.window.withProgress(
-        { location:vscode.ProgressLocation.Notification,title:t.title,cancellable:true },
-        async (_progress,token) => {
-          const controller=new AbortController();
-          const sub=token.onCancellationRequested(()=>controller.abort());
-          const timer=setInterval(()=>{if(!current()||token.isCancellationRequested)controller.abort();},100);
-          try{
-            return await recoverM9Owned(root,family,file,runId,async phase=>{
-              if(!current()||controller.signal.aborted||Date.now()>=phase.expiresAt)return false;
-              progress?.({...phase,phase:"cleanup"});
-              await show(phase,true);
-              const answer=await ask(t.approve);
-              return current()&&!controller.signal.aborted&&Date.now()<phase.expiresAt&&answer===phase.digest;
-            },controller.signal);
-          }finally{clearInterval(timer);sub.dispose();}
-        },
+      const file = await ask(
+        t.file,
+        family === "mongodb" ? "mongo-plan.json" : "sqlserver-plan.json",
       );
-      if(current())await show(result);
-      return;
-    }
-    if (action === "mongoRehearse" || action === "sqlServerRehearse" || action === "mongoIndependent" || action === "sqlServerIndependent") {
-      const mongo = action === "mongoRehearse" || action === "mongoIndependent";
-      const independent=action==="mongoIndependent"||action==="sqlServerIndependent";
-      const file = await ask(t.file, mongo ? "mongo-plan.json" : "sqlserver-plan.json");
       if (!file || !current()) return;
-      const digest = await ask(t.digest);
-      if (!digest || !current()) return;
-      const m=await import("../../adapters/src/m9-mongo-runtime.js");
-      const s=await import("../../adapters/src/m9-sqlserver-runtime.js");
-      const rehearse=mongo?(independent?m.rehearseMongoFixtureIndependent:m.rehearseMongoFixture):
-        (independent?s.rehearseSqlServerFixtureIndependent:s.rehearseSqlServerFixture);
+      const { recoverM9Owned } = await import(
+        "../../adapters/src/m9-recovery.js"
+      );
       const result = await vscode.window.withProgress(
-        { location: vscode.ProgressLocation.Notification, title: t.title, cancellable: true },
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: t.title,
+          cancellable: true,
+        },
         async (_progress, token) => {
           const controller = new AbortController();
           const sub = token.onCancellationRequested(() => controller.abort());
@@ -340,17 +450,102 @@ export async function relationalCommand(
             if (!current() || token.isCancellationRequested) controller.abort();
           }, 100);
           try {
-            return await rehearse(root, file, digest, async (phase) => {
-              if (!current() || controller.signal.aborted || Date.now() >= phase.expiresAt)
-                return false;
-              progress?.(phase);
-              await show(phase, true);
-              const answer = await ask(t.approve);
-              const approved = current() && !controller.signal.aborted &&
-                Date.now() < phase.expiresAt && answer === phase.digest;
-              if (approved) progress?.("running");
-              return approved;
-            }, controller.signal, progress);
+            return await recoverM9Owned(
+              root,
+              family,
+              file,
+              runId,
+              async (phase) => {
+                if (
+                  !current() ||
+                  controller.signal.aborted ||
+                  Date.now() >= phase.expiresAt
+                )
+                  return false;
+                progress?.({ ...phase, phase: "cleanup" });
+                await show(phase, true);
+                const answer = await ask(t.approve);
+                return (
+                  current() &&
+                  !controller.signal.aborted &&
+                  Date.now() < phase.expiresAt &&
+                  answer === phase.digest
+                );
+              },
+              controller.signal,
+            );
+          } finally {
+            clearInterval(timer);
+            sub.dispose();
+          }
+        },
+      );
+      if (current()) await show(result);
+      return;
+    }
+    if (
+      action === "mongoRehearse" ||
+      action === "sqlServerRehearse" ||
+      action === "mongoIndependent" ||
+      action === "sqlServerIndependent"
+    ) {
+      const mongo = action === "mongoRehearse" || action === "mongoIndependent";
+      const independent =
+        action === "mongoIndependent" || action === "sqlServerIndependent";
+      const file = await ask(
+        t.file,
+        mongo ? "mongo-plan.json" : "sqlserver-plan.json",
+      );
+      if (!file || !current()) return;
+      const digest = await ask(t.digest);
+      if (!digest || !current()) return;
+      const m = await import("../../adapters/src/m9-mongo-runtime.js");
+      const s = await import("../../adapters/src/m9-sqlserver-runtime.js");
+      const rehearse = mongo
+        ? independent
+          ? m.rehearseMongoFixtureIndependent
+          : m.rehearseMongoFixture
+        : independent
+          ? s.rehearseSqlServerFixtureIndependent
+          : s.rehearseSqlServerFixture;
+      const result = await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: t.title,
+          cancellable: true,
+        },
+        async (_progress, token) => {
+          const controller = new AbortController();
+          const sub = token.onCancellationRequested(() => controller.abort());
+          const timer = setInterval(() => {
+            if (!current() || token.isCancellationRequested) controller.abort();
+          }, 100);
+          try {
+            return await rehearse(
+              root,
+              file,
+              digest,
+              async (phase) => {
+                if (
+                  !current() ||
+                  controller.signal.aborted ||
+                  Date.now() >= phase.expiresAt
+                )
+                  return false;
+                progress?.(phase);
+                await show(phase, true);
+                const answer = await ask(t.approve);
+                const approved =
+                  current() &&
+                  !controller.signal.aborted &&
+                  Date.now() < phase.expiresAt &&
+                  answer === phase.digest;
+                if (approved) progress?.("running");
+                return approved;
+              },
+              controller.signal,
+              progress,
+            );
           } finally {
             clearInterval(timer);
             sub.dispose();
@@ -362,32 +557,49 @@ export async function relationalCommand(
     }
     if (action === "mongoFixturePlan" || action === "sqlServerFixturePlan") {
       const mongo = action === "mongoFixturePlan";
-      const file = await ask(t.file, mongo ? "mongo-plan.json" : "sqlserver-plan.json");
+      const file = await ask(
+        t.file,
+        mongo ? "mongo-plan.json" : "sqlserver-plan.json",
+      );
       if (!file || !current()) return;
       const inspect = mongo
-        ? (await import("../../adapters/src/m9-mongo-plan.js")).inspectMongoFixturePlan
-        : (await import("../../adapters/src/m9-sqlserver-plan.js")).inspectSqlServerFixturePlan;
+        ? (await import("../../adapters/src/m9-mongo-plan.js"))
+            .inspectMongoFixturePlan
+        : (await import("../../adapters/src/m9-sqlserver-plan.js"))
+            .inspectSqlServerFixturePlan;
       const result = await inspect(root, file);
       if (current()) await show(result);
       return;
     }
-    if (action === "sqlServerBatches" || action === "mongoMetadataCompare" || action === "sqlServerMetadataCompare") {
+    if (
+      action === "sqlServerBatches" ||
+      action === "mongoMetadataCompare" ||
+      action === "sqlServerMetadataCompare"
+    ) {
       const file = await ask(
         action === "sqlServerBatches" ? t.sqlServerFile : t.snapshot,
         action === "sqlServerBatches" ? "migration.sql" : "before.json",
       );
       if (!file || !current()) return;
-      const { reviewSqlServerBatches, reviewMongoMetadata, reviewSqlServerCatalogs } = await import(
-        "../../adapters/src/m9-static.js"
-      );
+      const {
+        reviewSqlServerBatches,
+        reviewMongoMetadata,
+        reviewSqlServerCatalogs,
+      } = await import("../../adapters/src/m9-static.js");
       if (action === "sqlServerBatches") {
         let targets: readonly FindingTarget[] | undefined;
-        const result = await reviewSqlServerBatches(root, file, value => { targets = value; });
+        const result = await reviewSqlServerBatches(root, file, (value) => {
+          targets = value;
+        });
         if (current()) await show(result, false, targets);
       } else {
         const after = await ask(t.after, "after.json");
         if (!after || !current()) return;
-        const result = await (action === "sqlServerMetadataCompare" ? reviewSqlServerCatalogs : reviewMongoMetadata)(root, file, after);
+        const result = await (
+          action === "sqlServerMetadataCompare"
+            ? reviewSqlServerCatalogs
+            : reviewMongoMetadata
+        )(root, file, after);
         if (current()) await show(result);
       }
       return;
@@ -433,53 +645,139 @@ export async function relationalCommand(
       if (!selection || !current()) return;
       const ledger = await ask(t.optionalLedger, "");
       if (ledger === undefined || !current()) return;
-      const { reviewFrameworkPhases, previewFrameworkPhaseSelection, publishFrameworkPhaseSelection } = await import("../../adapters/src/framework-phase-review.js");
+      const {
+        reviewFrameworkPhases,
+        previewFrameworkPhaseSelection,
+        publishFrameworkPhaseSelection,
+      } = await import("../../adapters/src/framework-phase-review.js");
       let targets: readonly (FindingTarget | null)[] = [];
-      const report = await reviewFrameworkPhases(root, selection, ledger || undefined, value => { targets = value; });
+      const report = await reviewFrameworkPhases(
+        root,
+        selection,
+        ledger || undefined,
+        (value) => {
+          targets = value;
+        },
+      );
       if (current()) await show(report, false, targets);
-      if (!current() || report.sourceBound || selection === "framework-phases.json") return;
+      if (
+        !current() ||
+        report.sourceBound ||
+        selection === "framework-phases.json"
+      )
+        return;
       const preview = await previewFrameworkPhaseSelection(root, selection);
-      if (!current() || preview.selectionSha256 !== report.selectionSha256) return;
-      if (preview.manifest.entries.some((entry, index) => entry.upSha256 !== report.migrations[index]?.upReview.sourceSha256 || (entry.down && entry.downSha256 !== report.migrations[index]?.downReview?.sourceSha256))) throw Error("FRAMEWORK_SELECTION_CHANGED");
+      if (!current() || preview.selectionSha256 !== report.selectionSha256)
+        return;
+      if (
+        preview.manifest.entries.some(
+          (entry, index) =>
+            entry.upSha256 !==
+              report.migrations[index]?.upReview.sourceSha256 ||
+            (entry.down &&
+              entry.downSha256 !==
+                report.migrations[index]?.downReview?.sourceSha256),
+        )
+      )
+        throw Error("FRAMEWORK_SELECTION_CHANGED");
       await show(preview.manifest, true);
       if (!current()) return;
-      const approval = await vscode.window.showInformationMessage(t.createPhases, {modal:true}, t.create);
+      const approval = await vscode.window.showInformationMessage(
+        t.createPhases,
+        { modal: true },
+        t.create,
+      );
       if (approval !== t.create || !current()) return;
-      await publishFrameworkPhaseSelection(root, selection, preview.approvalSha256, current);
+      await publishFrameworkPhaseSelection(
+        root,
+        selection,
+        preview.approvalSha256,
+        current,
+      );
       if (current()) {
-        const review = await reviewFrameworkPhases(root, "framework-phases.json", ledger || undefined, value => {targets = value;});
+        const review = await reviewFrameworkPhases(
+          root,
+          "framework-phases.json",
+          ledger || undefined,
+          (value) => {
+            targets = value;
+          },
+        );
         if (current()) await show(review, false, targets);
       }
       return;
     }
     if (action === "frameworkDiscover") {
-      const { discoverableFrameworks } = await import("../../core/src/framework-discovery.js");
-      const framework = await vscode.window.showQuickPick([...discoverableFrameworks]);
+      const { discoverableFrameworks } = await import(
+        "../../core/src/framework-discovery.js"
+      );
+      const framework = await vscode.window.showQuickPick([
+        ...discoverableFrameworks,
+      ]);
       if (!framework || !current()) return;
-      const engine = await vscode.window.showQuickPick([...engineFamilies(),"sqlserver"], { placeHolder: t.engine });
+      const engine = await vscode.window.showQuickPick(
+        [...engineFamilies(), "sqlserver"],
+        { placeHolder: t.engine },
+      );
       if (!engine || !current()) return;
       const version = await ask(t.version);
       if (!version || !current()) return;
       const directory = await ask(t.dir, "migrations");
       if (!directory || !current()) return;
-      const { previewNativeDiscovery, publishNativeDiscovery } = await import("../../adapters/src/framework-discovery.js");
+      const { previewNativeDiscovery, publishNativeDiscovery } = await import(
+        "../../adapters/src/framework-discovery.js"
+      );
       const ledger = framework === "flyway" ? await ask(t.optionalLedger) : "";
       if (ledger === undefined || !current()) return;
-      const input = { framework, engine, version, directory, ...(ledger ? { ledger } : {}) };
+      const input = {
+        framework,
+        engine,
+        version,
+        directory,
+        ...(ledger ? { ledger } : {}),
+      };
       let discoveryTargets: readonly FindingTarget[] = [];
-      const { rootGuard } = await import("../../adapters/src/runtime-journal-store.js");
+      const { rootGuard } = await import(
+        "../../adapters/src/runtime-journal-store.js"
+      );
       const binding = await rootGuard(root);
-      const preview = await previewNativeDiscovery(root, input, value => { discoveryTargets = value; }, binding);
+      const preview = await previewNativeDiscovery(
+        root,
+        input,
+        (value) => {
+          discoveryTargets = value;
+        },
+        binding,
+      );
       if (!current()) return;
       await show(preview.report, false, discoveryTargets);
       if (!current()) return;
-      const approval = await vscode.window.showInformationMessage(t.createPhases, { modal: true }, t.create);
+      const approval = await vscode.window.showInformationMessage(
+        t.createPhases,
+        { modal: true },
+        t.create,
+      );
       if (approval !== t.create || !current()) return;
-      await publishNativeDiscovery(root, input, preview.approvalSha256, current, binding);
+      await publishNativeDiscovery(
+        root,
+        input,
+        preview.approvalSha256,
+        current,
+        binding,
+      );
       if (!current()) return;
-      const {reviewFrameworkPhases} = await import("../../adapters/src/framework-phase-review.js");
+      const { reviewFrameworkPhases } = await import(
+        "../../adapters/src/framework-phase-review.js"
+      );
       let targets: readonly (FindingTarget | null)[] = [];
-      const review = await reviewFrameworkPhases(root, "framework-phases.json", undefined, value => {targets = value;});
+      const review = await reviewFrameworkPhases(
+        root,
+        "framework-phases.json",
+        undefined,
+        (value) => {
+          targets = value;
+        },
+      );
       if (current()) await show(review, false, targets);
       return;
     }
@@ -488,50 +786,89 @@ export async function relationalCommand(
       if (!manifest || !current()) return;
       const ledger = await ask(t.optionalLedger, "ledger.json");
       if (!ledger || !current()) return;
-      const { reviewSqlServerFramework } = await import("../../adapters/src/sqlserver-framework-ledger.js");
+      const { reviewSqlServerFramework } = await import(
+        "../../adapters/src/sqlserver-framework-ledger.js"
+      );
       const result = await reviewSqlServerFramework(root, manifest, ledger);
       if (current()) await show(result);
       return;
     }
     if (action === "liquibaseTextManifest") {
-      const engine = await vscode.window.showQuickPick(engineFamilies(), { placeHolder: t.engine });
+      const engine = await vscode.window.showQuickPick(engineFamilies(), {
+        placeHolder: t.engine,
+      });
       if (!engine || !current()) return;
       const file = await ask(t.file, "changelog.xml");
       if (!file || !current()) return;
       const version = await ask(t.version);
       if (!version || !current()) return;
-      const { previewFrameworkManifest, publishFrameworkManifest } = await import("../../adapters/src/framework-manifest-publication.js");
-      const { rootGuard } = await import("../../adapters/src/runtime-journal-store.js");
+      const { previewFrameworkManifest, publishFrameworkManifest } =
+        await import("../../adapters/src/framework-manifest-publication.js");
+      const { rootGuard } = await import(
+        "../../adapters/src/runtime-journal-store.js"
+      );
       const binding = await rootGuard(root);
       const selection = { kind: "liquibase" as const, file, version, engine };
       const preview = await previewFrameworkManifest(root, selection, binding);
       if (!current()) return;
       await show(preview.manifest, true);
       if (!current()) return;
-      const approval = await vscode.window.showInformationMessage(t.createFramework, { modal: true }, t.create);
+      const approval = await vscode.window.showInformationMessage(
+        t.createFramework,
+        { modal: true },
+        t.create,
+      );
       if (approval !== t.create || !current()) return;
-      await publishFrameworkManifest(root, selection, preview.approvalSha256, current, binding);
+      await publishFrameworkManifest(
+        root,
+        selection,
+        preview.approvalSha256,
+        current,
+        binding,
+      );
       if (!current()) return;
-      const { analyzeEngineFramework } = await import("../../adapters/src/engine-framework.js");
+      const { analyzeEngineFramework } = await import(
+        "../../adapters/src/engine-framework.js"
+      );
       let targets: readonly (FindingTarget | null)[] | undefined;
-      const result = await analyzeEngineFramework(root, "framework.json", undefined, value => { targets = value; });
+      const result = await analyzeEngineFramework(
+        root,
+        "framework.json",
+        undefined,
+        (value) => {
+          targets = value;
+        },
+      );
       if (current()) await show(result, false, targets);
       return;
     }
     if (action === "engineFrameworkSetup") {
       const file = await ask(t.selection, "framework-selection.json");
       if (!file || !current()) return;
-      const { previewFrameworkManifest, publishFrameworkManifest } = await import("../../adapters/src/framework-manifest-publication.js");
-      const { rootGuard } = await import("../../adapters/src/runtime-journal-store.js");
+      const { previewFrameworkManifest, publishFrameworkManifest } =
+        await import("../../adapters/src/framework-manifest-publication.js");
+      const { rootGuard } = await import(
+        "../../adapters/src/runtime-journal-store.js"
+      );
       const binding = await rootGuard(root);
       const selection = { kind: "sql-export" as const, file };
       const preview = await previewFrameworkManifest(root, selection, binding);
       if (!current()) return;
       await show(preview.manifest, true);
       if (!current()) return;
-      const approval = await vscode.window.showInformationMessage(t.createFramework, { modal: true }, t.create);
+      const approval = await vscode.window.showInformationMessage(
+        t.createFramework,
+        { modal: true },
+        t.create,
+      );
       if (approval !== t.create || !current()) return;
-      await publishFrameworkManifest(root, selection, preview.approvalSha256, current, binding);
+      await publishFrameworkManifest(
+        root,
+        selection,
+        preview.approvalSha256,
+        current,
+        binding,
+      );
       if (!current()) return;
       const { analyzeEngineFramework } = await import(
         "../../adapters/src/engine-framework.js"
@@ -603,18 +940,25 @@ export async function relationalCommand(
       action === "engineAnalyze" ||
       action === "engineLedger"
     ) {
-      const {productEngineFamilies,describeProductEngine}=await import("../../core/src/product-engine-registry.js");
-      const engine = await vscode.window.showQuickPick(action==="engineCapabilities"?productEngineFamilies():engineFamilies(), {
-        placeHolder: t.engine,
-      });
+      const { productEngineFamilies, describeProductEngine } = await import(
+        "../../core/src/product-engine-registry.js"
+      );
+      const engine = await vscode.window.showQuickPick(
+        action === "engineCapabilities"
+          ? productEngineFamilies()
+          : engineFamilies(),
+        {
+          placeHolder: t.engine,
+        },
+      );
       if (!engine || !current()) return;
       const version = await ask(t.version);
       if (!version || !current()) return;
       if (action === "engineCapabilities") {
-        await show(describeProductEngine(engine,version));
+        await show(describeProductEngine(engine, version));
         return;
       }
-      if(engine==="mongodb"||engine==="sqlserver")return;
+      if (engine === "mongodb" || engine === "sqlserver") return;
       const dir = await ask(t.dir, "migrations");
       if (!dir || !current()) return;
       if (action === "engineLedger") {
@@ -708,12 +1052,17 @@ export async function relationalCommand(
       return;
     }
     if (action === "relationalSource" || action === "m9Source") {
-      const profileFile = await ask(t.profile, action === "m9Source" ? "m9-source.json" : "server-source.json"),
+      const profileFile = await ask(
+          t.profile,
+          action === "m9Source" ? "m9-source.json" : "server-source.json",
+        ),
         client = profileFile ? await ask(t.client) : undefined;
       if (!profileFile || !client || !current()) return;
-      const captureServerSource = action === "m9Source"
-        ? (await import("../../adapters/src/m9-source.js")).captureM9Source
-        : (await import("../../adapters/src/server-source.js")).captureServerSource;
+      const captureServerSource =
+        action === "m9Source"
+          ? (await import("../../adapters/src/m9-source.js")).captureM9Source
+          : (await import("../../adapters/src/server-source.js"))
+              .captureServerSource;
       const report = await vscode.window.withProgress(
         {
           location: vscode.ProgressLocation.Notification,

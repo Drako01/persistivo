@@ -16,7 +16,13 @@ export type ApprovalView = {
   hashes: readonly { label: string; digest: string }[];
   limits: readonly { label: string; value: number }[];
   scope: "source" | "owned";
-  engine?: "postgresql" | "mysql" | "mariadb" | "sqlite" | "sqlserver" | "mongodb";
+  engine?:
+    | "postgresql"
+    | "mysql"
+    | "mariadb"
+    | "sqlite"
+    | "sqlserver"
+    | "mongodb";
   topology?: "standalone" | "single-node-replica";
   syntheticOnly?: boolean;
   developerLicense?: boolean;
@@ -69,7 +75,8 @@ export function projectApproval(
     phase =
       override ??
       (r.phase === "execute" &&
-      (record(r.details).operation === "independent-restore" || record(r.details).transfer === "destination")
+      (record(r.details).operation === "independent-restore" ||
+        record(r.details).transfer === "destination")
         ? "restore"
         : phases.find((p) => p === r.phase));
   if (
@@ -88,19 +95,34 @@ export function projectApproval(
     return sha(digest) ? [{ label, digest }] : [];
   });
   const boundedLimits = limitKeys.flatMap((label) => {
-    const value = label === "cpu" || label === "memoryMiB" ? details[label] : limits[label];
+    const value =
+      label === "cpu" || label === "memoryMiB" ? details[label] : limits[label];
     return typeof value === "number" &&
       Number.isSafeInteger(value) &&
       value >= 0
       ? [{ label, value }]
       : [];
   });
-  const engine=(["postgresql","mysql","mariadb","sqlite","sqlserver","mongodb"] as const).find(v=>v===details.engine);
-  const topology=(["standalone","single-node-replica"] as const).find(v=>v===details.topology);
+  const engine = (
+    [
+      "postgresql",
+      "mysql",
+      "mariadb",
+      "sqlite",
+      "sqlserver",
+      "mongodb",
+    ] as const
+  ).find((v) => v === details.engine);
+  const topology = (["standalone", "single-node-replica"] as const).find(
+    (v) => v === details.topology,
+  );
   return {
-    ...(engine?{engine}:{}),...(topology?{topology}:{}),
-    ...(details.syntheticOnly===true?{syntheticOnly:true}:{}),
-    ...(details.acceptDeveloperLicense===true&&engine==="sqlserver"?{developerLicense:true}:{}),
+    ...(engine ? { engine } : {}),
+    ...(topology ? { topology } : {}),
+    ...(details.syntheticOnly === true ? { syntheticOnly: true } : {}),
+    ...(details.acceptDeveloperLicense === true && engine === "sqlserver"
+      ? { developerLicense: true }
+      : {}),
     phase,
     digest: r.digest,
     expiresAt: r.expiresAt,
@@ -176,9 +198,25 @@ export function renderApproval(
     escape(phase) +
     " · " +
     escape(t[review.scope]) +
-    "</p>" + (review.syntheticOnly?"<p>"+escape(t.synthetic)+"</p>":"") + (review.developerLicense?"<p>"+escape(t.license)+"</p>":"") + "<dl>" +
-    (review.engine?"<dt>"+escape(t.engine)+"</dt><dd>"+escape(review.engine)+"</dd>":"") +
-    (review.topology?"<dt>"+escape(t.topology)+"</dt><dd>"+escape(review.topology)+"</dd>":"") + "<dt>" +
+    "</p>" +
+    (review.syntheticOnly ? "<p>" + escape(t.synthetic) + "</p>" : "") +
+    (review.developerLicense ? "<p>" + escape(t.license) + "</p>" : "") +
+    "<dl>" +
+    (review.engine
+      ? "<dt>" +
+        escape(t.engine) +
+        "</dt><dd>" +
+        escape(review.engine) +
+        "</dd>"
+      : "") +
+    (review.topology
+      ? "<dt>" +
+        escape(t.topology) +
+        "</dt><dd>" +
+        escape(review.topology) +
+        "</dd>"
+      : "") +
+    "<dt>" +
     escape(t.digest) +
     "</dt><dd><code>" +
     escape(review.digest) +

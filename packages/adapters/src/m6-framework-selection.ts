@@ -12,8 +12,12 @@ import {
 } from "../../core/src/native-framework.js";
 import { gooseVersion } from "../../core/src/goose-native.js";
 
-export async function previewFrameworkSelection(root: string, file: string, binding?: Awaited<ReturnType<typeof rootGuard>>) {
-  const guard = binding ?? await rootGuard(root);
+export async function previewFrameworkSelection(
+  root: string,
+  file: string,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
+) {
+  const guard = binding ?? (await rootGuard(root));
   if (guard.selected !== resolve(root)) throw Error("FRAMEWORK_ROOT_MISMATCH");
   await guard.verify();
   const raw = await readLocalJson(guard.selected, file, 262144);
@@ -72,7 +76,9 @@ export async function previewFrameworkSelection(root: string, file: string, bind
     // belong in this manifest; native review is available separately.
     if (
       framework === "goose" &&
-      /--\s*\+goose\s+(?:Up|Down|StatementBegin|StatementEnd|NO TRANSACTION)\b/i.test(sql)
+      /--\s*\+goose\s+(?:Up|Down|StatementBegin|StatementEnd|NO TRANSACTION)\b/i.test(
+        sql,
+      )
     )
       throw Error("GOOSE_NATIVE_PHASES_REQUIRE_SEPARATE_REVIEW");
     totalBytes += bytes.length;

@@ -35,7 +35,9 @@ export async function rootGuard(root: string) {
     )
       throw new Error("JOURNAL_ROOT_CHANGED");
   };
-  const identitySha256 = hash(JSON.stringify([selected, before.dev.toString(), before.ino.toString()]));
+  const identitySha256 = hash(
+    JSON.stringify([selected, before.dev.toString(), before.ino.toString()]),
+  );
   return { selected, verify, identitySha256 };
 }
 async function syncDirectory(path: string) {
@@ -192,7 +194,8 @@ export async function publishRuntimeArtifact(
       await h.close();
     }
     await verifyTemp(Buffer.byteLength(bytes));
-    if (hash(await readBounded(temp, maxBytes)) !== digest) throw Error("JOURNAL_TEMP_CHANGED");
+    if (hash(await readBounded(temp, maxBytes)) !== digest)
+      throw Error("JOURNAL_TEMP_CHANGED");
     await verifyTemp(Buffer.byteLength(bytes));
     await link(temp, out); // immutable publish: never overwrite
     const actual = rendered
