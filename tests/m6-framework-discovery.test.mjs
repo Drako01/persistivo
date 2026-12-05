@@ -93,3 +93,27 @@ test("discovery produces create-only phase selections bound to reviewed source b
     assert.equal((await discoverFramework(root,"flyway","postgresql","16.16","sql")).phaseSelection,null);
   } finally { await rm(root,{recursive:true,force:true}); }
 });
+
+test("Prisma lock binds the declared provider, including MariaDB's mysql provider, and discovery exposes private source slots",async()=>{
+  const {discoverFramework}=await import("../dist/packages/adapters/src/framework-discovery.js");
+  const {projectProductResult}=await import("../dist/packages/ui/src/product-result.js");
+  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-prisma-lock-")));
+  try{
+    const dir=join(root,"migrations");
+    const revision=join(dir,"20261204120000_create");
+    await mkdir(revision,{recursive:true});
+    await writeFile(join(revision,"migration.sql"),"CREATE TABLE orders(id INT);\n");
+    const lock=join(dir,"migration_lock.toml");
+    await writeFile(lock,'# generated\nprovider = "mysql"\n');
+    let targets=[];
+    const report=await discoverFramework(root,"prisma","mariadb","11.4.5","migrations",v=>{targets=v;});
+    assert.equal(report.prismaLock.provider,"mysql");
+    assert.equal(targets[0].relativePath,"migrations/20261204120000_create/migration.sql");
+    assert.equal(targets[0].line,1);
+    const result=projectProductResult("es-AR","frameworkDiscover",report);
+    assert.deepEqual(result.tables.find(t=>t.sourceLinked).sourceIndexes,[0]);
+    await assert.rejects(discoverFramework(root,"prisma","postgresql","16.16","migrations"),/PRISMA_PROVIDER_MISMATCH/);
+    await writeFile(lock,'provider = "mysql"\nprovider = "sqlite"\n');
+    await assert.rejects(discoverFramework(root,"prisma","mysql","8.4.4","migrations"),/PRISMA_LOCK_INVALID/);
+  }finally{await rm(root,{recursive:true,force:true});}
+});

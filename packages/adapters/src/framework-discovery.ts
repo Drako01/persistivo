@@ -1,3 +1,5 @@
+import { maxReviewSources } from "../../core/src/review-source-slots.js";
+import type { FindingTarget } from "./finding-targets.js";
 import { readLocalJson } from "./local-file.js";
 import { reviewFlywayDiscoveryLedger } from "../../core/src/flyway-discovery-ledger.js";
 import { lstat, opendir, realpath } from "node:fs/promises";
@@ -17,6 +19,7 @@ async function inventory(root: string, directory: string, prisma: boolean) {
   const dir = join(root, directory);
   if (await realpath(dir) !== dir || !(await lstat(dir)).isDirectory()) throw Error("FRAMEWORK_DISCOVERY_PATH");
   const files: string[] = [];
+  let lock: string | null = null;
   let visited = 0;
   const prismaDirectories = new Set<string>();
   async function walk(base: string, depth: number) {
@@ -32,7 +35,7 @@ async function inventory(root: string, directory: string, prisma: boolean) {
         prismaDirectories.add(relative);
         await walk(relative, 1);
       } else if (entry.isFile()) {
-        if (prisma && depth === 0 && entry.name === "migration_lock.toml") continue;
+        if (prisma && depth === 0 && entry.name === "migration_lock.toml") {lock=relative;continue;}
         if (!entry.name.endsWith(".sql") || (prisma && (depth !== 1 || entry.name !== "migration.sql")))
           throw Error("FRAMEWORK_DISCOVERY_UNSUPPORTED_FILE");
         files.push(sqlPath(relative));
@@ -43,16 +46,35 @@ async function inventory(root: string, directory: string, prisma: boolean) {
   await walk(directory, 0);
   if (prisma && [...prismaDirectories].some(d => !files.includes(d + "/migration.sql")))
     throw Error("FRAMEWORK_DISCOVERY_EMPTY_REVISION");
-  return files.sort();
+  return {files:files.sort(),lock};
 }
 
-export async function discoverFramework(root: string, frameworkInput: unknown, engine: string, version: string, directory: string) {
+export function parsePrismaMigrationProvider(text:string){
+  // Only the generated lock-file contract; no general TOML interpolation or parsing.
+  if(text.length>8192||text.includes("\0"))throw Error("PRISMA_LOCK_INVALID");
+  const lines=text.split(/\r\n|\r|\n/).map(l=>l.trim()).filter(l=>l&&!l.startsWith("#"));
+  const match=lines.length===1?/^provider\s*=\s*(?:"(postgresql|mysql|sqlite|sqlserver|mongodb|cockroachdb)"|'(postgresql|mysql|sqlite|sqlserver|mongodb|cockroachdb)')$/.exec(lines[0]!):null;
+  if(!match)throw Error("PRISMA_LOCK_INVALID");
+  return (match[1]??match[2])!;
+}
+export async function discoverFramework(root: string, frameworkInput: unknown, engine: string, version: string, directory: string,
+  onSources?: (targets:readonly FindingTarget[])=>void) {
   const framework = discoverableFramework(frameworkInput);
   const adapter = resolveEngine(engine);
   const profile = adapter.describe(version);
   const guard = await rootGuard(root);
-  const paths = await inventory(guard.selected, directory, framework === "prisma");
-  const plan = classifyFrameworkPaths(framework, paths);
+  const inventoryBefore = await inventory(guard.selected, directory, framework === "prisma");
+  const plan = classifyFrameworkPaths(framework, inventoryBefore.files);
+  const readLock=async(file:string)=>{
+    const full=join(guard.selected,file);
+    if(await realpath(full)!==full||!(await lstat(full)).isFile())throw Error("PRISMA_LOCK_INVALID");
+    const bytes=await readBounded(full,8192);
+    const provider=parsePrismaMigrationProvider(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+    if(provider!==(profile.family==="mariadb"?"mysql":profile.family))throw Error("PRISMA_PROVIDER_MISMATCH");
+    return {provider,sha256:hash(bytes)};
+  };
+  const prismaLock=inventoryBefore.lock?await readLock(inventoryBefore.lock):null;
+  const targets:FindingTarget[]=[];
   let totalBytes = 0, statements = 0;
   const digests = new Map<string, string>();
   const read = async (file: string) => {
@@ -62,14 +84,18 @@ export async function discoverFramework(root: string, frameworkInput: unknown, e
     const digest = hash(bytes);
     digests.set(file, digest);
     const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
-    return { digest, text };
+    return { digest, text, file, bytes:bytes.length };
   };
-  const summarize = (text: string, sha256: string, firstLine: number) => {
+  const summarize = (text: string, sha256: string, firstLine: number, source:Awaited<ReturnType<typeof read>>) => {
     const inspection = adapter.inspect(text);
     statements += inspection.statements.length;
     if (statements > 10000) throw Error("FRAMEWORK_DISCOVERY_LIMIT");
     return { sha256, firstLine, status: inspection.status, statements: inspection.statements.length,
-      spans: inspection.statements.map(s => ({ kind: s.kind, line: firstLine + s.line - 1, column: s.column })) };
+      spans: inspection.statements.map(s => {
+        const line=firstLine+s.line-1,sourceIndex=targets.length<maxReviewSources?targets.length:null;
+        if(sourceIndex!==null)targets.push({relativePath:source.file,sha256:source.digest,bytes:source.bytes,line,column:s.column});
+        return {kind:s.kind,line,column:s.column,sourceIndex};
+      }) };
   };
   const migrations = [];
   for (const migration of plan.migrations) {
@@ -81,23 +107,25 @@ export async function discoverFramework(root: string, frameworkInput: unknown, e
       const upOffset = up.text.indexOf("-- +goose Up") + "-- +goose Up".length;
       const line = (offset: number) => up.text.slice(0, offset).split("\n").length;
       migrations.push({ ...migration, sourceSha256: up.digest,
-        upReview: summarize(sections.up.text, hash(sections.up.text), line(upOffset)),
-        downReview: summarize(sections.down.text, hash(sections.down.text), line(downStart)) });
+        upReview: summarize(sections.up.text, hash(sections.up.text), line(upOffset),up),
+        downReview: summarize(sections.down.text, hash(sections.down.text), line(downStart),up) });
       continue;
     }
     const down = migration.down ? await read(migration.down) : null;
     migrations.push({ ...migration, sourceSha256: up.digest,
-      upReview: summarize(up.text, up.digest, 1),
-      downReview: down ? summarize(down.text, down.digest, 1) : null });
+      upReview: summarize(up.text, up.digest, 1,up),
+      downReview: down ? summarize(down.text, down.digest, 1,down) : null });
   }
   for (const [file, digest] of digests) {
     await guard.verify();
     if (hash(await readBounded(await checkedPath(guard.selected, file), limits.bytes)) !== digest)
       throw Error("FRAMEWORK_SOURCE_CHANGED");
   }
-  if (JSON.stringify(await inventory(guard.selected, directory, framework === "prisma")) !== JSON.stringify(paths))
+  if (JSON.stringify(await inventory(guard.selected, directory, framework === "prisma")) !== JSON.stringify(inventoryBefore))
     throw Error("FRAMEWORK_INVENTORY_CHANGED");
+  if(inventoryBefore.lock&&JSON.stringify(await readLock(inventoryBefore.lock))!==JSON.stringify(prismaLock))throw Error("FRAMEWORK_INVENTORY_CHANGED");
   await guard.verify();
+  onSources?.(targets);
   // Repeatables have a distinct history contract; do not silently omit them
   // from a phase selection or pretend that they have inverse migrations.
   const phaseSelection = migrations.some(m => m.kind === "repeatable") ? null : {
@@ -112,19 +140,21 @@ export async function discoverFramework(root: string, frameworkInput: unknown, e
       downSha256: m.down ? m.downReview?.sha256 ?? null : null,
     })),
   };
-  return { kind: "framework-discovery-review", framework, profile, migrations, phaseSelection, gaps: plan.gaps,
+  return { kind: "framework-discovery-review", framework, profile, migrations, phaseSelection, prismaLock, gaps: plan.gaps,
     totalBytes, statements, provenance: "local-declared", verdict: "INCONCLUSIVE", executable: false };
 }
 
-export async function discoverFlywayWithLedger(root: string, engine: string, version: string, directory: string, ledgerFile: string) {
+export async function discoverFlywayWithLedger(root: string, engine: string, version: string, directory: string, ledgerFile: string,onSources?:(targets:readonly FindingTarget[])=>void) {
   const guard = await rootGuard(root);
   const input = await readLocalJson(guard.selected, ledgerFile, 262144);
-  const discovery = await discoverFramework(guard.selected, "flyway", engine, version, directory);
+  let targets:readonly FindingTarget[]=[];
+  const discovery = await discoverFramework(guard.selected, "flyway", engine, version, directory,value=>{targets=value;});
   const ledger = reviewFlywayDiscoveryLedger(discovery.migrations.map(m => m.up), input.value);
   const again = await discoverFramework(guard.selected, "flyway", engine, version, directory);
   if (JSON.stringify(discovery) !== JSON.stringify(again) ||
     !(await readLocalJson(guard.selected, ledgerFile, 262144)).bytes.equals(input.bytes))
     throw Error("FRAMEWORK_LEDGER_CHANGED");
   await guard.verify();
+  onSources?.(targets);
   return { ...discovery, ledger, ledgerSha256: hash(input.bytes) };
 }

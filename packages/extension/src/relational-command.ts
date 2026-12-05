@@ -401,9 +401,11 @@ export async function relationalCommand(
       const { discoverFramework, discoverFlywayWithLedger } = await import("../../adapters/src/framework-discovery.js");
       const ledger = framework === "flyway" ? await ask(t.optionalLedger) : "";
       if (ledger === undefined || !current()) return;
-      const report = ledger ? await discoverFlywayWithLedger(root, engine, version, directory, ledger) : await discoverFramework(root, framework, engine, version, directory);
+      let discoveryTargets:readonly FindingTarget[]=[];
+      const sources=(value:readonly FindingTarget[])=>{discoveryTargets=value;};
+      const report = ledger ? await discoverFlywayWithLedger(root, engine, version, directory, ledger,sources) : await discoverFramework(root, framework, engine, version, directory,sources);
       if (!current()) return;
-      await show(report);
+      await show(report,false,discoveryTargets);
       if (!current() || !report.phaseSelection) return;
       const approval = await vscode.window.showInformationMessage(t.createPhases, {modal:true}, t.create);
       if (approval !== t.create || !current()) return;

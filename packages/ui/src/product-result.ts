@@ -364,6 +364,15 @@ export function projectProductResult(
       v => [bounded(v.ordinal), allowed(v.kind, ["versioned", "repeatable"]), hash(v.sourceSha256),
         bounded(record(v.upReview).statements), bounded(record(v.downReview).statements)]);
     metric(t.pending, list(r.gaps).length);
+    const lock=record(r.prismaLock);
+    if(r.framework==="prisma")metrics.push([t.engine,allowed(lock.provider,["postgresql","mysql","sqlite"])],[t.digest,hash(lock.sha256)]);
+    const spans=list(r.migrations).flatMap((m,i)=>["up","down"].flatMap(phase=>list(record(record(m)[phase+"Review"]).spans).map(s=>({...record(s),ordinal:i+1,phase}))));
+    table(t.migrations,[t.ordinal,t.stage,t.kind,t.line,t.column],spans,v=>[bounded(v.ordinal),allowed(v.phase,["up","down"]),allowed(v.kind,["create-table","alter-table","drop-table","create-index","drop-index","insert","update","delete","select","unknown","unsupported"]),bounded(v.line),bounded(v.column)]);
+    if(spans.length){
+      const last=tables.at(-1)!;
+      last.sourceLinked=true;
+      last.sourceIndexes=spans.slice(0,200).map(s=>{const v=record(s).sourceIndex;return typeof v==="number"&&Number.isInteger(v)&&v>=0&&v<maxReviewSources?v:null;});
+    }
     const ledger = record(r.ledger);
     if (ledger.kind === "flyway-discovery-ledger-review") {
       metrics.push([t.digest, hash(r.ledgerSha256)]);
