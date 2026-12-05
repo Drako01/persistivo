@@ -115,3 +115,14 @@ test("M9 terminal evidence refuses unknown diagnostics and contradictory cleanup
     assert.equal(relationalFailure(Error("PRIVATE_CANARY")),"BLOCKED");
   }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test("persisted progress is redacted, immutable, and observation-only",async()=>{
+  const {notifyM9Progress}=await import("../dist/packages/adapters/src/m9-progress.js");
+  const {parseRuntimeProgress}=await import("../dist/packages/ui/src/product-controls.js");
+  let actual;
+  notifyM9Progress(v=>{actual=v;throw Error("listener");},{phase:"statement-observed",stage:"up",secret:"canary"},8);
+  assert.deepEqual(actual,{phase:"running",checkpoint:"statement-observed:up",records:8});
+  assert.equal(Object.isFrozen(actual),true);
+  assert.deepEqual(parseRuntimeProgress(actual),actual);
+  assert.doesNotMatch(JSON.stringify(actual),/canary/);
+});

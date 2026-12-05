@@ -443,12 +443,19 @@ export function projectProductResult(
     table(t.findings,[t.digest,t.rule], [...list(r.health),...list(r.comparisons)].flatMap(c=>list(record(c).violations).map(code=>({projectSha256:record(c).projectSha256,code}))),v=>[hash(v.projectSha256),allowed(v.code,policyCodes)]);
     return {locale,action,metrics,tables};
   }
+  if(r.kind==="m9-restore-pair-review"){
+    metrics.push([t.engine,allowed(r.family,engines)],[t.release,"INCONCLUSIVE"],[t.result,"INCONCLUSIVE"],[t.digest,hash(r.archiveSha256)]);
+    table(t.checks,[t.id,t.result],list(r.checks),v=>[allowed(v.id,["distinct-targets","plan-binding","profile-binding","archive-binding","origin-terminal","destination-terminal","temporal-order"]),v.passed===true?"OK":"UNKNOWN"]);
+    return {locale,action,metrics,tables};
+  }
   if (r.kind === "m9-journal-review" || r.kind === "m9-owned-cleanup") {
     metrics.push([t.engine,allowed(r.family,["mongodb","sqlserver"])],[t.release,"INCONCLUSIVE"]);
     if(r.kind==="m9-journal-review"){
       metrics.push([t.result,allowed(r.claimedResult,outcomes)],[t.cleanup,allowed(r.cleanup,outcomes)],
         [t.digest,hash(r.chainSha256)]);
       metric(t.records,r.records);metric(t.observed,r.observed);metric(t.failed,r.failed);
+      table(t.stages,[t.ordinal,t.stage,t.kind,t.digest,t.result],list(r.trace),v=>[bounded(v.seq),allowed(v.stage,["setup","up","down","forward","restore"]),allowed(v.phase,["review","provision-approved","create-intent","created","execute-approved","bootstrap-intent","bootstrap-observed","restore-intent","restore-observed","backup-intent","backup-observed","statement-intent","statement-observed","check-observed","terminal"]),hash(v.statementSha256),allowed(v.result,outcomes)]);
+      table(t.checks,[t.stage,t.id,m5Copy[locale].expected,m5Copy[locale].actual,t.result],list(r.trace).filter(v=>record(v).phase==="check-observed"),v=>[allowed(v.stage,["setup","up","down","forward","restore"]),allowed(v.checkId,["row-count","amount-sum","missing-currency","currency-column","nullable-currency","currency-index","currency-validator","invalid-amount","invalid-currency","key-value-mismatch"]),bounded(v.expected),bounded(v.actual),allowed(v.result,outcomes)]);
       if(runtimeFailureCodes.includes(r.reason as RelationalFailure))metrics.push([t.status,relationalFailureMessage(locale,r.reason as RelationalFailure)]);
     }else{
       metrics.push([t.digest,hash(r.cleanupChainSha256)]);

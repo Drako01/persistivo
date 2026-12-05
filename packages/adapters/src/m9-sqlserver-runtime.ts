@@ -1,3 +1,4 @@
+import { notifyM9Progress, type M9ProgressObserver } from "./m9-progress.js";
 import { relationalFailure } from "../../core/src/relational-failure.js";
 import { randomBytes } from "node:crypto";
 import { compileSqlServerFixturePlan } from "../../core/src/sqlserver-fixture-plan.js";
@@ -23,7 +24,7 @@ const digest=(value:unknown)=>hash(JSON.stringify(value));
 const pause=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));
 
 async function runSqlServerFixture(
-  root: string, file: string, imageDigest: string, approve: Approve, signal: AbortSignal | undefined, mode: TransferMode,
+  root: string, file: string, imageDigest: string, approve: Approve, signal: AbortSignal | undefined, mode: TransferMode, observer?: M9ProgressObserver,
 ) {
   await verifyOwnedRun(root);
     const guard = await rootGuard(root);
@@ -53,10 +54,11 @@ async function runSqlServerFixture(
     } = { result: "BLOCKED", cleanup: "NOT_REQUIRED" };
     let target: OwnedTarget | undefined;
     let attempted = false;
+    let targetRecorded = false;
     let journalPersisted = true;
     let reason: ReturnType<typeof relationalFailure> | null = null;
     const stages: { name: string; checks: { id: string; expected: number; actual: number; result: "PASS" | "FAIL" }[] }[] = [];
-    const append = async (event: object) => {
+    const append = async (event: Record<string,unknown>) => {
       if (!journalPersisted || seq >= 128) throw Error("SQLSERVER_JOURNAL_BLOCKED");
       try {
         const entry = { schemaVersion: 1, kind: "sqlserver-owned-checkpoint", runId,
@@ -71,6 +73,7 @@ async function runSqlServerFixture(
         journalPersisted = false;
         throw error;
       }
+      notifyM9Progress(observer,event,seq);
     };
     await append({ phase: "review", sourceSha256, version: policy.version, imageDigest: policy.digest, ...transfer });
     try {
@@ -118,6 +121,7 @@ async function runSqlServerFixture(
               await publishPrivateReceipt(privateReceipts,"m9-mssql-"+runId+"-target.json",
                 JSON.stringify({...binding,targetId:owned.id})+"\n");
               await append({phase:"created",targetSha256:hash(owned.id)});
+              targetRecorded=true;
             },
           });
           if(mode.kind==="destination"&&hash(t.id)===mode.captured.binding.targetSha256)throw Error("M9_RESTORE_TARGET_REUSED");
@@ -193,12 +197,14 @@ async function runSqlServerFixture(
             const stage: (typeof stages)[number] = {name:phase.name,checks:[]};
             stages.push(stage);
             for (const [i,command] of phase.commands.entries()) {
+              await active();
               const statementSha256=digest(command);
               await append({phase:"statement-intent",stage:phase.name,ordinal:i+1,statementSha256});
               await sql("persistivo_runner","persistivo_fixture",command);
               await append({phase:"statement-observed",stage:phase.name,ordinal:i+1,statementSha256});
             }
             for (const check of phase.checks) {
+              await active();
               const raw=(await sql("persistivo_runner","persistivo_fixture",check.sql)).trim();
               if(!/^-?(?:0|[1-9]\d{0,14})$/.test(raw))throw Error("SQLSERVER_CHECK_INVALID");
               const actual=Number(raw);
@@ -242,7 +248,7 @@ async function runSqlServerFixture(
               if(remaining.trim()) throw Error("SQLSERVER_CLEANUP_UNVERIFIED");
               const finalDaemon=await daemonObservation(run);
               if(!finalDaemon.ready||finalDaemon.id!==daemon.id)throw Error("SQLSERVER_DAEMON_CHANGED");
-              state.cleanup="CLEANED";
+              state.cleanup=targetRecorded?"CLEANED":"UNKNOWN";
             } catch (error) { state.cleanup="UNKNOWN"; reason=relationalFailure(error); }
           } else if(attempted) state.cleanup="UNKNOWN";
         }
@@ -259,9 +265,9 @@ async function runSqlServerFixture(
       release:"INCONCLUSIVE",executable:false};
 }
 
-export function rehearseSqlServerFixture(root:string,file:string,imageDigest:string,approve:Approve,signal?:AbortSignal){
-  return withOwnedRun(root,()=>runSqlServerFixture(root,file,imageDigest,approve,signal,{kind:"none"}));
+export function rehearseSqlServerFixture(root:string,file:string,imageDigest:string,approve:Approve,signal?:AbortSignal,observer?:M9ProgressObserver){
+  return withOwnedRun(root,()=>runSqlServerFixture(root,file,imageDigest,approve,signal,{kind:"none"},observer));
 }
-export function rehearseSqlServerFixtureIndependent(root:string,file:string,imageDigest:string,approve:Approve,signal?:AbortSignal){
-  return withOwnedRun(root,()=>runIndependentM9(mode=>runSqlServerFixture(root,file,imageDigest,approve,signal,mode),signal));
+export function rehearseSqlServerFixtureIndependent(root:string,file:string,imageDigest:string,approve:Approve,signal?:AbortSignal,observer?:M9ProgressObserver){
+  return withOwnedRun(root,()=>runIndependentM9(mode=>runSqlServerFixture(root,file,imageDigest,approve,signal,mode,observer),signal));
 }

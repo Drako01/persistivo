@@ -243,6 +243,20 @@ export async function relationalCommand(
       if(current())await show(action==="enterpriseGate"?enterpriseGate(result):result);
       return;
     }
+    if(action==="m9RestoreReview"){
+      const family=await vscode.window.showQuickPick(["mongodb","sqlserver"],{placeHolder:t.engine});
+      if(!family||!current())return;
+      const origin=await ask(t.run);
+      if(!origin||!current())return;
+      const destination=await ask(({en:"Destination journal run ID","es-AR":"ID del journal de destino","pt-BR":"ID do journal de destino"})[locale]);
+      if(!destination||!current())return;
+      const plan=await ask(t.file,family==="mongodb"?"mongo-plan.json":"sqlserver-plan.json");
+      if(!plan||!current())return;
+      const {reviewM9RestorePair}=await import("../../adapters/src/m9-journal.js");
+      const result=await reviewM9RestorePair(root,family,origin,destination,plan);
+      if(current())await show(result);
+      return;
+    }
     if (action === "m9Journal" || action === "m9Cleanup") {
       const family = await vscode.window.showQuickPick(["mongodb","sqlserver"], { placeHolder:t.engine });
       if (!family || !current()) return;
@@ -309,7 +323,7 @@ export async function relationalCommand(
                 Date.now() < phase.expiresAt && answer === phase.digest;
               if (approved) progress?.("running");
               return approved;
-            }, controller.signal);
+            }, controller.signal, progress);
           } finally {
             clearInterval(timer);
             sub.dispose();

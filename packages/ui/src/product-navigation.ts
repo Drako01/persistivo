@@ -71,6 +71,7 @@ const dedicated: Partial<Record<OperationAction, View>> = {
   workspaceCleanup: "recovery",
   relationalCleanup: "recovery",
   m9Cleanup: "recovery",
+  m9RestoreReview: "recovery",
   m9Source: "environments",
   mongoIndependent: "recovery",
   sqlServerIndependent: "recovery",

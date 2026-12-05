@@ -88,6 +88,7 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
   const files=await inventory();
   const planInput=planFile===undefined?null:await readLocalJson(guard.selected,planFile,16384);
   const records=new Map<string,string>();
+  const trace:{seq:number;at:string;phase:string;stage:string|null;ordinal:number|null;statementSha256:string|null;checkId:string|null;expected:number|null;actual:number|null;result:string|null}[]=[];
   let totalBytes=0;
   let boundStages: {name:string;commands:readonly unknown[];checks:readonly {id:string;expected:number}[]}[]|null=null;
   if(!files.length)throw Error("M9_JOURNAL_MISSING");
@@ -128,6 +129,7 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
     lastTime=time;
     planSha256=parsedPlan;
     const event=validateEvent(entry.event);
+    trace.push({seq:i+1,at:entry.at,phase:String(event.phase),stage:typeof event.stage==="string"?event.stage:null,ordinal:typeof event.ordinal==="number"?event.ordinal:null,statementSha256:typeof event.statementSha256==="string"?event.statementSha256:null,checkId:typeof event.id==="string"?event.id:null,expected:typeof event.expected==="number"?event.expected:null,actual:typeof event.actual==="number"?event.actual:null,result:typeof event.result==="string"?event.result:null});
     if(i===0){
       if(event.phase!=="review")throw Error("M9_JOURNAL_REVIEW");
       sourceSha256=sha256(event.sourceSha256);imageDigest=String(event.imageDigest);version=String(event.version);
@@ -225,8 +227,36 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
   await guard.verify();
   return {kind:"m9-journal-review",family,runId,planSha256,sourceSha256,imageDigest,version,targetSha256,
     topology:family==="mongodb"?topology:null,transfer,archiveSha256,originTargetSha256,backupObserved:backupState===2,
-    chainSha256:previousSha256,records:files.length,intents,observed,checks,failed,
+    chainSha256:previousSha256,records:files.length,intents,observed,checks,failed,trace,pendingStatement:pending!==null,cancelled:terminal?.cancelled===true,
     provisionAttempted:started,claimedResult:terminal?.result??"INCONCLUSIVE",
     cleanup:terminal?.cleanup??"UNKNOWN",reason:terminal?.reason??null,complete:terminal!==null,
     planBound:boundStages!==null,provenance:"local-unverified",release:"INCONCLUSIVE",executable:false};
+}
+
+/** Independent restore evidence is an exact pair of local journal chains.
+ * A structurally consistent pair is still unsigned and cannot authorize release. */
+export async function reviewM9RestorePair(root:string,familyInput:unknown,originInput:unknown,destinationInput:unknown,planFile:string){
+  const family=m9Family(familyInput),originId=m9RunId(originInput),destinationId=m9RunId(destinationInput);
+  if(originId===destinationId)throw Error("M9_RESTORE_TARGET_REUSED");
+  const guard=await rootGuard(root);
+  const origin=await reviewM9Journal(guard.selected,family,originId,planFile);
+  const destination=await reviewM9Journal(guard.selected,family,destinationId,planFile);
+  const checks=[
+    {id:"distinct-targets",passed:!!origin.targetSha256&&!!destination.targetSha256&&origin.targetSha256!==destination.targetSha256},
+    {id:"plan-binding",passed:origin.planBound&&destination.planBound&&origin.planSha256===destination.planSha256&&origin.sourceSha256===destination.sourceSha256},
+    {id:"profile-binding",passed:origin.version===destination.version&&origin.imageDigest===destination.imageDigest&&origin.topology===destination.topology},
+    {id:"archive-binding",passed:origin.transfer==="origin"&&destination.transfer==="destination"&&origin.backupObserved&&!!origin.archiveSha256&&origin.archiveSha256===destination.archiveSha256&&destination.originTargetSha256===origin.targetSha256},
+    {id:"origin-terminal",passed:origin.complete&&origin.claimedResult==="PASS"&&origin.cleanup==="CLEANED"&&!origin.cancelled},
+    {id:"destination-terminal",passed:destination.complete&&destination.claimedResult==="PASS"&&destination.cleanup==="CLEANED"&&!destination.cancelled},
+    {id:"temporal-order",passed:origin.complete&&Date.parse(origin.trace.at(-1)!.at)<=Date.parse(destination.trace[0]!.at)},
+  ];
+  await guard.verify();
+  const a=await reviewM9Journal(guard.selected,family,originId,planFile);
+  const b=await reviewM9Journal(guard.selected,family,destinationId,planFile);
+  if(a.chainSha256!==origin.chainSha256||b.chainSha256!==destination.chainSha256)throw Error("M9_JOURNAL_CHANGED");
+  await guard.verify();
+  return {kind:"m9-restore-pair-review",family,originRunId:originId,destinationRunId:destinationId,
+    originChainSha256:origin.chainSha256,destinationChainSha256:destination.chainSha256,
+    planSha256:origin.planSha256,archiveSha256:origin.archiveSha256,checks,
+    consistent:checks.every(c=>c.passed),verdict:"INCONCLUSIVE",provenance:"local-unverified",release:"INCONCLUSIVE",executable:false};
 }

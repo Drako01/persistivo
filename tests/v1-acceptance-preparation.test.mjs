@@ -10,10 +10,11 @@ function log(platform) {
   if(platform==="contracts") {
     for(const consumer of ["probato-pr","noditrivo","orquestivo","contractivo","vivativo"])
       lines.push(JSON.stringify({consumer,sourceSha,contract:"native-v1",result:"PASS"}));
+    lines.push(JSON.stringify({consumer:"vinculivo",sourceSha,contract:"vinculivo-evidence-v1",result:"PASS"}));
     lines.push(JSON.stringify({consumer:"armotusitio-ide-harness",runner:"native-python",mcp:"PASS",gate:"PASS",providerInvocation:false}),"V1_NATIVE_CONTRACTS=PASS","V1_RELEASE_AUTHORIZED=NO");
   }else{
     lines.push("SQLITE_REAL=PASS","PRIOR_VSIX_SHA256="+priorSha256,"V1_INSTALLED_UPGRADE=PASS");
-    if(platform==="wsl")lines.push("MYSQL_TLS=PASS","MARIADB_TLS=PASS","M9_MONGO_SINGLE_NODE_REPLICA=PASS");
+    if(platform==="wsl")lines.push("MYSQL_TLS=PASS","MARIADB_TLS=PASS","M9_MONGO_STANDALONE_FIXTURE=PASS","M9_MONGO_INDEPENDENT_RESTORE=PASS","M9_MONGO_SINGLE_NODE_REPLICA=PASS","M9_SQLSERVER_DEVELOPER_FIXTURE=PASS","M9_SQLSERVER_INDEPENDENT_RESTORE=PASS");
     lines.push("V1_"+platform.toUpperCase()+"_IMPLEMENTED_SCOPE=PASS");
   }
   return Buffer.from([...lines,"EXIT_CODE=0","LAST_STAGE=RESULTADO","FINAL_SOURCE_SHA="+sourceSha,"FINISHED_AT=2026-12-04T00:00:00Z"].join("\n"));

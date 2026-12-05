@@ -30,7 +30,7 @@ export function inspectValidationLog(bytes, platform, sourceSha, priorSha256) {
      lines.some(line=>/^V1_(?:WINDOWS|WSL|CONTRACTS)=FAIL$/.test(line)))fail("log markers "+platform);
   if(platform!=="contracts"&&(!uniqueValue("PRIOR_VSIX_SHA256",priorSha256)||exact("V1_INSTALLED_UPGRADE=PASS")!==1||
      exact("SQLITE_REAL=PASS")!==1))fail("upgrade or runtime "+platform);
-  if(platform==="wsl"&&["MYSQL_TLS=PASS","MARIADB_TLS=PASS","M9_MONGO_SINGLE_NODE_REPLICA=PASS"].some(marker=>exact(marker)!==1))fail("WSL engine coverage");
+  if(platform==="wsl"&&["MYSQL_TLS=PASS","MARIADB_TLS=PASS","M9_MONGO_STANDALONE_FIXTURE=PASS","M9_MONGO_INDEPENDENT_RESTORE=PASS","M9_MONGO_SINGLE_NODE_REPLICA=PASS","M9_SQLSERVER_DEVELOPER_FIXTURE=PASS","M9_SQLSERVER_INDEPENDENT_RESTORE=PASS"].some(marker=>exact(marker)!==1))fail("WSL engine coverage");
   if(platform==="contracts"){
     const actual=new Map();
     for(const line of lines){
@@ -44,6 +44,8 @@ export function inspectValidationLog(bytes, platform, sourceSha, priorSha256) {
       const r=actual.get(name);
       if(!r||r.result!=="PASS"||r.contract!=="native-v1"||!/^[a-f0-9]{40}$/.test(r.sourceSha))fail("consumer "+name);
     }
+    const vinculivo=actual.get("vinculivo");
+    if(!vinculivo||vinculivo.contract!=="vinculivo-evidence-v1"||vinculivo.result!=="PASS"||!/^[a-f0-9]{40}$/.test(vinculivo.sourceSha))fail("Vinculivo");
     const harness=actual.get("armotusitio-ide-harness");
     if(!harness||harness.runner!=="native-python"||harness.mcp!=="PASS"||harness.gate!=="PASS"||harness.providerInvocation!==false)fail("Harness");
     if(exact("V1_RELEASE_AUTHORIZED=NO")!==1)fail("contract authority");

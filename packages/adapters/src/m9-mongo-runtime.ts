@@ -1,3 +1,4 @@
+import { notifyM9Progress, type M9ProgressObserver } from "./m9-progress.js";
 import { relationalFailure } from "../../core/src/relational-failure.js";
 import { mongoObservationExpression } from "../../core/src/mongodb-observation.js";
 import { randomBytes } from "node:crypto";
@@ -79,7 +80,7 @@ function transactionProbeProgram(input: unknown, password: string) {
 }
 
 async function runMongoFixture(
-  root: string, file: string, imageDigest: string, approve: Approve, signal: AbortSignal | undefined, mode: TransferMode,
+  root: string, file: string, imageDigest: string, approve: Approve, signal: AbortSignal | undefined, mode: TransferMode, observer?: M9ProgressObserver,
 ) {
   await verifyOwnedRun(root);
     const guard = await rootGuard(root);
@@ -109,11 +110,12 @@ async function runMongoFixture(
     } = { result: "BLOCKED", cleanup: "NOT_REQUIRED" };
     let target: OwnedTarget | undefined;
     let attempted = false;
+    let targetRecorded = false;
     let journalPersisted = true;
     let reason: ReturnType<typeof relationalFailure> | null = null;
     let transactionProbeObserved = false;
     const stages: { name: string; checks: { id: string; expected: number; actual: number; result: "PASS" | "FAIL" }[] }[] = [];
-    const append = async (event: object) => {
+    const append = async (event: Record<string,unknown>) => {
       if (!journalPersisted || seq >= 128) throw Error("MONGO_JOURNAL_BLOCKED");
       try {
         const entry = { schemaVersion: 1, kind: "mongodb-owned-checkpoint", runId,
@@ -128,6 +130,7 @@ async function runMongoFixture(
         journalPersisted = false;
         throw error;
       }
+      notifyM9Progress(observer,event,seq);
     };
     await append({ phase: "review", sourceSha256, version: policy.version, imageDigest: policy.digest, topology: compiled.topology, ...transfer });
     try {
@@ -173,6 +176,7 @@ async function runMongoFixture(
               await publishPrivateReceipt(privateReceipts,"m9-mongo-"+runId+"-target.json",
                 JSON.stringify({...binding,targetId:owned.id})+"\n");
               await append({phase:"created",targetSha256:hash(owned.id)});
+              targetRecorded=true;
             },
           });
           if(mode.kind==="destination"&&hash(t.id)===mode.captured.binding.targetSha256)throw Error("M9_RESTORE_TARGET_REUSED");
@@ -277,6 +281,7 @@ async function runMongoFixture(
             const stage: (typeof stages)[number] = {name:phase.name,checks:[]};
             stages.push(stage);
             for (const [i,command] of phase.commands.entries()) {
+              await active();
               const statementSha256=digest(command);
               await append({phase:"statement-intent",stage:phase.name,ordinal:i+1,statementSha256});
               const probe = "transactionProbe" in command && command.transactionProbe === "abort-and-commit";
@@ -287,6 +292,7 @@ async function runMongoFixture(
               if (probe) transactionProbeObserved = true;
             }
             for (const check of phase.checks) {
+              await active();
               const response=await shell(checkedCommand(check.command,runnerPassword,check.field));
               if(response.ok!==1 || typeof response.value!=="number" || !Number.isSafeInteger(response.value))
                 throw Error("MONGO_CHECK_INVALID");
@@ -328,7 +334,7 @@ async function runMongoFixture(
               if(remaining.trim()) throw Error("MONGO_CLEANUP_UNVERIFIED");
               const finalDaemon=await daemonObservation(run);
               if(!finalDaemon.ready||finalDaemon.id!==daemon.id)throw Error("MONGO_DAEMON_CHANGED");
-              state.cleanup="CLEANED";
+              state.cleanup=targetRecorded?"CLEANED":"UNKNOWN";
             } catch (error) { state.cleanup="UNKNOWN"; reason=relationalFailure(error); }
           } else if(attempted) state.cleanup="UNKNOWN";
         }
@@ -345,9 +351,9 @@ async function runMongoFixture(
       release:"INCONCLUSIVE",executable:false};
 }
 
-export function rehearseMongoFixture(root:string,file:string,imageDigest:string,approve:Approve,signal?:AbortSignal){
-  return withOwnedRun(root,()=>runMongoFixture(root,file,imageDigest,approve,signal,{kind:"none"}));
+export function rehearseMongoFixture(root:string,file:string,imageDigest:string,approve:Approve,signal?:AbortSignal,observer?:M9ProgressObserver){
+  return withOwnedRun(root,()=>runMongoFixture(root,file,imageDigest,approve,signal,{kind:"none"},observer));
 }
-export function rehearseMongoFixtureIndependent(root:string,file:string,imageDigest:string,approve:Approve,signal?:AbortSignal){
-  return withOwnedRun(root,()=>runIndependentM9(mode=>runMongoFixture(root,file,imageDigest,approve,signal,mode),signal));
+export function rehearseMongoFixtureIndependent(root:string,file:string,imageDigest:string,approve:Approve,signal?:AbortSignal,observer?:M9ProgressObserver){
+  return withOwnedRun(root,()=>runIndependentM9(mode=>runMongoFixture(root,file,imageDigest,approve,signal,mode,observer),signal));
 }
