@@ -198,3 +198,22 @@ test("rollback to an earlier engine version starts a new comparison epoch", asyn
   assert.match(markdown,/historical/);
   assert.match(markdown,new RegExp(base.scopeSha256));
 });
+
+
+test("a later unchanged snapshot cannot erase an earlier drift policy violation", () => {
+  const changed = { ...next, findings: [] };
+  const unchanged = { ...changed, capturedAt: "2026-12-03T00:00:00.000Z" };
+  const review = reviewEnterprisePortfolio({ ...portfolio, snapshots: [base, changed, unchanged] }, policy);
+  assert.equal(review.health[0].drift, 0);
+  assert.equal(review.health[0].historicalDrift, 1);
+  assert.ok(review.health[0].violations.includes("drift-limit"));
+  assert.equal(review.verdict, "BLOCKED");
+  const relaxed = reviewEnterprisePortfolio({ ...portfolio, snapshots: [base, changed, unchanged] }, { ...policy, maxDrift: 1 });
+  assert.equal(relaxed.verdict, "INCONCLUSIVE");
+});
+
+test("extended ISO years cannot corrupt chronological ordering of portfolio epochs", () => {
+  for (const capturedAt of ["+010000-01-01T00:00:00.000Z", "-000001-01-01T00:00:00.000Z"]) {
+    assert.throws(() => reviewEnterprisePortfolio({ ...portfolio, snapshots: [{ ...base, capturedAt }] }, policy), /ENTERPRISE_TIME/);
+  }
+});

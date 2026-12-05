@@ -54,6 +54,11 @@ async function downloadDigest(registry, version, fetcher) {
       throw Error("REGISTRY_HTTP_REJECTED");
     }
     if (!response.body) throw Error("REGISTRY_EMPTY_BODY");
+    const encoding = response.headers.get("content-encoding");
+    if (encoding !== null && encoding.toLowerCase() !== "identity") {
+      await response.body.cancel();
+      throw Error("REGISTRY_HTTP_REJECTED");
+    }
     const length = response.headers.get("content-length");
     if (length !== null && (!/^\d+$/.test(length) || Number(length) > maxBytes)) {
       await response.body.cancel();
@@ -67,6 +72,7 @@ async function downloadDigest(registry, version, fetcher) {
       hash.update(chunk);
     }
     if (!bytes) throw Error("REGISTRY_EMPTY_BODY");
+    if (length !== null && Number(length) !== bytes) throw Error("REGISTRY_HTTP_REJECTED");
     return { sha256: hash.digest("hex"), bytes };
   }
   throw Error("REGISTRY_REDIRECT_BLOCKED");

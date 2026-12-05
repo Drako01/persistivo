@@ -115,3 +115,23 @@ test("an initialized MCP session cannot rebind to a replacement workspace", asyn
     await rm(parent, { recursive: true, force: true });
   }
 });
+
+
+test("MCP rejects malformed lifecycle transitions and ambiguous tool envelopes", async () => {
+  const handler = createMcpHandler(".");
+  const request = (method, params, id = 1) =>
+    handler({ jsonrpc: "2.0", method, id, ...(params === undefined ? {} : { params }) });
+  assert.equal((await request("initialize", { protocolVersion: "x" })).error.code, -32602);
+  const attempts = await Promise.all([
+    request("initialize", { protocolVersion: "2025-03-26" }, 2),
+    request("initialize", { protocolVersion: "2025-03-26" }, 3),
+  ]);
+  assert.equal(attempts.filter(r => r.result).length, 1);
+  assert.equal(attempts.filter(r => r.error?.code === -32600).length, 1);
+  assert.equal(await handler({ jsonrpc: "2.0", method: "notifications/initialized", params: { invalid: true } }), undefined);
+  assert.equal((await request("tools/list")).error.code, -32002);
+  assert.equal(await handler({ jsonrpc: "2.0", method: "notifications/initialized" }), undefined);
+  assert.equal((await request("tools/list", { cursor: "unknown" })).error.code, -32602);
+  assert.equal((await request("tools/call", { name: "persistivo_enterprise_gate", arguments: {}, execute: true })).error.code, -32602);
+  assert.equal((await request("tools/list")).result.tools.length, 2);
+});

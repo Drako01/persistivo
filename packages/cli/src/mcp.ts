@@ -13,7 +13,7 @@ export function createMcpHandler(
   root: string,
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
-  let initialized = false, ready = false;
+  let initialized = false, ready = false, initializing = false;
   let guard = binding;
   return async (raw:unknown):Promise<unknown>=>{
     let id:unknown=null;
@@ -25,26 +25,42 @@ export function createMcpHandler(
       }
       if(r.jsonrpc!=="2.0"||typeof r.method!=="string"||Object.keys(r).some(k=>!["jsonrpc","id","method","params"].includes(k)))return error(id,-32600,"Invalid request");
       if(!Object.hasOwn(r,"id")){
-        if(initialized&&r.method==="notifications/initialized")ready=true;
+        // Notifications never execute tools or produce responses. A malformed
+        // initialization notification cannot transition the session to ready.
+        if (initialized && r.method === "notifications/initialized" &&
+            (r.params === undefined || (r.params !== null && typeof r.params === "object" &&
+              !Array.isArray(r.params) && Object.keys(r.params).length === 0))) ready = true;
         return undefined;
       }
       const success=(result:unknown)=>({jsonrpc:"2.0",id,result});
       if(r.method==="initialize"){
-        if(initialized)return error(id,-32600,"Already initialized");
+        if(initialized || initializing)return error(id,-32600,"Already initialized");
         const p=object(r.params);
-        if(typeof p.protocolVersion!=="string")return error(id,-32602,"Invalid params");
-        guard ??= await rootGuard(root);
-        await guard.verify();
-        initialized=true;
+        if(typeof p.protocolVersion!=="string" || p.protocolVersion.length > 32 ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(p.protocolVersion))return error(id,-32602,"Invalid params");
+        initializing = true;
+        try {
+          guard ??= await rootGuard(root);
+          await guard.verify();
+          initialized=true;
+        } finally {
+          initializing = false;
+        }
         return success({protocolVersion:protocols.includes(p.protocolVersion)?p.protocolVersion:protocols[0],
           capabilities:{tools:{listChanged:false}},serverInfo:{name:"persistivo",version:"1.0.0"}});
       }
       if(r.method==="ping")return success({});
       if(!ready || !guard)return error(id,-32002,"Not initialized");
       try { await guard.verify(); } catch { return error(id,-32003,"Workspace changed"); }
-      if(r.method==="tools/list")return success({tools:enterpriseTools});
+      if(r.method==="tools/list") {
+        if (r.params !== undefined && Object.keys(object(r.params)).length !== 0)
+          return error(id,-32602,"Invalid params");
+        return success({tools:enterpriseTools});
+      }
       if(r.method==="tools/call"){
         const p=object(r.params);
+        if (Object.keys(p).some(k => !["name", "arguments", "_meta"].includes(k)) ||
+            typeof p.name !== "string") return error(id,-32602,"Invalid params");
         try{
           const report = await callEnterpriseTool(guard.selected, p.name, p.arguments, guard);
           await guard.verify();

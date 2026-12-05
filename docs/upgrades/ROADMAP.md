@@ -453,3 +453,8 @@ PRODUCTION_GO=NO
 PUBLICATION_AUTHORIZED=NO
 PR_CREATED=NO
 ```
+
+
+### RF-47–50 / M8 transport and policy hardening — 2026-12-05
+
+MCP initialization is single-flight; malformed readiness notifications and unsupported pagination or ambiguous tool envelopes cannot open a ready session or invoke a tool. Enterprise chronology uses fixed-width UTC timestamps and the drift threshold is applied to every observed transition in a contiguous version epoch, not just the latest transition. Registry byte receipts reject contradictory Content-Length and non-identity Content-Encoding, even for a matching digest. Regression tests added to the existing suites. Exact-head execution NOT_RUN; no qualification, acceptance, PR or release authority is granted. CODE_COMPLETE=NO. Baseline `deb269f1a93e529aba6b752604215098bd342da7`.

@@ -16,7 +16,8 @@ function unique<T>(values: T[], key: (v:T)=>string): T[] {
   return values.sort((a,b)=>key(a).localeCompare(key(b)));
 }
 function timestamp(value: unknown): string {
-  if(typeof value!=="string" || !Number.isFinite(Date.parse(value)) || new Date(value).toISOString()!==value)
+  if(typeof value!=="string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) ||
+    !Number.isFinite(Date.parse(value)) || new Date(value).toISOString()!==value)
     throw Error("ENTERPRISE_TIME");
   return value;
 }
@@ -152,7 +153,7 @@ export function reviewEnterprisePortfolio(input:unknown,policyInput:unknown){
     const historicalUnknownDrift=history.reduce((n,c)=>n+c.changes.filter(x=>x.kind==="unknown").length,0);
     const ids=new Set(latest.objects.map(o=>o.identitySha256));
     const violations=[...(critical>p.maxCritical?["critical-limit"]:[]),...(high>p.maxHigh?["high-limit"]:[]),
-      ...(drift>p.maxDrift?["drift-limit"]:[]),...(p.requireComplete&&latest.coverage!=="declared-complete"?["coverage"]:[]),
+      ...(history.some(c=>c.changes.filter(x=>x.kind!=="unknown").length>p.maxDrift)?["drift-limit"]:[]),...(p.requireComplete&&latest.coverage!=="declared-complete"?["coverage"]:[]),
       ...(p.requireComplete&&history.some(comparison=>!comparison.complete)?["history-coverage"]:[]),
       ...(p.requireComplete&&(latest.objects.some(o=>o.dependencies.some(d=>!ids.has(d)))||history.some(c=>c.unknownDependencies.length>0))?["dependency-coverage"]:[])];
     return {projectSha256:latest.projectSha256,scopeSha256:latest.scopeSha256,engine:latest.engine,

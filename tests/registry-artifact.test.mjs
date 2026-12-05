@@ -71,3 +71,19 @@ test("registry eventual visibility is bounded and redirects cannot escape truste
   }), /REGISTRY_ARTIFACT_LIMIT/);
   assert.throws(() => registryPackageUrl("open-vsx", "../latest"));
 });
+
+
+test("registry receipts reject contradictory transport metadata even for matching bytes", async () => {
+  for (const headers of [
+    { "content-length": String(bytes.length + 1) },
+    { "content-length": String(bytes.length - 1) },
+    { "content-encoding": "gzip" },
+  ]) {
+    let calls = 0;
+    await assert.rejects(verifyRegistryArtifact("open-vsx", version, sha, {
+      fetcher: async () => { calls++; return new Response(bytes, { headers }); },
+      sleep,
+    }), /REGISTRY_HTTP_REJECTED/);
+    assert.equal(calls, 1);
+  }
+});
