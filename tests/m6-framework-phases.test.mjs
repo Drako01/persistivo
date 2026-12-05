@@ -89,3 +89,30 @@ test("explicit phase selections can be bound and published only with a current a
     assert.equal((await dispatch(["framework-phase-review",root,"framework-phases.json"])).stderr,"FRAMEWORK_PHASE_BLOCKED\n");
   } finally { await rm(root,{recursive:true,force:true}); }
 });
+
+test("Flyway phase selection retains repeatable reruns, order and unknown rollback",async()=>{
+  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-repeatable-")));
+  try{
+    const v={id:"1",up:"V1__init.sql",down:null,dependsOn:[],nativeCombined:false};
+    const r={id:"R__view",up:"R__view.sql",down:null,dependsOn:["1"],nativeCombined:false};
+    await writeFile(join(root,v.up),"CREATE TABLE example(id int);");
+    await writeFile(join(root,r.up),"SELECT 1;");
+    const config={schemaVersion:1,kind:"framework-phase-selection",framework:"flyway",engine:"postgresql",version:"16.16",entries:[v,r]};
+    const ledger={schemaVersion:1,engine:"postgresql",version:"16.16",ledger:{schemaVersion:1,kind:"flyway-sql-history",coverage:"declared-complete",rows:[
+      {installed_rank:1,version:"1",script:v.up,checksum:1,success:true,type:"SQL"},
+      {installed_rank:2,version:null,script:r.up,checksum:2,success:true,type:"SQL"},
+      {installed_rank:3,version:null,script:r.up,checksum:3,success:true,type:"SQL"}]}};
+    await writeFile(join(root,"ledger.json"),JSON.stringify(ledger));
+    await writeFile(join(root,"phases.json"),JSON.stringify(config));
+    const report=await reviewFrameworkPhases(root,"phases.json","ledger.json");
+    assert.equal(report.migrations[1].kind,"repeatable");
+    assert.equal(report.migrations[1].rollback,"unknown");
+    assert.equal(report.ledger.states[1].observedRuns,2);
+    assert.equal(report.ledger.states[1].checksumChangedBetweenRuns,true);
+    assert.ok(!report.ledger.findings.some(f=>f.code==="DUPLICATE"));
+    for(const entries of [[r,v],[v,{...r,down:"undo.sql"}],[v,{...r,id:"2"}]]){
+      await writeFile(join(root,"phases.json"),JSON.stringify({...config,entries}));
+      await assert.rejects(reviewFrameworkPhases(root,"phases.json"));
+    }
+  }finally{await rm(root,{recursive:true,force:true});}
+});

@@ -90,7 +90,9 @@ test("discovery produces create-only phase selections bound to reviewed source b
     await writeFile(join(root,"sql","U1__undo.sql"),"DROP TABLE another;");
     await assert.rejects(reviewFrameworkPhases(root,"framework-phases.json"),/FRAMEWORK_SOURCE_CHANGED/);
     await writeFile(join(root,"sql","R__view.sql"),"SELECT 1;");
-    assert.equal((await discoverFramework(root,"flyway","postgresql","16.16","sql")).phaseSelection,null);
+    const repeated=await discoverFramework(root,"flyway","postgresql","16.16","sql");
+    assert.equal(repeated.phaseSelection.entries.at(-1).id,"R__view");
+    assert.equal(repeated.phaseSelection.entries.at(-1).down,null);
   } finally { await rm(root,{recursive:true,force:true}); }
 });
 

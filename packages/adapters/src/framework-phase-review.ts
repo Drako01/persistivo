@@ -1,3 +1,4 @@
+import { reviewFlywayDiscoveryLedger } from "../../core/src/flyway-discovery-ledger.js";
 import { maxReviewSources } from "../../core/src/review-source-slots.js";
 import { exactRecord, sha256 } from "../../core/src/rehearsal-contract.js";
 import { frameworkId, frameworkPath, sqlPath, type FrameworkEntry } from "../../core/src/framework-manifest.js";
@@ -32,14 +33,28 @@ export function parseFrameworkPhaseSelection(input: unknown) {
     if (bound && down === null && e.downSha256 !== null) throw Error("FRAMEWORK_PHASE_BINDING");
     return { id, up, down, dependsOn: e.dependsOn.map(frameworkId), nativeCombined:e.nativeCombined, upSha256, downSha256 };
   });
+  const repeatable = (entry: typeof entries[number]) => r.framework === "flyway" && /^R__[A-Za-z0-9_-]+\.sql$/.test(entry.up.split("/").at(-1)!);
+  // Repeatables belong to the phase contract, not the legacy version-only
+  // manifest. Validate shared engine metadata and IDs through the existing
+  // parser without changing its historical native-ledger semantics.
+  const versioned = entries.filter(entry => !repeatable(entry));
+  const validationEntries = versioned.length ? versioned : r.framework === "flyway" ? [{id:"0",up:"V0__validation.sql",dependsOn:[]}] : entries;
   const manifest = parseEngineFramework({schemaVersion:1,kind:"framework-sql-export",framework:r.framework,
-    engine:r.engine,version:r.version,entries:entries.map(e=>({id:e.id,path:e.up,dependsOn:e.dependsOn,sha256:"0".repeat(64)}))});
+    engine:r.engine,version:r.version,entries:validationEntries.map(e=>({id:e.id,path:e.up,dependsOn:e.dependsOn,sha256:"0".repeat(64)}))});
   const framework = manifest.framework;
+  if(new Set(entries.map(e=>e.id.toLowerCase())).size!==entries.length || entries.some(e=>new Set(e.dependsOn).size!==e.dependsOn.length))throw Error("FRAMEWORK_PHASE_IDENTITY");
   const paths = entries.flatMap(e=>e.down ? [e.up,e.down] : [e.up]);
   if (paths.length > limits.files || new Set(paths.map(p=>p.toLowerCase())).size !== paths.length)
     throw Error("FRAMEWORK_PHASE_PATHS");
   let previousNative: string | undefined;
+  let previousRepeatable: string | undefined;
   for (const e of entries) {
+    if (repeatable(e)) {
+      if(e.id!==e.up.split("/").at(-1)!.slice(0,-4)||e.down!==null||e.nativeCombined||(previousRepeatable!==undefined&&previousRepeatable>=e.id))throw Error("FRAMEWORK_REPEATABLE_IDENTITY");
+      previousRepeatable=e.id;
+      continue;
+    }
+    if(previousRepeatable!==undefined)throw Error("FRAMEWORK_NATIVE_ORDER");
     if (!frameworkPath(framework,e.up) || e.nativeCombined && (framework !== "goose" || e.down !== null))
       throw Error("FRAMEWORK_PHASE_IDENTITY");
     if (framework === "flyway" || framework === "prisma" || framework === "go-migrate") {
@@ -115,7 +130,8 @@ export async function reviewFrameworkPhases(root: string, selection: string, led
       if(down&&framework==="goose"&&/--\s*\+goose\b/i.test(down.text))throw Error("FRAMEWORK_PHASE_COMBINED");
       downReview=down?inspect(down,down.text,1):null;
     }
-    migrations.push({ordinal:index+1,upReview,downReview,rollback:downReview?"declared":"unknown"});
+    const kind=framework==="flyway"&&e.id.startsWith("R__")?"repeatable":"versioned";
+    migrations.push({ordinal:index+1,kind,upReview,downReview,rollback:downReview?"declared":"unknown"});
   }
   const ledgerInput=ledgerFile===undefined?null:await readLocalJson(guard.selected,ledgerFile,262144);
   let ledger=null;
@@ -123,7 +139,14 @@ export async function reviewFrameworkPhases(root: string, selection: string, led
     const wrapper=exactRecord(ledgerInput.value,["schemaVersion","engine","version","ledger"]);
     if(wrapper.schemaVersion!==1||wrapper.engine!==manifest.profile.family||wrapper.version!==manifest.profile.version)
       throw Error("FRAMEWORK_LEDGER_BINDING");
-    ledger=reviewEngineFrameworkLedger({...manifest,entries:ledgerEntries},wrapper.ledger);
+    const kind=wrapper.ledger&&typeof wrapper.ledger==="object"?(wrapper.ledger as Record<string,unknown>).kind:null;
+    const repeatables=migrations.some(m=>m.kind==="repeatable");
+    if(framework==="flyway"&&kind==="flyway-sql-history")
+      ledger=reviewFlywayDiscoveryLedger(ledgerEntries.map(entry=>entry.path),wrapper.ledger);
+    else {
+      if(repeatables&&kind!=="framework-ledger-export")throw Error("FRAMEWORK_REPEATABLE_LEDGER_REQUIRED");
+      ledger=reviewEngineFrameworkLedger({...manifest,entries:ledgerEntries},wrapper.ledger);
+    }
   }
   for(const [path,digest] of digests){
     await guard.verify();

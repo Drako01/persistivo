@@ -126,9 +126,8 @@ export async function discoverFramework(root: string, frameworkInput: unknown, e
   if(inventoryBefore.lock&&JSON.stringify(await readLock(inventoryBefore.lock))!==JSON.stringify(prismaLock))throw Error("FRAMEWORK_INVENTORY_CHANGED");
   await guard.verify();
   onSources?.(targets);
-  // Repeatables have a distinct history contract; do not silently omit them
-  // from a phase selection or pretend that they have inverse migrations.
-  const phaseSelection = migrations.some(m => m.kind === "repeatable") ? null : {
+  // Preserve repeatables in their native ordering; no inverse is inferred.
+  const phaseSelection = {
     schemaVersion: 2,
     kind: "framework-phase-selection",
     framework,
