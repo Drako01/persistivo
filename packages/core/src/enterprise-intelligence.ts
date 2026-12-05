@@ -116,16 +116,25 @@ export function reviewEnterprisePortfolio(input:unknown,policyInput:unknown){
       version:latest.version,environment:latest.environment,capturedAt:latest.capturedAt,critical,high,drift,unknownDrift,historicalDrift,historicalUnknownDrift,
       coverage:latest.coverage,violations,history,verdict:violations.length?"BLOCKED":"INCONCLUSIVE"};
   });
-  const latest=[...groups.values()].map(group=>group[group.length-1]!);
+  // Historical versions remain in health; cross-environment comparisons use
+  // only the current snapshot of each environment. Never compare a stale
+  // version as if it represented the current deployment.
+  const current = new Map<string, Snapshot>();
+  for (const snapshot of snapshots) {
+    const key = [snapshot.projectSha256, snapshot.scopeSha256, snapshot.engine, snapshot.environment].join(":");
+    const prior = current.get(key);
+    if (prior?.capturedAt === snapshot.capturedAt && prior.version !== snapshot.version)
+      throw Error("ENTERPRISE_CURRENT_VERSION_AMBIGUOUS");
+    if (!prior || prior.capturedAt < snapshot.capturedAt) current.set(key, snapshot);
+  }
+  const latest=[...current.values()];
   const comparisons=[];
   const incompatible: {projectSha256:string;scopeSha256:string;engine:string;from:string;to:string;fromVersion:string;toVersion:string;reason:"version-mismatch"}[]=[];
   for(const a of latest)for(const b of latest){
     if(environments.indexOf(a.environment)>=environments.indexOf(b.environment)||a.projectSha256!==b.projectSha256||
       a.scopeSha256!==b.scopeSha256||a.engine!==b.engine)continue;
     if(a.version!==b.version){
-      // Compare only the newest version per environment when recording a mismatch.
-      const newer=(s:Snapshot)=>latest.some(x=>x.projectSha256===s.projectSha256&&x.scopeSha256===s.scopeSha256&&x.engine===s.engine&&x.environment===s.environment&&x.capturedAt>s.capturedAt);
-      if(!newer(a)&&!newer(b))incompatible.push({projectSha256:a.projectSha256,scopeSha256:a.scopeSha256,engine:a.engine,from:a.environment,to:b.environment,fromVersion:a.version,toVersion:b.version,reason:"version-mismatch"});
+      incompatible.push({projectSha256:a.projectSha256,scopeSha256:a.scopeSha256,engine:a.engine,from:a.environment,to:b.environment,fromVersion:a.version,toVersion:b.version,reason:"version-mismatch"});
       continue;
     }
     const comparison=compareEnterpriseSnapshots(a,b);

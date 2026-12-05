@@ -126,3 +126,13 @@ test("persisted progress is redacted, immutable, and observation-only",async()=>
   assert.deepEqual(parseRuntimeProgress(actual),actual);
   assert.doesNotMatch(JSON.stringify(actual),/canary/);
 });
+
+test("M9 progress rejects arbitrary labels and unbounded counts",async()=>{
+  const {notifyM9Progress}=await import("../dist/packages/adapters/src/m9-progress.js");
+  const seen=[];
+  notifyM9Progress(v=>seen.push(v),{phase:"secret-canary"},1);
+  notifyM9Progress(v=>seen.push(v),{phase:"statement-intent",stage:"secret-canary"},1);
+  notifyM9Progress(v=>seen.push(v),{phase:"created"},129);
+  notifyM9Progress(v=>seen.push(v),{phase:"terminal"},2);
+  assert.deepEqual(seen,[{phase:"cleanup",checkpoint:"terminal",records:2}]);
+});

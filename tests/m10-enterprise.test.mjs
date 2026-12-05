@@ -95,3 +95,15 @@ test("enterprise JUnit includes failures and cannot grant release authority",asy
     assert.match(out.stdout,/<testsuite name="persistivo.enterprise"/);
   }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test("cross-environment comparisons never substitute historical versions for current versions", () => {
+  const upgraded = {...next,version:"8.0.2",capturedAt:"2026-12-03T00:00:00.000Z"};
+  const staged = {...next,environment:"staging"};
+  const result = reviewEnterprisePortfolio({...portfolio,snapshots:[base,next,upgraded,staged]},policy);
+  assert.equal(result.comparisons.length,0);
+  assert.equal(result.incompatible.length,1);
+  assert.equal(result.incompatible[0].fromVersion,"8.0.2");
+  assert.equal(result.incompatible[0].toVersion,"8.0.1");
+  assert.ok(result.health.some(h=>h.version==="8.0.1"&&h.environment==="development"));
+  assert.throws(()=>reviewEnterprisePortfolio({...portfolio,snapshots:[next,{...next,version:"8.0.2"}]},policy),/ENTERPRISE_CURRENT_VERSION_AMBIGUOUS/);
+});
