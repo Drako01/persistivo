@@ -48,3 +48,22 @@ test("phase path pairing rejects mixed identities and executable ORM files",asyn
   }
  }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test("Flyway phase review rejects mismatched undo versions and reversed native ordering", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "persistivo-flyway-phases-")));
+  try {
+    for (const file of ["V1__one.sql", "V2__two.sql", "U1__undo.sql", "U2__undo.sql"])
+      await writeFile(join(root, file), "SELECT 1;");
+    const base = { schemaVersion: 1, kind: "framework-phase-selection", framework: "flyway", engine: "postgresql", version: "16.16" };
+    const one = { id: "1", up: "V1__one.sql", down: "U1__undo.sql", dependsOn: [], nativeCombined: false };
+    const two = { id: "2", up: "V2__two.sql", down: "U2__undo.sql", dependsOn: [], nativeCombined: false };
+    const inspect = async entries => {
+      await writeFile(join(root, "phases.json"), JSON.stringify({ ...base, entries }));
+      return dispatch(["framework-phase-review", root, "phases.json"]);
+    };
+    assert.equal((await inspect([one, two])).stderr, "");
+    assert.equal((await inspect([{ ...one, down: "U2__undo.sql" }])).stderr, "FRAMEWORK_PHASE_BLOCKED\n");
+    assert.equal((await inspect([two, one])).stderr, "FRAMEWORK_PHASE_BLOCKED\n");
+    assert.equal((await inspect([{ ...one, down: "V2__two.sql" }])).stderr, "FRAMEWORK_PHASE_BLOCKED\n");
+  } finally { await rm(root, { recursive: true, force: true }); }
+});

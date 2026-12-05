@@ -2,7 +2,7 @@ import { maxReviewSources } from "../../core/src/review-source-slots.js";
 import { exactRecord, sha256 } from "../../core/src/rehearsal-contract.js";
 import { frameworkId, frameworkPath, sqlPath, type FrameworkEntry } from "../../core/src/framework-manifest.js";
 import { inspectFrameworkDependencies } from "../../core/src/framework-dependencies.js";
-import { nativeVersion } from "../../core/src/native-framework.js";
+import { compareNativeVersions, nativeVersion } from "../../core/src/native-framework.js";
 import { gooseVersion, parseGooseSections } from "../../core/src/goose-native.js";
 import { limits } from "../../core/src/migrations.js";
 import { resolveEngine } from "../../core/src/engine-registry.js";
@@ -38,15 +38,27 @@ export async function reviewFrameworkPhases(root: string, selection: string, led
   const paths = entries.flatMap(e=>e.down ? [e.up,e.down] : [e.up]);
   if (paths.length > limits.files || new Set(paths.map(p=>p.toLowerCase())).size !== paths.length)
     throw Error("FRAMEWORK_PHASE_PATHS");
+  let previousNative: string | undefined;
   for (const e of entries) {
     if (!frameworkPath(framework,e.up) || e.nativeCombined && (framework !== "goose" || e.down !== null || manifest.profile.family !== "postgresql"))
       throw Error("FRAMEWORK_PHASE_IDENTITY");
     if (framework === "flyway" || framework === "prisma" || framework === "go-migrate") {
       if (nativeVersion(framework,e.up) !== e.id) throw Error("FRAMEWORK_PHASE_IDENTITY");
+      if (framework === "flyway" && e.down !== null) {
+        const undo = e.down.split("/").at(-1)!;
+        if (!/^U[0-9]+(?:[._][0-9]+)*__[A-Za-z0-9_-]+\.sql$/.test(undo) ||
+            nativeVersion("flyway", "V" + undo.slice(1)) !== e.id)
+          throw Error("FRAMEWORK_PHASE_PAIR");
+      }
       if (framework === "go-migrate" && e.down !== null && e.down !== e.up.replace(/\.up\.sql$/, ".down.sql"))
         throw Error("FRAMEWORK_PHASE_PAIR");
     }
     if (framework === "goose" && gooseVersion(e.up) !== e.id) throw Error("FRAMEWORK_PHASE_IDENTITY");
+    if (["flyway", "prisma", "go-migrate", "goose"].includes(framework)) {
+      if (previousNative !== undefined && compareNativeVersions(previousNative, e.id) >= 0)
+        throw Error("FRAMEWORK_NATIVE_ORDER");
+      previousNative = e.id;
+    }
     if (framework === "typeorm" && !/^[A-Za-z][A-Za-z0-9_]*\d{13}$/.test(e.id)) throw Error("FRAMEWORK_PHASE_IDENTITY");
   }
   const adapter=resolveEngine(manifest.profile.family);
