@@ -714,3 +714,23 @@ test("SQL Server component-only enterprise drift retains legacy digest compatibi
   assert.equal(comparison.remediation[0].action, "collect-metadata");
   assert.equal(comparison.executable, false);
 });
+
+
+test("strict enterprise coverage rejects asymmetric component metadata even with complete object inventories", () => {
+  const first = { ...base, engine: "sqlserver", version: "16.0.1000.6" };
+  const second = {
+    ...first,
+    capturedAt: next.capturedAt,
+    objects: first.objects.map((o) => ({ ...o, componentSha256: d("8") })),
+  };
+  const comparison = compareEnterpriseSnapshots(first, second);
+  assert.equal(comparison.complete, false);
+  assert.equal(comparison.changes.length, 0);
+  assert.deepEqual(comparison.unknownComponentCoverage, [d("c"), d("e")]);
+  const report = reviewEnterprisePortfolio(
+    { ...portfolio, snapshots: [first, second] },
+    policy,
+  );
+  assert.ok(report.health[0].violations.includes("history-coverage"));
+  assert.equal(report.verdict, "BLOCKED");
+});

@@ -153,6 +153,7 @@ export function validateM9Certificate(bytes: Buffer, p: M9Source) {
 }
 type Options = {
   root: string;
+  binding?: Awaited<ReturnType<typeof rootGuard>>;
   profileFile: string;
   client: string;
   current: () => boolean;
@@ -166,8 +167,10 @@ type Options = {
   password: (key: string) => Promise<string | undefined>;
 };
 export async function captureM9Source(o: Options) {
-  const guard = await rootGuard(o.root),
-    deadline = Date.now() + 60000;
+  const guard = o.binding ?? (await rootGuard(o.root));
+  if (guard.selected !== resolve(o.root)) throw Error("SOURCE_ROOT_MISMATCH");
+  await guard.verify();
+  const deadline = Date.now() + 60000;
   const raw = await readLocalJson(guard.selected, o.profileFile, 8192),
     p = parseM9Source(raw.value);
   sourceIp(p.ip);
@@ -301,7 +304,7 @@ export async function captureM9Source(o: Options) {
       p.engine === "mongodb"
         ? normalizeM9Mongo(value, p)
         : normalizeM9SqlServer(value, p, true);
-    return {
+    const report = {
       kind: "m9-source-capture",
       engine: p.engine,
       version: p.version,
@@ -321,6 +324,10 @@ export async function captureM9Source(o: Options) {
           }
         : {}),
     };
+    if (Buffer.byteLength(JSON.stringify(report) + "\n") > 1024 * 1024)
+      throw Error("M9_SOURCE_OUTPUT_LIMIT");
+    await active();
+    return report;
   } finally {
     cert.fill(0);
     await rm(dir, { recursive: true, force: true });

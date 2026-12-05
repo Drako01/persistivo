@@ -1076,6 +1076,10 @@ export async function relationalCommand(
       return;
     }
     if (action === "relationalSource" || action === "m9Source") {
+      const { rootGuard } = await import(
+        "../../adapters/src/runtime-journal-store.js"
+      );
+      const binding = await rootGuard(root);
       const profileFile = await ask(
           t.profile,
           action === "m9Source" ? "m9-source.json" : "server-source.json",
@@ -1102,6 +1106,7 @@ export async function relationalCommand(
           try {
             return await captureServerSource({
               root,
+              binding,
               profileFile,
               client,
               current,

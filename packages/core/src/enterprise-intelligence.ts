@@ -159,7 +159,7 @@ export function compareEnterpriseSnapshots(before: unknown, after: unknown) {
     throw Error("ENTERPRISE_TIME_ORDER");
   const beforeComplete = a.coverage === "declared-complete";
   const afterComplete = b.coverage === "declared-complete";
-  const complete = beforeComplete && afterComplete;
+  const inventoryComplete = beforeComplete && afterComplete;
   const left = new Map(a.objects.map((o) => [o.identitySha256, o])),
     right = new Map(b.objects.map((o) => [o.identitySha256, o]));
   const changes = [...new Set([...left.keys(), ...right.keys()])]
@@ -297,7 +297,7 @@ export function compareEnterpriseSnapshots(before: unknown, after: unknown) {
       }
     }
   return {
-    complete,
+    complete: inventoryComplete && unknownComponentCoverage.length === 0,
     changes,
     unknownComponentCoverage,
     regressions,

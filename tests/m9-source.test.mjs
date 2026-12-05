@@ -103,3 +103,55 @@ test("native metadata normalization hashes identities, validators and dependenci
     normalizeM9Mongo({ version: "8.0.2", collections: [] }, m),
   );
 });
+
+
+test("source capture rejects a replaced selected workspace before approval or credentials", async () => {
+  const { mkdtemp, realpath, mkdir, rename, rm } = await import(
+    "node:fs/promises"
+  );
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { rootGuard } = await import(
+    "../dist/packages/adapters/src/runtime-journal-store.js"
+  );
+  const { captureM9Source } = await import(
+    "../dist/packages/adapters/src/m9-source.js"
+  );
+  const { captureServerSource } = await import(
+    "../dist/packages/adapters/src/server-source.js"
+  );
+  const parent = await realpath(
+    await mkdtemp(join(tmpdir(), "persistivo-source-binding-")),
+  );
+  const root = join(parent, "workspace");
+  try {
+    await mkdir(root);
+    const binding = await rootGuard(root);
+    await rename(root, join(parent, "original"));
+    await mkdir(root);
+    let callbacks = 0;
+    for (const capture of [captureM9Source, captureServerSource]) {
+      await assert.rejects(
+        capture({
+          root,
+          binding,
+          profileFile: "source.json",
+          client: "/invalid-client",
+          current: () => true,
+          signal: new AbortController().signal,
+          approve: async () => {
+            callbacks++;
+            return true;
+          },
+          password: async () => {
+            callbacks++;
+            return "unused";
+          },
+        }),
+      );
+    }
+    assert.equal(callbacks, 0);
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
+});
