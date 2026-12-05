@@ -60,6 +60,7 @@ export function relationalFailure(error: unknown): RelationalFailure {
       "M9_HISTORY_CANCELLED",
       "ENGINE_CONFIG_CANCELLED",
       "DEMO_CANCELLED",
+      "SOURCE_PROFILE_CANCELLED",
     ].includes(m)
   )
     return "INTERRUPTED";

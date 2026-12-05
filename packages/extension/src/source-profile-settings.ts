@@ -4,6 +4,7 @@ import type { Locale } from "../../ui/src/i18n.js";
 import { sourceProfileCopy } from "../../ui/src/source-profile-copy.js";
 import {
   prepareSourceProfile,
+  prepareM9SourceProfile,
   publishSourceProfile,
   type SourceDraft,
 } from "../../adapters/src/source-profile-publication.js";
@@ -161,32 +162,22 @@ async function configureM9Source(
     !/^[A-Za-z0-9_-]{1,80}\.pem$/.test(certificateFile)
   )
     throw Error("M9_SOURCE_PROFILE");
-  const { readBounded } = await import("../../adapters/src/local-file.js");
-  const { join } = await import("node:path");
-  await guard.verify();
-  const certificatePath = join(guard.selected, certificateFile);
-  const bytes = await readBounded(certificatePath, 65536);
-  const profile = (
-    await import("../../core/src/m9-source-contract.js")
-  ).parseM9Source({
-    schemaVersion: 1,
-    kind: "persistivo-m9-metadata-source",
-    engine,
-    version,
-    ip,
-    port: Number(port),
-    database,
-    scope,
-    role,
-    certificateFile,
-    certificateSha256: createHash("sha256").update(bytes).digest("hex"),
-    clientSha256,
-  });
-  (await import("../../adapters/src/postgres-source.js")).sourceIp(ip);
-  (await import("../../adapters/src/m9-source.js")).validateM9Certificate(
-    bytes,
-    profile,
+  const prepared = await prepareM9SourceProfile(
+    root,
+    {
+      engine,
+      version,
+      ip,
+      port: Number(port),
+      database,
+      scope,
+      role,
+      certificateFile,
+      clientSha256,
+    },
+    guard,
   );
+  const profile = prepared.profile;
   const content = JSON.stringify(profile, null, 2) + "\n",
     digest = createHash("sha256").update(content).digest("hex");
   if (!current()) return;
@@ -207,17 +198,7 @@ async function configureM9Source(
   );
   if (!current()) return;
   if (answer !== t.create) return { engine, version, digest, created: false };
-  const verifyCertificate = async () => {
-    await guard.verify();
-    if (
-      createHash("sha256")
-        .update(await readBounded(certificatePath, 65536))
-        .digest("hex") !== profile.certificateSha256
-    )
-      throw Error("M9_SOURCE_CERTIFICATE_CHANGED");
-    await guard.verify();
-  };
-  await verifyCertificate();
+  await prepared.verify();
   const saved = await (
     await import("../../adapters/src/engine-config-publication.js")
   ).saveNewReviewedConfiguration(
@@ -226,7 +207,7 @@ async function configureM9Source(
     profile,
     current,
     guard,
-    verifyCertificate,
+    prepared.verify,
   );
   return { engine, version, digest: saved.sha256, created: true };
 }
