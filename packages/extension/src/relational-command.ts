@@ -837,31 +837,40 @@ export async function relationalCommand(
       if (current()) await show(result);
       return;
     }
-    if (action === "liquibaseTextManifest") {
+    if (
+      action === "liquibaseTextManifest" ||
+      action === "engineFrameworkSetup"
+    ) {
       const { rootGuard } = await import(
         "../../adapters/src/runtime-journal-store.js"
       );
       const binding = await rootGuard(root);
-      const engine = await vscode.window.showQuickPick(
-        [...engineFamilies(), "sqlserver"],
-        { placeHolder: t.engine },
-      );
-      if (!engine || !current()) return;
-      const file = await ask(t.file, "changelog.xml");
-      if (!file || !current()) return;
-      const version = await ask(t.version);
-      if (!version || !current()) return;
       const { previewFrameworkManifest, publishFrameworkManifest } =
         await import("../../adapters/src/framework-manifest-publication.js");
-      const selection = { kind: "liquibase" as const, file, version, engine };
+      let selection: Parameters<typeof previewFrameworkManifest>[1];
+      if (action === "liquibaseTextManifest") {
+        const engine = await vscode.window.showQuickPick(
+          [...engineFamilies(), "sqlserver"],
+          { placeHolder: t.engine },
+        );
+        if (!engine || !current()) return;
+        const file = await ask(t.file, "changelog.xml");
+        if (!file || !current()) return;
+        const version = await ask(t.version);
+        if (!version || !current()) return;
+        selection = { kind: "liquibase", file, version, engine };
+      } else {
+        const file = await ask(t.selection, "framework-selection.json");
+        if (!file || !current()) return;
+        selection = { kind: "sql-export", file };
+      }
       const preview = await previewFrameworkManifest(root, selection, binding);
       if (!current()) return;
       await show(preview.manifest, true);
       if (!current()) return;
+      const phase = preview.outputFile === "framework-phases.json";
       const approval = await vscode.window.showInformationMessage(
-        preview.outputFile === "framework-phases.json"
-          ? t.createPhases
-          : t.createFramework,
+        phase ? t.createPhases : t.createFramework,
         { modal: true },
         t.create,
       );
@@ -878,70 +887,25 @@ export async function relationalCommand(
       const capture = (value: readonly (FindingTarget | null)[]) => {
         targets = value;
       };
-      const result =
-        preview.outputFile === "framework-phases.json"
-          ? await (
-              await import("../../adapters/src/framework-phase-review.js")
-            ).reviewFrameworkPhases(
-              root,
-              preview.outputFile,
-              undefined,
-              capture,
-              binding,
-            )
-          : await (
-              await import("../../adapters/src/engine-framework.js")
-            ).analyzeEngineFramework(
-              root,
-              preview.outputFile,
-              undefined,
-              capture,
-              binding,
-            );
-      if (current()) await show(result, false, targets);
-      return;
-    }
-    if (action === "engineFrameworkSetup") {
-      const { rootGuard } = await import(
-        "../../adapters/src/runtime-journal-store.js"
-      );
-      const binding = await rootGuard(root);
-      const file = await ask(t.selection, "framework-selection.json");
-      if (!file || !current()) return;
-      const { previewFrameworkManifest, publishFrameworkManifest } =
-        await import("../../adapters/src/framework-manifest-publication.js");
-      const selection = { kind: "sql-export" as const, file };
-      const preview = await previewFrameworkManifest(root, selection, binding);
-      if (!current()) return;
-      await show(preview.manifest, true);
-      if (!current()) return;
-      const approval = await vscode.window.showInformationMessage(
-        t.createFramework,
-        { modal: true },
-        t.create,
-      );
-      if (approval !== t.create || !current()) return;
-      await publishFrameworkManifest(
-        root,
-        selection,
-        preview.approvalSha256,
-        current,
-        binding,
-      );
-      if (!current()) return;
-      const { analyzeEngineFramework } = await import(
-        "../../adapters/src/engine-framework.js"
-      );
-      let targets: readonly (FindingTarget | null)[] | undefined;
-      const result = await analyzeEngineFramework(
-        root,
-        "framework.json",
-        undefined,
-        (value) => {
-          targets = value;
-        },
-        binding,
-      );
+      const result = phase
+        ? await (
+            await import("../../adapters/src/framework-phase-review.js")
+          ).reviewFrameworkPhases(
+            root,
+            preview.outputFile,
+            undefined,
+            capture,
+            binding,
+          )
+        : await (
+            await import("../../adapters/src/engine-framework.js")
+          ).analyzeEngineFramework(
+            root,
+            preview.outputFile,
+            undefined,
+            capture,
+            binding,
+          );
       if (current()) await show(result, false, targets);
       return;
     }

@@ -11,6 +11,73 @@ import {
   nativeVersion,
 } from "../../core/src/native-framework.js";
 import { gooseVersion } from "../../core/src/goose-native.js";
+import { parseNativeRevisionPhases } from "../../core/src/native-revisions.js";
+
+async function previewNativeRevisionSelection(
+  guard: Awaited<ReturnType<typeof rootGuard>>,
+  file: string,
+  raw: Awaited<ReturnType<typeof readLocalJson>>,
+) {
+  const selection = parseNativeRevisionPhases(raw.value);
+  const digests = new Map<string, string>();
+  let totalBytes = 0;
+  const bind = async (path: string) => {
+    await guard.verify();
+    const bytes = await readBounded(
+      await checkedPath(guard.selected, path),
+      limits.bytes - totalBytes,
+    );
+    totalBytes += bytes.length;
+    new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    const digest = hash(bytes);
+    digests.set(path, digest);
+    return digest;
+  };
+  const entries = [];
+  for (const entry of selection.entries) {
+    entries.push({
+      id: entry.id,
+      up: entry.path,
+      down: entry.down,
+      dependsOn: entry.dependsOn,
+      nativeCombined: false,
+      upSha256: await bind(entry.path),
+      downSha256: entry.down ? await bind(entry.down) : null,
+    });
+  }
+  const manifest = {
+    schemaVersion: 2,
+    kind: "framework-phase-selection",
+    framework: selection.framework,
+    engine: selection.engine,
+    version: selection.version,
+    entries,
+  };
+  const { parseFrameworkPhaseSelection } = await import(
+    "./framework-phase-review.js"
+  );
+  parseFrameworkPhaseSelection(manifest);
+  for (const [path, digest] of digests) {
+    await guard.verify();
+    if (
+      hash(
+        await readBounded(await checkedPath(guard.selected, path), limits.bytes),
+      ) !== digest
+    )
+      throw Error("FRAMEWORK_SOURCE_CHANGED");
+  }
+  if (
+    !(await readLocalJson(guard.selected, file, 262144)).bytes.equals(raw.bytes)
+  )
+    throw Error("FRAMEWORK_SELECTION_CHANGED");
+  await guard.verify();
+  return {
+    manifest,
+    selectionSha256: hash(raw.bytes),
+    manifestSha256: hash(JSON.stringify(manifest)),
+    executable: false as const,
+  };
+}
 
 export async function previewFrameworkSelection(
   root: string,
@@ -21,6 +88,13 @@ export async function previewFrameworkSelection(
   if (guard.selected !== resolve(root)) throw Error("FRAMEWORK_ROOT_MISMATCH");
   await guard.verify();
   const raw = await readLocalJson(guard.selected, file, 262144);
+  if (
+    raw.value &&
+    typeof raw.value === "object" &&
+    "kind" in raw.value &&
+    raw.value.kind === "native-revision-phase-selection"
+  )
+    return previewNativeRevisionSelection(guard, file, raw);
   const input = exactRecord(raw.value, [
     "schemaVersion",
     "kind",
