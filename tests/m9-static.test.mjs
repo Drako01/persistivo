@@ -120,3 +120,25 @@ test("T-SQL typed index and composite foreign-key projections preserve source co
     }
   } finally {await rm(root,{recursive:true,force:true});}
 });
+
+test("T-SQL typed declarations reject trailing tokens and repeated index columns",async()=>{
+  const {inspectSqlServerStatic}=await import("../dist/packages/core/src/sqlserver-static.js");
+  const statement=sql=>inspectSqlServerStatic(sql)[0].statements[0];
+  for(const sql of [
+    "CREATE TABLE dbo.t (id INT NOT NULL NULL);",
+    "CREATE TABLE dbo.t (id INT nonsense);",
+    "CREATE TABLE dbo.t (id DECIMAL(12,));",
+    "CREATE TABLE dbo.t (id INT DEFAULT);",
+    "CREATE TABLE dbo.t (id INT IDENTITY(1,));",
+    "CREATE INDEX i ON dbo.t (a,a);",
+    "CREATE INDEX i ON dbo.t (a) INCLUDE (a);",
+  ])assert.equal(statement(sql).semantic,"lexical-only",sql);
+  const row=statement("ALTER TABLE dbo.t ADD [private] INT CONSTRAINT c DEFAULT (0) NOT NULL;");
+  assert.equal(row.semantic,"typed-column-projection");
+  assert.deepEqual(row.columns,[{type:"INT",parameters:[],max:false,nullable:"no",constraints:["DEFAULT"]}]);
+  assert.doesNotMatch(JSON.stringify(row),/private/);
+  const batches=inspectSqlServerStatic("CREATE TABLE dbo.t (id INT);\rGO\r  ALTER TABLE dbo.t ADD b INT;");
+  assert.equal(batches.length,2);
+  assert.equal(batches[1].statements[0].line,3);
+  assert.equal(batches[1].statements[0].column,3);
+});

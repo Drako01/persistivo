@@ -1,6 +1,6 @@
 // Static T-SQL batch segmentation only. Never use this result as execution authority.
 export function splitSqlServerBatches(sql: string) {
-  if (sql.length > 5 * 1024 * 1024 || sql.includes("\0"))
+  if (new TextEncoder().encode(sql).length > 5 * 1024 * 1024 || sql.includes("\0"))
     throw Error("TSQL_SOURCE_LIMIT");
   let state: "normal" | "single" | "double" | "bracket" = "normal";
   let depth = 0, start = 0, line = 1, firstLine = 1;
@@ -12,9 +12,11 @@ export function splitSqlServerBatches(sql: string) {
     }
   };
   for (let pos = 0; pos < sql.length;) {
-    const lf = sql.indexOf("\n", pos);
-    const end = lf === -1 ? sql.length : lf + 1;
-    const text = sql.slice(pos, end).replace(/\r?\n$/, "");
+    let end = pos;
+    while (end < sql.length && sql[end] !== "\r" && sql[end] !== "\n") end++;
+    const text = sql.slice(pos, end);
+    if (sql[end] === "\r" && sql[end+1] === "\n") end += 2;
+    else if (end < sql.length) end++;
     if (state === "normal" && depth === 0) {
       if (/^\s*(?:!!|:[a-z])/i.test(text)) throw Error("TSQL_SQLCMD_UNSUPPORTED");
       if (/^\s*GO(?:\s|$)/i.test(text)) {

@@ -86,6 +86,7 @@ function shape(tokens:readonly Token[],i:number){
         parameters.push(n);next++;
         if(tokens[next]?.text!==",")break;
         next++;
+        if(tokens[next]?.kind!=="number")return null;
       }
     }
     if(tokens[next]?.text!==")"||(!max&&!parameters.length))return null;
@@ -151,14 +152,18 @@ type ConstraintProjection = {
 function keyList(tokens: readonly Token[], start: number, directions: boolean) {
   if (tokens[start]?.text !== "(") return null;
   const keys: ("ASC" | "DESC")[] = [];
+  const identities = new Set<string>();
   let i = start + 1;
   for (;;) {
     if (!identifier(tokens, i) || keys.length >= 32) return null;
+    const identity = tokens[i]?.identity;
+    if (!identity || identities.has(identity)) return null;
+    identities.add(identity);
     i++;
     let order: "ASC" | "DESC" = "ASC";
     if (directions && ["ASC","DESC"].includes(tokens[i]?.text ?? "")) order = tokens[i++]!.text as "ASC" | "DESC";
     keys.push(order);
-    if (tokens[i]?.text === ")") return { keys, next: i + 1 };
+    if (tokens[i]?.text === ")") return { keys, identities, next: i + 1 };
     if (tokens[i++]?.text !== ",") return null;
   }
 }
@@ -178,7 +183,7 @@ function indexProjection(tokens: readonly Token[]): IndexProjection | null {
   let included = 0;
   if (tokens[i]?.text === "INCLUDE") {
     const extra = keyList(tokens,i+1,false);
-    if (!extra) return null;
+    if (!extra || [...extra.identities].some(id => columns.identities.has(id))) return null;
     included = extra.keys.length; i = extra.next;
   }
   let online: IndexProjection["online"] = "unspecified";
@@ -232,6 +237,67 @@ function tableConstraint(tokens: readonly Token[]): ConstraintProjection | null 
   }
   return i===tokens.length?result:null;
 }
+type ColumnProjection = {type:string;parameters:number[];max:boolean;nullable:"yes"|"no"|"unspecified";constraints:string[]};
+function groupEnd(tokens: readonly Token[], start: number) {
+  if (tokens[start]?.text !== "(") return -1;
+  let depth = 0;
+  for (let i=start;i<tokens.length;i++) {
+    if(tokens[i]?.text==="(")depth++;
+    if(tokens[i]?.text===")"&&--depth===0)return i+1;
+  }
+  return -1;
+}
+function columnProjection(tokens: readonly Token[]): ColumnProjection | null {
+  if(!identifier(tokens,0))return null;
+  const type=shape(tokens,1);
+  if(!type)return null;
+  let i=type.next,nullable:ColumnProjection["nullable"]="unspecified";
+  const constraints:string[]=[];
+  while(i<tokens.length){
+    let word=tokens[i]?.text;
+    if(word==="CONSTRAINT"){
+      if(!identifier(tokens,i+1))return null;
+      i+=2;word=tokens[i]?.text;
+      if(!["PRIMARY","UNIQUE","DEFAULT","CHECK","REFERENCES"].includes(word??""))return null;
+    }
+    if(word==="NULL"||word==="NOT"){
+      if(nullable!=="unspecified")return null;
+      if(word==="NOT"&&tokens[i+1]?.text!=="NULL")return null;
+      nullable=word==="NULL"?"yes":"no";i+=word==="NULL"?1:2;continue;
+    }
+    if(!word||constraints.includes(word))return null;
+    if(word==="PRIMARY"){
+      if(tokens[i+1]?.text!=="KEY")return null;
+      i+=2;
+      if(["CLUSTERED","NONCLUSTERED"].includes(tokens[i]?.text??""))i++;
+    }else if(word==="UNIQUE"){
+      i++;
+      if(["CLUSTERED","NONCLUSTERED"].includes(tokens[i]?.text??""))i++;
+    }else if(word==="IDENTITY"){
+      i++;
+      if(tokens[i]?.text==="("){
+        const integer=()=>{if(["+","-"].includes(tokens[i]?.text??""))i++;return tokens[i++]?.kind==="number";};
+        i++;
+        if(!integer()||tokens[i++]?.text!==","||!integer()||tokens[i++]?.text!==")")return null;
+      }
+    }else if(word==="CHECK"||word==="DEFAULT"){
+      i++;
+      if(tokens[i]?.text==="("){const end=groupEnd(tokens,i);if(end<=i+2)return null;i=end;}
+      else if(word==="DEFAULT"){
+        if(tokens[i]?.text==="N"&&tokens[i+1]?.kind==="literal")i++;
+        if(!["number","literal"].includes(tokens[i]?.kind??"")&&tokens[i]?.text!=="NULL")return null;
+        i++;
+      }else return null;
+    }else if(word==="REFERENCES"){
+      i=qualified(tokens,i+1);if(i<0)return null;
+      const ref=keyList(tokens,i,false);if(!ref||ref.keys.length!==1)return null;
+      i=ref.next;
+      // Inline referential actions are deliberately not inferred.
+    }else return null;
+    constraints.push(word);
+  }
+  return {type:type.name,parameters:type.parameters,max:type.max,nullable,constraints};
+}
 function classify(tokens: readonly Token[]) {
   const words = tokens.map((t) => t.kind === "word" ? t.text : "");
   const has = (word: string) => words.includes(word);
@@ -244,7 +310,7 @@ function classify(tokens: readonly Token[]) {
       words.some(w=>["IF","WHILE","CURSOR","TRY","CATCH","GOTO","WAITFOR","RAISERROR","THROW","OUTPUT","OPENXML","OPENJSON","BULK"].includes(w)))
     return { kind: "unsupported", risk: "unknown", ...base, semantic:"unsupported",columns:[],references:0,transaction:"unknown",tableConstraints:[] as ConstraintProjection[],index:null as IndexProjection | null };
   let kind = "unknown", risk = "unknown", semantic="lexical-only";
-  const columns:{type:string;parameters:number[];max:boolean;nullable:"yes"|"no"|"unspecified";constraints:string[]}[]=[];
+  const columns: ColumnProjection[]=[];
   let references=0;
   const tableConstraints: ConstraintProjection[] = [];
   let index: IndexProjection | null = null;
@@ -266,14 +332,11 @@ function classify(tokens: readonly Token[]) {
           const refs=part.filter(t=>t.kind==="word"&&t.text==="REFERENCES").length;
           references+=refs;continue;
         }
-        if(!identifier(part,pos)){valid=false;break;}
-        const type=shape(part,pos+1);
-        if(!type){valid=false;break;}
-        const tail=part.slice(type.next).map(t=>t.kind==="word"?t.text:"");
-        const nullable=tail.some((x,i)=>x==="NOT"&&tail[i+1]==="NULL")?"no":tail.includes("NULL")?"yes":"unspecified";
-        const constraints=["PRIMARY","UNIQUE","CHECK","DEFAULT","IDENTITY","REFERENCES"].filter(x=>tail.includes(x));
-        references+=constraints.includes("REFERENCES")?1:0;
-        columns.push({type:type.name,parameters:type.parameters,max:type.max,nullable,constraints});
+        if(pos!==0){valid=false;break;}
+        const column=columnProjection(part);
+        if(!column){valid=false;break;}
+        references+=column.constraints.includes("REFERENCES")?1:0;
+        columns.push(column);
       }
       if(valid&&columns.length)semantic="typed-column-projection";
       else {columns.length=0;tableConstraints.length=0;references=0;}
@@ -289,6 +352,7 @@ function classify(tokens: readonly Token[]) {
     if(next>=0&&verb==="ADD"){
       const constraint=tableConstraint(tokens.slice(next+1));
       if(constraint){tableConstraints.push(constraint);semantic="typed-constraint-projection";references=constraint.kind==="foreign-key"?1:0;}
+      else {const column=columnProjection(tokens.slice(next+1));if(column){columns.push(column);semantic="typed-column-projection";references=column.constraints.includes("REFERENCES")?1:0;}}
     }
     if(next>=0&&verb==="ALTER"&&words[next+1]==="COLUMN"&&identifier(tokens,next+2)){
       const type=shape(tokens,next+3);
