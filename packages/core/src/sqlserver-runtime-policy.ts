@@ -13,6 +13,10 @@ export const sqlServerMounts = {
 } as const;
 const startup =
   'i=0; while [ ! -f /tmp/persistivo-start ]; do i=$((i+1)); [ "$i" -le 60 ] || exit 1; sleep 1; done; IFS= read -r MSSQL_SA_PASSWORD < /tmp/persistivo-start; rm /tmp/persistivo-start; export MSSQL_SA_PASSWORD; exec /opt/mssql/bin/sqlservr';
+// The official sqlservr binary carries the file capability cap_net_bind_service=ep;
+// exec fails with EPERM unless that single capability stays in the bounding set.
+const boundCapability = "NET_BIND_SERVICE";
+const boundCapabilityMask = "0000000000000400";
 const environment = [
   "ACCEPT_EULA=Y",
   "MSSQL_PID=Developer",
@@ -67,6 +71,8 @@ export function sqlServerCreateArgs(image: string, nonce: string) {
     "--read-only",
     "--cap-drop",
     "ALL",
+    "--cap-add",
+    boundCapability,
     "--security-opt",
     "no-new-privileges",
     "--user",
@@ -141,7 +147,10 @@ export function verifySqlServerTarget(raw: unknown, t: OwnedTarget) {
     h.ReadonlyRootfs !== true ||
     h.Privileged !== false ||
     !equal(h.CapDrop, ["ALL"]) ||
-    !empty(h.CapAdd) ||
+    !(
+      equal(h.CapAdd, [boundCapability]) ||
+      equal(h.CapAdd, ["CAP_" + boundCapability])
+    ) ||
     !(
       equal(h.SecurityOpt, ["no-new-privileges"]) ||
       equal(h.SecurityOpt, ["no-new-privileges=true"])
@@ -174,6 +183,21 @@ export function verifySqlServerTarget(raw: unknown, t: OwnedTarget) {
     throw Error("SQLSERVER_TARGET_ISOLATION");
   return record(d.State).Running === true;
 }
+const capability = (status: string, key: string) =>
+  new RegExp("^" + key + ":\\s+([0-9a-f]{16})$", "m").exec(status)?.[1];
+// Bounding set is exactly NET_BIND_SERVICE; the effective/permitted sets hold
+// nothing (shell wrapper) or only that capability (sqlservr file capability).
+function capabilitiesWithin(status: string) {
+  return (
+    capability(status, "CapBnd") === boundCapabilityMask &&
+    capability(status, "CapAmb") === "0".repeat(16) &&
+    ["CapEff", "CapPrm"].every((key) =>
+      ["0".repeat(16), boundCapabilityMask].includes(
+        capability(status, key) ?? "",
+      ),
+    )
+  );
+}
 export function verifySqlServerLive(
   mountInfo: string,
   interfaces: string,
@@ -202,9 +226,7 @@ export function verifySqlServerLive(
     }) ||
     interfaces.trim() !== "lo" ||
     !/^Uid:\s+10001\s+10001\s+10001\s+10001$/m.test(status) ||
-    !["CapEff", "CapPrm", "CapBnd", "CapAmb"].every((key) =>
-      new RegExp("^" + key + ":\\s+0+$", "m").test(status),
-    ) ||
+    !capabilitiesWithin(status) ||
     !/^NoNewPrivs:\s+1$/m.test(status) ||
     !/^Seccomp:\s+2$/m.test(status)
   )
