@@ -1,6 +1,7 @@
 import { hash } from "./runtime-preflight.js";
 import { exactRecord } from "../../core/src/rehearsal-contract.js";
 import { mongoBsonTypes } from "../../core/src/mongodb-document-policy.js";
+import { mongoIndexDefinitionSha256 } from "./m9-source-normalize.js";
 
 const digest = (v: unknown) => hash(JSON.stringify(v));
 const bsonTypes = new Set<string>(mongoBsonTypes);
@@ -46,7 +47,14 @@ export function analyzeMongoDocuments(raw:unknown, scopeSha256:string) {
       const requiredNames=s.required===undefined?[]:Array.isArray(s.required)?s.required.map(identifier):null;
       if(requiredNames===null||requiredNames.length>256||new Set(requiredNames).size!==requiredNames.length)throw Error("MONGO_DOCUMENT_REQUIRED");
       const constraints=Object.fromEntries(Object.entries(s).filter(([k])=>!["bsonType","properties","required","items","description","title"].includes(k)).sort(([a],[b])=>a.localeCompare(b)));
-      fields.push({identitySha256:digest([identitySha256,path]),required,bsonTypes:normalizedTypes,constraintsSha256:digest(constraints)});
+      // Preserve unsupported array item constraints and requirements for fields
+      // outside the projected properties. Their meaning stays unknown, but a
+      // change to the declared contract must not vanish from drift analysis.
+      const undeclaredRequired=requiredNames.filter(key=>!properties||!Object.hasOwn(properties,key)).sort();
+      const constraintInput=s.items!==undefined||undeclaredRequired.length
+        ? {constraints, ...(s.items!==undefined?{items:s.items}:{}), undeclaredRequired}
+        : constraints;
+      fields.push({identitySha256:digest([identitySha256,path]),required,bsonTypes:normalizedTypes,constraintsSha256:digest(constraintInput)});
       if(s.properties!==undefined&&!properties)unsupported=true;
       if(properties){
         const names=Object.keys(properties);
@@ -78,7 +86,7 @@ export function analyzeMongoDocuments(raw:unknown, scopeSha256:string) {
       if((index.unique!==undefined&&typeof index.unique!=="boolean")||(index.sparse!==undefined&&typeof index.sparse!=="boolean")||(index.partialFilterExpression!==undefined&&!record(index.partialFilterExpression)))unsupported=true;
       const ttl=index.expireAfterSeconds===undefined?null:number(index.expireAfterSeconds);
       if(index.expireAfterSeconds!==undefined&&(ttl===null||ttl<0))unsupported=true;
-      return {identitySha256:digest([scopeSha256,id,identifier(index.name)]),columns,
+      return {identitySha256:digest([scopeSha256,id,identifier(index.name)]),definitionSha256:mongoIndexDefinitionSha256(index),columns,
         unique:index.unique===true,sparse:index.sparse===true,partial:index.partialFilterExpression!==undefined,
         ttlSeconds:ttl!==null&&ttl>=0?ttl:null};
     });
@@ -86,7 +94,7 @@ export function analyzeMongoDocuments(raw:unknown, scopeSha256:string) {
     const action=options.validationAction==="warn"?"warn":options.validationAction==="error"||options.validationAction===undefined?"error":"unknown";
     const level=options.validationLevel==="off"?"off":options.validationLevel==="moderate"?"moderate":options.validationLevel==="strict"||options.validationLevel===undefined?"strict":"unknown";
     if(action==="unknown"||level==="unknown")unsupported=true;
-    return {identitySha256,validator:options.validator===undefined?"absent":unsupported?"partial":"declared-subset",validationAction:action,validationLevel:level,fields,indexes,
+    return {identitySha256,validatorSha256:options.validator===undefined?null:digest(options.validator),validator:options.validator===undefined?"absent":unsupported?"partial":"declared-subset",validationAction:action,validationLevel:level,fields,indexes,
       findings:[...(action==="warn"||level==="off"?["VALIDATION_NOT_ENFORCED"]:[]),...(level==="moderate"?["VALIDATION_PARTIAL"]:[]),
         ...(indexes.some(i=>i.ttlSeconds!==null)?["TTL_DELETION_POLICY"]:[]),...(unsupported?["UNSUPPORTED_METADATA"]:[])]};
   });

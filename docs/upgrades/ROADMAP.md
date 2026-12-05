@@ -413,3 +413,7 @@ Framework phase review now combines declared and SQL-derived forward dependencie
 ### RF-45.2 / RF-47–49 candidate integration
 
 SQL Server dependency review retains ambiguous definitions instead of resurrecting their identity after a third CREATE, exposes unique forward candidates as unresolved, and projects dependency diagnostics in Control Center. Enterprise timelines expose version changes and reject ambiguous timestamps; strict coverage gates block uncomparable transitions. JSON, Markdown, JUnit and Control Center carry the result. Regression tests written, exact-head NOT_RUN; CODE_COMPLETE=NO. No PR or release.
+
+### RF-46.2 — document definition drift
+
+New document projections retain optional exact validator/index definition digests, cross-check them against full catalog captures, and detect changes to index options (including unique partial-filter changes) and array-item validator constraints. Older projections remain readable; unavailable legacy hashes do not establish a change. Array item interpretation remains partial, not an executable migration contract. Regression tests added; exact-head NOT_RUN. CODE_COMPLETE=NO; no publication authorization.

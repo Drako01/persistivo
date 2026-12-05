@@ -116,3 +116,40 @@ test("Mongo document projections reject false certainty and derive omitted enfor
   assert.ok(risks.findings.some(f=>f.code==="UNIQUENESS_RELAXED_REVIEW"));
   assert.ok(risks.findings.some(f=>f.code==="TTL_RETENTION_REVIEW"));
 });
+
+test("MongoDB preserves array validator changes and index option changes without leaking source expressions",async()=>{
+  const {compareMongoDocumentAnalysis}=await import("../dist/packages/core/src/mongodb-document-policy.js");
+  const before=structuredClone(raw);
+  before.collections[0].options.validator.$jsonSchema.properties["private-field"]={bsonType:"array",items:{bsonType:"string",pattern:"private-pattern"}};
+  before.collections[0].indexes[0].unique=true;
+  before.collections[0].indexes[0].partialFilterExpression={"private-field":{$exists:true}};
+  const after=structuredClone(before);
+  after.collections[0].options.validator.$jsonSchema.properties["private-field"].items.pattern="changed-private-pattern";
+  after.collections[0].indexes[0].partialFilterExpression={"private-field":{$exists:false}};
+  const a=analyzeMongoDocuments(before,scope),b=analyzeMongoDocuments(after,scope);
+  assert.equal(a.collections[0].validator,"partial");
+  const report=compareMongoDocumentAnalysis(a,b);
+  for(const code of ["VALIDATOR_CONSTRAINT_CHANGE_REVIEW","VALIDATOR_DEFINITION_CHANGE_REVIEW","UNIQUENESS_PRECHECK_REQUIRED","INDEX_DEFINITION_CHANGE_REVIEW"])
+    assert.ok(report.findings.some(f=>f.code===code),code);
+  assert.doesNotMatch(JSON.stringify([a,b,report]),/private-pattern|private-field/);
+  // Old projections remain readable and do not report a change solely because
+  // an exact digest was not part of the earlier contract.
+  const legacy=structuredClone(a);
+  delete legacy.collections[0].validatorSha256;
+  delete legacy.collections[0].indexes[0].definitionSha256;
+  assert.ok(!compareMongoDocumentAnalysis(legacy,a).findings.some(f=>f.code==="INDEX_DEFINITION_CHANGE_REVIEW"));
+});
+
+test("combined MongoDB captures reject mismatched declared validator and index definitions",async()=>{
+  const {normalizeM9Mongo}=await import("../dist/packages/adapters/src/m9-source-normalize.js");
+  const {bindMongoDocumentCapture}=await import("../dist/packages/core/src/mongodb-capture-binding.js");
+  const catalog=normalizeM9Mongo(raw,{engine:"mongodb",database:"fixture",version:raw.version});
+  const document=analyzeMongoDocuments(raw,catalog.scopeSha256);
+  assert.doesNotThrow(()=>bindMongoDocumentCapture(catalog,document));
+  const wrongValidator=structuredClone(document);
+  wrongValidator.collections[0].validatorSha256="f".repeat(64);
+  assert.throws(()=>bindMongoDocumentCapture(catalog,wrongValidator),/MONGO_CAPTURE_SCOPE/);
+  const wrongIndex=structuredClone(document);
+  wrongIndex.collections[0].indexes[0].definitionSha256="f".repeat(64);
+  assert.throws(()=>bindMongoDocumentCapture(catalog,wrongIndex),/MONGO_CAPTURE_SCOPE/);
+});

@@ -28,3 +28,7 @@ Exact candidate real standalone and single-node replica fixtures and independent
 Native catalog and document analysis use consistent collection/index identity digests. Enterprise projection binds engine/version/scope and the captured identities before carrying document findings into organization policy. Partial absence does not establish resolution. Journal terminal reasons are bounded, localized diagnostics rather than raw server errors.
 
 Independent restore validates captured archive bytes and origin plan/source binding before any destination provisioning. Invalid or duplicate transfer allocations are wiped, including backup observation journal failures. Imported journal enums are exact strings; cancellation is checked during history scanning and journal review.
+
+### RF-46.2 — document definition drift
+
+New document projections retain optional exact validator/index definition digests, cross-check them against full catalog captures, and detect changes to index options (including unique partial-filter changes) and array-item validator constraints. Older projections remain readable; unavailable legacy hashes do not establish a change. Array item interpretation remains partial, not an executable migration contract. Regression tests added; exact-head NOT_RUN. CODE_COMPLETE=NO; no publication authorization.

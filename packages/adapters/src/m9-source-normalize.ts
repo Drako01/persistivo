@@ -16,6 +16,10 @@ function rows(v:unknown,limit:number){
  if(!Array.isArray(v)||v.length>limit)throw Error("M9_METADATA_LIMIT");
  return v.map(obj);
 }
+export function mongoIndexDefinitionSha256(index:Record<string,unknown>){
+ const {name:_,ns:__,...definition}=index;
+ return digest(definition);
+}
 export function normalizeM9Mongo(raw:unknown,p:M9Source){
  const v=exactRecord(raw,["version","collections"]);
  if(v.version!==p.version||p.engine!=="mongodb")throw Error("M9_METADATA_VERSION");
@@ -25,8 +29,7 @@ export function normalizeM9Mongo(raw:unknown,p:M9Source){
   const {validator,...other}=options;
   const indexes=rows(c.indexes,64).map(i=>{
    const indexName=name(i.name);
-   const {name:_,ns:__,...definition}=i;
-   return {identitySha256:digest([scopeSha256,collection,indexName]),definitionSha256:digest(definition)};
+   return {identitySha256:digest([scopeSha256,collection,indexName]),definitionSha256:mongoIndexDefinitionSha256(i)};
   });
   return {identitySha256:digest([scopeSha256,collection]),validatorSha256:validator===undefined?null:digest(validator),
     optionsSha256:digest(other),indexes};

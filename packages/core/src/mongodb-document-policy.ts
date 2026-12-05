@@ -33,7 +33,8 @@ export function parseMongoDocumentAnalysis(input: unknown) {
     throw Error("MONGO_DOCUMENT_POLICY_INPUT");
   let totalFields = 0;
   const collections = unique(array(r.collections, 100).map(value => {
-    const c = exactRecord(value, ["identitySha256", "validator", "validationAction", "validationLevel", "fields", "indexes", "findings"]);
+    const hasValidatorDigest=!!value&&typeof value==="object"&&Object.hasOwn(value,"validatorSha256");
+    const c = exactRecord(value, ["identitySha256", "validator", "validationAction", "validationLevel", "fields", "indexes", "findings",...(hasValidatorDigest?["validatorSha256"]:[])]);
     const fields = unique(array(c.fields, 10000).map(value => {
       if (++totalFields > 10000) throw Error("MONGO_DOCUMENT_POLICY_LIMIT");
       const f = exactRecord(value, ["identitySha256", "required", "bsonTypes", "constraintsSha256"]);
@@ -42,18 +43,21 @@ export function parseMongoDocumentAnalysis(input: unknown) {
         constraintsSha256: sha256(f.constraintsSha256) };
     }), f => f.identitySha256);
     const indexes = unique(array(c.indexes, 64).map(value => {
-      const i = exactRecord(value, ["identitySha256", "columns", "unique", "sparse", "partial", "ttlSeconds"]);
+      const hasDefinition=!!value&&typeof value==="object"&&Object.hasOwn(value,"definitionSha256");
+      const i = exactRecord(value, ["identitySha256", "columns", "unique", "sparse", "partial", "ttlSeconds",...(hasDefinition?["definitionSha256"]:[])]);
       const columns = unique(array(i.columns, 32).map(value => {
         const k = exactRecord(value, ["identitySha256", "kind"]);
         return { identitySha256: sha256(k.identitySha256), kind: choose(k.kind, indexKinds) };
       }), k => k.identitySha256, false);
       if (!columns.length) throw Error("MONGO_DOCUMENT_POLICY_INDEX");
-      return { identitySha256: sha256(i.identitySha256), columns, unique: bool(i.unique),
+      return { identitySha256: sha256(i.identitySha256), ...(hasDefinition?{definitionSha256:sha256(i.definitionSha256)}:{}), columns, unique: bool(i.unique),
         sparse: bool(i.sparse), partial: bool(i.partial),
         ttlSeconds: i.ttlSeconds === null ? null : boundedInteger(i.ttlSeconds, 0, Number.MAX_SAFE_INTEGER) };
     }), i => i.identitySha256);
     const validator = choose(c.validator, ["absent", "partial", "declared-subset"] as const);
     if (validator === "absent" && fields.length) throw Error("MONGO_DOCUMENT_POLICY_VALIDATOR");
+    if (hasValidatorDigest && (c.validatorSha256===null)!==(validator==="absent")) throw Error("MONGO_DOCUMENT_POLICY_VALIDATOR");
+    const validatorSha256=hasValidatorDigest?(c.validatorSha256===null?null:sha256(c.validatorSha256)):undefined;
     const validationAction=choose(c.validationAction,["warn","error","unknown"] as const);
     const validationLevel=choose(c.validationLevel,["off","moderate","strict","unknown"] as const);
     const declared=unique(array(c.findings,4).map(f=>choose(f,sourceFindings)),f=>f);
@@ -63,7 +67,7 @@ export function parseMongoDocumentAnalysis(input: unknown) {
     if(validationLevel==="moderate")findings.add("VALIDATION_PARTIAL");
     if(indexes.some(i=>i.ttlSeconds!==null))findings.add("TTL_DELETION_POLICY");
     if(validator==="partial"||validationAction==="unknown"||validationLevel==="unknown"||indexes.some(i=>i.columns.some(k=>k.kind==="UNKNOWN")))findings.add("UNSUPPORTED_METADATA");
-    return {identitySha256:sha256(c.identitySha256),validator,validationAction,validationLevel,fields,indexes,findings:[...findings].sort()};
+    return {identitySha256:sha256(c.identitySha256),...(hasValidatorDigest?{validatorSha256}:{}),validator,validationAction,validationLevel,fields,indexes,findings:[...findings].sort()};
   }), c => c.identitySha256);
   return { kind: "mongodb-document-analysis" as const, version: r.version,
     scopeSha256: sha256(r.scopeSha256), coverage: "partial" as const, collections, executable: false as const };
@@ -108,6 +112,8 @@ export function compareMongoDocumentAnalysis(before: unknown, after: unknown) {
         old.validationLevel === "strict" && ["off", "moderate"].includes(next.validationLevel) ||
         old.validationLevel === "moderate" && next.validationLevel === "off")
       emit(id, id, "VALIDATION_WEAKENED", "high");
+    if (old.validatorSha256!==undefined&&next.validatorSha256!==undefined&&old.validatorSha256!==next.validatorSha256)
+      emit(id,id,"VALIDATOR_DEFINITION_CHANGE_REVIEW","high");
     const previousFields = new Map(old.fields.map(f => [f.identitySha256, f]));
     const currentFields = new Map(next.fields.map(f => [f.identitySha256, f]));
     for (const key of [...new Set([...previousFields.keys(), ...currentFields.keys()])].sort()) {
@@ -131,10 +137,11 @@ export function compareMongoDocumentAnalysis(before: unknown, after: unknown) {
       if (!y) { emit(id, key, "INDEX_SCOPE_UNKNOWN", "unknown"); continue; }
       if (y.ttlSeconds !== null && (!x || x.ttlSeconds === null || y.ttlSeconds < x.ttlSeconds))
         emit(id, key, "TTL_DELETION_REVIEW", "high");
-      if (y.unique && (!x?.unique || JSON.stringify(x.columns)!==JSON.stringify(y.columns)||x.partial!==y.partial||x.sparse!==y.sparse)) emit(id, key, "UNIQUENESS_PRECHECK_REQUIRED", "high");
+      const definitionChanged=!!x&&x.definitionSha256!==undefined&&y.definitionSha256!==undefined&&x.definitionSha256!==y.definitionSha256;
+      if (y.unique && (!x?.unique || JSON.stringify(x.columns)!==JSON.stringify(y.columns)||x.partial!==y.partial||x.sparse!==y.sparse||definitionChanged)) emit(id, key, "UNIQUENESS_PRECHECK_REQUIRED", "high");
       if (x?.unique && !y.unique) emit(id,key,"UNIQUENESS_RELAXED_REVIEW","high");
       if (x?.ttlSeconds!==null && x?.ttlSeconds!==undefined && (y.ttlSeconds===null||y.ttlSeconds>x.ttlSeconds)) emit(id,key,"TTL_RETENTION_REVIEW","medium");
-      if (x && JSON.stringify(x) !== JSON.stringify(y)) emit(id, key, "INDEX_DEFINITION_CHANGE_REVIEW", "medium");
+      if (x && (definitionChanged||JSON.stringify(x.columns)!==JSON.stringify(y.columns)||x.unique!==y.unique||x.sparse!==y.sparse||x.partial!==y.partial||x.ttlSeconds!==y.ttlSeconds)) emit(id, key, "INDEX_DEFINITION_CHANGE_REVIEW", "medium");
     }
   }
   return { kind: "mongodb-document-comparison" as const, version: a.version, scopeSha256: a.scopeSha256,

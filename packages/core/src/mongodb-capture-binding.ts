@@ -13,8 +13,9 @@ export function bindMongoDocumentCapture(catalogInput:unknown,documentInput:unkn
   for(const c of document.collections){
     const source=collections.get(c.identitySha256);
     if(!source||source.indexes.length!==c.indexes.length||
-        c.indexes.some(i=>!source.indexes.some(j=>j.identitySha256===i.identitySha256))||
-        (source.validatorSha256===null)!==(c.validator==="absent"))
+        c.indexes.some(i=>!source.indexes.some(j=>j.identitySha256===i.identitySha256&&(i.definitionSha256===undefined||j.definitionSha256===i.definitionSha256)))||
+        (source.validatorSha256===null)!==(c.validator==="absent")||
+        (c.validatorSha256!==undefined&&source.validatorSha256!==c.validatorSha256))
       throw Error("MONGO_CAPTURE_SCOPE");
   }
   return {catalog,document};
