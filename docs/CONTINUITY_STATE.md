@@ -1,3 +1,7 @@
+### RNF-04/06/10 / M8.03 — exact local qualification binding
+
+The qualification process rechecks clean exact source identity after installed testing and after final artifact verification; oversized child output cannot qualify even on exit zero. Local Windows/WSL verification logs now retain the actual verified VSIX digest and source-bound JSON receipt. Acceptance rejects contradictory stage markers and missing/mismatched local VSIX evidence. Existing gates and owner approval remain mandatory. Installed smoke now exercises native discovery preview and actual create-only publication. Tests written; owner execution pending. No PR/release or code completion claim.
+
 ### RF-47–49 — historical policy observations
 
 Organization policy now evaluates known critical/high counts throughout each contiguous version epoch, not only its most recent snapshot. Per-snapshot observations retain exact timestamps, drift, coverage and verdict; the gate exposes blocked observation totals while keeping epoch-level violations deduplicated. Markdown and Control Center show the historical observations and scoped impact contexts; JUnit and MCP inherit the same non-authorizing aggregate. Tests written; owner execution pending. No release authority.

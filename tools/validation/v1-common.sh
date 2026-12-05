@@ -57,8 +57,19 @@ prior_upgrade_fixture() {
   '
 }
 verify_local_release() {
-  node tools/release/verify-release.mjs dist/release "$V1_VERSION" "$PERSISTIVO_SOURCE_SHA" --publication
-  printf 'V1_INSTALLED_UPGRADE=PASS\n'
+  local verified digest
+  verified="$(node tools/release/verify-release.mjs dist/release "$V1_VERSION" "$PERSISTIVO_SOURCE_SHA" --publication)"
+  printf '%s\n' "$verified"
+  digest="$(printf '%s' "$verified" | node --input-type=module -e '
+    import { readFileSync } from "node:fs";
+    const value=JSON.parse(readFileSync(0,"utf8"));
+    if(value.version!=="1.0.0" || value.sourceSha!==process.env.PERSISTIVO_SOURCE_SHA ||
+      value.artifact!=="persistivo-1.0.0.vsix" || !/^[a-f0-9]{64}$/.test(value.sha256))
+      throw Error("V1_ARTIFACT_BINDING");
+    console.log(value.sha256);
+  ')"
+  [[ "$digest" =~ ^[a-f0-9]{64}$ ]] || fail "Digest de VSIX inválido"
+  printf 'V1_LOCAL_VSIX_SHA256=%s\nV1_INSTALLED_UPGRADE=PASS\n' "$digest"
 }
 quality() {
   stage "03. DEPENDENCIAS"

@@ -2,6 +2,10 @@
 
 ## [1.0.0] — Unreleased candidate
 
+- Add localized framework onboarding, workspace- and source-bound CLI/editor publication, and Prisma provider-lock review.
+- Add typed T-SQL data observations, per-index MongoDB drift and dependency evolution, historical enterprise policy observations, strict native output decoding and MCP lifecycle guards.
+- Bind local qualification logs to exact verified VSIX bytes and reject contradictory evidence; retain owner and CI gates.
+
 - Add isolated MongoDB single-node replica DML transaction probes, topology-bound journal and independent restore, and redacted document evolution policy.
 - Extend Liquibase JSON/XML/YAML and Goose native phase review across four relational dialects; share seven native framework ledger contracts with SQL Server.
 

@@ -479,7 +479,7 @@ export function projectProductResult(
     table(t.findings,[t.digest,t.object,t.from,t.to,t.status],reviews.flatMap(c=>list(record(c).findingChanges).map(f=>({...record(f),projectSha256:record(c).projectSha256}))),v=>[hash(v.projectSha256),hash(v.identitySha256),allowed(v.before,riskLevels),allowed(v.after,riskLevels),allowed(v.change,["introduced","resolved","escalated","reduced","unchanged","unknown"])]);
     table(t.dependencies,[t.digest,t.object,t.status],reviews.flatMap(c=>list(record(c).unknownDependencies).map(id=>({projectSha256:record(c).projectSha256,id}))),v=>[hash(v.projectSha256),hash(v.id),"UNKNOWN"]);
     table(t.dependencies,[t.digest,scopeLabel,t.engine,t.version,t.from,t.to,t.object],
-      reviews.flatMap(c=>list(record(c).impacted).map(id=>({...record(c),id}))),v=>[
+      reviews.flatMap(c=>list(record(c).impacted).map(id=>({projectSha256:record(c).projectSha256,scopeSha256:record(c).scopeSha256,engine:record(c).engine,version:record(c).version,from:record(c).from,to:record(c).to,fromCapturedAt:record(c).fromCapturedAt,toCapturedAt:record(c).toCapturedAt,id}))),v=>[
         hash(v.projectSha256),hash(v.scopeSha256),allowed(v.engine,engines),versionText(v.version),
         allowed(v.from,["development","staging","production"])+" / "+iso(v.fromCapturedAt),
         allowed(v.to,["development","staging","production"])+" / "+iso(v.toCapturedAt),hash(v.id)]);

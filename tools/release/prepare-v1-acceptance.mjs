@@ -29,6 +29,27 @@ export function inspectValidationLog(bytes, platform, sourceSha, priorSha256) {
      !uniqueValue("EXIT_CODE","0")||exact(markers[platform])!==1||
      !tail.includes("EXIT_CODE=0")||!tail.includes("FINAL_SOURCE_SHA="+sourceSha)||
      lines.some(line=>/^V1_(?:WINDOWS|WSL|CONTRACTS)=FAIL$/.test(line)))fail("log markers "+platform);
+  // A PASS marker must not coexist with a failed or contradictory marker.
+  const required = platform === "contracts" ? ["V1_NATIVE_CONTRACTS"] : [
+    "V1_INSTALLED_UPGRADE","SQLITE_REAL","V1_OFFLINE_QUALITY","V1_"+platform.toUpperCase()+"_IMPLEMENTED_SCOPE",
+    ...(platform==="wsl"?["LOCAL_DOCKER","M3_DOCKER_MATRIX","M4_DOCKER_MATRIX","M5_SERVER_MATRIX",
+      "MYSQL_TLS","MARIADB_TLS","M9_MONGO_STANDALONE_FIXTURE","M9_MONGO_INDEPENDENT_RESTORE",
+      "M9_MONGO_SINGLE_NODE_REPLICA","M9_SQLSERVER_DEVELOPER_FIXTURE","M9_SQLSERVER_INDEPENDENT_RESTORE",
+      "M9_MONGO_CRASH_RECOVERY","M9_SQLSERVER_CRASH_RECOVERY","M9_MONGODB_TLS_SOURCE_REAL","M9_SQLSERVER_TLS_SOURCE_REAL"]:[]),
+  ];
+  if (required.some(key=>values(key).length>1)) fail("contradictory markers "+platform);
+  if(platform!=="contracts"){
+    const digests=values("V1_LOCAL_VSIX_SHA256");
+    if(digests.length!==1||!/^[a-f0-9]{64}$/.test(digests[0]))fail("local VSIX "+platform);
+    const proof=lines.some(line=>{
+      if(!line.startsWith("{"))return false;
+      try{
+        const r=JSON.parse(line);
+        return r.artifact==="persistivo-1.0.0.vsix"&&r.sha256===digests[0]&&r.version==="1.0.0"&&r.sourceSha===sourceSha;
+      }catch{return false;}
+    });
+    if(!proof)fail("local VSIX binding "+platform);
+  }
   if(platform!=="contracts"&&(!uniqueValue("PRIOR_VSIX_SHA256",priorSha256)||exact("V1_INSTALLED_UPGRADE=PASS")!==1||
      exact("SQLITE_REAL=PASS")!==1||exact("V1_OFFLINE_QUALITY=PASS SOURCE_SHA="+sourceSha)!==1||
      exact("V1_"+platform.toUpperCase()+"_ACCEPTANCE=NOT_RUN")!==1))fail("upgrade or runtime "+platform);
