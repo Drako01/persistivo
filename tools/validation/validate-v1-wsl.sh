@@ -19,6 +19,20 @@ image_digest() {
   printf '%s\n' "$digest"
 }
 
+# Early diagnostic mirroring the M9 client trust rule: binary and every parent
+# directory root-owned and not group/world writable. The product guard stays authoritative.
+require_root_owned_client() {
+  local path="$1" dir
+  [[ "$(realpath -- "$path")" == "$path" ]] || fail "Cliente M9 no canónico: $path"
+  dir="$path"
+  while :; do
+    [[ "$(stat -c %u -- "$dir")" == 0 && $(( 8#$(stat -c %a -- "$dir") & 8#022 )) == 0 ]] ||
+      fail "Cliente M9 inseguro: $dir debe ser de root sin escritura de grupo/otros (sudo chmod -R go-w $dir)"
+    [[ "$dir" == / ]] && break
+    dir="$(dirname -- "$dir")"
+  done
+}
+
 validate() {
   local expected="${1:-}" mongo_version="${2:-}" mongo_digest="${3:-}" mssql_version="${4:-}" mssql_digest="${5:-}" license="${6:-}" install_clients=false pull_images=false arg
   [[ "$expected" =~ ^[a-f0-9]{40}$ ]] || fail "Uso: bash tools/validation/validate-v1-wsl.sh SHA_WINDOWS MONGO_VERSION MONGO_DIGEST MSSQL_VERSION MSSQL_DIGEST --accept-developer-license [--install-clients] [--pull-images]"
@@ -57,6 +71,8 @@ validate() {
   mongosh_client="$(command -v mongosh)" || fail "Falta mongosh en PATH"
   sqlcmd_client=/opt/mssql-tools18/bin/sqlcmd
   [[ -x "$sqlcmd_client" ]] || fail "Falta sqlcmd ODBC 18 (paquete mssql-tools18) en $sqlcmd_client"
+  require_root_owned_client "$(realpath -- "$mongosh_client")"
+  require_root_owned_client "$sqlcmd_client"
   "$mongosh_client" --version
   # sqlcmd -? may exit nonzero after printing usage; the version line is the check.
   grep -E '^Version 18\.' <<< "$("$sqlcmd_client" -? 2>&1 || true)"
@@ -116,7 +132,7 @@ NODE
   node tools/relational/test-m9-mongo-real.mjs "$mongo_version" "$mongo_digest" --approve-owned-synthetic
   node tools/relational/test-m9-sqlserver-real.mjs "$mssql_version" "$mssql_digest" --accept-developer-license-and-approve-synthetic
   stage "17B. M9 FUENTES TLS REALES"
-  node tools/relational/test-m9-source-real.mjs mongodb "$mongo_version" "$mongo_digest" "$mongosh_client" --approve-owned-tls-fixture
+  node tools/relational/test-m9-source-real.mjs mongodb "$mongo_version" "$mongo_digest" "$(realpath -- "$mongosh_client")" --approve-owned-tls-fixture
   node tools/relational/test-m9-source-real.mjs sqlserver "$mssql_version" "$mssql_digest" "$sqlcmd_client" --accept-developer-license-and-approve-owned-tls-fixture
   stage "18. VSIX RELEASE"
   check_head
