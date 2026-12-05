@@ -143,7 +143,11 @@ export function projectEnterpriseCatalog(
     engine = "sqlserver";
     version = s.version;
     scopeSha256 = s.scopeSha256;
-    objects = s.objects;
+    objects = s.objects.map((o) => ({
+      identitySha256: o.identitySha256,
+      definitionSha256: o.definitionSha256,
+      dependencies: o.dependencies,
+    }));
     for (const object of s.objects)
       for (const code of object.riskCodes ?? [])
         add(object.identitySha256, code);
