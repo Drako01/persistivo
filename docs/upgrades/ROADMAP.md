@@ -386,3 +386,8 @@ RF-41, RF-45.2 y RF-46.2–46.4: ampliaciones candidatas en [continuidad](../CON
 
 
 RF-41/43, RF-45/46, RF-47–50 y M8: ampliaciones acumulativas descritas en [continuidad](../CONTINUITY_STATE.md). Conservados todos los criterios de cierre y las casillas de aceptación; sin PR intermedio.
+
+
+### Incremento de implementación 1.0.0
+
+RF-41/43: proveedor Prisma vinculado a migration_lock.toml cuando existe, rechazo de incompatibilidad y navegación a las fases descubiertas mediante slots privados del host. RF-45.2: tipos y constraints inline T-SQL con gramática acotada, detección de declaraciones contradictorias, índices duplicados y separadores CR/CRLF/LF. RF-46.2: comparación conjunta de capturas MongoDB con catálogo y semántica documental vinculados, sin perder cambios de opciones; contrato reutilizado por Enterprise. RF-47–49: versiones de entorno incompatibles explícitas, historial agregado, límites de portfolio/salida y export JUnit fail-closed. Se preserva el alcance y los gates; nuevas pruebas escritas, ejecución NOT_RUN. Código previo a este commit: `4f1aec1886a51132389d397674eae899604fe34f`. No se certifica cierre integral ni se abre PR parcial.

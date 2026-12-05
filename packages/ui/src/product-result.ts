@@ -530,6 +530,7 @@ export function projectProductResult(
     table(t.dependencies, [t.object,t.from,t.to,t.status], list(r.dependencies), d => [
       hash(d.collectionSha256),hash(d.indexSha256),hash(d.fieldSha256),allowed(d.status,["declared-field","unknown-field"]),
     ]);
+    table(t.drift,[t.digest,t.kind,t.component],list(record(r.catalogComparison).changes),v=>[hash(v.identitySha256),allowed(v.kind,["UNKNOWN","DECLARED_CHANGED","DECLARED_ADDED","DECLARED_REMOVED"]),list(v.components).map(c=>allowed(c,["VALIDATOR","OPTIONS","INDEX_METADATA"])).join(", ")]);
     return {locale,action,metrics,tables};
   }
   if (r.kind === "sqlserver-batch-review" || r.kind === "mongodb-metadata-comparison" || r.kind === "sqlserver-metadata-comparison") {

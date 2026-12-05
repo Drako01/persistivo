@@ -60,3 +60,34 @@ test("CLI accepts document analysis projections and source capture envelopes but
     assert.equal((await dispatch(["mongodb-metadata-compare",root,"before.json","after.json"])).stdout,"");
   } finally { await rm(root,{recursive:true,force:true}); }
 });
+
+test("full MongoDB captures compare catalog options and document semantics together",async()=>{
+  const {normalizeM9Mongo}=await import("../dist/packages/adapters/src/m9-source-normalize.js");
+  const {reviewMongoMetadata}=await import("../dist/packages/adapters/src/m9-static.js");
+  const {projectProductResult}=await import("../dist/packages/ui/src/product-result.js");
+  const {mkdtemp,realpath,writeFile,rm}=await import("node:fs/promises");
+  const {join}=await import("node:path");
+  const {tmpdir}=await import("node:os");
+  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-mongo-combined-")));
+  const capture=value=>{
+    const snapshot=normalizeM9Mongo(value,{engine:"mongodb",database:"fixture",version:value.version});
+    return {kind:"m9-source-capture",engine:"mongodb",version:value.version,coverage:"partial",readOnlyVerified:true,executable:false,release:"INCONCLUSIVE",snapshot,documentAnalysis:analyzeMongoDocuments(value,snapshot.scopeSha256)};
+  };
+  try{
+    const modified=structuredClone(raw);
+    modified.collections[0].options.validationAction="error";
+    modified.collections[0].options.collation={locale:"en"};
+    modified.collections[0].indexes[0].expireAfterSeconds={$numberLong:"60"};
+    const a=capture(raw),b=capture(modified);
+    await writeFile(join(root,"a.json"),JSON.stringify(a));
+    await writeFile(join(root,"b.json"),JSON.stringify(b));
+    const report=await reviewMongoMetadata(root,"a.json","b.json");
+    assert.ok(report.findings.some(f=>f.code==="TTL_DELETION_REVIEW"));
+    assert.deepEqual(report.catalogComparison.changes[0].components,["OPTIONS","INDEX_METADATA"]);
+    for(const locale of ["en","es-AR","pt-BR"])assert.ok(projectProductResult(locale,"mongoMetadataCompare",report).tables.some(t=>t.rows.some(r=>r.includes("OPTIONS, INDEX_METADATA"))));
+    await writeFile(join(root,"b.json"),JSON.stringify({...b,documentAnalysis:{...b.documentAnalysis,collections:[]}}));
+    await assert.rejects(reviewMongoMetadata(root,"a.json","b.json"),/MONGO_CAPTURE_SCOPE/);
+    await writeFile(join(root,"b.json"),JSON.stringify(b.snapshot));
+    assert.equal((await reviewMongoMetadata(root,"a.json","b.json")).kind,"mongodb-metadata-comparison");
+  }finally{await rm(root,{recursive:true,force:true});}
+});

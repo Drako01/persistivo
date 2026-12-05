@@ -7,6 +7,7 @@ import { checkedPath } from "./framework-analysis.js";
 import { readBounded, readLocalJson } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
 import { inspectSqlServerStatic } from "../../core/src/sqlserver-static.js";
+import { bindMongoDocumentCapture } from "../../core/src/mongodb-capture-binding.js";
 import { compareMongoMetadata } from "../../core/src/mongodb-metadata.js";
 import { compareMongoDocumentAnalysis } from "../../core/src/mongodb-document-policy.js";
 import { limits } from "../../core/src/migrations.js";
@@ -53,6 +54,15 @@ export async function reviewMongoMetadata(root: string, before: string, after: s
   const guard = await rootGuard(root);
   const a = await readLocalJson(guard.selected, before, 1024 * 1024);
   const b = await readLocalJson(guard.selected, after, 1024 * 1024);
+  const fullCapture = (value: unknown) => {
+    if(!value||typeof value!=="object"||Array.isArray(value))return null;
+    const r=value as Record<string,unknown>;
+    if(r.kind!=="m9-source-capture"||r.engine!=="mongodb"||!Object.hasOwn(r,"snapshot"))return null;
+    const bound=bindMongoDocumentCapture(r.snapshot,r.documentAnalysis);
+    if(r.version!==bound.catalog.version||r.coverage!=="partial"||r.readOnlyVerified!==true||r.executable!==false||r.release!=="INCONCLUSIVE")throw Error("MONGO_CAPTURE_SCOPE");
+    return bound;
+  };
+  const first=fullCapture(a.value),second=fullCapture(b.value);
   const projection = (value: unknown) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return value;
     const r = value as Record<string, unknown>;
@@ -61,9 +71,17 @@ export async function reviewMongoMetadata(root: string, before: string, after: s
   const left = projection(a.value), right = projection(b.value);
   const isDocument = (value: unknown) => !!value && typeof value === "object" &&
     (value as Record<string, unknown>).kind === "mongodb-document-analysis";
-  const report = isDocument(left) || isDocument(right)
-    ? compareMongoDocumentAnalysis(left, right)
-    : compareMongoMetadata(left, right);
+  const isCatalog=(value:unknown)=>!!value&&typeof value==="object"&&(value as Record<string,unknown>).kind==="mongodb-metadata-projection";
+  const report = first&&second
+    ? {...compareMongoDocumentAnalysis(first.document,second.document),
+        catalogComparison:compareMongoMetadata(first.catalog,second.catalog)}
+    : first&&isCatalog(right)
+      ? compareMongoMetadata(first.catalog,right)
+      : second&&isCatalog(left)
+        ? compareMongoMetadata(left,second.catalog)
+        : isDocument(left) || isDocument(right)
+          ? compareMongoDocumentAnalysis(left, right)
+          : compareMongoMetadata(left, right);
   await guard.verify();
   if (!(await readLocalJson(guard.selected, before, 1024 * 1024)).bytes.equals(a.bytes) ||
       !(await readLocalJson(guard.selected, after, 1024 * 1024)).bytes.equals(b.bytes))

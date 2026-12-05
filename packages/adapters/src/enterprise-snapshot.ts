@@ -2,7 +2,7 @@ import { exactRecord, sha256 } from "../../core/src/rehearsal-contract.js";
 import { normalizeCatalog } from "../../core/src/catalog.js";
 import { importCatalogCapture } from "../../core/src/catalog-capture.js";
 import { parseRelationalCatalog } from "../../core/src/relational-catalog.js";
-import { parseMongoDocumentAnalysis } from "../../core/src/mongodb-document-policy.js";
+import { bindMongoDocumentCapture } from "../../core/src/mongodb-capture-binding.js";
 import { parseMongoMetadata } from "../../core/src/mongodb-metadata.js";
 import { parseSqlServerCatalog } from "../../core/src/sqlserver-catalog.js";
 import { parseEnterpriseSnapshot } from "../../core/src/enterprise-intelligence.js";
@@ -24,14 +24,9 @@ export function projectEnterpriseCatalog(input:unknown,projectSha256:string,envi
     if(projected.engine!==wrapped.engine||projected.version!==wrapped.version||!["mongodb","sqlserver"].includes(projected.engine))throw Error("ENTERPRISE_CAPTURE");
     if(optional.length){
       if(projected.engine!=="mongodb")throw Error("ENTERPRISE_CAPTURE");
-      const document=parseMongoDocumentAnalysis(wrapped.documentAnalysis);
-      const catalog=parseMongoMetadata(wrapped.snapshot);
-      if(document.version!==projected.version||document.scopeSha256!==projected.scopeSha256||document.collections.length!==catalog.collections.length)throw Error("ENTERPRISE_DOCUMENT_SCOPE");
+      const {document}=bindMongoDocumentCapture(wrapped.snapshot,wrapped.documentAnalysis);
       const findings: {identitySha256:string;severity:"high"|"medium"}[]=[];
-      const collections=new Map(catalog.collections.map(c=>[c.identitySha256,c]));
       for(const c of document.collections){
-        const source=collections.get(c.identitySha256);
-        if(!source||source.indexes.length!==c.indexes.length||c.indexes.some(i=>!source.indexes.some(j=>j.identitySha256===i.identitySha256)))throw Error("ENTERPRISE_DOCUMENT_SCOPE");
         const codes=new Set(c.findings);
         if(c.validationAction==="warn"||c.validationLevel==="off")codes.add("VALIDATION_NOT_ENFORCED");
         if(c.validationLevel==="moderate")codes.add("VALIDATION_PARTIAL");
