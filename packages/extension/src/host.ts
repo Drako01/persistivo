@@ -402,6 +402,13 @@ export function activate(
           executable: false as const,
         };
       }
+      const workflow =
+        action === "onboarding"
+          ? await chooseOnboardingWorkflow(vscode, locale(), projectValid)
+          : undefined;
+      if (action === "onboarding" && (!workflow || !projectValid())) return;
+      if (workflow === "configureSource" || workflow === "manageCredential")
+        action = workflow;
       if (action === "configureSource") {
         const result = await configureSource(
           vscode,
@@ -476,12 +483,13 @@ export function activate(
         return;
       }
       if (action === "onboarding") {
-        const workflow = await chooseOnboardingWorkflow(
-          vscode,
-          locale(),
-          projectValid,
-        );
-        if (!workflow || !projectValid()) return;
+        if (
+          !workflow ||
+          workflow === "configureSource" ||
+          workflow === "manageCredential" ||
+          !projectValid()
+        )
+          return;
         if (workflow !== "database") {
           await relationalCommand(
             vscode,

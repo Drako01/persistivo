@@ -1036,3 +1036,8 @@ PR_CREATED=NO
 ### RF-45.2 — bounded static savepoint review
 
 The SQL Server batch and framework reviewers distinguish explicit savepoints and partial rollback from full rollback, with case-sensitive digest identities, scope isolation, conservative handling of duplicate/unknown names and rollback-invalidated later savepoints. UI exposes bounded redacted observations in all existing locales. This is static review only; no runtime authority. Regression written; owner execution NOT_RUN. No release or PR.
+
+
+### RF-43 / RNF-11 — onboarding source and workspace binding
+
+The project setup menu now routes to the existing source configuration, credential management and engine capability operations as well as framework workflows. SQL Server and MongoDB fixture onboarding offers all three supported synthetic scenarios. Directory review retains its original workspace and verifies source inventory before publishing; source-profile and credential prompts retain the original workspace identity. Added adversarial onboarding tests. Exact new HEAD validation remains pending; prior Windows PASS belongs to 0aa66bf only. No acceptance or release change.

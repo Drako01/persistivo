@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { resolve } from "node:path";
 import { readLocalJson } from "./local-file.js";
 import { rootGuard } from "./runtime-journal-store.js";
 import {
@@ -12,9 +13,15 @@ import {
   serverSourceOptions,
 } from "./server-source.js";
 const hash = (v: Buffer) => createHash("sha256").update(v).digest("hex");
-export async function credentialProfile(root: string, file: string) {
-  const guard = await rootGuard(root),
-    raw = await readLocalJson(guard.selected, file, 8192),
+export async function credentialProfile(
+  root: string,
+  file: string,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
+) {
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== resolve(root)) throw Error("SOURCE_ROOT_MISMATCH");
+  await guard.verify();
+  const raw = await readLocalJson(guard.selected, file, 8192),
     digest = hash(raw.bytes);
   const kind =
     raw.value && typeof raw.value === "object" && "kind" in raw.value

@@ -1,7 +1,8 @@
 import { parseEngineProjectConfig } from "../../core/src/engine-project-config.js";
-import { saveNewEngineConfiguration } from "../../adapters/src/engine-config-publication.js";
+import { saveNewReviewedConfiguration } from "../../adapters/src/engine-config-publication.js";
+import { rootGuard } from "../../adapters/src/runtime-journal-store.js";
 import { type EngineFamily } from "../../core/src/engine-registry.js";
-import { analyzeEngineDirectory } from "../../adapters/src/engine-analysis.js";
+import { readEngineDirectoryReview } from "../../adapters/src/engine-analysis.js";
 import type { Locale } from "../../ui/src/i18n.js";
 import type * as VSCode from "vscode";
 import type { RelationalAction } from "../../ui/src/actions.js";
@@ -60,12 +61,13 @@ export async function onboard(
 ) {
   const t = copy[locale];
   if (!current()) return;
+  const guard = await rootGuard(root);
   const selected = await vscode.window.showQuickPick(
     [...Object.keys(defaultVersions), "sqlserver", "mongodb"],
     { placeHolder: t.engine },
   );
   if (selected === "sqlserver" || selected === "mongodb") {
-    return onboardM9(vscode, locale, root, current, selected);
+    return onboardM9(vscode, locale, root, current, selected, guard);
   }
   const engine =
     selected && Object.hasOwn(defaultVersions, selected)
@@ -83,11 +85,12 @@ export async function onboard(
   });
   if (!directory || !current()) return;
   const config = onboardingConfig(engine, version, directory);
-  const report = await analyzeEngineDirectory(
+  const { report, verify } = await readEngineDirectoryReview(
     root,
     config.engine,
     config.version,
     config.directory,
+    guard,
   );
   if (!current()) return;
   const document = await vscode.workspace.openTextDocument({
@@ -107,9 +110,18 @@ export async function onboard(
   );
   if (!current()) return;
   if (answer === t.create) {
-    const saved = await saveNewEngineConfiguration(root, config, current);
-    if (current()) return { ...report, configSha256: saved.sha256 };
+    const saved = await saveNewReviewedConfiguration(
+      root,
+      "persistivo-engine.json",
+      config,
+      current,
+      guard,
+      verify,
+    );
+    await guard.verify();
+  if (current()) return { ...report, configSha256: saved.sha256 };
   }
+  await verify();
   if (current()) return report;
 }
 
@@ -119,7 +131,11 @@ export async function onboardM9(
   root: string,
   current: () => boolean,
   engine: "sqlserver" | "mongodb",
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
+  if (!current()) return;
+  const guard = binding ?? (await rootGuard(root));
+  await guard.verify();
   const t = copy[locale];
   const words = {
     en: {
@@ -147,17 +163,47 @@ export async function onboardM9(
     engine === "mongodb" ? "8.0.0" : "16.0.1000.6",
   );
   if (!version || !current()) return;
-  const rows = await ask(words.rows, "16"),
-    seed = await ask(words.seed, "42");
-  if (rows === undefined || seed === undefined || !current()) return;
+  const rows = await ask(words.rows, "16");
+  if (rows === undefined || !current()) return;
+  const seed = await ask(words.seed, "42");
+  if (seed === undefined || !current()) return;
   if (!/^\d+$/.test(rows) || !/^\d+$/.test(seed))
     throw Error("M9_PLAN_INVALID");
+  const scenarios = {
+    en: {
+      prompt: "Synthetic scenario",
+      safe: "Expected successful migration",
+      regressed: "Missing backfill (expected integrity failure)",
+      balanced: "Balanced corruption (same total, changed values)",
+    },
+    "es-AR": {
+      prompt: "Escenario sintético",
+      safe: "Migración exitosa esperada",
+      regressed: "Backfill omitido (fallo de integridad esperado)",
+      balanced: "Corrupción compensada (mismo total, valores distintos)",
+    },
+    "pt-BR": {
+      prompt: "Cenário sintético",
+      safe: "Migração bem-sucedida esperada",
+      regressed: "Backfill ausente (falha de integridade esperada)",
+      balanced: "Corrupção compensada (mesmo total, valores alterados)",
+    },
+  }[locale];
+  const scenario = await vscode.window.showQuickPick(
+    [
+      { label: scenarios.safe, value: "safe" as const },
+      { label: scenarios.regressed, value: "regressed" as const },
+      { label: scenarios.balanced, value: "same-total" as const },
+    ],
+    { placeHolder: scenarios.prompt },
+  );
+  if (!scenario || !current()) return;
   const base = {
     schemaVersion: 1,
     version,
     rows: Number(rows),
     seed: Number(seed),
-    variant: "safe",
+    variant: scenario.value,
   };
   const topologyCopy = {
     en: {
@@ -221,7 +267,7 @@ export async function onboardM9(
   if (answer !== t.create || !current()) return;
   const saved = await (
     await import("../../adapters/src/engine-config-publication.js")
-  ).saveNewReviewedConfiguration(root, file, plan, current);
+  ).saveNewReviewedConfiguration(root, file, plan, current, guard);
   if (!current()) return;
   const report =
     engine === "mongodb"
@@ -234,12 +280,18 @@ export async function onboardM9(
   if (current()) return { ...report, configSha256: saved.sha256 };
 }
 
-/** A single entry point for the seven supported framework workflows. */
+export type OnboardingWorkflow =
+  | "database"
+  | "configureSource"
+  | "manageCredential"
+  | RelationalAction;
+
+/** One explicit entry point for project, framework and source setup. */
 export async function chooseOnboardingWorkflow(
   vscode: typeof VSCode,
   locale: Locale,
   current: () => boolean,
-): Promise<"database" | RelationalAction | undefined> {
+): Promise<OnboardingWorkflow | undefined> {
   const labels = {
     en: {
       prompt: "Choose project setup",
@@ -248,6 +300,9 @@ export async function chooseOnboardingWorkflow(
       liquibase: "Liquibase local changelog — JSON, XML, YAML",
       phases: "Explicit up/down SQL exports — all seven frameworks",
       manifest: "Ordered SQL manifest — all seven frameworks",
+      source: "Configure read-only metadata source (offline review)",
+      credential: "Manage source credentials in SecretStorage",
+      capabilities: "Review engine capabilities offline",
     },
     "es-AR": {
       prompt: "Elegí la configuración del proyecto",
@@ -257,6 +312,9 @@ export async function chooseOnboardingWorkflow(
       liquibase: "Changelog local Liquibase — JSON, XML, YAML",
       phases: "Exportaciones SQL up/down explícitas — los siete frameworks",
       manifest: "Manifiesto SQL ordenado — los siete frameworks",
+      source: "Configurar fuente de metadata de solo lectura (offline)",
+      credential: "Gestionar credenciales de origen en SecretStorage",
+      capabilities: "Revisar capacidades del motor sin conexión",
     },
     "pt-BR": {
       prompt: "Escolha a configuração do projeto",
@@ -265,15 +323,21 @@ export async function chooseOnboardingWorkflow(
       liquibase: "Changelog local Liquibase — JSON, XML, YAML",
       phases: "Exportações SQL up/down explícitas — os sete frameworks",
       manifest: "Manifesto SQL ordenado — os sete frameworks",
+      source: "Configurar fonte de metadados somente leitura (offline)",
+      credential: "Gerenciar credenciais da fonte no SecretStorage",
+      capabilities: "Revisar recursos do motor sem conexão",
     },
   }[locale];
   if (!current()) return;
-  const choices: { label: string; value: "database" | RelationalAction }[] = [
+  const choices: { label: string; value: OnboardingWorkflow }[] = [
     { label: labels.database, value: "database" },
     { label: labels.native, value: "frameworkDiscover" },
     { label: labels.liquibase, value: "liquibaseTextManifest" },
     { label: labels.phases, value: "frameworkPhases" },
     { label: labels.manifest, value: "engineFrameworkSetup" },
+    { label: labels.source, value: "configureSource" },
+    { label: labels.credential, value: "manageCredential" },
+    { label: labels.capabilities, value: "engineCapabilities" },
   ];
   const chosen = await vscode.window.showQuickPick(choices, {
     placeHolder: labels.prompt,

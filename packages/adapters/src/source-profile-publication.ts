@@ -86,8 +86,9 @@ export async function publishSourceProfile(
   draft: SourceDraft,
   expectedSha256: string,
   current: () => boolean,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
-  const guard = await rootGuard(root);
+  const guard = binding ?? (await rootGuard(root));
   const prepared = await prepareSourceProfile(guard.selected, draft, guard);
   if (
     createHash("sha256")

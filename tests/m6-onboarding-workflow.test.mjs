@@ -10,6 +10,9 @@ test("onboarding routes all framework paths in each locale and respects cancella
       "liquibaseTextManifest",
       "frameworkPhases",
       "engineFrameworkSetup",
+      "configureSource",
+      "manageCredential",
+      "engineCapabilities",
     ];
     for (let index = 0; index < values.length; index++) {
       const vscode = {
@@ -42,5 +45,65 @@ test("onboarding routes all framework paths in each locale and respects cancella
       undefined,
     );
     assert.equal(invoked, false);
+  }
+});
+
+
+test("M9 onboarding publishes reviewed synthetic variants and rejects replaced roots", async () => {
+  const { onboardM9 } = await import(
+    "../dist/packages/extension/src/onboarding.js"
+  );
+  const { mkdtemp, realpath, mkdir, rename, readFile, rm } = await import(
+    "node:fs/promises"
+  );
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const parent = await realpath(
+    await mkdtemp(join(tmpdir(), "persistivo-onboard-")),
+  );
+  try {
+    for (const [engine, variant] of [
+      ["sqlserver", "regressed"],
+      ["mongodb", "same-total"],
+    ]) {
+      const root = join(parent, engine);
+      await mkdir(root);
+      const host = (replace) => ({
+        ViewColumn: { Beside: 2 },
+        workspace: { openTextDocument: async (doc) => doc },
+        window: {
+          showInputBox: async ({ value }) => value,
+          showQuickPick: async (choices) =>
+            choices.find((item) => item.value === variant) ?? choices[0],
+          showTextDocument: async () => {},
+          showInformationMessage: async (_message, _options, approve) => {
+            if (replace) {
+              await rename(root, root + "-original");
+              await mkdir(root);
+            }
+            return approve;
+          },
+        },
+      });
+      const file =
+        engine === "mongodb" ? "mongo-plan.json" : "sqlserver-plan.json";
+      await assert.rejects(
+        onboardM9(host(true), "en", root, () => true, engine),
+        /JOURNAL_ROOT_CHANGED/,
+      );
+      await assert.rejects(readFile(join(root, file)), { code: "ENOENT" });
+      await onboardM9(host(false), "en", root, () => true, engine);
+      const saved = JSON.parse(await readFile(join(root, file), "utf8"));
+      assert.equal(saved.variant, variant);
+      await assert.rejects(
+        onboardM9(host(false), "en", root, () => true, engine),
+      );
+      assert.deepEqual(
+        JSON.parse(await readFile(join(root, file), "utf8")),
+        saved,
+      );
+    }
+  } finally {
+    await rm(parent, { recursive: true, force: true });
   }
 });

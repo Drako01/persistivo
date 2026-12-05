@@ -7,6 +7,7 @@ import {
   publishSourceProfile,
   type SourceDraft,
 } from "../../adapters/src/source-profile-publication.js";
+import { rootGuard } from "../../adapters/src/runtime-journal-store.js";
 import { defaultVersions } from "./onboarding.js";
 export async function configureSource(
   vscode: typeof VSCode,
@@ -14,13 +15,15 @@ export async function configureSource(
   root: string,
   current: () => boolean,
 ) {
+  if (!current()) return;
+  const guard = await rootGuard(root);
   const t = sourceProfileCopy[locale];
   const engine = await vscode.window.showQuickPick(
     ["postgresql", "mysql", "mariadb", "sqlserver", "mongodb"],
     { placeHolder: t.engine },
   );
   if (engine === "sqlserver" || engine === "mongodb")
-    return configureM9Source(vscode, locale, root, current, engine);
+    return configureM9Source(vscode, locale, root, current, engine, guard);
   if (
     !current() ||
     (engine !== "postgresql" && engine !== "mysql" && engine !== "mariadb")
@@ -66,7 +69,7 @@ export async function configureSource(
     caFile,
     clientSha256,
   };
-  const prepared = await prepareSourceProfile(root, draft),
+  const prepared = await prepareSourceProfile(root, draft, guard),
     content = JSON.stringify(prepared.profile, null, 2) + "\n",
     digest = createHash("sha256").update(content).digest("hex");
   if (!current()) return;
@@ -88,7 +91,7 @@ export async function configureSource(
   if (!current()) return;
   if (answer !== t.create) return { engine, version, digest, created: false };
   await prepared.verify();
-  const saved = await publishSourceProfile(root, draft, digest, current);
+  const saved = await publishSourceProfile(root, draft, digest, current, guard);
   return { engine, version, digest: saved.sha256, created: true };
 }
 
@@ -98,6 +101,7 @@ async function configureM9Source(
   root: string,
   current: () => boolean,
   engine: "sqlserver" | "mongodb",
+  guard: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const t = sourceProfileCopy[locale];
   const copy = {
@@ -157,13 +161,10 @@ async function configureM9Source(
     !/^[A-Za-z0-9_-]{1,80}\.pem$/.test(certificateFile)
   )
     throw Error("M9_SOURCE_PROFILE");
-  const { rootGuard } = await import(
-    "../../adapters/src/runtime-journal-store.js"
-  );
   const { readBounded } = await import("../../adapters/src/local-file.js");
   const { join } = await import("node:path");
-  const guard = await rootGuard(root),
-    certificatePath = join(guard.selected, certificateFile);
+  await guard.verify();
+  const certificatePath = join(guard.selected, certificateFile);
   const bytes = await readBounded(certificatePath, 65536);
   const profile = (
     await import("../../core/src/m9-source-contract.js")
