@@ -287,6 +287,9 @@ export function enterpriseMarkdown(
             (f.after ?? "—") +
             ")",
         ),
+      ...c.unknownComponentCoverage.map(
+        (id) => "  - Component coverage unknown: " + id,
+      ),
       ...c.unresolvedDependencyEdges.map(
         (edge) =>
           "  - Unresolved dependency (" +

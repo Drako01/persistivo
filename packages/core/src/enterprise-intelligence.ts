@@ -93,11 +93,20 @@ export function parseEnterpriseSnapshot(value: unknown) {
         "identitySha256",
         "definitionSha256",
         "dependencies",
+        ...(
+          value && typeof value === "object" &&
+          Object.hasOwn(value, "componentSha256")
+            ? ["componentSha256"]
+            : []
+        ),
       ]);
       return {
         identitySha256: sha256(o.identitySha256),
         definitionSha256: sha256(o.definitionSha256),
         dependencies: unique(array(o.dependencies, 100).map(sha256), (v) => v),
+        ...(Object.hasOwn(o, "componentSha256")
+          ? { componentSha256: sha256(o.componentSha256) }
+          : {}),
       };
     }),
     (v) => v.identitySha256,
@@ -166,11 +175,29 @@ export function compareEnterpriseSnapshots(before: unknown, after: unknown) {
         return [
           { identitySha256: id, kind: afterComplete ? "removed" : "unknown" },
         ];
-      return x.definitionSha256 !== y.definitionSha256 ||
-        JSON.stringify(x.dependencies) !== JSON.stringify(y.dependencies)
-        ? [{ identitySha256: id, kind: "changed" }]
+      const components = [
+        ...(x.definitionSha256 !== y.definitionSha256 ? ["definition"] : []),
+        ...(JSON.stringify(x.dependencies) !== JSON.stringify(y.dependencies)
+          ? ["dependencies"]
+          : []),
+        ...(x.componentSha256 !== undefined &&
+          y.componentSha256 !== undefined &&
+          x.componentSha256 !== y.componentSha256
+          ? ["component-metadata"]
+          : []),
+      ];
+      return components.length
+        ? [{ identitySha256: id, kind: "changed", components }]
         : [];
     });
+  const unknownComponentCoverage = a.objects.flatMap((old) => {
+    const current = right.get(old.identitySha256);
+    return current &&
+      (old.componentSha256 === undefined) !==
+        (current.componentSha256 === undefined)
+      ? [old.identitySha256]
+      : [];
+  });
   // A missing finding in a partial observation does not prove novelty or
   // resolution. A directly observed severity transition remains comparable.
   const oldFindings = new Map(a.findings.map((f) => [f.identitySha256, f]));
@@ -251,6 +278,7 @@ export function compareEnterpriseSnapshots(before: unknown, after: unknown) {
   const impacted = new Set([
     ...changes.map((c) => c.identitySha256),
     ...unknownDependencies,
+    ...unknownComponentCoverage,
     ...findingActions.flatMap((f) => (f.objectSha256 ? [f.objectSha256] : [])),
   ]);
   const reverse = new Map<string, string[]>();
@@ -271,6 +299,7 @@ export function compareEnterpriseSnapshots(before: unknown, after: unknown) {
   return {
     complete,
     changes,
+    unknownComponentCoverage,
     regressions,
     resolutions,
     unknownFindings,
@@ -279,16 +308,23 @@ export function compareEnterpriseSnapshots(before: unknown, after: unknown) {
     unknownDependencies,
     unresolvedDependencyEdges,
     impacted: [...impacted].sort(),
-    remediation: changes.map((c) => ({
-      identitySha256: c.identitySha256,
-      action:
-        c.kind === "unknown"
-          ? "collect-metadata"
-          : c.kind === "removed"
-            ? "review-removal"
-            : "review-change",
-      requiresApproval: true,
-    })),
+    remediation: [
+      ...changes.map((c) => ({
+        identitySha256: c.identitySha256,
+        action:
+          c.kind === "unknown"
+            ? "collect-metadata"
+            : c.kind === "removed"
+              ? "review-removal"
+              : "review-change",
+        requiresApproval: true,
+      })),
+      ...unknownComponentCoverage.map((identitySha256) => ({
+        identitySha256,
+        action: "collect-metadata",
+        requiresApproval: true,
+      })),
+    ],
     provenance: "external-unverified",
     executable: false,
   };

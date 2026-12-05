@@ -1151,6 +1151,29 @@ export function projectProductResult(
       })),
     );
     const reviews = [...histories, ...list(r.comparisons).map(record)];
+    const componentCoverageLabel = {
+      en: "Unknown component coverage",
+      "es-AR": "Cobertura de componentes desconocida",
+      "pt-BR": "Cobertura de componentes desconhecida",
+    }[locale];
+    table(
+      componentCoverageLabel,
+      [t.digest, scopeLabel, t.engine, t.from, t.to, t.object],
+      reviews.flatMap((c) =>
+        list(record(c).unknownComponentCoverage).map((id) => ({
+          ...record(c),
+          id,
+        })),
+      ),
+      (v) => [
+        hash(v.projectSha256),
+        hash(v.scopeSha256),
+        allowed(v.engine, engines),
+        iso(v.fromCapturedAt),
+        iso(v.toCapturedAt),
+        hash(v.id),
+      ],
+    );
     table(
       t.findings,
       [t.digest, t.object, t.severity],

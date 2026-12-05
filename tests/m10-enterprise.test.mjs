@@ -672,3 +672,45 @@ test("a complete observation after a partial baseline cannot imply complete hist
   assert.deepEqual(report.health[0].violations, ["history-coverage"]);
   assert.equal(report.verdict, "BLOCKED");
 });
+
+
+test("SQL Server component-only enterprise drift retains legacy digest compatibility", async () => {
+  const { projectEnterpriseCatalog } = await import(
+    "../dist/packages/adapters/src/enterprise-snapshot.js"
+  );
+  const raw = {
+    schemaVersion: 1,
+    kind: "sqlserver-metadata-projection",
+    version: "16.0.1000.6",
+    scopeSha256: d("a"),
+    coverage: "partial",
+    omissions: ["BUSINESS_ROWS", "RAW_NAMES"],
+    objects: [{
+      identitySha256: d("b"),
+      definitionSha256: d("c"),
+      dependencies: [],
+      components: [
+        { kind: "table", identitySha256: d("d"), definitionSha256: d("e") },
+        { kind: "column", identitySha256: d("f"), definitionSha256: d("1") },
+      ],
+    }],
+  };
+  const capture = (catalog, date) =>
+    projectEnterpriseCatalog(catalog, d("9"), "development", date);
+  const a = capture(raw, base.capturedAt);
+  const changed = structuredClone(raw);
+  changed.objects[0].components[1].definitionSha256 = d("2");
+  const b = capture(changed, next.capturedAt);
+  assert.equal(a.objects[0].definitionSha256, b.objects[0].definitionSha256);
+  const report = compareEnterpriseSnapshots(a, b);
+  assert.deepEqual(report.changes[0].components, ["component-metadata"]);
+  const legacy = structuredClone(raw);
+  delete legacy.objects[0].components;
+  const historical = capture(legacy, base.capturedAt);
+  const comparison = compareEnterpriseSnapshots(historical, b);
+  assert.deepEqual(comparison.changes, []);
+  assert.deepEqual(comparison.unknownComponentCoverage, [d("b")]);
+  assert.deepEqual(comparison.impacted, [d("b")]);
+  assert.equal(comparison.remediation[0].action, "collect-metadata");
+  assert.equal(comparison.executable, false);
+});
