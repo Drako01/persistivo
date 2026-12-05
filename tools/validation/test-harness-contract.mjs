@@ -1,3 +1,4 @@
+import { consumerPins } from "./consumer-pins.mjs";
 // Actual pinned Harness Python runner, without modifying the IDE repository,
 // launching an agent, changing MCP permissions, or invoking provider APIs.
 import assert from "node:assert/strict";
@@ -11,7 +12,7 @@ import { prepareOrganizationPolicy } from "../../dist/packages/adapters/src/ente
 const [checkout,python,...rest]=process.argv.slice(2);
 if(!checkout||!python||rest.length)throw Error("Usage: test-harness-contract TRUSTED_IDE_CHECKOUT TRUSTED_PYTHON");
 const root=await realpath(checkout),interpreter=await realpath(python);
-const expected="cb07e550e45dbd612697527d7b3a52b052a4defc";
+const expected=consumerPins["armotusitio-ide-harness"];
 const git=(...args)=>execFileSync("git",args,{cwd:root,encoding:"utf8",timeout:10000}).trim();
 const verify=()=>{assert.equal(git("rev-parse","HEAD"),expected);assert.equal(git("status","--porcelain"),"");};
 verify();

@@ -1,3 +1,4 @@
+import { consumerPins } from "../validation/consumer-pins.mjs";
 // Preview acceptance from exact local reports; never write Git or registries.
 import { createHash } from "node:crypto";
 import { readExactLocal } from "./installed-integrity.mjs";
@@ -30,7 +31,7 @@ export function inspectValidationLog(bytes, platform, sourceSha, priorSha256) {
      lines.some(line=>/^V1_(?:WINDOWS|WSL|CONTRACTS)=FAIL$/.test(line)))fail("log markers "+platform);
   if(platform!=="contracts"&&(!uniqueValue("PRIOR_VSIX_SHA256",priorSha256)||exact("V1_INSTALLED_UPGRADE=PASS")!==1||
      exact("SQLITE_REAL=PASS")!==1))fail("upgrade or runtime "+platform);
-  if(platform==="wsl"&&["MYSQL_TLS=PASS","MARIADB_TLS=PASS","M9_MONGO_STANDALONE_FIXTURE=PASS","M9_MONGO_INDEPENDENT_RESTORE=PASS","M9_MONGO_SINGLE_NODE_REPLICA=PASS","M9_SQLSERVER_DEVELOPER_FIXTURE=PASS","M9_SQLSERVER_INDEPENDENT_RESTORE=PASS"].some(marker=>exact(marker)!==1))fail("WSL engine coverage");
+  if(platform==="wsl"&&["MYSQL_TLS=PASS","MARIADB_TLS=PASS","M9_MONGO_STANDALONE_FIXTURE=PASS","M9_MONGO_INDEPENDENT_RESTORE=PASS","M9_MONGO_SINGLE_NODE_REPLICA=PASS","M9_SQLSERVER_DEVELOPER_FIXTURE=PASS","M9_SQLSERVER_INDEPENDENT_RESTORE=PASS","M9_MONGODB_TLS_SOURCE_REAL=PASS","M9_SQLSERVER_TLS_SOURCE_REAL=PASS"].some(marker=>exact(marker)!==1))fail("WSL engine coverage");
   if(platform==="contracts"){
     const actual=new Map();
     for(const line of lines){
@@ -42,12 +43,13 @@ export function inspectValidationLog(bytes, platform, sourceSha, priorSha256) {
     }
     for(const name of ["probato-pr","noditrivo","orquestivo","contractivo","vivativo"]){
       const r=actual.get(name);
-      if(!r||r.result!=="PASS"||r.contract!=="native-v1"||!/^[a-f0-9]{40}$/.test(r.sourceSha))fail("consumer "+name);
+      if(!r||r.result!=="PASS"||r.contract!=="native-v1"||r.sourceSha!==consumerPins[name])fail("consumer "+name);
     }
     const vinculivo=actual.get("vinculivo");
-    if(!vinculivo||vinculivo.contract!=="vinculivo-evidence-v1"||vinculivo.result!=="PASS"||!/^[a-f0-9]{40}$/.test(vinculivo.sourceSha))fail("Vinculivo");
+    if(!vinculivo||vinculivo.contract!=="vinculivo-evidence-v1"||vinculivo.result!=="PASS"||vinculivo.sourceSha!==consumerPins.vinculivo)fail("Vinculivo");
     const harness=actual.get("armotusitio-ide-harness");
-    if(!harness||harness.runner!=="native-python"||harness.mcp!=="PASS"||harness.gate!=="PASS"||harness.providerInvocation!==false)fail("Harness");
+    if(!harness||harness.sourceSha!==consumerPins["armotusitio-ide-harness"]||harness.runner!=="native-python"||harness.mcp!=="PASS"||harness.gate!=="PASS"||harness.providerInvocation!==false)fail("Harness");
+    if(actual.size!==Object.keys(consumerPins).length)fail("unexpected consumer");
     if(exact("V1_RELEASE_AUTHORIZED=NO")!==1)fail("contract authority");
   }
   return {platform,sourceSha,result:"PASS",logSha256:hash(bytes)};
@@ -56,7 +58,7 @@ export function prepareAcceptance({pending,sourceSha,priorSha256,logs,ownerAccep
   if(pending?.schemaVersion!==1||pending.version!=="1.0.0"||pending.status!=="pending"||
       ownerAcceptance!==true||operatorAcceptance!==true||visualAcceptance!==true)fail("explicit human acceptance");
   const localReports=Object.keys(markers).map(platform=>inspectValidationLog(logs[platform],platform,sourceSha,priorSha256));
-  const acceptance={...pending,status:"qualified",v1:{reviewedSourceSha:sourceSha,priorVsixSha256,localReports,ownerAcceptance,operatorAcceptance,visualAcceptance}};
+  const acceptance={...pending,status:"qualified",v1:{reviewedSourceSha:sourceSha,priorVsixSha256:priorSha256,localReports,ownerAcceptance,operatorAcceptance,visualAcceptance}};
   validateV1Acceptance(acceptance);
   return acceptance;
 }

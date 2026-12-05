@@ -1,3 +1,4 @@
+import { consumerPins } from "./consumer-pins.mjs";
 // Explicit owner opt-in: run against a separately trusted, built Vinculivo checkout.
 // No download, build, repository mutation or activation of VS Code extensions.
 import assert from "node:assert/strict";
@@ -16,7 +17,7 @@ const root = await realpath(checkout);
 const git = (...args) => execFileSync("git", args, {
   cwd: root, encoding: "utf8", timeout: 5000,
 }).trim();
-const expected = "9d315ee9b812cea09b3e9d3025ec367171e75a51";
+const expected = consumerPins.vinculivo;
 assert.equal(git("rev-parse", "HEAD"), expected);
 assert.equal(git("status", "--porcelain"), "");
 const modulePath = await realpath(join(root, "dist", "intelligence.js"));

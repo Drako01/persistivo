@@ -1,3 +1,4 @@
+import { consumerPins } from "./consumer-pins.mjs";
 // Explicit opt-in against trusted, clean consumer checkouts. No installation or repo modification.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -10,11 +11,11 @@ import { pathToFileURL } from "node:url";
 import { dispatch } from "../../dist/packages/cli/src/commands.js";
 
 const pins={
- "probato-pr":{sha:"743528e240ffeff8cac32e5277a0f358fec2d77f",source:"src/reports/sarif-import.ts"},
- noditrivo:{sha:"127e8ad9115cdd34967002407ed38f15a32e0b9f",source:"src/core/evidence.ts"},
- orquestivo:{sha:"2dad9fc0e3acfaa72a296cee2d081e359b0cd715",source:"src/core/evidence/intent.ts"},
- contractivo:{sha:"97db588635e0292306b09e3b80246f415f566d4e",source:"packages/adapters/src/evidence-validation.ts"},
- vivativo:{sha:"388e9bb1249f1aa596bccc4b948453c45897e536",source:"packages/contracts/src/manifest.ts"},
+ "probato-pr":{sha:consumerPins["probato-pr"],source:"src/reports/sarif-import.ts"},
+ noditrivo:{sha:consumerPins["noditrivo"],source:"src/core/evidence.ts"},
+ orquestivo:{sha:consumerPins["orquestivo"],source:"src/core/evidence/intent.ts"},
+ contractivo:{sha:consumerPins["contractivo"],source:"packages/adapters/src/evidence-validation.ts"},
+ vivativo:{sha:consumerPins["vivativo"],source:"packages/contracts/src/manifest.ts"},
 };
 const [consumer,checkout,...rest]=process.argv.slice(2);
 if(!Object.hasOwn(pins,consumer)||!checkout||rest.length)throw Error("Usage: test-native-consumer-contract CONSUMER TRUSTED_CHECKOUT");

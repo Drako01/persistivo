@@ -1,3 +1,4 @@
+import { consumerPins } from "../tools/validation/consumer-pins.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { inspectValidationLog, prepareAcceptance } from "../tools/release/prepare-v1-acceptance.mjs";
@@ -9,12 +10,12 @@ function log(platform) {
   const lines = ["VERSION=1.0.0", "SOURCE_SHA="+sourceSha];
   if(platform==="contracts") {
     for(const consumer of ["probato-pr","noditrivo","orquestivo","contractivo","vivativo"])
-      lines.push(JSON.stringify({consumer,sourceSha,contract:"native-v1",result:"PASS"}));
-    lines.push(JSON.stringify({consumer:"vinculivo",sourceSha,contract:"vinculivo-evidence-v1",result:"PASS"}));
-    lines.push(JSON.stringify({consumer:"armotusitio-ide-harness",runner:"native-python",mcp:"PASS",gate:"PASS",providerInvocation:false}),"V1_NATIVE_CONTRACTS=PASS","V1_RELEASE_AUTHORIZED=NO");
+      lines.push(JSON.stringify({consumer,sourceSha:consumerPins[consumer],contract:"native-v1",result:"PASS"}));
+    lines.push(JSON.stringify({consumer:"vinculivo",sourceSha:consumerPins.vinculivo,contract:"vinculivo-evidence-v1",result:"PASS"}));
+    lines.push(JSON.stringify({consumer:"armotusitio-ide-harness",sourceSha:consumerPins["armotusitio-ide-harness"],runner:"native-python",mcp:"PASS",gate:"PASS",providerInvocation:false}),"V1_NATIVE_CONTRACTS=PASS","V1_RELEASE_AUTHORIZED=NO");
   }else{
     lines.push("SQLITE_REAL=PASS","PRIOR_VSIX_SHA256="+priorSha256,"V1_INSTALLED_UPGRADE=PASS");
-    if(platform==="wsl")lines.push("MYSQL_TLS=PASS","MARIADB_TLS=PASS","M9_MONGO_STANDALONE_FIXTURE=PASS","M9_MONGO_INDEPENDENT_RESTORE=PASS","M9_MONGO_SINGLE_NODE_REPLICA=PASS","M9_SQLSERVER_DEVELOPER_FIXTURE=PASS","M9_SQLSERVER_INDEPENDENT_RESTORE=PASS");
+    if(platform==="wsl")lines.push("MYSQL_TLS=PASS","MARIADB_TLS=PASS","M9_MONGO_STANDALONE_FIXTURE=PASS","M9_MONGO_INDEPENDENT_RESTORE=PASS","M9_MONGO_SINGLE_NODE_REPLICA=PASS","M9_SQLSERVER_DEVELOPER_FIXTURE=PASS","M9_SQLSERVER_INDEPENDENT_RESTORE=PASS","M9_MONGODB_TLS_SOURCE_REAL=PASS","M9_SQLSERVER_TLS_SOURCE_REAL=PASS");
     lines.push("V1_"+platform.toUpperCase()+"_IMPLEMENTED_SCOPE=PASS");
   }
   return Buffer.from([...lines,"EXIT_CODE=0","LAST_STAGE=RESULTADO","FINAL_SOURCE_SHA="+sourceSha,"FINISHED_AT=2026-12-04T00:00:00Z"].join("\n"));
@@ -23,6 +24,7 @@ test("stable acceptance requires all three exact logs and explicit human decisio
   const logs=Object.fromEntries(["windows","wsl","contracts"].map(p=>[p,log(p)]));
   const input={pending,sourceSha,priorSha256,logs,ownerAcceptance:true,operatorAcceptance:true,visualAcceptance:true};
   assert.equal(prepareAcceptance(input).v1.localReports.length,3);
+  assert.equal(prepareAcceptance(input).v1.priorVsixSha256,priorSha256);
   assert.throws(()=>prepareAcceptance({...input,visualAcceptance:false}),/explicit human acceptance/);
   for(const [platform,marker] of [["windows","V1_INSTALLED_UPGRADE=PASS"],["wsl","M9_MONGO_SINGLE_NODE_REPLICA=PASS"],["contracts","V1_NATIVE_CONTRACTS=PASS"]]){
     const broken=Buffer.from(logs[platform].toString().replace(marker,""));
@@ -31,4 +33,11 @@ test("stable acceptance requires all three exact logs and explicit human decisio
   assert.throws(()=>inspectValidationLog(Buffer.from(logs.windows.toString().replace("EXIT_CODE=0","EXIT_CODE=1")),"windows",sourceSha,priorSha256));
   assert.throws(()=>inspectValidationLog(logs.windows,"windows","c".repeat(40),priorSha256));
   assert.throws(()=>inspectValidationLog(logs.windows,"windows",sourceSha,"c".repeat(64)));
+});
+
+test("qualification refuses unpinned consumers and missing TLS source evidence",()=>{
+  const changed=Buffer.from(log("contracts").toString().replace(consumerPins["probato-pr"],"f".repeat(40)));
+  assert.throws(()=>inspectValidationLog(changed,"contracts",sourceSha,priorSha256),/consumer probato-pr/);
+  const missing=Buffer.from(log("wsl").toString().replace("M9_MONGODB_TLS_SOURCE_REAL=PASS",""));
+  assert.throws(()=>inspectValidationLog(missing,"wsl",sourceSha,priorSha256),/engine coverage/);
 });
