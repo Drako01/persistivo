@@ -1,5 +1,5 @@
 import { createHash, X509Certificate } from "node:crypto";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import {
   exactRecord,
   sha256,
@@ -12,6 +12,7 @@ import { rootGuard } from "./runtime-journal-store.js";
 import { parseSourceProfile, sourceIp } from "./postgres-source.js";
 import { parseServerSource } from "./server-source.js";
 import { saveNewReviewedConfiguration } from "./engine-config-publication.js";
+import { localPath } from "./local-path.js";
 export type SourceDraft = {
   engine: "postgresql" | "mysql" | "mariadb";
   version: string;
@@ -30,7 +31,7 @@ export async function prepareSourceProfile(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("SOURCE_ROOT_MISMATCH");
+  if (guard.selected !== localPath(root)) throw Error("SOURCE_ROOT_MISMATCH");
   await guard.verify();
   if (!/^[A-Za-z0-9_-]{1,80}\.pem$/.test(draft.caFile))
     throw Error("INVALID_SOURCE_CA");
@@ -132,7 +133,7 @@ export async function prepareM9SourceProfile(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("SOURCE_ROOT_MISMATCH");
+  if (guard.selected !== localPath(root)) throw Error("SOURCE_ROOT_MISMATCH");
   await guard.verify();
   if (!/^[A-Za-z0-9_-]{1,80}\.pem$/.test(draft.certificateFile))
     throw Error("M9_SOURCE_PROFILE");
@@ -224,7 +225,7 @@ async function readSourceDraftReview(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("SOURCE_ROOT_MISMATCH");
+  if (guard.selected !== localPath(root)) throw Error("SOURCE_ROOT_MISMATCH");
   await guard.verify();
   const raw = await readLocalJson(guard.selected, file, 16384);
   const draft = parseSourceDraft(raw.value);

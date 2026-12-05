@@ -1,4 +1,4 @@
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { lstat, realpath } from "node:fs/promises";
 import { parseLiquibaseText } from "../../core/src/liquibase-text.js";
 import { parseLiquibaseChangelog } from "../../core/src/liquibase-native.js";
@@ -12,6 +12,7 @@ import { rootGuard } from "./runtime-journal-store.js";
 import { checkedPath } from "./framework-analysis.js";
 import { readBounded } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
+import { localPath } from "./local-path.js";
 
 async function changelogPath(root: string, filename: string) {
   if (!/\.(xml|yaml|yml|json)$/.test(filename))
@@ -44,7 +45,8 @@ export async function inspectLiquibaseText(
       ? describeProductEngine(engine, version)
       : resolveEngine(engine).describe(version);
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("FRAMEWORK_ROOT_MISMATCH");
+  if (guard.selected !== localPath(root))
+    throw Error("FRAMEWORK_ROOT_MISMATCH");
   await guard.verify();
   const file = await changelogPath(guard.selected, filename);
   const raw = await readBounded(file, 262144);

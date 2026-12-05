@@ -1,6 +1,6 @@
 import { sqlServerDependencyCollector } from "./sqlserver-static-dependencies.js";
 import { reviewSqlServerTransactions } from "../../core/src/sqlserver-transaction-review.js";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { realpath } from "node:fs/promises";
 import { rootGuard } from "./runtime-journal-store.js";
 import { checkedPath } from "./framework-analysis.js";
@@ -15,6 +15,7 @@ import { compareMongoDocumentAnalysis } from "../../core/src/mongodb-document-po
 import { limits } from "../../core/src/migrations.js";
 import { maxReviewSources } from "../../core/src/review-source-slots.js";
 import type { FindingTarget } from "./finding-targets.js";
+import { localPath } from "./local-path.js";
 
 export async function reviewSqlServerBatches(
   root: string,
@@ -23,7 +24,7 @@ export async function reviewSqlServerBatches(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("M9_ROOT_MISMATCH");
+  if (guard.selected !== localPath(root)) throw Error("M9_ROOT_MISMATCH");
   await guard.verify();
   const path = await checkedPath(guard.selected, file);
   const bytes = await readBounded(path, limits.bytes);
@@ -82,7 +83,7 @@ export async function reviewMongoMetadata(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("M9_ROOT_MISMATCH");
+  if (guard.selected !== localPath(root)) throw Error("M9_ROOT_MISMATCH");
   await guard.verify();
   const a = await readLocalJson(guard.selected, before, 1024 * 1024);
   const b = await readLocalJson(guard.selected, after, 1024 * 1024);
@@ -184,7 +185,7 @@ export async function reviewSqlServerCatalogs(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("M9_ROOT_MISMATCH");
+  if (guard.selected !== localPath(root)) throw Error("M9_ROOT_MISMATCH");
   await guard.verify();
   const a = await readLocalJson(guard.selected, before),
     b = await readLocalJson(guard.selected, after);

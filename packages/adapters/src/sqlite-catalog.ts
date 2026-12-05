@@ -8,8 +8,9 @@ import {
   readSync,
   realpathSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { localPath } from "./local-path.js";
 
 type Row = Record<string, unknown>;
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -236,7 +237,7 @@ export function inspectSqliteSource(
 ): SqliteSnapshot {
   if (!/^[A-Za-z0-9_-]{1,80}\.(?:db|sqlite|sqlite3)$/.test(filename))
     throw Error("SQLITE_SOURCE_NAME");
-  const folder = resolve(root);
+  const folder = localPath(root);
   const parent = lstatSync(folder, { bigint: true });
   if (
     !parent.isDirectory() ||

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { lstat, opendir, realpath } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { rootGuard } from "./runtime-journal-store.js";
 import { inspectPostgres } from "../../core/src/lexical.js";
 import { summarizeGrammar } from "../../core/src/postgres-grammar.js";
@@ -13,6 +13,7 @@ import {
 } from "../../core/src/migrations.js";
 
 import { readBounded } from "./local-file.js";
+import { localPath } from "./local-path.js";
 
 // CLI caller explicitly selects the local project and a direct child directory.
 // No recursive search, symlink traversal, source database, shell or network.
@@ -23,7 +24,7 @@ export async function discover(
 ) {
   const engine = declaredPostgres(version);
   if (!/^[a-zA-Z0-9_-]+$/.test(directory)) throw new Error("INVALID_DIRECTORY");
-  const selected = resolve(root);
+  const selected = localPath(root);
   const rootIdentity = await rootGuard(selected);
   const folder = join(selected, directory);
   const stat = await lstat(folder);

@@ -7,13 +7,13 @@ import {
   staticReviewFilename,
   verifyStaticReviewFiles,
 } from "./static-review-evidence.js";
-import { resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { resolveEngine } from "../../core/src/engine-registry.js";
 import { readEngineDirectoryReview } from "./engine-analysis.js";
 import { reviewStaticPolicy } from "./static-review-policy.js";
 import { readLocalJson } from "./local-file.js";
 import { rootGuard } from "./runtime-journal-store.js";
+import { localPath } from "./local-path.js";
 const hash = (v: Buffer) => createHash("sha256").update(v).digest("hex");
 export async function analyzeEngineProject(
   root: string,
@@ -23,7 +23,7 @@ export async function analyzeEngineProject(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root))
+  if (guard.selected !== localPath(root))
     throw Error("ENGINE_CONFIG_ROOT_MISMATCH");
   await guard.verify();
   const raw = await readLocalJson(guard.selected, file, 16384),

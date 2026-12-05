@@ -1,5 +1,4 @@
 import { opendir } from "node:fs/promises";
-import { resolve } from "node:path";
 import {
   compileMongoFixturePlan,
   mongoTopology,
@@ -15,6 +14,7 @@ import {
 import { readLocalJson } from "./local-file.js";
 import { rootGuard } from "./runtime-journal-store.js";
 import { hash } from "./runtime-preflight.js";
+import { localPath } from "./local-path.js";
 
 export type M9Family = "mongodb" | "sqlserver";
 export function m9Family(value: unknown): M9Family {
@@ -188,7 +188,8 @@ export async function reviewM9Journal(
   const family = m9Family(familyInput),
     runId = m9RunId(runInput),
     guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("M9_JOURNAL_ROOT_CHANGED");
+  if (guard.selected !== localPath(root))
+    throw Error("M9_JOURNAL_ROOT_CHANGED");
   const active = async () => {
     if (!current()) throw Error("M9_JOURNAL_CANCELLED");
     await guard.verify();

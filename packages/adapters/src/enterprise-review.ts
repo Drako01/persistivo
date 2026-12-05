@@ -1,9 +1,9 @@
-import { resolve } from "node:path";
 import { readLocalJson } from "./local-file.js";
 import { rootGuard } from "./runtime-journal-store.js";
 import { hash } from "./runtime-preflight.js";
 import { verifyOrganizationPolicy } from "./enterprise-policy.js";
 import { reviewEnterprisePortfolio } from "../../core/src/enterprise-intelligence.js";
+import { localPath } from "./local-path.js";
 
 export async function enterpriseReview(
   root: string,
@@ -12,7 +12,8 @@ export async function enterpriseReview(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("ENTERPRISE_ROOT_MISMATCH");
+  if (guard.selected !== localPath(root))
+    throw Error("ENTERPRISE_ROOT_MISMATCH");
   await guard.verify();
   const a = await readLocalJson(guard.selected, portfolio, 1024 * 1024);
   await guard.verify();

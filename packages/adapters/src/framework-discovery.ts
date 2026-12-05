@@ -3,7 +3,7 @@ import type { FindingTarget } from "./finding-targets.js";
 import { readLocalJson } from "./local-file.js";
 import { reviewFlywayDiscoveryLedger } from "../../core/src/flyway-discovery-ledger.js";
 import { lstat, opendir, realpath } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import {
   classifyFrameworkPaths,
   discoverableFramework,
@@ -19,6 +19,7 @@ import { checkedPath } from "./framework-analysis.js";
 import { readBounded } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
 import { readPrismaLock } from "./prisma-lock.js";
+import { localPath } from "./local-path.js";
 
 async function inventory(root: string, directory: string, prisma: boolean) {
   sqlPath(directory + "/probe.sql");
@@ -87,7 +88,8 @@ export async function discoverFramework(
     ? adapter.describe(version)
     : describeProductEngine("sqlserver", version);
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("FRAMEWORK_ROOT_MISMATCH");
+  if (guard.selected !== localPath(root))
+    throw Error("FRAMEWORK_ROOT_MISMATCH");
   await guard.verify();
   const inventoryBefore = await inventory(
     guard.selected,
@@ -264,7 +266,8 @@ export async function discoverFlywayWithLedger(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("FRAMEWORK_ROOT_MISMATCH");
+  if (guard.selected !== localPath(root))
+    throw Error("FRAMEWORK_ROOT_MISMATCH");
   await guard.verify();
   const input = await readLocalJson(guard.selected, ledgerFile, 262144);
   let targets: readonly FindingTarget[] = [];
@@ -320,7 +323,8 @@ export async function previewNativeDiscovery(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("FRAMEWORK_ROOT_MISMATCH");
+  if (guard.selected !== localPath(root))
+    throw Error("FRAMEWORK_ROOT_MISMATCH");
   await guard.verify();
   if (input.ledger !== undefined && input.framework !== "flyway")
     throw Error("FRAMEWORK_LEDGER_BINDING");

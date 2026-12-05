@@ -1,6 +1,6 @@
 import { randomBytes, createHash } from "node:crypto";
 import { link, lstat, open, opendir, realpath, unlink } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import {
   inspectRuntimeJournal,
   parseRuntimeJournalEntry,
@@ -9,13 +9,14 @@ import {
   type RuntimeCheckpoint,
 } from "../../core/src/runtime-journal.js";
 import { readBounded, readLocalJson } from "./local-file.js";
+import { localPath } from "./local-path.js";
 
 const hash = (value: string | Buffer) =>
   createHash("sha256").update(value).digest("hex");
 const name = (id: string, seq: number) =>
   "runtime-" + id + "-" + String(seq).padStart(3, "0") + ".json";
 export async function rootGuard(root: string) {
-  const selected = resolve(root),
+  const selected = localPath(root),
     before = await lstat(selected, { bigint: true });
   if (
     !before.isDirectory() ||
@@ -149,7 +150,7 @@ export async function publishRuntimeArtifact(
   )
     throw new Error("INVALID_RUNTIME_ARTIFACT");
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("JOURNAL_ROOT_CHANGED");
+  if (guard.selected !== localPath(root)) throw Error("JOURNAL_ROOT_CHANGED");
   const { selected, verify } = guard,
     digest = hash(bytes);
   await verify();

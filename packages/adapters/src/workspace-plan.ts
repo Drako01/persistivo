@@ -4,7 +4,7 @@ import type { WorkspaceCompensation } from "../../core/src/m4-workspace-compensa
 import { compileM4Policy } from "../../core/src/m4-policy.js";
 import { compilePostgresInvariantChecks } from "../../core/src/relational-plan.js";
 import type { CompiledCheck } from "../../core/src/relational-plan.js";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { realpath } from "node:fs/promises";
 import { analyzeProject, loadProject } from "./metadata-analysis.js";
 import { exactRecord } from "../../core/src/rehearsal-contract.js";
@@ -23,6 +23,7 @@ import {
   type WorkspaceOperation,
 } from "../../core/src/workspace-sql.js";
 import { inspectPostgres } from "../../core/src/lexical.js";
+import { localPath } from "./local-path.js";
 type State = ReturnType<typeof validateWorkspaceState>;
 type Step = {
   ordinal: number;
@@ -204,7 +205,7 @@ export async function buildWorkspacePlan(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root))
+  if (guard.selected !== localPath(root))
     throw Error("ENGINE_CONFIG_ROOT_MISMATCH");
   const { selected, verify } = guard;
   await verify();

@@ -1,8 +1,8 @@
 import { compileMongoFixturePlan } from "../../core/src/mongodb-plan.js";
-import { resolve } from "node:path";
 import { rootGuard } from "./runtime-journal-store.js";
 import { readLocalJson } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
+import { localPath } from "./local-path.js";
 
 export async function inspectMongoFixturePlan(
   root: string,
@@ -10,7 +10,7 @@ export async function inspectMongoFixturePlan(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root))
+  if (guard.selected !== localPath(root))
     throw Error("ENGINE_CONFIG_ROOT_MISMATCH");
   await guard.verify();
   const raw = await readLocalJson(guard.selected, file, 16384);

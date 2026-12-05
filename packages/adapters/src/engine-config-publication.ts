@@ -9,10 +9,11 @@ import { parseSourceProfile } from "./postgres-source.js";
 import { parseServerSource } from "./server-source.js";
 import { createHash, randomBytes } from "node:crypto";
 import { link, lstat, open, realpath, unlink } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { parseEngineProjectConfig } from "../../core/src/engine-project-config.js";
 import { readBounded, readLocalJson } from "./local-file.js";
 import { rootGuard } from "./runtime-journal-store.js";
+import { localPath } from "./local-path.js";
 
 export const engineConfigFilename = "persistivo-engine.json";
 /** Explicit create-only publication. No replacement of project or runtime files. */
@@ -76,7 +77,7 @@ export async function saveNewReviewedConfiguration(
     config = parseEnterprisePortfolio(config);
   else parseServerSource(config);
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root))
+  if (guard.selected !== localPath(root))
     throw Error("ENGINE_CONFIG_ROOT_MISMATCH");
   const syncDirectory = async () => {
     if (process.platform !== "linux") return;

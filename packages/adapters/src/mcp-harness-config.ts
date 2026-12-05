@@ -1,9 +1,10 @@
 import { realpath, lstat } from "node:fs/promises";
-import { basename, isAbsolute, resolve } from "node:path";
+import { basename, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { rootGuard } from "./runtime-journal-store.js";
 import { readBounded } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
+import { localPath } from "./local-path.js";
 
 /** Generates an opt-in stdio configuration only; never starts or edits the Harness. */
 export async function previewHarnessMcpConfig(
@@ -12,9 +13,9 @@ export async function previewHarnessMcpConfig(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("MCP_WORKSPACE_CHANGED");
+  if (guard.selected !== localPath(root)) throw Error("MCP_WORKSPACE_CHANGED");
   await guard.verify();
-  const main = resolve(
+  const main = localPath(
     fileURLToPath(new URL("../../cli/src/main.js", import.meta.url)),
   );
   if (

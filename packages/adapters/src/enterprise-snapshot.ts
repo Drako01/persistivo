@@ -1,4 +1,3 @@
-import { resolve } from "node:path";
 import { exactRecord, sha256 } from "../../core/src/rehearsal-contract.js";
 import { normalizeCatalog } from "../../core/src/catalog.js";
 import { importCatalogCapture } from "../../core/src/catalog-capture.js";
@@ -20,6 +19,7 @@ import { dependencyCycles } from "../../core/src/dependency-cycles.js";
 import { rootGuard } from "./runtime-journal-store.js";
 import { readLocalJson } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
+import { localPath } from "./local-path.js";
 
 const digest = (v: unknown) => hash(JSON.stringify(v));
 export function projectEnterpriseCatalog(
@@ -264,7 +264,8 @@ export async function previewEnterprisePortfolio(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("ENTERPRISE_ROOT_MISMATCH");
+  if (guard.selected !== localPath(root))
+    throw Error("ENTERPRISE_ROOT_MISMATCH");
   await guard.verify();
   const raw = await readLocalJson(guard.selected, selection, 16384);
   const config = exactRecord(raw.value, ["schemaVersion", "kind", "sources"]);
@@ -388,7 +389,8 @@ export async function publishEnterprisePortfolio(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("ENTERPRISE_ROOT_MISMATCH");
+  if (guard.selected !== localPath(root))
+    throw Error("ENTERPRISE_ROOT_MISMATCH");
   const approved = sha256(approval);
   if (!current()) throw Error("ENTERPRISE_PORTFOLIO_CANCELLED");
   const preview = await previewEnterprisePortfolio(

@@ -1,8 +1,8 @@
-import { resolve } from "node:path";
 import { rootGuard } from "./runtime-journal-store.js";
 import { hash } from "./runtime-preflight.js";
 import { previewFrameworkSelection } from "./m6-framework-selection.js";
 import { inspectLiquibaseText } from "./liquibase-text.js";
+import { localPath } from "./local-path.js";
 
 export type FrameworkManifestSelection =
   | { kind: "sql-export"; file: string }
@@ -14,7 +14,8 @@ export async function previewFrameworkManifest(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("FRAMEWORK_ROOT_MISMATCH");
+  if (guard.selected !== localPath(root))
+    throw Error("FRAMEWORK_ROOT_MISMATCH");
   await guard.verify();
   const report =
     selection.kind === "sql-export"

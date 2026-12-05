@@ -1,4 +1,3 @@
-import { resolve } from "node:path";
 import { workspacePlanSummary } from "./workspace-plan.js";
 import { rootGuard } from "./runtime-journal-store.js";
 import { inspectSelectedProject } from "./selected-project.js";
@@ -7,6 +6,7 @@ import { inspectMongoFixturePlan } from "./m9-mongo-plan.js";
 import { inspectSqlServerFixturePlan } from "./m9-sqlserver-plan.js";
 import { inspectRelationalPlan } from "./relational-service.js";
 import type { FindingTarget } from "./finding-targets.js";
+import { localPath } from "./local-path.js";
 
 export async function reviewSelectedProject(
   root: string,
@@ -15,7 +15,7 @@ export async function reviewSelectedProject(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root))
+  if (guard.selected !== localPath(root))
     throw Error("ENGINE_CONFIG_ROOT_MISMATCH");
   await guard.verify();
   const selected = await inspectSelectedProject(root, guard);

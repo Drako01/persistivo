@@ -1,9 +1,9 @@
-import { resolve } from "node:path";
 import { exactRecord, sha256 } from "../../core/src/rehearsal-contract.js";
 import { parseOrganizationPolicy } from "../../core/src/enterprise-intelligence.js";
 import { hash } from "./runtime-preflight.js";
 import { rootGuard } from "./runtime-journal-store.js";
 import { readLocalJson } from "./local-file.js";
+import { localPath } from "./local-path.js";
 
 export function prepareOrganizationPolicy(input: unknown) {
   const d = exactRecord(input, [
@@ -42,7 +42,8 @@ export async function previewOrganizationPolicyPublication(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("ENTERPRISE_ROOT_MISMATCH");
+  if (guard.selected !== localPath(root))
+    throw Error("ENTERPRISE_ROOT_MISMATCH");
   await guard.verify();
   const raw = await readLocalJson(guard.selected, file, 16384);
   const policy = prepareOrganizationPolicy(raw.value);

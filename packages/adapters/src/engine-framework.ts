@@ -7,7 +7,6 @@ import {
 import { reviewStaticPolicy } from "./static-review-policy.js";
 import { findingTargets, type FindingTarget } from "./finding-targets.js";
 import { createHash } from "node:crypto";
-import { resolve } from "node:path";
 import { exactRecord, sha256 } from "../../core/src/rehearsal-contract.js";
 import { resolveEngine } from "../../core/src/engine-registry.js";
 import {
@@ -45,6 +44,7 @@ import { limits } from "../../core/src/migrations.js";
 import { readLocalJson, readBounded } from "./local-file.js";
 import { checkedPath, verifyFrameworkInputs } from "./framework-analysis.js";
 import { rootGuard } from "./runtime-journal-store.js";
+import { localPath } from "./local-path.js";
 const hash = (v: Buffer) => createHash("sha256").update(v).digest("hex");
 export function parseEngineFramework(input: unknown) {
   const r = exactRecord(input, [
@@ -137,7 +137,8 @@ export async function analyzeEngineFramework(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("FRAMEWORK_ROOT_MISMATCH");
+  if (guard.selected !== localPath(root))
+    throw Error("FRAMEWORK_ROOT_MISMATCH");
   await guard.verify();
   const raw = await readLocalJson(guard.selected, file, 262144),
     v2 =

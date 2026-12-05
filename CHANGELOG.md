@@ -18,7 +18,9 @@
 - Strengthen release asset integrity verification and installed extension lifecycle checks.
 - Add candidate SQL Server Developer and MongoDB standalone owned synthetic rehearsal, journal review, cancellation, independently approved cleanup, and native backup/restore across distinct disposable targets.
 - Add localized Control Center and CLI entry points and cumulative Windows/WSL qualification runners; all new engine qualification remains NOT_RUN.
-- The candidate is incomplete. Acceptance remains pending; this entry does not authorize publication or claim new engine runtime support.
+- Fix MongoDB synthetic rehearsal and metadata programs that used top-level `await` under `mongosh --file`; programs now run inside one async function.
+- Fix SQL Server Developer rehearsal startup: the official `sqlservr` file capability requires exactly `NET_BIND_SERVICE`; target and live isolation verify that single capability and nothing else.
+- Code is complete for M6–M10. Owner local validation, acceptance and qualification remain pending; this entry does not authorize publication.
 
 ## [0.5.0] — 2026-12-04
 

@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
 import { opendir } from "node:fs/promises";
-import { resolve } from "node:path";
 import {
   exactRecord,
   sha256,
@@ -11,6 +10,7 @@ import { hash } from "./runtime-preflight.js";
 import { publishRuntimeArtifact, rootGuard } from "./runtime-journal-store.js";
 import { readLocalJson } from "./local-file.js";
 import { progressCounter, type RuntimeObserver } from "./operation-progress.js";
+import { localPath } from "./local-path.js";
 
 type Binding = {
   runId: string;
@@ -166,7 +166,7 @@ export async function reviewCleanupAttempt(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("CLEANUP_ROOT_CHANGED");
+  if (guard.selected !== localPath(root)) throw Error("CLEANUP_ROOT_CHANGED");
   const active = async () => {
     if (!current()) throw Error("CLEANUP_REVIEW_CANCELLED");
     await guard.verify();
@@ -317,7 +317,7 @@ export async function reviewCleanupAttempts(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("CLEANUP_ROOT_CHANGED");
+  if (guard.selected !== localPath(root)) throw Error("CLEANUP_ROOT_CHANGED");
   const prefix = "cleanup-" + runtimeRunId(runId) + "-";
   const inventory = async () => {
     if (!current()) throw Error("CLEANUP_REVIEW_CANCELLED");

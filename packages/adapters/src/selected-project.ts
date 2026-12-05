@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { lstat } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { rootGuard } from "./runtime-journal-store.js";
 import { readLocalJson } from "./local-file.js";
 import {
@@ -16,6 +16,7 @@ import { compileRelationalPlan } from "../../core/src/relational-plan.js";
 import { parseMongoFixturePlan } from "../../core/src/mongodb-plan.js";
 import { parseSqlServerFixturePlan } from "../../core/src/sqlserver-fixture-plan.js";
 import { engineConfigFilename } from "./engine-config-publication.js";
+import { localPath } from "./local-path.js";
 export type ProjectSelection =
   | { status: "missing" | "invalid" | "conflict" }
   | {
@@ -37,7 +38,7 @@ export async function inspectSelectedProject(
 ): Promise<ProjectSelection> {
   try {
     const guard = binding ?? (await rootGuard(root));
-    if (guard.selected !== resolve(root)) throw Error("PROJECT_ROOT_CHANGED");
+    if (guard.selected !== localPath(root)) throw Error("PROJECT_ROOT_CHANGED");
     await guard.verify();
     const names = [
       engineConfigFilename,

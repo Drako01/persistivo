@@ -1,4 +1,3 @@
-import { resolve } from "node:path";
 import { reviewFlywayDiscoveryLedger } from "../../core/src/flyway-discovery-ledger.js";
 import { maxReviewSources } from "../../core/src/review-source-slots.js";
 import { exactRecord, sha256 } from "../../core/src/rehearsal-contract.js";
@@ -42,6 +41,7 @@ import { checkedPath } from "./framework-analysis.js";
 import { hash } from "./runtime-preflight.js";
 import type { FindingTarget } from "./finding-targets.js";
 import { prismaMigrationRoot, readPrismaLock } from "./prisma-lock.js";
+import { localPath } from "./local-path.js";
 
 /** Schema 2 binds SQL exports; schema 3 also binds the Prisma provider lock. */
 export function parseFrameworkPhaseSelection(input: unknown) {
@@ -249,7 +249,8 @@ export async function reviewFrameworkPhases(
 ) {
   if (ledgerFile === selection) throw Error("FRAMEWORK_PHASE_SELECTION");
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("FRAMEWORK_ROOT_MISMATCH");
+  if (guard.selected !== localPath(root))
+    throw Error("FRAMEWORK_ROOT_MISMATCH");
   await guard.verify();
   const raw = await readLocalJson(guard.selected, selection, 262144);
   const { manifest, framework, entries, bound, prismaLockBinding } =
@@ -550,7 +551,8 @@ export async function previewFrameworkPhaseSelection(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("FRAMEWORK_ROOT_MISMATCH");
+  if (guard.selected !== localPath(root))
+    throw Error("FRAMEWORK_ROOT_MISMATCH");
   await guard.verify();
   const raw = await readLocalJson(guard.selected, selection, 262144);
   const parsed = parseFrameworkPhaseSelection(raw.value);
@@ -616,7 +618,8 @@ export async function publishFrameworkPhaseSelection(
 ) {
   if (!current()) throw Error("ENGINE_CONFIG_CANCELLED");
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("FRAMEWORK_ROOT_MISMATCH");
+  if (guard.selected !== localPath(root))
+    throw Error("FRAMEWORK_ROOT_MISMATCH");
   await guard.verify();
   const approved = sha256(approval);
   const preview = await previewFrameworkPhaseSelection(

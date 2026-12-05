@@ -1,9 +1,10 @@
 import { mkdir, open, readdir } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { syntheticDemo } from "../../core/src/synthetic-demo.js";
 import { rootGuard } from "./runtime-journal-store.js";
 import { readBounded, readLocalJson } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
+import { localPath } from "./local-path.js";
 
 type Guard = Awaited<ReturnType<typeof rootGuard>>;
 export async function previewSyntheticDemo(
@@ -14,7 +15,7 @@ export async function previewSyntheticDemo(
   binding?: Guard,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("DEMO_ROOT_CHANGED");
+  if (guard.selected !== localPath(root)) throw Error("DEMO_ROOT_CHANGED");
   await guard.verify();
   const demo = syntheticDemo(engine, version, variant);
   const files = demo.entries.map(({ path, content }) => ({

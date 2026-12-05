@@ -1,11 +1,11 @@
 import { once } from "node:events";
-import { resolve } from "node:path";
 import { parseStrictJson } from "../../core/src/strict-json.js";
 import {
   enterpriseTools,
   callEnterpriseTool,
 } from "../../adapters/src/enterprise-api.js";
 import { rootGuard } from "../../adapters/src/runtime-journal-store.js";
+import { localPath } from "../../adapters/src/local-path.js";
 
 const protocols = ["2025-03-26", "2024-11-05", "2025-06-18"];
 const responseLimit = 1024 * 1024;
@@ -28,7 +28,7 @@ export function createMcpHandler(
   let initialized = false,
     ready = false,
     initializing = false;
-  if (binding && binding.selected !== resolve(root))
+  if (binding && binding.selected !== localPath(root))
     throw Error("MCP_WORKSPACE_CHANGED");
   let guard = binding;
   let running = false;
