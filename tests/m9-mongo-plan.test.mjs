@@ -42,7 +42,8 @@ test("CLI and localized UI bind MongoDB fixture review without raw data", async 
     for (const locale of ["en", "es-AR", "pt-BR"]) {
       const ui = projectProductResult(locale, "mongoFixturePlan", report);
       assert.equal(ui.tables[0].rows.length, 4);
-      assert.equal(ui.tables[1].rows.length, 7);
+      assert.equal(ui.tables[1].rows.length, 8);
+      assert.ok(ui.tables[1].rows.some(row => row[0] === "key-value-mismatch"));
     }
   } finally { await rm(root, { recursive: true, force: true }); }
 });
@@ -54,4 +55,22 @@ test("owned MongoDB report preserves negative invariants and inconclusive releas
   });
   assert.ok(result.metrics.some(row=>row[1]==="INCONCLUSIVE"));
   assert.deepEqual(result.tables[0].rows[0],["up","missing-currency",12,"FAIL"]);
+});
+
+test("balanced corruption preserves total but changes exact synthetic key/value pairs", () => {
+  const plan = compileMongoFixturePlan({ ...input, variant: "same-total" });
+  const baseline = plan.setup[1].documents;
+  const corruption = plan.up.find(op => op.ordered && op.update);
+  assert.ok(corruption);
+  const observed = baseline.map(doc => ({ ...doc }));
+  for (const change of corruption.updates)
+    Object.assign(observed.find(doc => doc._id === change.q._id), change.u.$set);
+  assert.equal(observed.reduce((sum, doc) => sum + doc.amount, 0), baseline.reduce((sum, doc) => sum + doc.amount, 0));
+  assert.equal(observed.filter((doc, i) => doc.amount !== baseline[i].amount).length, 2);
+  const check = plan.afterChecks.find(c => c.id === "key-value-mismatch");
+  assert.equal(check.expected, 0);
+  const pairs = check.command.query.$expr.$not[0].$and[2].$or;
+  assert.equal(pairs.length, baseline.length);
+  assert.deepEqual(pairs[0].$and, [{ $eq: ["$_id", baseline[0]._id] }, { $eq: ["$amount", baseline[0].amount] }]);
+  assert.deepEqual(plan.beforeChecks.find(c => c.id === check.id), check);
 });

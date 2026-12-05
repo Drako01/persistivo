@@ -45,6 +45,7 @@ function checkedCommand(command: object, password: string, field?: string) {
   return connect + auth(role, password, database) +
     'const command = EJSON.parse(' + JSON.stringify(value) + ');' +
     'if(command.insert){command.documents=command.documents.map(d=>({_id:Int32(d._id),amount:Int32(d.amount)}));}' +
+    'if(command.update){for(const change of command.updates){if(Object.hasOwn(change.u.$set??{},"amount"))change.u.$set.amount=Int32(change.u.$set.amount);}}' +
     'const result = await session.runCommand(command);' + assertOk +
     (field === undefined
       ? print('{ok:1}')

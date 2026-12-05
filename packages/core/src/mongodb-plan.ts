@@ -2,12 +2,12 @@ import { boundedInteger, exactRecord } from "./rehearsal-contract.js";
 
 // Independent document model. No arbitrary BSON operators, user documents,
 // Javascript, URI, credentials, namespace selection or external data allowed.
-type Variant = "safe" | "regressed";
+type Variant = "safe" | "regressed" | "same-total";
 export function parseMongoFixturePlan(input: unknown) {
   const r = exactRecord(input, ["schemaVersion", "kind", "version", "seed", "rows", "variant"]);
   if (r.schemaVersion !== 1 || r.kind !== "mongodb-synthetic-plan" ||
       typeof r.version !== "string" || !/^8\.0\.(?:0|[1-9]\d{0,2})$/.test(r.version) ||
-      (r.variant !== "safe" && r.variant !== "regressed"))
+      (r.variant !== "safe" && r.variant !== "regressed" && r.variant !== "same-total"))
     throw Error("MONGO_PLAN_INVALID");
   return {
     schemaVersion: 1 as const,
@@ -60,9 +60,15 @@ export function compileMongoFixturePlan(input: unknown) {
   const backfill = { update: collection, updates: [
     { q: { currency: { $exists: false } }, u: { $set: { currency: "ARS" } }, multi: true },
   ] };
+  // Deliberately preserve the aggregate while corrupting two synthetic key/value pairs.
+  const balancedCorruption = { update: collection, updates: [
+    { q: { _id: documents[0]!._id }, u: { $set: { amount: documents[0]!.amount + 1 } }, multi: false },
+    { q: { _id: documents[1]!._id }, u: { $set: { amount: documents[1]!.amount - 1 } }, multi: false },
+  ], ordered: true };
   const up = [
     permissiveCurrency,
-    ...(plan.variant === "safe" ? [backfill] : []),
+    ...(plan.variant !== "regressed" ? [backfill] : []),
+    ...(plan.variant === "same-total" ? [balancedCorruption] : []),
     strictCurrency,
     { createIndexes: collection, indexes: [{ key: { currency: 1 }, name: "currency_idx" }] },
   ];
@@ -81,6 +87,13 @@ export function compileMongoFixturePlan(input: unknown) {
     { id: "currency-index", command: { listIndexes: collection, cursor: { batchSize: 16 } }, field: "@currency-index", expected: currency ? 1 : 0 },
     { id: "currency-validator", command: { listCollections: 1, filter: { name: collection }, cursor: { batchSize: 2 } }, field: "@currency-validator", expected: currency ? 1 : 0 },
     { id: "invalid-amount", command: { count: collection, query: { $or: [{ amount: { $not: { $type: "int" } } }, { amount: { $lt: 0 } }] } }, field: "n", expected: 0 },
+    { id: "key-value-mismatch", command: { count: collection, query: { $expr: { $not: [{ $and: [
+      { $eq: [{ $type: "$_id" }, "int"] },
+      { $eq: [{ $type: "$amount" }, "int"] },
+      { $or: documents.map(({ _id, amount }) => ({ $and: [
+        { $eq: ["$_id", _id] }, { $eq: ["$amount", amount] },
+      ] })) },
+    ] }] } } }, field: "n", expected: 0 },
     { id: "invalid-currency", command: { count: collection, query: { currency: { $exists: true, $ne: "ARS" } } }, field: "n", expected: 0 },
   ];
   return {
