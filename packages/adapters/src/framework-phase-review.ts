@@ -394,17 +394,22 @@ export async function reviewFrameworkPhases(
     let upReview, downReview;
     if (e.nativeCombined) {
       const phases = parseGooseDialectSections(
-          up.text,
-          adapter?.family ?? "sqlserver",
-        ),
-        upStart = up.text.indexOf("-- +goose Up") + "-- +goose Up".length;
+        up.text,
+        adapter?.family ?? "sqlserver",
+      );
       const line = (offset: number) =>
         up.text.slice(0, offset).split(/\r\n|\r|\n/).length;
-      upReview = inspect(up, phases.up.text, line(upStart), index + 1, "up");
+      upReview = inspect(
+        up,
+        phases.up.text,
+        line(phases.up.start),
+        index + 1,
+        "up",
+      );
       downReview = inspect(
         up,
         phases.down.text,
-        line(up.text.length - phases.down.text.length),
+        line(phases.down.start),
         index + 1,
         "down",
       );

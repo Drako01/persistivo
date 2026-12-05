@@ -746,6 +746,22 @@ function dmlProjection(
   };
 }
 
+/** Exact, bounded DROP TABLE target list. Unqualified names remain unresolved
+ * in dependency review; malformed lists never produce a partial deletion. */
+function dropTableTargets(tokens: readonly Token[]): number[] | null {
+  let i = 2;
+  if (tokens[i]?.text === "IF" && tokens[i + 1]?.text === "EXISTS") i += 2;
+  const targets: number[] = [];
+  for (;;) {
+    const next = qualified(tokens, i);
+    if (next < 0 || targets.length >= 100) return null;
+    targets.push(i);
+    if (next === tokens.length) return targets;
+    if (tokens[next]?.text !== ",") return null;
+    i = next + 1;
+  }
+}
+
 function classify(tokens: readonly Token[]) {
   const words = tokens.map((t) => (t.kind === "word" ? t.text : ""));
   const has = (word: string) => words.includes(word);
@@ -769,7 +785,7 @@ function classify(tokens: readonly Token[]) {
     words.some(
       (w) => blocked.has(w) || w.startsWith("XP_") || w.startsWith("#"),
     ) ||
-    words.some((w) =>
+    words.some((w, i) =>
       [
         "IF",
         "WHILE",
@@ -784,7 +800,15 @@ function classify(tokens: readonly Token[]) {
         "OPENXML",
         "OPENJSON",
         "BULK",
-      ].includes(w),
+      ].includes(w) &&
+      !(
+        w === "IF" &&
+        i === 2 &&
+        head === "DROP" &&
+        second === "TABLE" &&
+        words[3] === "EXISTS" &&
+        dropTableTargets(tokens) !== null
+      ),
     )
   )
     return {
@@ -1057,9 +1081,12 @@ function collectReferences(
     case "alter-table":
       add("alter", 2);
       break;
-    case "drop-table":
-      add("drop", words[2] === "IF" && words[3] === "EXISTS" ? 4 : 2);
+    case "drop-table": {
+      const targets = dropTableTargets(tokens);
+      if (!targets) add("drop", tokens.length);
+      else for (const target of targets) add("drop", target);
       break;
+    }
     case "truncate-table":
       add("write", 2);
       break;
@@ -1092,6 +1119,7 @@ export function inspectSqlServerStatic(
   sql: string,
   onReference?: (reference: SqlServerReference) => void,
 ) {
+  const batches = splitSqlServerBatches(sql);
   const starts = [0];
   for (let i = 0; i < sql.length; i++)
     if (sql[i] === "\n" || (sql[i] === "\r" && sql[i + 1] !== "\n"))
@@ -1107,7 +1135,7 @@ export function inspectSqlServerStatic(
     return { line: lo + 1, column: offset - starts[lo]! + 1 };
   };
   let totalStatements = 0;
-  return splitSqlServerBatches(sql).map((batch, batchIndex) => {
+  return batches.map((batch, batchIndex) => {
     const tokens = tokenize(sql.slice(batch.start, batch.end));
     const statements: (ReturnType<typeof classify> & {
       span: { start: number; end: number };

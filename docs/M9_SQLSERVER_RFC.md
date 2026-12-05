@@ -57,3 +57,7 @@ Mongo catalog comparisons expose individual index changes; missing collections r
 The SQL Server batch and framework reviewers distinguish explicit savepoints and partial rollback from full rollback, with case-sensitive digest identities, scope isolation, conservative handling of duplicate/unknown names and rollback-invalidated later savepoints. UI exposes bounded redacted observations in all existing locales. This is static review only; no runtime authority. Regression written; owner execution NOT_RUN. No release or PR.
 
 Typed T-SQL review rejects unquoted syntax words as identifiers, case-ambiguous duplicate columns, contradictory nullable primary keys and multiple primary declarations. Restricted equality does not infer SQL NULL comparison semantics. Quoted bracket identifiers remain distinct from keyword syntax. All changes remain static observations.
+
+### RF-41.3/41.4 / RF-45.2 — exact phase coordinates and multi-target dependency review
+
+Goose native sections now retain the parser's exact offsets, reused by both discovery and explicit phase review (including CRLF and indented directives). T-SQL dependency review observes every bounded DROP TABLE target, including the exact IF EXISTS form, rejects ambiguous lists without partially invalidating known definitions, and enforces the source limit before constructing line offsets. Tests written, owner execution NOT_RUN; no new execution authority or acceptance. Baseline 055f87410f5c2b347272748ba93b0c17ba76f0fb.

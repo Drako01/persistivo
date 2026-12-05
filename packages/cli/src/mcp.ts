@@ -17,9 +17,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 function object(value: unknown): Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    throw Error("MCP_REQUEST");
-  return value as Record<string, unknown>;
+  if (!isRecord(value)) throw Error("MCP_REQUEST");
+  return value;
 }
 export function createMcpHandler(
   root: string,
@@ -74,7 +73,8 @@ export function createMcpHandler(
           p.protocolVersion.length > 32 ||
           !/^\d{4}-\d{2}-\d{2}$/.test(p.protocolVersion) ||
           Object.keys(p).some(
-            (k) => !["protocolVersion", "capabilities", "clientInfo", "_meta"].includes(k),
+            (k) =>
+              !["protocolVersion", "capabilities", "clientInfo", "_meta"].includes(k),
           ) ||
           (p.capabilities !== undefined && !isRecord(p.capabilities)) ||
           (p._meta !== undefined && !isRecord(p._meta)) ||

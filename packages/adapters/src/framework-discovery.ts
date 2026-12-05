@@ -163,9 +163,6 @@ export async function discoverFramework(
         up.text,
         adapter?.family ?? "sqlserver",
       );
-      const downStart = up.text.length - sections.down.text.length;
-      // Up's actual offset is immediately following its native directive.
-      const upOffset = up.text.indexOf("-- +goose Up") + "-- +goose Up".length;
       const line = (offset: number) =>
         up.text.slice(0, offset).split(/\r\n|\r|\n/).length;
       migrations.push({
@@ -174,13 +171,13 @@ export async function discoverFramework(
         upReview: summarize(
           sections.up.text,
           hash(sections.up.text),
-          line(upOffset),
+          line(sections.up.start),
           up,
         ),
         downReview: summarize(
           sections.down.text,
           hash(sections.down.text),
-          line(downStart),
+          line(sections.down.start),
           up,
         ),
       });

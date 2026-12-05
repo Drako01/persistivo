@@ -27,13 +27,16 @@ function splitGooseSections(sql: string) {
     b = matches[1]!;
   if (sql.slice(0, a.index).trim() !== "")
     throw Error("UNSUPPORTED_GOOSE_PREAMBLE");
-  const up = sql.slice(a.index! + a[0].length, b.index),
-    down = sql.slice(b.index! + b[0].length);
-  return [up, down] as const;
+  const upStart = a.index + a[0].length,
+    downStart = b.index + b[0].length;
+  return [
+    { text: sql.slice(upStart, b.index), start: upStart },
+    { text: sql.slice(downStart), start: downStart },
+  ] as const;
 }
 
 export function parseGooseSections(sql: string) {
-  const sections = splitGooseSections(sql).map((text) => {
+  const sections = splitGooseSections(sql).map(({ text, start }) => {
     const lexical = inspectPostgres(text);
     if (
       lexical.status !== "partial" ||
@@ -41,7 +44,7 @@ export function parseGooseSections(sql: string) {
       lexical.spans.some((s) => text[s.end - 1] !== ";")
     )
       throw Error("UNSUPPORTED_GOOSE_SECTION");
-    return { text, lexical };
+    return { text, start, lexical };
   });
   return { up: sections[0]!, down: sections[1]! };
 }
@@ -53,7 +56,7 @@ export function parseGooseDialectSections(
 ) {
   if (family === "postgresql") return parseGooseSections(sql);
   if (family === "sqlserver") {
-    const sections = splitGooseSections(sql).map((text) => {
+    const sections = splitGooseSections(sql).map(({ text, start }) => {
       const batches = inspectSqlServerStatic(text);
       if (
         batches.length !== 1 ||
@@ -65,12 +68,12 @@ export function parseGooseDialectSections(
         )
       )
         throw Error("UNSUPPORTED_GOOSE_SECTION");
-      return { text };
+      return { text, start };
     });
     return { up: sections[0]!, down: sections[1]! };
   }
   const adapter = resolveEngine(family);
-  const sections = splitGooseSections(sql).map((text) => {
+  const sections = splitGooseSections(sql).map(({ text, start }) => {
     const inspection = adapter.inspect(text);
     if (
       inspection.status !== "partial" ||
@@ -78,7 +81,7 @@ export function parseGooseDialectSections(
       inspection.statements.some((s) => text[s.span.end - 1] !== ";")
     )
       throw Error("UNSUPPORTED_GOOSE_SECTION");
-    return { text };
+    return { text, start };
   });
   return { up: sections[0]!, down: sections[1]! };
 }

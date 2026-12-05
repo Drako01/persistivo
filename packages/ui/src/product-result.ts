@@ -1070,7 +1070,17 @@ export function projectProductResult(
     }[locale];
     table(
       transitionLabel,
-      [t.digest, scopeLabel, t.engine, t.kind, t.from, t.to, t.from, t.to, t.status],
+      [
+        t.digest,
+        scopeLabel,
+        t.engine,
+        t.kind,
+        t.from,
+        t.to,
+        t.from,
+        t.to,
+        t.status,
+      ],
       list(r.versionTransitions),
       (v) => [
         hash(v.projectSha256),

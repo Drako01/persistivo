@@ -468,3 +468,39 @@ test("native discovery CLI publishes only the approved workspace, inventory and 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("Goose source navigation retains native directive offsets including CRLF and indentation", async () => {
+  const { parseGooseDialectSections } = await import(
+    "../dist/packages/core/src/goose-native.js"
+  );
+  const sql =
+    "\r\n  -- +goose Up  \r\nCREATE TABLE t(id INT);\r\n\t-- +goose Down \r\nDROP TABLE t;\r\n";
+  const sections = parseGooseDialectSections(sql, "postgresql");
+  assert.equal(sections.up.start, sql.indexOf("\r\nCREATE"));
+  assert.equal(sections.down.start, sql.indexOf("\r\nDROP"));
+  assert.equal(
+    sections.down.text,
+    sql.slice(sections.down.start),
+  );
+  const { discoverFramework } = await import(
+    "../dist/packages/adapters/src/framework-discovery.js"
+  );
+  const root = await realpath(
+    await mkdtemp(join(tmpdir(), "persistivo-goose-offset-")),
+  );
+  try {
+    await mkdir(join(root, "sql"));
+    await writeFile(join(root, "sql", "001_t.sql"), sql);
+    const result = await discoverFramework(
+      root,
+      "goose",
+      "postgresql",
+      "16.16",
+      "sql",
+    );
+    assert.equal(result.migrations[0].upReview.spans[0].line, 3);
+    assert.equal(result.migrations[0].downReview.spans[0].line, 5);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

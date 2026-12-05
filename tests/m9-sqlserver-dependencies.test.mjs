@@ -64,3 +64,32 @@ test("duplicate definitions never resurrect a resolved identity and forward cand
   assert.equal(forward.edges.length, 0);
   assert.equal(forward.executable, false);
 });
+
+test("bounded DROP TABLE lists invalidate every explicitly named dependency", () => {
+  const c = sqlServerDependencyCollector();
+  inspectSqlServerStatic(
+    "CREATE TABLE dbo.A(id INT); CREATE TABLE dbo.B(id INT);",
+    (ref) => c.capture(1, ref),
+  );
+  const batches = inspectSqlServerStatic(
+    "DROP TABLE IF EXISTS dbo.A, dbo.B; UPDATE dbo.A SET id=1; UPDATE dbo.B SET id=1;",
+    (ref) => c.capture(2, ref),
+  );
+  assert.equal(batches[0].statements[0].risk, "potentially-destructive");
+  const report = c.review();
+  assert.equal(report.edges.filter((e) => e.operation === "drop").length, 2);
+  assert.equal(report.unresolved.length, 2);
+  assert.equal(report.executable, false);
+});
+
+test("malformed or cross-database DROP lists never partially invalidate a definition", () => {
+  for (const sql of [
+    "DROP TABLE dbo.A,;",
+    "DROP TABLE dbo.A, other.dbo.B;",
+  ]) {
+    const refs = [];
+    inspectSqlServerStatic(sql, (ref) => refs.push(ref));
+    assert.equal(refs.length, 1);
+    assert.equal(refs[0].identity, null);
+  }
+});

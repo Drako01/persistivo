@@ -384,7 +384,9 @@ export function reviewEnterprisePortfolio(
           : history[index - 1]!.changes.filter(
               (change) => change.kind !== "unknown",
             ).length;
-      const observedIds = new Set(snapshot.objects.map((o) => o.identitySha256));
+      const observedIds = new Set(
+        snapshot.objects.map((o) => o.identitySha256),
+      );
       const unresolvedDependencies = [
         ...new Set(
           snapshot.objects.flatMap((o) =>
