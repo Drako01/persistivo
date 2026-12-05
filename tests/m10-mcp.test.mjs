@@ -444,3 +444,46 @@ test("Harness configuration preview cannot rebind after the host Node selection 
     await rm(parent, { recursive: true, force: true });
   }
 });
+
+
+test("MCP framing handles byte-sized chunks and retains independent frames at exact limit", async () => {
+  const { mcpFrames } = await import("../dist/packages/cli/src/mcp.js");
+  async function* chunks() {
+    for (let i = 0; i < 65536; i++) yield Buffer.from("a");
+    yield Buffer.from("\nb\n");
+    yield Buffer.alloc(65537, 99);
+    yield Buffer.from("\nlast\n");
+  }
+  const frames = [];
+  for await (const frame of mcpFrames(chunks())) frames.push(frame);
+  assert.equal(frames[0].length, 65536);
+  assert.equal(frames[0].toString(), "a".repeat(65536));
+  assert.equal(frames[1].toString(), "b");
+  assert.equal(frames[2], null);
+  assert.equal(frames[3].toString(), "last");
+});
+
+test("MCP tool descriptors declare local read-only behavior and enforce file patterns", async () => {
+  const handler = createMcpHandler(".");
+  await handler({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "initialize",
+    params: { protocolVersion: "2025-03-26" },
+  });
+  await handler({ jsonrpc: "2.0", method: "notifications/initialized" });
+  const response = await handler({
+    jsonrpc: "2.0",
+    id: 2,
+    method: "tools/list",
+  });
+  for (const tool of response.result.tools) {
+    assert.equal(tool.annotations.readOnlyHint, true);
+    assert.equal(tool.annotations.openWorldHint, false);
+    assert.equal(tool.annotations.destructiveHint, false);
+    const pattern = new RegExp(tool.inputSchema.properties.portfolio.pattern);
+    assert.ok(pattern.test("portfolio.json"));
+    assert.ok(!pattern.test("../portfolio.json"));
+    assert.ok(!pattern.test("portfolioXjson"));
+  }
+});

@@ -1137,3 +1137,7 @@ SQL Server enterprise projection retains a separate optional canonical component
 ### RNF-01/04/11 / RF-48 — bound source capture and comparable component coverage
 
 Relational and M9 source adapters retain the host-selected workspace identity before any interactive profile/client prompts. DNS/connect approvals and source authority bind the workspace; replaced directories fail before credentials or external connection. M9 capture refuses redacted output exceeding the existing import size contract. Strict enterprise comparison now rejects asymmetric component coverage even when inventories declare completeness. Regression tests written; NOT_RUN. Baseline 8b3da5406027b8c988ef331ee214ec3d716c483c. No production or publication authorization.
+
+### RF-50 / RNF-04 — bounded MCP framing and explicit read-only tool contracts
+
+MCP uses one fixed-size request buffer with independent output frames instead of quadratic concatenation for fragmented input. Concurrent direct-handler tool calls are bounded to one active review. Generated descriptors declare read-only/non-destructive/local hints and the same filename grammar enforced by the adapter. Workspace mismatch is distinguished from invalid JSON at stdio transport; injected root bindings must match. Added exact-limit and fragmented-input regressions; NOT_RUN. Baseline 8473cf6a4ed796292c8883a1d374a648da2e73d1. No runtime, provider or release authority.

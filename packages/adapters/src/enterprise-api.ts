@@ -7,11 +7,25 @@ export const enterpriseTool = {
   name: "persistivo_enterprise_review",
   description:
     "Review local declared metadata and policy. No database access, execution, release authority or writes.",
+  annotations: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
   inputSchema: {
     type: "object",
     properties: {
-      portfolio: { type: "string", maxLength: 85 },
-      policy: { type: "string", maxLength: 85 },
+      portfolio: {
+        type: "string",
+        maxLength: 85,
+        pattern: "^[a-zA-Z0-9_-]{1,80}\\.json$",
+      },
+      policy: {
+        type: "string",
+        maxLength: 85,
+        pattern: "^[a-zA-Z0-9_-]{1,80}\\.json$",
+      },
     },
     required: ["portfolio", "policy"],
     additionalProperties: false,

@@ -1,4 +1,5 @@
 import { once } from "node:events";
+import { resolve } from "node:path";
 import { parseStrictJson } from "../../core/src/strict-json.js";
 import {
   enterpriseTools,
@@ -27,7 +28,10 @@ export function createMcpHandler(
   let initialized = false,
     ready = false,
     initializing = false;
+  if (binding && binding.selected !== resolve(root))
+    throw Error("MCP_WORKSPACE_CHANGED");
   let guard = binding;
+  let running = false;
   return async (raw: unknown): Promise<unknown> => {
     let id: unknown = null;
     try {
@@ -140,6 +144,8 @@ export function createMcpHandler(
           (p._meta !== undefined && !isRecord(p._meta))
         )
           return error(id, -32602, "Invalid params");
+        if (running) return error(id, -32004, "Tool busy");
+        running = true;
         try {
           const report = await callEnterpriseTool(
             guard.selected,
@@ -162,6 +168,8 @@ export function createMcpHandler(
             content: [{ type: "text", text: "ENTERPRISE_TOOL_BLOCKED" }],
             isError: true,
           });
+        } finally {
+          running = false;
         }
       }
       return error(id, -32601, "Method not found");
@@ -173,9 +181,10 @@ export function createMcpHandler(
 
 /** Bounded NDJSON framing: oversized requests never accumulate an unbounded line. */
 export async function* mcpFrames(input: AsyncIterable<Buffer | string>) {
-  let pending = Buffer.alloc(0),
-    discard = false;
   const limit = 65536;
+  const pending = Buffer.alloc(limit);
+  let length = 0,
+    discard = false;
   for await (const value of input) {
     const chunk = Buffer.isBuffer(value) ? value : Buffer.from(value);
     let offset = 0;
@@ -184,20 +193,27 @@ export async function* mcpFrames(input: AsyncIterable<Buffer | string>) {
         end = newline === -1 ? chunk.length : newline;
       const slice = chunk.subarray(offset, end);
       if (!discard) {
-        if (pending.length + slice.length > limit) {
-          pending = Buffer.alloc(0);
+        if (length + slice.length > limit) {
+          pending.fill(0, 0, length);
+          length = 0;
           discard = true;
-        } else pending = Buffer.concat([pending, slice]);
+        } else {
+          slice.copy(pending, length);
+          length += slice.length;
+        }
       }
       if (newline !== -1) {
-        yield discard ? null : pending;
-        pending = Buffer.alloc(0);
+        const frame = discard ? null : Buffer.from(pending.subarray(0, length));
+        pending.fill(0, 0, length);
+        length = 0;
         discard = false;
+        yield frame;
       }
       offset = newline === -1 ? chunk.length : newline + 1;
     }
   }
-  if (discard || pending.length) yield null; // incomplete frames have no execution authority
+  pending.fill(0, 0, length);
+  if (discard || length) yield null; // incomplete frames have no execution authority
 }
 export async function serveMcp(root: string, expectedWorkspace?: string) {
   const guard = await rootGuard(root);
@@ -213,10 +229,21 @@ export async function serveMcp(root: string, expectedWorkspace?: string) {
       response = error(null, -32600, "Invalid or oversized frame");
     else
       try {
-        await guard.verify();
         const text = new TextDecoder("utf-8", { fatal: true }).decode(frame);
-        response = await handle(parseStrictJson(text));
-        await guard.verify();
+        const request = parseStrictJson(text);
+        const validId =
+          isRecord(request) &&
+          ((typeof request.id === "string" && request.id.length <= 128) ||
+            (typeof request.id === "number" && Number.isSafeInteger(request.id)));
+        try {
+          await guard.verify();
+          response = await handle(request);
+          await guard.verify();
+        } catch {
+          response = validId && isRecord(request)
+            ? error(request.id, -32003, "Workspace changed")
+            : undefined;
+        }
       } catch {
         response = error(null, -32700, "Invalid request");
       }
