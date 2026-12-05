@@ -70,7 +70,7 @@ export async function runIndependentM9<T extends Report>(
       independentRestore:pass,restoreRunId:destination.runId,archiveSha256:value.archive.sha256,
       restore:destination};
   }catch{
-    return {...origin,result:"INCONCLUSIVE" as const,independentRestore:false,
+    return {...origin,result:"INCONCLUSIVE" as const,cleanup:"UNKNOWN" as const,journalPersisted:false,independentRestore:false,
       restoreRunId:null,archiveSha256:value.archive.sha256,restore:null};
   }finally{value.archive.bytes.fill(0);}
 }

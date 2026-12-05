@@ -351,8 +351,10 @@ export async function relationalCommand(
       if (!version || !current()) return;
       const directory = await ask(t.dir, "migrations");
       if (!directory || !current()) return;
-      const { discoverFramework } = await import("../../adapters/src/framework-discovery.js");
-      const report = await discoverFramework(root, framework, engine, version, directory);
+      const { discoverFramework, discoverFlywayWithLedger } = await import("../../adapters/src/framework-discovery.js");
+      const ledger = framework === "flyway" ? await ask(t.optionalLedger) : "";
+      if (ledger === undefined || !current()) return;
+      const report = ledger ? await discoverFlywayWithLedger(root, engine, version, directory, ledger) : await discoverFramework(root, framework, engine, version, directory);
       if (current()) await show(report);
       return;
     }

@@ -1,3 +1,5 @@
+import { readLocalJson } from "./local-file.js";
+import { reviewFlywayDiscoveryLedger } from "../../core/src/flyway-discovery-ledger.js";
 import { lstat, opendir, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { classifyFrameworkPaths, discoverableFramework } from "../../core/src/framework-discovery.js";
@@ -99,4 +101,17 @@ export async function discoverFramework(root: string, frameworkInput: unknown, e
   await guard.verify();
   return { kind: "framework-discovery-review", framework, profile, migrations, gaps: plan.gaps,
     totalBytes, statements, provenance: "local-declared", verdict: "INCONCLUSIVE", executable: false };
+}
+
+export async function discoverFlywayWithLedger(root: string, engine: string, version: string, directory: string, ledgerFile: string) {
+  const guard = await rootGuard(root);
+  const input = await readLocalJson(guard.selected, ledgerFile, 262144);
+  const discovery = await discoverFramework(guard.selected, "flyway", engine, version, directory);
+  const ledger = reviewFlywayDiscoveryLedger(discovery.migrations.map(m => m.up), input.value);
+  const again = await discoverFramework(guard.selected, "flyway", engine, version, directory);
+  if (JSON.stringify(discovery) !== JSON.stringify(again) ||
+    !(await readLocalJson(guard.selected, ledgerFile, 262144)).bytes.equals(input.bytes))
+    throw Error("FRAMEWORK_LEDGER_CHANGED");
+  await guard.verify();
+  return { ...discovery, ledger, ledgerSha256: hash(input.bytes) };
 }

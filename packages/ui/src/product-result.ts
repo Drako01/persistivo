@@ -337,6 +337,12 @@ export function projectProductResult(
       v => [bounded(v.ordinal), allowed(v.kind, ["versioned", "repeatable"]), hash(v.sourceSha256),
         bounded(record(v.upReview).statements), bounded(record(v.downReview).statements)]);
     metric(t.pending, list(r.gaps).length);
+    const ledger = record(r.ledger);
+    if (ledger.kind === "flyway-discovery-ledger-review") {
+      metrics.push([t.digest, hash(r.ledgerSha256)]);
+      table(t.history, [t.ordinal, t.kind, t.count, t.status], list(ledger.states), v => [bounded(v.ordinal), allowed(v.kind, ["versioned", "repeatable"]), bounded(v.observedRuns), allowed(v.state, ["unknown", "observed-applied", "observed-failed"])]);
+      table(t.findings, [t.ordinal, t.rule], list(ledger.findings), v => [bounded(v.ordinal), allowed(v.code, ["NOT_APPLIED", "NOT_LISTED", "DUPLICATE", "SCRIPT_MISMATCH", "FAILED", "CHECKSUM_UNCOMPARABLE", "MISSING_LOCAL"])]);
+    }
     return { locale, action, metrics, tables };
   }
   if(r.kind==="persistivo-native-consumer-review"){
