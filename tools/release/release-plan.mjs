@@ -32,17 +32,30 @@ function validateReleaseManifest(manifest) {
 export function validateV1Acceptance(acceptance) {
   const v = acceptance?.v1;
   const digest = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
-  if (acceptance.status !== "qualified" || !v ||
-      !/^[a-f0-9]{40}$/.test(v.reviewedSourceSha ?? "") ||
+  const fields = (value, keys) => value !== null && typeof value === "object" && !Array.isArray(value) &&
+    Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+  if (acceptance?.status !== "qualified" ||
+      !fields(v, ["reviewedSourceSha","priorVsixSha256","localReports","ownerAcceptance","operatorAcceptance","visualAcceptance"]) ||
+      typeof v.reviewedSourceSha !== "string" || !/^[a-f0-9]{40}$/.test(v.reviewedSourceSha) ||
       !digest(v.priorVsixSha256) ||
       !Array.isArray(v.localReports) || v.localReports.length !== 3 ||
       !["windows","wsl","contracts"].every(platform =>
-        v.localReports.filter(r => r?.platform === platform && r.sourceSha === v.reviewedSourceSha &&
+        v.localReports.filter(r => fields(r, ["platform","sourceSha","result","logSha256"]) && r.platform === platform && r.sourceSha === v.reviewedSourceSha &&
           r.result === "PASS" && digest(r.logSha256)).length === 1) ||
       new Set(v.localReports.map(r=>r.logSha256)).size !== 3 ||
       v.ownerAcceptance !== true || v.operatorAcceptance !== true || v.visualAcceptance !== true)
     deny("1.0.0 independent acceptance");
   return v;
+}
+
+/** After local qualification only acceptance and changelog bytes may change. */
+export function validateV1ReviewedFiles(files) {
+  const allowed = new Set(["release/acceptance.json", "CHANGELOG.md"]);
+  if (!Array.isArray(files) || files.length < 1 || files.length > 2 ||
+      !files.some(file => file?.filename === "release/acceptance.json") ||
+      new Set(files.map(file => file?.filename)).size !== files.length ||
+      files.some(file => !allowed.has(file?.filename) || file?.status !== "modified"))
+    deny("1.0.0 reviewed source changed");
 }
 
 export function validateReleaseMetadata({ manifest, changelog, acceptance }) {
@@ -138,13 +151,11 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
     const v = validateV1Acceptance(acceptance);
     // The only changes after owner qualification may finalize acceptance and
     // the changelog. Quality still tests the exact resulting merged tree.
-    if (v.reviewedSourceSha !== head) {
-      const comparison = get("compare/"+v.reviewedSourceSha+"..."+head);
-      if (comparison.status !== "ahead" || comparison.behind_by !== 0 ||
-          !Array.isArray(comparison.files) || !comparison.files.length || comparison.files.length > 2 ||
-          comparison.files.some(f=>!["release/acceptance.json","CHANGELOG.md"].includes(f.filename)||f.status!=="modified"))
-        deny("1.0.0 reviewed source changed");
-    }
+    if (v.reviewedSourceSha === head) deny("1.0.0 reviewed source changed");
+    const comparison = get("compare/"+v.reviewedSourceSha+"..."+head);
+    if (comparison.status !== "ahead" || comparison.behind_by !== 0)
+      deny("1.0.0 reviewed source changed");
+    validateV1ReviewedFiles(comparison.files);
   }
   if (acceptance.status === "owner-authorized-release-repair") {
     const parent = get(`git/commits/${sha}`).parents?.[0]?.sha;

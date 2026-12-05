@@ -323,3 +323,39 @@ test("1.0 stable release cannot bypass independent local acceptance or change re
   f.acceptance.v1.visualAcceptance=false;
   assert.throws(()=>releasePlan(f),/independent acceptance/);
 });
+
+test("stable reviewed-file gate requires a modified acceptance and exact allowed paths", async () => {
+  const { validateV1ReviewedFiles } = await import("../tools/release/release-plan.mjs");
+  const acceptance = {filename:"release/acceptance.json",status:"modified"};
+  assert.doesNotThrow(() => validateV1ReviewedFiles([acceptance,{filename:"CHANGELOG.md",status:"modified"}]));
+  for (const files of [[],[{filename:"CHANGELOG.md",status:"modified"}],[acceptance,acceptance],
+    [acceptance,{filename:"packages/core/src/unreviewed.ts",status:"modified"}],
+    [{...acceptance,status:"added"}]]) {
+    assert.throws(() => validateV1ReviewedFiles(files),/reviewed source changed/);
+  }
+});
+
+test("pre-merge gate binds stable acceptance to a real reviewed ancestor and permitted diff", async () => {
+  const { checkReviewedSource } = await import("../tools/release/check-release-metadata.mjs");
+  const reviewedSourceSha = "a".repeat(40), head = "b".repeat(40);
+  const acceptance = {status:"qualified",v1:{reviewedSourceSha,priorVsixSha256:"c".repeat(64),
+    ownerAcceptance:true,operatorAcceptance:true,visualAcceptance:true,
+    localReports:["windows","wsl","contracts"].map((platform,i)=>({platform,sourceSha:reviewedSourceSha,result:"PASS",logSha256:String(i+1).repeat(64)}))}};
+  let diff = "M\0release/acceptance.json\0M\0CHANGELOG.md\0";
+  let ancestor = true, pending = true;
+  const git = args => {
+    if(args[0]==="rev-parse") return head+"\n";
+    if(args[0]==="merge-base") { if(!ancestor)throw Error("not ancestor"); return ""; }
+    if(args[0]==="show") return JSON.stringify({schemaVersion:1,version:"1.0.0",status:pending?"pending":"qualified"});
+    if(args[0]==="diff") return diff;
+    throw Error("unexpected Git command");
+  };
+  assert.doesNotThrow(() => checkReviewedSource(acceptance,git));
+  diff += "M\0packages/core/src/unreviewed.ts\0";
+  assert.throws(() => checkReviewedSource(acceptance,git),/reviewed source changed/);
+  diff = "M\0release/acceptance.json\0";
+  pending=false;
+  assert.throws(() => checkReviewedSource(acceptance,git),/must be pending/);
+  pending=true;ancestor=false;
+  assert.throws(() => checkReviewedSource(acceptance,git),/not an ancestor/);
+});

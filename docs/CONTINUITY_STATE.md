@@ -938,3 +938,7 @@ Baseline `331d425dbb89a39762c7632fbf9340b8726cfc1c`. Implemented pre-destination
 ### M6/M7/M10 approval and persistence correction
 
 Baseline `2d926898bb1e1b99e827b372c9664afb34698400`. Implemented workspace identity binding and revalidation for framework-phase and enterprise portfolio approvals, reused root guards for publication and certificate rechecks, Linux directory fsync. Regression cases cover copy/replacement replay and stale inputs. Code and qualification gates remain NO; execution NOT_RUN. No PR or release.
+
+### M8 release-gate correction
+
+Baseline `5e35b9f98c471f2e7bb9d7cdc9af0764cfae72ed`. Added pre-merge reviewed-ancestor and allowed-diff validation, strict v1 receipt shape, and offline/relational matrix evidence markers. No acceptance changes, no new CI job, no PR or publication. Regression tests written; exact-head checks NOT_RUN. CODE_COMPLETE=NO.

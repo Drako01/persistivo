@@ -93,6 +93,7 @@ quality() {
   echo "SQLITE_REAL=PASS"
   check_head
   git diff --check
+  printf 'V1_OFFLINE_QUALITY=PASS SOURCE_SHA=%s\n' "$PERSISTIVO_SOURCE_SHA"
 }
 
 finish_report() {

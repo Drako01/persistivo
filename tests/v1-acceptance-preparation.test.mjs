@@ -14,8 +14,9 @@ function log(platform) {
     lines.push(JSON.stringify({consumer:"vinculivo",sourceSha:consumerPins.vinculivo,contract:"vinculivo-evidence-v1",result:"PASS"}));
     lines.push(JSON.stringify({consumer:"armotusitio-ide-harness",sourceSha:consumerPins["armotusitio-ide-harness"],runner:"native-python",mcp:"PASS",gate:"PASS",providerInvocation:false}),"V1_NATIVE_CONTRACTS=PASS","V1_RELEASE_AUTHORIZED=NO");
   }else{
-    lines.push("SQLITE_REAL=PASS","PRIOR_VSIX_SHA256="+priorSha256,"V1_INSTALLED_UPGRADE=PASS");
-    if(platform==="wsl")lines.push("MYSQL_TLS=PASS","MARIADB_TLS=PASS","M9_MONGO_STANDALONE_FIXTURE=PASS","M9_MONGO_INDEPENDENT_RESTORE=PASS","M9_MONGO_SINGLE_NODE_REPLICA=PASS","M9_SQLSERVER_DEVELOPER_FIXTURE=PASS","M9_SQLSERVER_INDEPENDENT_RESTORE=PASS","M9_MONGODB_TLS_SOURCE_REAL=PASS","M9_SQLSERVER_TLS_SOURCE_REAL=PASS");
+    lines.push("SQLITE_REAL=PASS","PRIOR_VSIX_SHA256="+priorSha256,"V1_INSTALLED_UPGRADE=PASS",
+      "V1_OFFLINE_QUALITY=PASS SOURCE_SHA="+sourceSha,"V1_"+platform.toUpperCase()+"_ACCEPTANCE=NOT_RUN");
+    if(platform==="wsl")lines.push("LOCAL_DOCKER=PASS","M3_DOCKER_MATRIX=PASS SOURCE_SHA="+sourceSha,"M4_DOCKER_MATRIX=PASS SOURCE_SHA="+sourceSha,"M5_SERVER_MATRIX=PASS SOURCE_SHA="+sourceSha,"MYSQL_TLS=PASS","MARIADB_TLS=PASS","M9_MONGO_STANDALONE_FIXTURE=PASS","M9_MONGO_INDEPENDENT_RESTORE=PASS","M9_MONGO_SINGLE_NODE_REPLICA=PASS","M9_SQLSERVER_DEVELOPER_FIXTURE=PASS","M9_SQLSERVER_INDEPENDENT_RESTORE=PASS","M9_MONGODB_TLS_SOURCE_REAL=PASS","M9_SQLSERVER_TLS_SOURCE_REAL=PASS");
     lines.push("V1_"+platform.toUpperCase()+"_IMPLEMENTED_SCOPE=PASS");
   }
   return Buffer.from([...lines,"EXIT_CODE=0","LAST_STAGE=RESULTADO","FINAL_SOURCE_SHA="+sourceSha,"FINISHED_AT=2026-12-04T00:00:00Z"].join("\n"));
@@ -40,4 +41,14 @@ test("qualification refuses unpinned consumers and missing TLS source evidence",
   assert.throws(()=>inspectValidationLog(changed,"contracts",sourceSha,priorSha256),/consumer probato-pr/);
   const missing=Buffer.from(log("wsl").toString().replace("M9_MONGODB_TLS_SOURCE_REAL=PASS",""));
   assert.throws(()=>inspectValidationLog(missing,"wsl",sourceSha,priorSha256),/engine coverage/);
+});
+
+test("stable acceptance rejects missing or mismatched offline and relational matrix markers", () => {
+  for (const marker of ["LOCAL_DOCKER=PASS", "M3_DOCKER_MATRIX=PASS SOURCE_SHA="+sourceSha,
+    "M4_DOCKER_MATRIX=PASS SOURCE_SHA="+sourceSha, "M5_SERVER_MATRIX=PASS SOURCE_SHA="+sourceSha]) {
+    assert.throws(() => inspectValidationLog(Buffer.from(log("wsl").toString().replace(marker,"")),"wsl",sourceSha,priorSha256),/engine coverage/);
+  }
+  for (const platform of ["windows","wsl"]) {
+    assert.throws(() => inspectValidationLog(Buffer.from(log(platform).toString().replace("V1_OFFLINE_QUALITY=PASS SOURCE_SHA="+sourceSha,"")) ,platform,sourceSha,priorSha256),/upgrade or runtime/);
+  }
 });

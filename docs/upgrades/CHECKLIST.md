@@ -539,3 +539,5 @@ RF-48/RF-50: side-specific absence semantics and session-bound MCP root identity
 RF-45.3/RF-46.3/RNF-01.1/RNF-02.1: pre-destination archive and origin binding validation, buffer wiping on rejection, exact journal enum validation and cancellable history/journal review implemented. Regression tests written; exact-head NOT_RUN.
 
 RF-41/RF-43/RF-47/RNF-01.1/RNF-11.1: root-identity-bound approval for framework phases and enterprise portfolios, pre-publication input verification, CA rechecks and Linux directory sync. Regression tests written, exact-head NOT_RUN.
+
+M8.01/M8.04/RNF-12.1: pre-merge exact reviewed-source ancestor/diff gate, strict v1 receipt shape and required prior four-engine/quality log markers. No acceptance or release authority granted. Regression tests added; exact-head NOT_RUN.

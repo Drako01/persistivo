@@ -402,3 +402,5 @@ RF-48/RF-50: corrected asymmetric metadata coverage semantics and workspace iden
 RF-45/46 and M7: archive transfer now rejects corrupt or unbound captures before destination provisioning; journal parsing and history cancellation strengthened. Original criteria remain intact.
 
 M6/M7/M10: create-only configuration publication preserves a shared root identity across review and publication and rechecks bound inputs immediately before linking. No qualification promotion.
+
+M8: enforce local reviewed-source scope before merge as well as publication, and require exact-SHA local matrix evidence in acceptance preparation. Four Quality check names and artifact reuse remain unchanged.

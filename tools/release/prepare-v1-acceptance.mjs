@@ -30,8 +30,10 @@ export function inspectValidationLog(bytes, platform, sourceSha, priorSha256) {
      !tail.includes("EXIT_CODE=0")||!tail.includes("FINAL_SOURCE_SHA="+sourceSha)||
      lines.some(line=>/^V1_(?:WINDOWS|WSL|CONTRACTS)=FAIL$/.test(line)))fail("log markers "+platform);
   if(platform!=="contracts"&&(!uniqueValue("PRIOR_VSIX_SHA256",priorSha256)||exact("V1_INSTALLED_UPGRADE=PASS")!==1||
-     exact("SQLITE_REAL=PASS")!==1))fail("upgrade or runtime "+platform);
-  if(platform==="wsl"&&["MYSQL_TLS=PASS","MARIADB_TLS=PASS","M9_MONGO_STANDALONE_FIXTURE=PASS","M9_MONGO_INDEPENDENT_RESTORE=PASS","M9_MONGO_SINGLE_NODE_REPLICA=PASS","M9_SQLSERVER_DEVELOPER_FIXTURE=PASS","M9_SQLSERVER_INDEPENDENT_RESTORE=PASS","M9_MONGODB_TLS_SOURCE_REAL=PASS","M9_SQLSERVER_TLS_SOURCE_REAL=PASS"].some(marker=>exact(marker)!==1))fail("WSL engine coverage");
+     exact("SQLITE_REAL=PASS")!==1||exact("V1_OFFLINE_QUALITY=PASS SOURCE_SHA="+sourceSha)!==1||
+     exact("V1_"+platform.toUpperCase()+"_ACCEPTANCE=NOT_RUN")!==1))fail("upgrade or runtime "+platform);
+  if(platform==="wsl"&&["LOCAL_DOCKER=PASS","M3_DOCKER_MATRIX=PASS SOURCE_SHA="+sourceSha,
+    "M4_DOCKER_MATRIX=PASS SOURCE_SHA="+sourceSha,"M5_SERVER_MATRIX=PASS SOURCE_SHA="+sourceSha,"MYSQL_TLS=PASS","MARIADB_TLS=PASS","M9_MONGO_STANDALONE_FIXTURE=PASS","M9_MONGO_INDEPENDENT_RESTORE=PASS","M9_MONGO_SINGLE_NODE_REPLICA=PASS","M9_SQLSERVER_DEVELOPER_FIXTURE=PASS","M9_SQLSERVER_INDEPENDENT_RESTORE=PASS","M9_MONGODB_TLS_SOURCE_REAL=PASS","M9_SQLSERVER_TLS_SOURCE_REAL=PASS"].some(marker=>exact(marker)!==1))fail("WSL engine coverage");
   if(platform==="contracts"){
     const actual=new Map();
     for(const line of lines){
