@@ -131,6 +131,20 @@ jobs:
           echo "$EXPECTED_SHA  dist/approved-release/persistivo-$VERSION.vsix" | sha256sum --check -
           unset VSCE_PAT AZURE_DEVOPS_EXT_PAT
           pnpm exec vsce publish --oidc --packagePath "dist/approved-release/persistivo-$VERSION.vsix" --skip-duplicate
+      - name: Verify publicly downloadable exact package bytes
+        env:
+          VERSION: ${{ needs.authorize.outputs.version }}
+          EXPECTED_SHA: ${{ needs.artifact.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          node tools/release/verify-registry-artifact.mjs marketplace "$VERSION" "$EXPECTED_SHA" > "$RUNNER_TEMP/persistivo-marketplace-receipt.json"
+          cat "$RUNNER_TEMP/persistivo-marketplace-receipt.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: persistivo-marketplace-distribution
+          path: ${{ runner.temp }}/persistivo-marketplace-receipt.json
+          if-no-files-found: error
+          retention-days: 90
   open-vsx:
     needs: [authorize, artifact, github-release]
     if: github.event_name != 'workflow_dispatch' || (inputs.registries != 'marketplace' && inputs.registries != 'github')
@@ -165,6 +179,20 @@ jobs:
           [ "$status" = 404 ] || { echo "::error::Registry lookup failed: $status"; exit 1; }
           unset OVSX_PAT
           pnpm exec ovsx publish "dist/approved-release/persistivo-$VERSION.vsix" --trusted-publishing
+      - name: Verify publicly downloadable exact package bytes
+        env:
+          VERSION: ${{ needs.authorize.outputs.version }}
+          EXPECTED_SHA: ${{ needs.artifact.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          node tools/release/verify-registry-artifact.mjs open-vsx "$VERSION" "$EXPECTED_SHA" > "$RUNNER_TEMP/persistivo-open-vsx-receipt.json"
+          cat "$RUNNER_TEMP/persistivo-open-vsx-receipt.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: persistivo-open-vsx-distribution
+          path: ${{ runner.temp }}/persistivo-open-vsx-receipt.json
+          if-no-files-found: error
+          retention-days: 90
   github-release:
     needs: [authorize, artifact]
     runs-on: ubuntu-24.04
