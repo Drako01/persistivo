@@ -1,6 +1,6 @@
 import { once } from "node:events";
 import { parseStrictJson } from "../../core/src/strict-json.js";
-import { enterpriseTool,callEnterpriseTool } from "../../adapters/src/enterprise-api.js";
+import { enterpriseTools,callEnterpriseTool } from "../../adapters/src/enterprise-api.js";
 import { rootGuard } from "../../adapters/src/runtime-journal-store.js";
 
 const protocols=["2025-03-26","2024-11-05","2025-06-18"];
@@ -35,7 +35,7 @@ export function createMcpHandler(root:string){
       }
       if(r.method==="ping")return success({});
       if(!ready)return error(id,-32002,"Not initialized");
-      if(r.method==="tools/list")return success({tools:[enterpriseTool]});
+      if(r.method==="tools/list")return success({tools:enterpriseTools});
       if(r.method==="tools/call"){
         const p=object(r.params);
         try{

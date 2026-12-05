@@ -26,6 +26,14 @@ export function enterpriseMarkdown(report:Awaited<ReturnType<typeof enterpriseRe
     ...report.health.map(h=>[h.projectSha256,h.engine,h.environment,h.critical,h.high,h.drift,h.verdict].join(" | ")).map(x=>"| "+x+" |"),
     "", "## Environment comparisons",
     ...report.comparisons.map(c=>"- "+c.engine+" "+c.from+" → "+c.to+": "+c.changes.length+" changes ("+c.unknownDrift+" unknown), "+c.impacted.length+" potentially affected objects; "+c.verdict+". "+c.violations.join(", ")),
+    "", "## Policy violations",
+    ...[...report.health,...report.comparisons].flatMap(c=>c.violations.map(v=>"- "+c.projectSha256+" / "+c.engine+": "+v)),
+    "", "## Historical changes and cross-environment review",
+    ...[...report.health.flatMap(h=>h.history.map(c=>({...c,projectSha256:h.projectSha256,engine:h.engine}))),...report.comparisons].flatMap(c=>[
+      "- "+c.projectSha256+" / "+c.engine+": "+c.changes.length+" changes, "+c.regressions.length+" regressions, "+c.impacted.length+" impacted objects.",
+      ...c.regressions.map(f=>"  - Regression: "+f.identitySha256+" ("+f.severity+")"),
+      ...c.remediation.map(r=>"  - "+r.identitySha256+": "+r.action+" (review required)"),
+    ]),
     "", "Remediation requires human review. No SQL or document mutation is generated."];
   return lines.join("\n")+"\n";
 }

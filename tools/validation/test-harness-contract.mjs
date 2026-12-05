@@ -34,6 +34,7 @@ try{
   {jsonrpc:"2.0",id:2,method:"tools/list"},
   {jsonrpc:"2.0",id:3,method:"tools/call",params:{name:"persistivo_enterprise_review",arguments:{portfolio:"enterprise-portfolio.json",policy:"organization-policy.json"}}},
   {jsonrpc:"2.0",id:4,method:"tools/call",params:{name:"persistivo_enterprise_review",arguments:{portfolio:"../secret.json",policy:"organization-policy.json"}}},
+  {jsonrpc:"2.0",id:5,method:"tools/call",params:{name:"persistivo_enterprise_gate",arguments:{portfolio:"enterprise-portfolio.json",policy:"organization-policy.json"}}},
  ];
  const program=[
   "import sys,json,pathlib",
@@ -60,7 +61,7 @@ try{
  const actual=JSON.parse(result.stdout);
  assert.equal(actual.mcp.code,0);
  const replies=actual.mcp.out.trim().split("\n").map(line=>JSON.parse(line));
- assert.deepEqual(replies.map(r=>r.id),[1,2,3,4]);
+ assert.deepEqual(replies.map(r=>r.id),[1,2,3,4,5]);
  assert.equal(replies[0].result.serverInfo.name,"persistivo");
  assert.equal(replies[1].result.tools[0].name,"persistivo_enterprise_review");
  const review=JSON.parse(replies[2].result.content[0].text);
@@ -71,6 +72,7 @@ try{
  const gate=JSON.parse(actual.gate.out);
  assert.equal(gate.verdict,"BLOCKED");
  assert.equal(gate.publicationAuthorized,false);
+ assert.deepEqual(JSON.parse(replies[4].result.content[0].text),gate);
  verify();
  console.log(JSON.stringify({consumer:"armotusitio-ide-harness",sourceSha:expected,runner:"native-python",mcp:"PASS",gate:"PASS",providerInvocation:false}));
 }finally{await rm(fixture,{recursive:true,force:true});}

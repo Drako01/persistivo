@@ -80,6 +80,7 @@ const dedicated: Partial<Record<OperationAction, View>> = {
   policyReview: "settings",
   enginePolicy: "settings",
   enterprisePolicy: "settings",
+  enterpriseHarnessConfig: "settings",
 };
 export function actionView(action: OperationAction): View {
   if (action === "analyze") return "overview";

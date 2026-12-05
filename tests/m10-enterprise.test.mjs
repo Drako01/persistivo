@@ -53,3 +53,19 @@ test("strict portfolio coverage includes historical and environment comparisons"
   assert.equal(cross.comparisons[0].verdict, "BLOCKED");
   assert.ok(cross.health.every(h => h.violations.length === 0));
 });
+
+test("enterprise gate, impact and remediation are presented in all Control Center locales",async()=>{
+  const {projectProductResult}=await import("../dist/packages/ui/src/product-result.js");
+  const {assertOperationCoverage}=await import("../dist/packages/ui/src/operation-groups.js");
+  const {actionView}=await import("../dist/packages/ui/src/product-navigation.js");
+  assertOperationCoverage();
+  assert.equal(actionView("enterpriseHarnessConfig"),"settings");
+  const report=reviewEnterprisePortfolio(portfolio,policy);
+  for(const locale of ["en","es-AR","pt-BR"]){
+    const view=projectProductResult(locale,"enterpriseReview",report);
+    assert.ok(view.tables.some(t=>t.rows.some(row=>row.includes("review-change"))));
+    assert.ok(view.tables.some(t=>t.rows.some(row=>row.includes("critical-limit"))));
+    const gate=projectProductResult(locale,"enterpriseGate",{kind:"persistivo-enterprise-gate",verdict:"BLOCKED",violations:3});
+    assert.ok(gate.metrics.some(row=>row[1]===3));
+  }
+});

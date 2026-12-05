@@ -214,14 +214,20 @@ export async function relationalCommand(
       if (current()) await show(confirmed, true);
       return;
     }
-    if (action === "enterpriseReview") {
+    if (action === "enterpriseHarnessConfig") {
+      const { previewHarnessMcpConfig } = await import("../../adapters/src/mcp-harness-config.js");
+      const result = await previewHarnessMcpConfig(root);
+      if (current()) await show(result, true);
+      return;
+    }
+    if (action === "enterpriseReview" || action === "enterpriseGate") {
       const portfolio=await ask(t.file,"enterprise-portfolio.json");
       if(!portfolio||!current())return;
       const policy=await ask(t.file,"organization-policy.json");
       if(!policy||!current())return;
-      const {enterpriseReview}=await import("../../adapters/src/enterprise-review.js");
+      const {enterpriseReview,enterpriseGate}=await import("../../adapters/src/enterprise-review.js");
       const result=await enterpriseReview(root,portfolio,policy);
-      if(current())await show(result);
+      if(current())await show(action==="enterpriseGate"?enterpriseGate(result):result);
       return;
     }
     if (action === "m9Journal" || action === "m9Cleanup") {

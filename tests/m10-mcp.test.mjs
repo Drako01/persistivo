@@ -8,7 +8,7 @@ test("MCP is explicit, read-only, initialized and rejects path escape",async()=>
  assert.equal((await request("tools/list")).error.code,-32002);
  assert.equal((await request("initialize",{protocolVersion:"2025-03-26"})).result.serverInfo.name,"persistivo");
  assert.equal(await h({jsonrpc:"2.0",method:"notifications/initialized"}),undefined);
- assert.deepEqual((await request("tools/list")).result.tools.map(t=>t.name),["persistivo_enterprise_review"]);
+ assert.deepEqual((await request("tools/list")).result.tools.map(t=>t.name),["persistivo_enterprise_review","persistivo_enterprise_gate"]);
  assert.equal((await request("tools/call",{name:"persistivo_enterprise_review",arguments:{portfolio:"../secret.json",policy:"policy.json"}})).result.isError,true);
  assert.equal((await request("tools/call",{name:"execute",arguments:{}})).result.isError,true);
  assert.equal((await request("resources/read")).error.code,-32601);
@@ -54,6 +54,7 @@ test("stdio integration executes the compiled read-only server with a real local
    {jsonrpc:"2.0",method:"notifications/initialized"},
    {jsonrpc:"2.0",id:2,method:"tools/list"},
    {jsonrpc:"2.0",id:3,method:"tools/call",params:{name:"persistivo_enterprise_review",arguments:{portfolio:"portfolio.json",policy:"policy.json"}}},
+   {jsonrpc:"2.0",id:4,method:"tools/call",params:{name:"persistivo_enterprise_gate",arguments:{portfolio:"portfolio.json",policy:"policy.json"}}},
   ];
   const exited=new Promise((resolve,reject)=>{child.once("error",reject);child.once("close",resolve);});
   const timer=setTimeout(()=>child.kill(),15000);
@@ -61,10 +62,12 @@ test("stdio integration executes the compiled read-only server with a real local
    child.stdin.end(frames.map(v=>JSON.stringify(v)).join("\n")+"\n");
    assert.equal(await exited,0);assert.equal(stderr,"");
    const responses=stdout.trim().split("\n").map(s=>JSON.parse(s));
-   assert.equal(responses.length,3);
+   assert.equal(responses.length,4);
    assert.equal(responses[2].result.isError,false);
    const review=JSON.parse(responses[2].result.content[0].text);
    assert.equal(review.verdict,"BLOCKED");assert.equal(review.release,"INCONCLUSIVE");
+   const gate=JSON.parse(responses[3].result.content[0].text);
+   assert.equal(gate.verdict,"BLOCKED");assert.equal(gate.publicationAuthorized,false);assert.equal(gate.violations,1);
   }finally{clearTimeout(timer);child.kill();}
  }finally{await rm(root,{recursive:true,force:true});}
 });

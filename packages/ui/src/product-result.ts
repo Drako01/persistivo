@@ -393,9 +393,18 @@ export function projectProductResult(
     }
     return {locale,action,metrics,tables};
   }
+  if (r.kind === "persistivo-enterprise-gate") {
+    metrics.push([t.release,"INCONCLUSIVE"],[t.result,allowed(r.verdict,outcomes)],[t.digest,hash(r.policySha256)]);
+    metric(t.records,r.snapshots);
+    metric(t.failed,r.violations);
+    metric(t.count,r.changes);
+    metric(t.unknown,r.unknownChanges);
+    return {locale,action,metrics,tables};
+  }
   if(r.kind==="persistivo-enterprise-review"){
     metrics.push([t.release,"INCONCLUSIVE"],[t.result,allowed(r.verdict,outcomes)],[t.digest,hash(r.policySha256)]);
     metric(t.records,r.projects);
+    const policyCodes=["critical-limit","high-limit","drift-limit","coverage","history-coverage","comparison-coverage"];
     table(t.history,[t.digest,t.engine,t.kind,t.severity,t.count,t.result],list(r.health),v=>[
       hash(v.projectSha256),allowed(v.engine,[...engines,"sqlserver","mongodb"]),
       allowed(v.environment,["development","staging","production"]),bounded(v.critical),bounded(v.drift),allowed(v.verdict,outcomes),
@@ -404,6 +413,12 @@ export function projectProductResult(
       hash(v.projectSha256),allowed(v.engine,[...engines,"sqlserver","mongodb"]),
       allowed(v.from,["development","staging","production"]),allowed(v.to,["development","staging","production"]),list(v.changes).length,allowed(v.verdict,outcomes),
     ]);
+    const histories = list(r.health).flatMap(h=>list(record(h).history).map(entry=>({...record(entry),projectSha256:record(h).projectSha256})));
+    const reviews = [...histories,...list(r.comparisons).map(record)];
+    table(t.findings,[t.digest,t.object,t.severity],reviews.flatMap(c=>list(record(c).regressions).map(f=>({...record(f),projectSha256:record(c).projectSha256}))),v=>[hash(v.projectSha256),hash(v.identitySha256),allowed(v.severity,riskLevels)]);
+    table(t.dependencies,[t.digest,t.object],reviews.flatMap(c=>list(record(c).impacted).map(id=>({projectSha256:record(c).projectSha256,id}))),v=>[hash(v.projectSha256),hash(v.id)]);
+    table(t.components,[t.digest,t.object,t.rule],reviews.flatMap(c=>list(record(c).remediation).map(remedy=>({...record(remedy),projectSha256:record(c).projectSha256}))),v=>[hash(v.projectSha256),hash(v.identitySha256),allowed(v.action,["collect-metadata","review-removal","review-change"])]);
+    table(t.findings,[t.digest,t.rule], [...list(r.health),...list(r.comparisons)].flatMap(c=>list(record(c).violations).map(code=>({projectSha256:record(c).projectSha256,code}))),v=>[hash(v.projectSha256),allowed(v.code,policyCodes)]);
     return {locale,action,metrics,tables};
   }
   if (r.kind === "m9-journal-review" || r.kind === "m9-owned-cleanup") {
@@ -514,7 +529,7 @@ export function projectProductResult(
       table(t.migrations, [t.ordinal, t.line, t.digest], list(r.batches), (b) => [
         bounded(b.ordinal), bounded(b.firstLine), hash(b.sha256),
       ]);
-      const statementRows = list(r.batches).flatMap(b=>list(record(b).statements).map(s=>({...record(s),ordinal:record(b).ordinal})));
+      const statementRows: Record<string,unknown>[] = list(r.batches).flatMap(b=>list(record(b).statements).map(s=>({...record(s),ordinal:record(b).ordinal})));
       table(t.findings,[t.ordinal,t.line,t.kind,t.severity,t.component], statementRows,
         v=>[bounded(v.ordinal),bounded(v.line),allowed(v.kind,["create-table","create-index","alter-table","drop-table","drop-index","truncate-table","insert","update","delete","transaction-control","unknown","unsupported"]),
           allowed(v.risk,["unknown","potentially-destructive","schema-change","data-change"]),

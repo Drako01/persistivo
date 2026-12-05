@@ -1,4 +1,4 @@
-import { enterpriseReview } from "./enterprise-review.js";
+import { enterpriseReview, enterpriseGate } from "./enterprise-review.js";
 import { exactRecord } from "../../core/src/rehearsal-contract.js";
 
 export const enterpriseApiVersion="1";
@@ -9,12 +9,20 @@ export const enterpriseTool={
     required:["portfolio","policy"],additionalProperties:false},
 } as const;
 
+export const enterpriseGateTool = {
+  ...enterpriseTool,
+  name: "persistivo_enterprise_gate",
+  description: "Evaluate the organization policy against local declared metadata. Never grants release or execution authority.",
+} as const;
+export const enterpriseTools = [enterpriseTool, enterpriseGateTool] as const;
+
 function relativeJson(value:unknown):string{
   if(typeof value!=="string"||!(/^[a-zA-Z0-9_-]{1,80}\.json$/).test(value))throw Error("ENTERPRISE_API_PATH");
   return value;
 }
 export async function callEnterpriseTool(root:string,name:unknown,args:unknown){
-  if(name!==enterpriseTool.name)throw Error("ENTERPRISE_API_TOOL");
+  if(name!==enterpriseTool.name && name!==enterpriseGateTool.name)throw Error("ENTERPRISE_API_TOOL");
   const a=exactRecord(args,["portfolio","policy"]);
-  return enterpriseReview(root,relativeJson(a.portfolio),relativeJson(a.policy));
+  const report = await enterpriseReview(root,relativeJson(a.portfolio),relativeJson(a.policy));
+  return name === enterpriseGateTool.name ? enterpriseGate(report) : report;
 }
