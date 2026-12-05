@@ -16,7 +16,9 @@ validate() {
   clean_tree
 
   stage "13. VSIX RELEASE"
+  prior_upgrade_fixture
   pnpm test:release
+  verify_local_release
   stage "14. RESULTADO"
   check_head
   clean_tree

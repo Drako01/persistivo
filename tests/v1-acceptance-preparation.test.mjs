@@ -1,0 +1,33 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { inspectValidationLog, prepareAcceptance } from "../tools/release/prepare-v1-acceptance.mjs";
+
+const sourceSha = "a".repeat(40);
+const priorSha256 = "b".repeat(64);
+const pending = { schemaVersion: 1, version: "1.0.0", status: "pending", minimumEditor: "1.147.0", screenshots: ["a.jpg", "b.jpg"] };
+function log(platform) {
+  const lines = ["VERSION=1.0.0", "SOURCE_SHA="+sourceSha];
+  if(platform==="contracts") {
+    for(const consumer of ["probato-pr","noditrivo","orquestivo","contractivo","vivativo"])
+      lines.push(JSON.stringify({consumer,sourceSha,contract:"native-v1",result:"PASS"}));
+    lines.push(JSON.stringify({consumer:"armotusitio-ide-harness",runner:"native-python",mcp:"PASS",gate:"PASS",providerInvocation:false}),"V1_NATIVE_CONTRACTS=PASS","V1_RELEASE_AUTHORIZED=NO");
+  }else{
+    lines.push("SQLITE_REAL=PASS","PRIOR_VSIX_SHA256="+priorSha256,"V1_INSTALLED_UPGRADE=PASS");
+    if(platform==="wsl")lines.push("MYSQL_TLS=PASS","MARIADB_TLS=PASS","M9_MONGO_SINGLE_NODE_REPLICA=PASS");
+    lines.push("V1_"+platform.toUpperCase()+"_IMPLEMENTED_SCOPE=PASS");
+  }
+  return Buffer.from([...lines,"EXIT_CODE=0","LAST_STAGE=RESULTADO","FINAL_SOURCE_SHA="+sourceSha,"FINISHED_AT=2026-12-04T00:00:00Z"].join("\n"));
+}
+test("stable acceptance requires all three exact logs and explicit human decisions",()=>{
+  const logs=Object.fromEntries(["windows","wsl","contracts"].map(p=>[p,log(p)]));
+  const input={pending,sourceSha,priorSha256,logs,ownerAcceptance:true,operatorAcceptance:true,visualAcceptance:true};
+  assert.equal(prepareAcceptance(input).v1.localReports.length,3);
+  assert.throws(()=>prepareAcceptance({...input,visualAcceptance:false}),/explicit human acceptance/);
+  for(const [platform,marker] of [["windows","V1_INSTALLED_UPGRADE=PASS"],["wsl","M9_MONGO_SINGLE_NODE_REPLICA=PASS"],["contracts","V1_NATIVE_CONTRACTS=PASS"]]){
+    const broken=Buffer.from(logs[platform].toString().replace(marker,""));
+    assert.throws(()=>prepareAcceptance({...input,logs:{...logs,[platform]:broken}}));
+  }
+  assert.throws(()=>inspectValidationLog(Buffer.from(logs.windows.toString().replace("EXIT_CODE=0","EXIT_CODE=1")),"windows",sourceSha,priorSha256));
+  assert.throws(()=>inspectValidationLog(logs.windows,"windows","c".repeat(40),priorSha256));
+  assert.throws(()=>inspectValidationLog(logs.windows,"windows",sourceSha,"c".repeat(64)));
+});

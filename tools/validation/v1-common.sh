@@ -45,6 +45,21 @@ preflight() {
   node -e 'const a=require("./release/acceptance.json"); if(a.version!=="1.0.0" || a.status!=="pending") throw Error("PENDING_ACCEPTANCE_REQUIRED")'
 }
 
+prior_upgrade_fixture() {
+  stage "EXACT PRIOR VSIX"
+  [[ -n "${PERSISTIVO_PRIOR_VSIX:-}" && "${PERSISTIVO_PRIOR_SHA256:-}" =~ ^[a-f0-9]{64}$ ]] ||
+    fail "Definir PERSISTIVO_PRIOR_VSIX y PERSISTIVO_PRIOR_SHA256 del release 0.5.0"
+  node --input-type=module -e '
+    import {inspectFile} from "./tools/release/inspect-vsix.mjs";
+    const r=await inspectFile(process.env.PERSISTIVO_PRIOR_VSIX);
+    if(r.version!=="0.5.0"||r.artifactSha256!==process.env.PERSISTIVO_PRIOR_SHA256)throw Error("PRIOR_VSIX_MISMATCH");
+    console.log("PRIOR_VSIX_SHA256="+r.artifactSha256);
+  '
+}
+verify_local_release() {
+  node tools/release/verify-release.mjs dist/release "$V1_VERSION" "$PERSISTIVO_SOURCE_SHA" --publication
+  printf 'V1_INSTALLED_UPGRADE=PASS\n'
+}
 quality() {
   stage "03. DEPENDENCIAS"
   pnpm install --frozen-lockfile

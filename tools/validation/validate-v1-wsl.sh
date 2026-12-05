@@ -114,7 +114,9 @@ NODE
   stage "18. VSIX RELEASE"
   check_head
   clean_tree
+  prior_upgrade_fixture
   xvfb-run -a pnpm test:release
+  verify_local_release
   stage "19. RESULTADO"
   check_head
   clean_tree

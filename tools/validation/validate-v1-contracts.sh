@@ -8,6 +8,7 @@ validate() {
     fail "Uso: bash tools/validation/validate-v1-contracts.sh TRUSTED_CHECKOUTS_DIR TRUSTED_PYTHON"
   consumer_root="$(cd -- "$consumer_root" && pwd -P)"
   preflight linux
+  [[ "$PERSISTIVO_SOURCE_SHA" == "${PERSISTIVO_EXPECTED_SOURCE_SHA:-}" ]] || fail "Definir PERSISTIVO_EXPECTED_SOURCE_SHA igual al SHA calificado en Windows y WSL"
   test -f dist/packages/cli/src/commands.js
   stage "M6. CONTRATOS NATIVOS"
   for consumer in probato-pr noditrivo orquestivo contractivo vivativo; do

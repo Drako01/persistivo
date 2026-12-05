@@ -1,0 +1,74 @@
+// Preview acceptance from exact local reports; never write Git or registries.
+import { createHash } from "node:crypto";
+import { readExactLocal } from "./installed-integrity.mjs";
+import { inspectFile } from "./inspect-vsix.mjs";
+import { validateV1Acceptance } from "./release-plan.mjs";
+import { execFileSync } from "node:child_process";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const hash = bytes => createHash("sha256").update(bytes).digest("hex");
+const fail = reason => { throw Error("V1_ACCEPTANCE_DENIED: "+reason); };
+const markers = {
+  windows: "V1_WINDOWS_IMPLEMENTED_SCOPE=PASS",
+  wsl: "V1_WSL_IMPLEMENTED_SCOPE=PASS",
+  contracts: "V1_NATIVE_CONTRACTS=PASS",
+};
+export function inspectValidationLog(bytes, platform, sourceSha, priorSha256) {
+  if(!Object.hasOwn(markers,platform)||!Buffer.isBuffer(bytes)||bytes.length>32*1024*1024||
+     !/^[a-f0-9]{40}$/.test(sourceSha)||!/^[a-f0-9]{64}$/.test(priorSha256))fail("input");
+  const lines=new TextDecoder("utf-8",{fatal:true}).decode(bytes).split(/\r?\n/);
+  const exact=value=>lines.filter(line=>line===value).length;
+  const values=key=>lines.filter(line=>line.startsWith(key+"=")).map(line=>line.slice(key.length+1));
+  const uniqueValue=(key,value)=>values(key).length===1&&values(key)[0]===value;
+  const tail=lines.filter(Boolean).slice(-6);
+  const observed=values("SOURCE_SHA");
+  if(!observed.length||observed.some(sha=>sha!==sourceSha)||
+     !uniqueValue("VERSION","1.0.0")||!uniqueValue("FINAL_SOURCE_SHA",sourceSha)||
+     !uniqueValue("EXIT_CODE","0")||exact(markers[platform])!==1||
+     !tail.includes("EXIT_CODE=0")||!tail.includes("FINAL_SOURCE_SHA="+sourceSha)||
+     lines.some(line=>/^V1_(?:WINDOWS|WSL|CONTRACTS)=FAIL$/.test(line)))fail("log markers "+platform);
+  if(platform!=="contracts"&&(!uniqueValue("PRIOR_VSIX_SHA256",priorSha256)||exact("V1_INSTALLED_UPGRADE=PASS")!==1||
+     exact("SQLITE_REAL=PASS")!==1))fail("upgrade or runtime "+platform);
+  if(platform==="wsl"&&["MYSQL_TLS=PASS","MARIADB_TLS=PASS","M9_MONGO_SINGLE_NODE_REPLICA=PASS"].some(marker=>exact(marker)!==1))fail("WSL engine coverage");
+  if(platform==="contracts"){
+    const actual=new Map();
+    for(const line of lines){
+      if(!line.startsWith("{"))continue;
+      let row;try{row=JSON.parse(line);}catch{continue;}
+      if(!row||typeof row.consumer!=="string")continue;
+      if(actual.has(row.consumer))fail("duplicate consumer");
+      actual.set(row.consumer,row);
+    }
+    for(const name of ["probato-pr","noditrivo","orquestivo","contractivo","vivativo"]){
+      const r=actual.get(name);
+      if(!r||r.result!=="PASS"||r.contract!=="native-v1"||!/^[a-f0-9]{40}$/.test(r.sourceSha))fail("consumer "+name);
+    }
+    const harness=actual.get("armotusitio-ide-harness");
+    if(!harness||harness.runner!=="native-python"||harness.mcp!=="PASS"||harness.gate!=="PASS"||harness.providerInvocation!==false)fail("Harness");
+    if(exact("V1_RELEASE_AUTHORIZED=NO")!==1)fail("contract authority");
+  }
+  return {platform,sourceSha,result:"PASS",logSha256:hash(bytes)};
+}
+export function prepareAcceptance({pending,sourceSha,priorSha256,logs,ownerAcceptance,operatorAcceptance,visualAcceptance}){
+  if(pending?.schemaVersion!==1||pending.version!=="1.0.0"||pending.status!=="pending"||
+      ownerAcceptance!==true||operatorAcceptance!==true||visualAcceptance!==true)fail("explicit human acceptance");
+  const localReports=Object.keys(markers).map(platform=>inspectValidationLog(logs[platform],platform,sourceSha,priorSha256));
+  const acceptance={...pending,status:"qualified",v1:{reviewedSourceSha:sourceSha,priorVsixSha256,localReports,ownerAcceptance,operatorAcceptance,visualAcceptance}};
+  validateV1Acceptance(acceptance);
+  return acceptance;
+}
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  const [windows,wsl,contracts,prior,priorSha256,...flags]=process.argv.slice(2);
+  if(!windows||!wsl||!contracts||!prior||!/^[a-f0-9]{64}$/.test(priorSha256??"")||
+     flags.join(" ")!=="--accept-owner --accept-operator --accept-visual")fail("Usage: prepare-v1-acceptance WINDOWS_LOG WSL_LOG CONTRACTS_LOG PRIOR_VSIX PRIOR_SHA256 --accept-owner --accept-operator --accept-visual");
+  const sourceSha=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8",timeout:10000}).trim();
+  if(execFileSync("git",["status","--porcelain"],{encoding:"utf8",timeout:10000}).trim())fail("clean checkout required");
+  const artifact=await inspectFile(resolve(prior));
+  if(artifact.version!=="0.5.0"||artifact.artifactSha256!==priorSha256)fail("prior VSIX");
+  const pending=JSON.parse(await readExactLocal(resolve("release/acceptance.json"),16384));
+  const logs=Object.fromEntries(await Promise.all(Object.entries({windows,wsl,contracts}).map(async ([key,path])=>[key,await readExactLocal(resolve(path),32*1024*1024)])));
+  const acceptance=prepareAcceptance({pending,sourceSha,priorSha256,logs,ownerAcceptance:true,operatorAcceptance:true,visualAcceptance:true});
+  if(execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8",timeout:10000}).trim()!==sourceSha||execFileSync("git",["status","--porcelain"],{encoding:"utf8",timeout:10000}).trim())fail("checkout changed");
+  console.log(JSON.stringify(acceptance,null,2));
+}
