@@ -63,6 +63,9 @@ export function compareEnterpriseSnapshots(before:unknown,after:unknown){
   const oldFindings=new Map(a.findings.map(f=>[f.identitySha256,f.severity]));
   const regressions=b.findings.filter(f=>!oldFindings.has(f.identitySha256)||
     severities.indexOf(f.severity)<severities.indexOf(oldFindings.get(f.identitySha256)!));
+  const nextFindings=new Map(b.findings.map(f=>[f.identitySha256,f.severity]));
+  const resolutions=a.findings.filter(f=>complete&&(!nextFindings.has(f.identitySha256)||severities.indexOf(nextFindings.get(f.identitySha256)!)>severities.indexOf(f.severity)));
+  const unknownFindings=complete?[]:a.findings.filter(f=>!nextFindings.has(f.identitySha256));
   const impacted=new Set(changes.map(c=>c.identitySha256));
   const reverse=new Map<string,string[]>();
   for(const o of [...a.objects,...b.objects])for(const dependency of o.dependencies){
@@ -72,7 +75,7 @@ export function compareEnterpriseSnapshots(before:unknown,after:unknown){
   for(let i=0;i<queue.length;i++)for(const consumer of reverse.get(queue[i]!)??[]){
     if(!impacted.has(consumer)){impacted.add(consumer);queue.push(consumer);}
   }
-  return {complete,changes,regressions,impacted:[...impacted].sort(),
+  return {complete,changes,regressions,resolutions,unknownFindings,impacted:[...impacted].sort(),
     remediation:changes.map(c=>({identitySha256:c.identitySha256,
       action:c.kind==="unknown"?"collect-metadata":c.kind==="removed"?"review-removal":"review-change",
       requiresApproval:true})),provenance:"external-unverified",executable:false};

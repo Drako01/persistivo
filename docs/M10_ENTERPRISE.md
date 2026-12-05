@@ -21,3 +21,6 @@ Strict organization policies now require complete declared coverage for every hi
 
 
 The Control Center also exposes the same organization gate, redacted history/impact/remediation views and an explicit MCP configuration preview in Settings. The MCP gate tool returns the same non-authorizing result as the CLI gate. No agent or IDE configuration is changed automatically.
+
+
+MongoDB metadata capture document findings are retained in portfolio snapshots using stable collection/rule digests after binding version, scope, collection and index identities. A declared disappearance from partial findings is unknown, not a verified resolution. The organization gate can reject even partial captures containing known high-severity findings.

@@ -19,10 +19,10 @@ export function describeProductEngine(engine:unknown,version:string){
   cancellation:partial("OWNED_CANCELLATION_CANDIDATE"),
   recovery:partial("EXACT_OWNED_TARGET_ONLY"),
   sqlInspection:mongo?unsupported("DOCUMENT_ENGINE_NOT_SQL"):partial("TSQL_RESTRICTED_SUBSET"),
-  ledger:mongo?unsupported("NO_UNIVERSAL_DOCUMENT_LEDGER"):pending("TSQL_LEDGER_REVIEW_REQUIRED"),
+  ledger:mongo?unsupported("NO_UNIVERSAL_DOCUMENT_LEDGER"):partial("SEVEN_DECLARED_FRAMEWORK_LEDGER_CONTRACTS"),
   drift:partial("DECLARED_METADATA_COMPARISON_ONLY"),
   typedSyntheticCompiler:partial("SYNTHETIC_FIXTURE_ONLY"),
-  transactionalDdl:mongo?unsupported("STANDALONE_NO_MULTI_DOCUMENT_TRANSACTION"):pending("TSQL_GROUP_QUALIFICATION_REQUIRED"),
+  transactionalDdl:mongo?unsupported("NO_DDL_TRANSACTION_CLAIM"):pending("TSQL_GROUP_QUALIFICATION_REQUIRED"),
   implicitCommitDdl:pending("ENGINE_OPERATION_SPECIFIC"),
   transactionalDml:mongo?partial("SINGLE_NODE_REPLICA_SYNTHETIC_DML_PROBE"):pending("TSQL_GROUP_QUALIFICATION_REQUIRED"),
  };

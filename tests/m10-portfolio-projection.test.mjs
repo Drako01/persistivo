@@ -30,3 +30,26 @@ test("portfolio preparation binds declared local snapshots and rejects duplicate
   await assert.rejects(prepareEnterprisePortfolio(root,"selection.json"));
  }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test("MongoDB native capture findings flow into enterprise policy and remain scope bound",async()=>{
+  const {analyzeMongoDocuments}=await import("../dist/packages/adapters/src/mongo-document-analysis.js");
+  const {normalizeM9Mongo}=await import("../dist/packages/adapters/src/m9-source-normalize.js");
+  const {reviewEnterprisePortfolio}=await import("../dist/packages/core/src/enterprise-intelligence.js");
+  const {prepareOrganizationPolicy}=await import("../dist/packages/adapters/src/enterprise-policy.js");
+  const raw={version:"8.0.0",collections:[{name:"private-canary",options:{validationAction:"warn",validator:{$jsonSchema:{bsonType:"object"}}},indexes:[{name:"ttl-canary",key:{expires:1},expireAfterSeconds:60}]}]};
+  const catalog=normalizeM9Mongo(raw,{engine:"mongodb",version:"8.0.0",database:"fixture"});
+  const documentAnalysis=analyzeMongoDocuments(raw,catalog.scopeSha256);
+  const capture={kind:"m9-source-capture",engine:"mongodb",version:"8.0.0",profileSha256:d("a"),snapshot:catalog,readOnlyVerified:true,tls:"ca-ip-validation",coverage:"partial",release:"INCONCLUSIVE",executable:false,documentAnalysis};
+  const projected=projectEnterpriseCatalog(capture,project,"development",at);
+  assert.equal(projected.findings.filter(f=>f.severity==="high").length,2);
+  assert.doesNotMatch(JSON.stringify(projected),/private-canary|ttl-canary/);
+  const policy=prepareOrganizationPolicy({schemaVersion:1,kind:"persistivo-organization-policy-draft",maxCritical:0,maxHigh:0,maxDrift:0,requireComplete:false});
+  assert.equal(reviewEnterprisePortfolio({schemaVersion:1,kind:"persistivo-enterprise-portfolio",snapshots:[projected]},policy).verdict,"BLOCKED");
+  assert.throws(()=>projectEnterpriseCatalog({...capture,documentAnalysis:{...documentAnalysis,scopeSha256:d("e")}},project,"development",at),/SCOPE/);
+  assert.throws(()=>projectEnterpriseCatalog({...capture,documentAnalysis:{...documentAnalysis,collections:[]}},project,"development",at),/SCOPE/);
+  const {compareEnterpriseSnapshots}=await import("../dist/packages/core/src/enterprise-intelligence.js");
+  const after={...projected,capturedAt:"2026-12-05T00:00:00.000Z",findings:[]};
+  assert.equal(compareEnterpriseSnapshots(projected,after).resolutions.length,0);
+  assert.equal(compareEnterpriseSnapshots(projected,after).unknownFindings.length,2);
+  assert.equal(compareEnterpriseSnapshots({...projected,coverage:"declared-complete"},{...after,coverage:"declared-complete"}).resolutions.length,2);
+});

@@ -1,7 +1,8 @@
-import { exactRecord } from "../../core/src/rehearsal-contract.js";
+import { exactRecord, sha256 } from "../../core/src/rehearsal-contract.js";
 import { normalizeCatalog } from "../../core/src/catalog.js";
 import { importCatalogCapture } from "../../core/src/catalog-capture.js";
 import { parseRelationalCatalog } from "../../core/src/relational-catalog.js";
+import { parseMongoDocumentAnalysis } from "../../core/src/mongodb-document-policy.js";
 import { parseMongoMetadata } from "../../core/src/mongodb-metadata.js";
 import { parseSqlServerCatalog } from "../../core/src/sqlserver-catalog.js";
 import { parseEnterpriseSnapshot } from "../../core/src/enterprise-intelligence.js";
@@ -16,10 +17,30 @@ export function projectEnterpriseCatalog(input:unknown,projectSha256:string,envi
   if(r.kind==="m9-source-capture"){
     const optional=Object.hasOwn(r,"documentAnalysis")?["documentAnalysis"]:[];
     const wrapped=exactRecord(input,["kind","engine","version","profileSha256","snapshot","readOnlyVerified","tls","coverage","release","executable",...optional]);
+    sha256(wrapped.profileSha256);
     if(wrapped.readOnlyVerified!==true||wrapped.executable!==false||wrapped.release!=="INCONCLUSIVE"||wrapped.coverage!=="partial")throw Error("ENTERPRISE_CAPTURE");
     if(!wrapped.snapshot||typeof wrapped.snapshot!=="object"||Array.isArray(wrapped.snapshot)||!["mongodb-metadata-projection","sqlserver-metadata-projection"].includes(String((wrapped.snapshot as Record<string,unknown>).kind)))throw Error("ENTERPRISE_CAPTURE");
     const projected=projectEnterpriseCatalog(wrapped.snapshot,projectSha256,environment,capturedAt);
     if(projected.engine!==wrapped.engine||projected.version!==wrapped.version||!["mongodb","sqlserver"].includes(projected.engine))throw Error("ENTERPRISE_CAPTURE");
+    if(optional.length){
+      if(projected.engine!=="mongodb")throw Error("ENTERPRISE_CAPTURE");
+      const document=parseMongoDocumentAnalysis(wrapped.documentAnalysis);
+      const catalog=parseMongoMetadata(wrapped.snapshot);
+      if(document.version!==projected.version||document.scopeSha256!==projected.scopeSha256||document.collections.length!==catalog.collections.length)throw Error("ENTERPRISE_DOCUMENT_SCOPE");
+      const findings: {identitySha256:string;severity:"high"|"medium"}[]=[];
+      const collections=new Map(catalog.collections.map(c=>[c.identitySha256,c]));
+      for(const c of document.collections){
+        const source=collections.get(c.identitySha256);
+        if(!source||source.indexes.length!==c.indexes.length||c.indexes.some(i=>!source.indexes.some(j=>j.identitySha256===i.identitySha256)))throw Error("ENTERPRISE_DOCUMENT_SCOPE");
+        const codes=new Set(c.findings);
+        if(c.validationAction==="warn"||c.validationLevel==="off")codes.add("VALIDATION_NOT_ENFORCED");
+        if(c.validationLevel==="moderate")codes.add("VALIDATION_PARTIAL");
+        if(c.indexes.some(i=>i.ttlSeconds!==null))codes.add("TTL_DELETION_POLICY");
+        if(c.validator==="partial"||c.validationLevel==="unknown"||c.validationAction==="unknown")codes.add("UNSUPPORTED_METADATA");
+        for(const code of codes)findings.push({identitySha256:digest([projected.scopeSha256,c.identitySha256,code]),severity:code==="VALIDATION_NOT_ENFORCED"||code==="TTL_DELETION_POLICY"?"high":"medium"});
+      }
+      return parseEnterpriseSnapshot({...projected,findings});
+    }
     return projected;
   }
   let engine:string,version:string,scopeSha256:string,objects:{identitySha256:string;definitionSha256:string;dependencies:readonly string[]}[];
