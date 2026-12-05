@@ -572,3 +572,7 @@ MCP uses one fixed-size request buffer with independent output frames instead of
 ### RF-46.2 — index metadata interpretation boundary
 
 MongoDB native analysis explicitly records whether index options were interpretable. Malformed boolean, TTL or filter metadata remains unknown in risk comparisons rather than masquerading as relaxed uniqueness or removed retention policy. Exact definition digests and valid visibility observations remain reviewable; the localized Control Center exposes unknown metadata. Legacy projections remain readable. Regression written, NOT_RUN. Baseline f9e004314807558efaf6085eb42247ab16445322. No execution or release authority.
+
+### RF-41/43/45.2 — native ledger visibility and installed rollback integration
+
+Phase review now projects native current-state metadata and ledger coverage/rank gaps in all three Control Center locales instead of hiding results outside generic ledger findings. SQL Server framework review retains the original workspace across interactive selection. Installed smoke covers the explicit local Liquibase rollback workflow and preserves the distinction between declared and verified recovery. Regression written, NOT_RUN. Baseline c12cb89673077b018a07d089df3aabbb1e410f6e. No release authority.

@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { sqlServerDependencyCollector } from "./sqlserver-static-dependencies.js";
 import { exactRecord } from "../../core/src/rehearsal-contract.js";
 import {
@@ -21,8 +22,11 @@ export async function reviewSqlServerFramework(
   root: string,
   manifestFile: string,
   ledgerFile: string,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
-  const guard = await rootGuard(root);
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== resolve(root)) throw Error("M9_ROOT_MISMATCH");
+  await guard.verify();
   const raw = await readLocalJson(guard.selected, manifestFile, 262144);
   const r = exactRecord(raw.value, [
     "schemaVersion",

@@ -116,6 +116,19 @@ exports.runV1Smoke = async function ({ workspace, installed, dispatch, render, p
   const liquibase = await run(["framework-phase-review", liquibaseRoot, "framework-phases.json"], 4);
   assert.equal(liquibase.migrations[0].rollback, "unknown");
   projection("frameworkPhases", liquibase);
+  const rollbackRoot = join(root, "liquibase-rollback");
+  fs.mkdirSync(rollbackRoot);
+  fs.writeFileSync(join(rollbackRoot, "up.sql"), up);
+  fs.writeFileSync(join(rollbackRoot, "down.sql"), down);
+  fs.writeFileSync(join(rollbackRoot, "changes.xml"),
+    '<databaseChangeLog><changeSet id="001" author="owner"><sqlFile path="up.sql" relativeToChangelogFile="true"/><rollback><sqlFile path="down.sql" relativeToChangelogFile="true"/></rollback></changeSet></databaseChangeLog>');
+  const rollbackArgs = [rollbackRoot, "changes.xml", "16.16", "postgresql"];
+  const rollbackPreview = await run(["liquibase-manifest-preview", ...rollbackArgs], 4);
+  await run(["liquibase-manifest-publish", ...rollbackArgs, rollbackPreview.approvalSha256], 0);
+  const rollback = await run(["framework-phase-review", rollbackRoot, "framework-phases.json"], 4);
+  assert.equal(rollback.migrations[0].rollback, "declared");
+  assert.equal(rollback.rollbackVerified, false);
+  projection("frameworkPhases", rollback);
 
   const { normalizeM9SqlServer } = await installed("adapters/src/m9-source-normalize.js");
   const sqlProfile = { engine: "sqlserver", version: "16.0.1000.6", database: "fixture", scope: "dbo" };

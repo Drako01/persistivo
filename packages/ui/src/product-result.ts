@@ -589,6 +589,64 @@ export function projectProductResult(
         "SCRIPT_MISMATCH",
       ]),
     ]);
+    if (ledger.kind === "native-state-review") {
+      const copy = detailCopy[locale];
+      metric(copy.completeHistory, ledger.completeHistory);
+      metric(copy.dirty, ledger.dirty);
+      metric(copy.matchedCurrent, ledger.matchedCurrent);
+      metric(copy.currentOrdinal, ledger.currentOrdinal);
+      metric(copy.unknownHeads, ledger.unknownHeads);
+      metric(copy.baselineObserved, ledger.baselineObserved);
+      metric(t.unknown, ledger.unknownVersions);
+      for (const [label, ordinals] of [
+        [copy.matchedHeads, ledger.matchedHeads],
+        [copy.appliedOrdinals, ledger.appliedOrdinals],
+        [copy.revertedOrdinals, ledger.revertedOrdinals],
+        [copy.unlistedOrdinals, ledger.unlistedOrdinals],
+      ] as const)
+        table(
+          label,
+          [t.ordinal],
+          list(ordinals).map((ordinal) => ({ ordinal })),
+          (v) => [bounded(v.ordinal)],
+        );
+      if (ledger.headAlignment !== undefined) {
+        const labels = {
+          en: ["Head alignment", "Declared heads", "Redundant observed heads"],
+          "es-AR": ["Correspondencia de cabezas", "Cabezas declaradas", "Cabezas observadas redundantes"],
+          "pt-BR": ["Correspondência de pontas", "Pontas declaradas", "Pontas observadas redundantes"],
+        }[locale];
+        metrics.push([
+          labels[0]!,
+          allowed(ledger.headAlignment, ["unknown", "aligned", "different", "inconsistent"]),
+        ]);
+        for (const [index, ordinals] of [
+          [1, ledger.expectedHeads],
+          [2, ledger.redundantHeads],
+        ] as const)
+          table(
+            labels[index]!,
+            [t.ordinal],
+            list(ordinals).map((ordinal) => ({ ordinal })),
+            (v) => [bounded(v.ordinal)],
+          );
+      }
+    }
+    if (ledger.kind === "framework-ledger-review") {
+      const copy = detailCopy[locale];
+      metric(copy.ledgerMatched, ledger.matched);
+      metric(copy.completeHistory, ledger.completeHistory);
+      metrics.push([
+        copy.ledgerCoverage,
+        allowed(ledger.coverage, ["legacy-unverified", "partial", "declared-complete"]),
+      ]);
+    }
+    table(
+      detailCopy[locale].rankGaps,
+      [t.from, t.to],
+      list(ledger.rankGaps),
+      (v) => [bounded(v.after), bounded(v.before)],
+    );
     if (ledger.kind === "flyway-discovery-ledger-review")
       table(
         t.history,

@@ -826,6 +826,10 @@ export async function relationalCommand(
       return;
     }
     if (action === "sqlServerFramework") {
+      const { rootGuard } = await import(
+        "../../adapters/src/runtime-journal-store.js"
+      );
+      const binding = await rootGuard(root);
       const manifest = await ask(t.config, "framework.json");
       if (!manifest || !current()) return;
       const ledger = await ask(t.optionalLedger, "ledger.json");
@@ -833,7 +837,12 @@ export async function relationalCommand(
       const { reviewSqlServerFramework } = await import(
         "../../adapters/src/sqlserver-framework-ledger.js"
       );
-      const result = await reviewSqlServerFramework(root, manifest, ledger);
+      const result = await reviewSqlServerFramework(
+        root,
+        manifest,
+        ledger,
+        binding,
+      );
       if (current()) await show(result);
       return;
     }

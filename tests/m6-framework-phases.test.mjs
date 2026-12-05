@@ -617,3 +617,66 @@ test("explicit framework publication retains the original pre-dialog workspace b
     await rm(parent, { recursive: true, force: true });
   }
 });
+
+
+test("phase workbench presents native current-state ledger across SQL engines and locales", async () => {
+  const { projectProductResult } = await import(
+    "../dist/packages/ui/src/product-result.js"
+  );
+  const root = await realpath(
+    await mkdtemp(join(tmpdir(), "persistivo-phase-native-ledger-")),
+  );
+  try {
+    await writeFile(join(root, "001_init.up.sql"), "SELECT 1;");
+    for (const [engine, version] of [
+      ["postgresql", "16.16"],
+      ["sqlserver", "16.0.1000.6"],
+    ]) {
+      await writeFile(
+        join(root, "phases.json"),
+        JSON.stringify({
+          schemaVersion: 1,
+          kind: "framework-phase-selection",
+          framework: "go-migrate",
+          engine,
+          version,
+          entries: [{
+            id: "1",
+            up: "001_init.up.sql",
+            down: null,
+            dependsOn: [],
+            nativeCombined: false,
+          }],
+        }),
+      );
+      await writeFile(
+        join(root, "ledger.json"),
+        JSON.stringify({
+          schemaVersion: 1,
+          engine,
+          version,
+          ledger: {
+            schemaVersion: 1,
+            kind: "native-state-projection",
+            framework: "go-migrate",
+            state: { version: "1", dirty: true },
+          },
+        }),
+      );
+      const result = await dispatch([
+        "framework-phase-review", root, "phases.json", "ledger.json",
+      ]);
+      assert.equal(result.stderr, "");
+      const report = JSON.parse(result.stdout);
+      assert.equal(report.ledger.dirty, true);
+      for (const locale of ["en", "es-AR", "pt-BR"]) {
+        const view = projectProductResult(locale, "frameworkPhases", report);
+        assert.ok(view.metrics.some((row) => row[0].includes(
+          locale === "en" ? "Dirty" : "inconsistente"
+        ) && row[1] === true));
+      }
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
