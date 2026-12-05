@@ -298,6 +298,119 @@ function columnProjection(tokens: readonly Token[]): ColumnProjection | null {
   }
   return {type:type.name,parameters:type.parameters,max:type.max,nullable,constraints};
 }
+type ScalarKind = "integer" | "decimal" | "string" | "null";
+type PredicateKind = "none" | "equality" | "is-null" | "is-not-null";
+type DmlProjection = {
+  operation: "insert" | "update" | "delete" | "select";
+  columns: number | null;
+  rows: number | null;
+  predicate: PredicateKind;
+  valueKinds: ScalarKind[];
+};
+
+/** A bounded literal-only observation. No identifiers or values are returned,
+ * no expressions, aliases, joins, variables, functions or native execution. */
+function dmlProjection(tokens: readonly Token[], operation: DmlProjection["operation"]): DmlProjection | null {
+  const valueKinds = new Set<ScalarKind>();
+  let i = 1;
+  let columns: number | null = null, rows: number | null = null;
+  let predicate: PredicateKind = "none";
+  const word = (index: number, value: string) => tokens[index]?.kind === "word" && tokens[index]?.text === value;
+  const symbol = (index: number, value: string) => tokens[index]?.kind === "symbol" && tokens[index]?.text === value;
+  const column = () => {
+    if (!identifier(tokens, i) || !tokens[i]?.identity) return null;
+    return tokens[i++]!.identity!;
+  };
+  const target = () => {
+    const end = qualified(tokens, i);
+    // Explicit schema/table only; default schema and quoted-identifier modes
+    // are deliberately not inferred.
+    if (end !== i + 3 || !tokens[i]?.identity || !tokens[i + 2]?.identity) return false;
+    i = end;
+    return true;
+  };
+  const scalar = () => {
+    if (word(i, "NULL")) { i++; valueKinds.add("null"); return true; }
+    if (word(i, "N") && tokens[i + 1]?.kind === "literal") i++;
+    if (tokens[i]?.kind === "literal") { i++; valueKinds.add("string"); return true; }
+    if (symbol(i, "+") || symbol(i, "-")) i++;
+    if (tokens[i]?.kind !== "number") return false;
+    i++;
+    if (symbol(i, ".")) {
+      if (tokens[i + 1]?.kind !== "number") return false;
+      i += 2; valueKinds.add("decimal");
+    } else valueKinds.add("integer");
+    return true;
+  };
+  const where = () => {
+    if (i === tokens.length) return true;
+    if (!word(i++, "WHERE") || !column()) return false;
+    if (symbol(i, "=")) {
+      i++;
+      if (!scalar()) return false;
+      predicate = "equality";
+    } else if (word(i, "IS")) {
+      i++;
+      const not = word(i, "NOT");
+      if (not) i++;
+      if (!word(i++, "NULL")) return false;
+      predicate = not ? "is-not-null" : "is-null";
+    } else return false;
+    return i === tokens.length;
+  };
+  if (operation === "insert") {
+    if (word(i, "INTO")) i++;
+    if (!target()) return null;
+    const names = keyList(tokens, i, false);
+    if (!names) return null;
+    columns = names.keys.length;
+    i = names.next;
+    if (!word(i++, "VALUES")) return null;
+    rows = 0;
+    do {
+      if (!symbol(i++, "(") || ++rows > 1000) return null;
+      for (let n = 0; n < columns; n++) {
+        if (n > 0 && !symbol(i++, ",")) return null;
+        if (!scalar()) return null;
+      }
+      if (!symbol(i++, ")")) return null;
+      if (!symbol(i, ",")) break;
+      i++;
+    } while (i < tokens.length);
+    // A trailing separator is not an additional valid row.
+    if (i !== tokens.length || !symbol(i - 1, ")")) return null;
+  } else if (operation === "update") {
+    if (!target() || !word(i++, "SET")) return null;
+    const assigned = new Set<string>();
+    for (;;) {
+      const name = column();
+      if (!name || assigned.has(name) || assigned.size >= 32 || !symbol(i++, "=") || !scalar()) return null;
+      assigned.add(name);
+      if (!symbol(i, ",")) break;
+      i++;
+    }
+    columns = assigned.size;
+    if (!where()) return null;
+  } else if (operation === "delete") {
+    if (!word(i++, "FROM") || !target() || !where()) return null;
+  } else {
+    if (symbol(i, "*")) i++;
+    else {
+      const selected = new Set<string>();
+      for (;;) {
+        const name = column();
+        if (!name || selected.has(name) || selected.size >= 32) return null;
+        selected.add(name);
+        if (!symbol(i, ",")) break;
+        i++;
+      }
+      columns = selected.size;
+    }
+    if (!word(i++, "FROM") || !target() || !where()) return null;
+  }
+  return { operation, columns, rows, predicate, valueKinds: [...valueKinds].sort() };
+}
+
 function classify(tokens: readonly Token[]) {
   const words = tokens.map((t) => t.kind === "word" ? t.text : "");
   const has = (word: string) => words.includes(word);
@@ -308,12 +421,13 @@ function classify(tokens: readonly Token[]) {
   const base={features,declaredTypes};
   if (words.some((w) => blocked.has(w) || w.startsWith("XP_") || w.startsWith("#"))||
       words.some(w=>["IF","WHILE","CURSOR","TRY","CATCH","GOTO","WAITFOR","RAISERROR","THROW","OUTPUT","OPENXML","OPENJSON","BULK"].includes(w)))
-    return { kind: "unsupported", risk: "unknown", ...base, semantic:"unsupported",columns:[],references:0,transaction:"unknown",tableConstraints:[] as ConstraintProjection[],index:null as IndexProjection | null };
+    return { kind: "unsupported", risk: "unknown", ...base, semantic:"unsupported",columns:[],references:0,transaction:"unknown",tableConstraints:[] as ConstraintProjection[],index:null as IndexProjection | null,dml:null as DmlProjection | null };
   let kind = "unknown", risk = "unknown", semantic="lexical-only";
   const columns: ColumnProjection[]=[];
   let references=0;
   const tableConstraints: ConstraintProjection[] = [];
   let index: IndexProjection | null = null;
+  let dml: DmlProjection | null = null;
   if (head === "CREATE" && second === "TABLE") {
     kind="create-table";risk="schema-change";
     const next=qualified(tokens,2);
@@ -370,6 +484,11 @@ function classify(tokens: readonly Token[]) {
     risk = "potentially-destructive";
   } else if (["INSERT", "UPDATE", "DELETE"].includes(head ?? "")) {
     kind = head!.toLowerCase();risk = head === "INSERT" ? "data-change" : "potentially-destructive";
+    dml = dmlProjection(tokens, kind as "insert" | "update" | "delete");
+    if (dml) semantic = "typed-dml-projection";
+  } else if (head === "SELECT") {
+    dml = dmlProjection(tokens, "select");
+    if (dml) { kind = "select"; risk = "read-only-review"; semantic = "typed-dml-projection"; }
   } else if ((head === "BEGIN" && ["TRAN", "TRANSACTION"].includes(second ?? "")) ||
       head === "COMMIT" || head === "ROLLBACK") {
     kind = "transaction-control";
@@ -383,13 +502,13 @@ function classify(tokens: readonly Token[]) {
   } else if (words.some(word => ["BEGIN", "COMMIT", "ROLLBACK", "SAVE", "TRANSACTION", "IMPLICIT_TRANSACTIONS", "XACT_ABORT"].includes(word))) {
     transaction = "unknown";
   }
-  return { kind, risk, ...base, semantic,columns,references,transaction,tableConstraints,index };
+  return { kind, risk, ...base, semantic,columns,references,transaction,tableConstraints,index,dml };
 }
 
 export type SqlServerReference = {
   batch: number;
   statement: number;
-  operation: "create" | "alter" | "drop" | "write" | "foreign-key" | "index";
+  operation: "create" | "alter" | "drop" | "write" | "read" | "foreign-key" | "index";
   identity: readonly [string, string] | null;
 };
 
@@ -415,6 +534,7 @@ function collectReferences(tokens: readonly Token[], kind: string, batch: number
     case "insert": add("write", words[1] === "INTO" ? 2 : 1); break;
     case "update": add("write", 1); break;
     case "delete": add("write", words[1] === "FROM" ? 2 : 1); break;
+    case "select": add("read", words.indexOf("FROM") + 1); break;
     case "create-index": case "drop-index": {
       const index = words.indexOf("ON");
       add("index", index < 0 ? tokens.length : index + 1);

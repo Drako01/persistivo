@@ -578,8 +578,8 @@ export function projectProductResult(
       if (Array.isArray(ledger.revertedOrdinals)) metric(states.reverted, ledger.revertedOrdinals.length);
     }
     const deps = record(r.staticDependencies);
-    table(t.dependencies,[t.from,t.to,t.kind,t.digest],list(deps.edges),e=>[bounded(record(e.from).file),bounded(record(e.to).file),allowed(e.operation,["alter","drop","write","foreign-key","index"]),hash(e.identitySha256)]);
-    table(t.dependencies,[t.ordinal,t.line,t.kind,t.digest],list(deps.unresolved),e=>[bounded(e.file),bounded(e.statement),allowed(e.operation,["create","alter","drop","write","foreign-key","index"]),hash(e.identitySha256)]);
+    table(t.dependencies,[t.from,t.to,t.kind,t.digest],list(deps.edges),e=>[bounded(record(e.from).file),bounded(record(e.to).file),allowed(e.operation,["alter","drop","write","read","foreign-key","index"]),hash(e.identitySha256)]);
+    table(t.dependencies,[t.ordinal,t.line,t.kind,t.digest],list(deps.unresolved),e=>[bounded(e.file),bounded(e.statement),allowed(e.operation,["create","alter","drop","write","read","foreign-key","index"]),hash(e.identitySha256)]);
     table(t.dependencies,[t.from,t.to,t.status,t.digest],list(deps.candidates),e=>[bounded(record(e.from).file),bounded(record(e.to).file),allowed(e.status,["forward"]),hash(e.identitySha256)]);
     table(t.findings,[t.ordinal,t.line,t.rule,t.digest],list(deps.uncertain),e=>[bounded(record(e.at).file),bounded(record(e.at).statement),allowed(e.reason,["duplicate-definition","ambiguous-definition"]),hash(e.identitySha256)]);
     table(t.stages, [t.ordinal,t.from,t.to,t.count,t.result], list(r.files).flatMap(f=>list(record(record(f).transactions).groups).map(g=>({...record(g),ordinal:record(f).ordinal}))), v=>[bounded(v.ordinal),bounded(record(v.begin).batch),bounded(record(v.end).batch),bounded(v.statements),allowed(v.outcome,["declared-commit","declared-rollback","unknown"])]);
@@ -608,8 +608,8 @@ export function projectProductResult(
       metric(t.count, list(r.batches).length);
       const transactions = record(r.transactions);
       const dependencies = record(r.dependencies);
-      table(t.dependencies,[t.from,t.to,t.kind,t.digest],list(dependencies.edges), e=>[bounded(record(e.from).statement),bounded(record(e.to).statement),allowed(e.operation,["alter","drop","write","foreign-key","index"]),hash(e.identitySha256)]);
-      table(t.dependencies,[t.ordinal,t.line,t.kind,t.digest],list(dependencies.unresolved),e=>[bounded(e.batch),bounded(e.statement),allowed(e.operation,["create","alter","drop","write","foreign-key","index"]),hash(e.identitySha256)]);
+      table(t.dependencies,[t.from,t.to,t.kind,t.digest],list(dependencies.edges), e=>[bounded(record(e.from).statement),bounded(record(e.to).statement),allowed(e.operation,["alter","drop","write","read","foreign-key","index"]),hash(e.identitySha256)]);
+      table(t.dependencies,[t.ordinal,t.line,t.kind,t.digest],list(dependencies.unresolved),e=>[bounded(e.batch),bounded(e.statement),allowed(e.operation,["create","alter","drop","write","read","foreign-key","index"]),hash(e.identitySha256)]);
       table(t.dependencies,[t.from,t.to,t.status,t.digest],list(dependencies.candidates),e=>[bounded(record(e.from).batch),bounded(record(e.to).batch),allowed(e.status,["forward"]),hash(e.identitySha256)]);
       table(t.findings,[t.ordinal,t.line,t.rule,t.digest],list(dependencies.uncertain),e=>[bounded(record(e.at).batch),bounded(record(e.at).statement),allowed(e.reason,["duplicate-definition","ambiguous-definition"]),hash(e.identitySha256)]);
       table(t.stages, [t.from,t.to,t.statements,t.result], list(transactions.groups), g => [bounded(record(g.begin).batch),bounded(record(g.end).batch),bounded(g.statements),allowed(g.outcome,["declared-commit","declared-rollback","unknown"])]);
@@ -619,8 +619,8 @@ export function projectProductResult(
       ]);
       const statementRows: Record<string,unknown>[] = list(r.batches).flatMap(b=>list(record(b).statements).map(s=>({...record(s),ordinal:record(b).ordinal})));
       table(t.findings,[t.ordinal,t.line,t.kind,t.severity,t.component], statementRows,
-        v=>[bounded(v.ordinal),bounded(v.line),allowed(v.kind,["create-table","create-index","alter-table","drop-table","drop-index","truncate-table","insert","update","delete","transaction-control","unknown","unsupported"]),
-          allowed(v.risk,["unknown","potentially-destructive","schema-change","data-change"]),
+        v=>[bounded(v.ordinal),bounded(v.line),allowed(v.kind,["create-table","create-index","alter-table","drop-table","drop-index","truncate-table","insert","update","delete","select","transaction-control","unknown","unsupported"]),
+          allowed(v.risk,["unknown","potentially-destructive","schema-change","data-change","read-only-review"]),
           list(v.features).slice(0,10).map(f=>allowed(f,["PRIMARY","FOREIGN","UNIQUE","CHECK","DEFAULT","IDENTITY","REFERENCES","NULL","ONLINE","TRANSACTION"])).join(", ")]);
       if(statementRows.length){
         const findingsTable=tables.at(-1)!;
@@ -630,6 +630,9 @@ export function projectProductResult(
       table(t.components,[t.ordinal,t.kind,t.count,t.status],
         list(r.batches).flatMap(b=>list(record(b).statements).flatMap(s=>list(record(s).columns).map(c=>({...record(c),ordinal:record(b).ordinal})))),
         v=>[bounded(v.ordinal),allowed(v.type,["BIGINT","INT","SMALLINT","TINYINT","BIT","DECIMAL","NUMERIC","MONEY","SMALLMONEY","FLOAT","REAL","DATE","DATETIME","DATETIME2","DATETIMEOFFSET","TIME","CHAR","VARCHAR","NCHAR","NVARCHAR","BINARY","VARBINARY","UNIQUEIDENTIFIER","XML","ROWVERSION"]),v.max===true?"MAX":list(v.parameters).map(bounded).join(", "),allowed(v.nullable,["yes","no","unspecified"])]);
+      table({en:"Typed data operations", "es-AR":"Operaciones de datos tipadas", "pt-BR":"Operações de dados tipadas"}[locale],
+        [t.ordinal,t.kind,{en:"Columns", "es-AR":"Columnas", "pt-BR":"Colunas"}[locale],{en:"Rows", "es-AR":"Filas", "pt-BR":"Linhas"}[locale],{en:"Predicate", "es-AR":"Predicado", "pt-BR":"Predicado"}[locale],t.component],
+        statementRows.filter(s=>s.dml!==null&&s.dml!==undefined), v=>{const d=record(v.dml);return [bounded(v.ordinal),allowed(d.operation,["insert","update","delete","select"]),bounded(d.columns),bounded(d.rows),allowed(d.predicate,["none","equality","is-null","is-not-null"]),list(d.valueKinds).map(k=>allowed(k,["integer","decimal","string","null"])).join(", ")];});
       table(t.components,[t.ordinal,t.kind,t.count,t.status],statementRows.filter(s=>s.index!==null&&s.index!==undefined),v=>{const i=record(v.index);return [bounded(v.ordinal),allowed(i.clustering,["clustered","nonclustered","unspecified"]),list(i.keys).length,allowed(i.online,["on","off","unspecified"])];});
       table(t.components,[t.ordinal,t.kind,t.count,t.from,t.to],statementRows.flatMap(s=>list(s.tableConstraints).map(c=>({...record(c),ordinal:s.ordinal}))),v=>[bounded(v.ordinal),allowed(v.kind,["primary-key","foreign-key","unique","check"]),bounded(v.columns),allowed(v.onDelete,["NO ACTION","CASCADE","SET NULL","SET DEFAULT","unspecified"]),allowed(v.onUpdate,["NO ACTION","CASCADE","SET NULL","SET DEFAULT","unspecified"])]);
     } else {

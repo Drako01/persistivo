@@ -40,3 +40,8 @@ The existing phase selection, preview, create-only publication, discovery and Co
 ### Integrated candidate evidence — 2026-12-05
 
 The native catalog projects disabled/untrusted check and foreign-key constraints and disabled indexes without object names. Unresolved references propagate potential impact; complete coverage is evaluated on the side where an object is absent. Full source envelopes bind version, TLS policy, scope and non-authorizing status. Native crash-recovery qualification deliberately terminates only the authorized synthetic child after an observed up statement, then invokes exact-owned recovery with fresh approval. The original incomplete journal remains incomplete, and the cleanup observation is independently bound. Native tests NOT_RUN.
+
+
+### RF-45.2 — typed T-SQL data observation
+
+Added bounded redacted projections for explicitly schema-qualified literal INSERT VALUES (including multiple rows), UPDATE assignments, DELETE and single-table SELECT, with cardinalities, scalar categories and restricted equality/IS NULL predicates. Complex expressions, joins, SELECT INTO, unknown schema, variables and ambiguous statements remain lexical/unknown; no imported SQL execution. Qualified SELECT dependencies now participate in impact and framework review. CLI and Control Center expose the typed observations; regressions include unsupported grammar, redaction, dependency and locale cases. Exact-head validation NOT_RUN; CODE_COMPLETE=NO. No change to runtime or release authority.

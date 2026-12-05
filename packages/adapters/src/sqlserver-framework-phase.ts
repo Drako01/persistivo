@@ -4,7 +4,7 @@ import type { DependencyRef } from "../../core/src/relational-risk.js";
 import { hash } from "./runtime-preflight.js";
 
 const roles: Record<SqlServerReference["operation"], DependencyRef["role"]> = {
-  create: "defines", alter: "mutates", drop: "drops", write: "mutates",
+  create: "defines", alter: "mutates", drop: "drops", write: "mutates", read: "reads",
   "foreign-key": "reads", index: "mutates",
 };
 
@@ -42,9 +42,11 @@ export function inspectSqlServerFrameworkPhase(sql: string, ordinal: number) {
     id: statement.risk === "potentially-destructive" ? "TSQL_DESTRUCTIVE_REVIEW" :
       statement.risk === "schema-change" ? "TSQL_SCHEMA_REVIEW" :
       statement.risk === "data-change" ? "TSQL_DATA_REVIEW" :
+      statement.risk === "read-only-review" ? "TSQL_READ_REVIEW" :
       statement.kind === "transaction-control" && ["begin","commit","rollback"].includes(statement.transaction) ? "TSQL_TRANSACTION_REVIEW" : "TSQL_SEMANTICS_UNKNOWN",
     severity: statement.risk === "potentially-destructive" ? "high" :
       statement.risk === "schema-change" || statement.risk === "data-change" ? "medium" :
+      statement.risk === "read-only-review" ? "info" :
       statement.kind === "transaction-control" && ["begin","commit","rollback"].includes(statement.transaction) ? "info" : "unknown",
     line: statement.line, column: statement.column,
   }));

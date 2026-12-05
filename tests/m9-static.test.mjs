@@ -142,3 +142,45 @@ test("T-SQL typed declarations reject trailing tokens and repeated index columns
   assert.equal(batches[1].statements[0].line,3);
   assert.equal(batches[1].statements[0].column,3);
 });
+
+
+test("T-SQL literal-only data projections retain cardinalities and predicates without exposing values", async () => {
+  const {inspectSqlServerStatic}=await import("../dist/packages/core/src/sqlserver-static.js");
+  const source = "CREATE TABLE dbo.private_canary(id INT); INSERT INTO dbo.private_canary(id,amount) VALUES (1,12.30),(2,NULL); UPDATE dbo.private_canary SET amount=-2.50 WHERE id=1; DELETE FROM dbo.private_canary WHERE id IS NOT NULL; SELECT id FROM dbo.private_canary WHERE amount IS NULL;";
+  const refs=[];
+  const rows=inspectSqlServerStatic(source,r=>refs.push(r))[0].statements;
+  assert.deepEqual(rows[1].dml,{operation:"insert",columns:2,rows:2,predicate:"none",valueKinds:["decimal","integer","null"]});
+  assert.deepEqual(rows[2].dml,{operation:"update",columns:1,rows:null,predicate:"equality",valueKinds:["decimal","integer"]});
+  assert.equal(rows[3].dml.predicate,"is-not-null");
+  assert.equal(rows[4].dml.predicate,"is-null");
+  assert.equal(rows[4].semantic,"typed-dml-projection");
+  assert.equal(refs.at(-1).operation,"read");
+  assert.doesNotMatch(JSON.stringify(rows),/private_canary|12\.30|-2\.50/);
+  const {inspectSqlServerFrameworkPhase}=await import("../dist/packages/adapters/src/sqlserver-framework-phase.js");
+  const phase=inspectSqlServerFrameworkPhase(source,1);
+  assert.equal(phase.status,"partial");
+  assert.equal(phase.refs.at(-1).role,"reads");
+  for(const sql of [
+    "INSERT INTO dbo.t(a,b) VALUES(1);",
+    "INSERT INTO dbo.t(a) VALUES(1),;",
+    "INSERT INTO dbo.t(a) SELECT a FROM dbo.u;",
+    "UPDATE dbo.t SET a=1,a=2;",
+    "UPDATE dbo.t SET a=a+1;",
+    "DELETE FROM dbo.t WHERE a=1 OR b=2;",
+    "SELECT a INTO dbo.u FROM dbo.t;",
+    "SELECT a FROM dbo.t JOIN dbo.u ON t.a=u.a;",
+    "SELECT a FROM t;",
+  ])assert.equal(inspectSqlServerStatic(sql)[0].statements[0].dml,null,sql);
+  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-tsql-data-")));
+  try{
+    await writeFile(join(root,"migration.sql"),source);
+    const response=await dispatch(["sqlserver-batches",root,"migration.sql"]);
+    assert.equal(response.stderr,"");
+    const report=JSON.parse(response.stdout);
+    assert.equal(report.executable,false);
+    assert.ok(report.dependencies.edges.some(e=>e.operation==="read"));
+    const {projectProductResult}=await import("../dist/packages/ui/src/product-result.js");
+    for(const locale of ["en","es-AR","pt-BR"])
+      assert.ok(projectProductResult(locale,"sqlServerBatches",report).tables.some(t=>t.rows.some(r=>r.includes("is-not-null"))));
+  }finally{await rm(root,{recursive:true,force:true});}
+});
