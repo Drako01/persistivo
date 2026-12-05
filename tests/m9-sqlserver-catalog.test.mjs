@@ -83,3 +83,17 @@ test("SQL Server full source envelopes cannot contradict the declared snapshot",
     }
   }finally{await rm(root,{recursive:true,force:true});}
 });
+
+
+test("risk-only observations contribute to impact even when definition bytes are unchanged", () => {
+  const a=structuredClone(snapshot),b=structuredClone(snapshot);
+  a.objects[0].riskCodes=[];
+  b.objects[0].riskCodes=["SQLSERVER_INDEX_DISABLED"];
+  const review=compareSqlServerCatalogs(a,b);
+  assert.equal(review.riskChanges[0].change,"introduced");
+  assert.deepEqual(review.impacted,[d("a"),d("c")]);
+  const missing={...a,objects:[a.objects[1]]};
+  assert.equal(compareSqlServerCatalogs(missing,b).riskChanges[0].change,"introduced");
+  assert.equal(compareSqlServerCatalogs({...missing,coverage:"partial"},b).riskChanges[0].change,"unknown");
+  assert.equal(compareSqlServerCatalogs(b,missing).riskChanges[0].change,"resolved");
+});

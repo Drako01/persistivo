@@ -50,14 +50,14 @@ export function compareSqlServerCatalogs(before:unknown,after:unknown){
     const old=left.get(identitySha256),next=right.get(identitySha256);
     const previous=new Set(old?.riskCodes??[]),current=new Set(next?.riskCodes??[]);
     return [...new Set([...previous,...current])].sort().map(code=>({identitySha256,code,
-      change:previous.has(code)&&current.has(code)?"unchanged":current.has(code)&&old?.riskCodes!==undefined?"introduced":previous.has(code)&&next?.riskCodes!==undefined?"resolved":"unknown"}));
+      change:previous.has(code)&&current.has(code)?"unchanged":current.has(code)&&(old?.riskCodes!==undefined||!old&&a.coverage==="declared-complete")?"introduced":previous.has(code)&&(next?.riskCodes!==undefined||!next&&b.coverage==="declared-complete")?"resolved":"unknown"}));
   });
   const consumers=new Map<string,Set<string>>();
   for(const o of [...a.objects,...b.objects])for(const dep of o.dependencies){
     const set=consumers.get(dep)??new Set<string>();set.add(o.identitySha256);consumers.set(dep,set);
   }
   const unknownDependencies=[...new Set([...a.objects.flatMap(o=>o.dependencies.filter(d=>!left.has(d))),...b.objects.flatMap(o=>o.dependencies.filter(d=>!right.has(d)))])].sort();
-  const affected=new Set([...changes.map(c=>c.identitySha256),...unknownDependencies]),queue=[...affected];
+  const affected=new Set([...changes.map(c=>c.identitySha256),...unknownDependencies,...riskChanges.filter(c=>c.change!=="unchanged").map(c=>c.identitySha256)]),queue=[...affected];
   for(let i=0;i<queue.length;i++)for(const id of consumers.get(queue[i]!)??[]){
     if(!affected.has(id)){affected.add(id);queue.push(id);}
   }

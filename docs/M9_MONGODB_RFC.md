@@ -36,3 +36,8 @@ New document projections retain optional exact validator/index definition digest
 ### Integrated candidate evidence — 2026-12-05
 
 Native crash-recovery qualification now covers abrupt process loss after the first durably observed synthetic up mutation, with a new explicit exact-target cleanup approval and separately bound cleanup journal. No replay/resume authority is granted. Declared catalog absence is evaluated on the missing side, and full TLS envelopes are validated consistently. Both real M9 crash markers are mandatory for v1 WSL acceptance. Native tests NOT_RUN.
+
+
+### RF-45.2 / RF-46.2 — redacted index and dependency evolution
+
+Mongo catalog comparisons expose individual index changes; missing collections remain unknown at index level, and absence under partial inventory is not deletion. Document comparisons retain both previous and current dependency observations, including unknown disappearance and changed declared-field status. SQL Server risk changes respect missing-side coverage and propagate possible dependency impact even when only risk metadata changed. CLI and localized Control Center share the same results; stale Prisma and approval errors have localized closed diagnostics. Tests written; owner execution pending. No execution or publication authority.

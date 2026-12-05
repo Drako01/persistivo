@@ -597,6 +597,14 @@ export function projectProductResult(
     table(t.dependencies, [t.object,t.from,t.to,t.status], list(r.dependencies), d => [
       hash(d.collectionSha256),hash(d.indexSha256),hash(d.fieldSha256),allowed(d.status,["declared-field","unknown-field"]),
     ]);
+    table(t.dependencies,[t.object,t.from,t.to,t.status],list(r.dependencyChanges),d=>[
+      hash(d.indexSha256),hash(d.fieldSha256),
+      [d.before,d.after].map(v=>allowed(v,["declared-field","unknown-field"])).join(" → "),
+      allowed(d.change,["declared-status-change","unknown"]),
+    ]);
+    table(t.drift,[t.object,t.digest,t.kind],list(record(r.catalogComparison).indexChanges),v=>[
+      hash(v.collectionSha256),hash(v.identitySha256),allowed(v.kind,["UNKNOWN","DECLARED_CHANGED","DECLARED_ADDED","DECLARED_REMOVED"]),
+    ]);
     table(t.drift,[t.digest,t.kind,t.component],list(record(r.catalogComparison).changes),v=>[hash(v.identitySha256),allowed(v.kind,["UNKNOWN","DECLARED_CHANGED","DECLARED_ADDED","DECLARED_REMOVED"]),list(v.components).map(c=>allowed(c,["VALIDATOR","OPTIONS","INDEX_METADATA"])).join(", ")]);
     return {locale,action,metrics,tables};
   }
@@ -643,6 +651,7 @@ export function projectProductResult(
         allowed(b.kind, ["UNKNOWN", "DECLARED_ADDED", "DECLARED_REMOVED", "DECLARED_CHANGED"]),
         list(b.components).slice(0, 4).map((v) => allowed(v, ["VALIDATOR", "OPTIONS", "INDEX_METADATA","DEFINITION","DEPENDENCIES","RISK_METADATA"])).join(", "),
       ]);
+      if(r.kind==="mongodb-metadata-comparison")table(t.drift,[t.object,t.digest,t.kind],list(r.indexChanges),v=>[hash(v.collectionSha256),hash(v.identitySha256),allowed(v.kind,["UNKNOWN","DECLARED_CHANGED","DECLARED_ADDED","DECLARED_REMOVED"])]);
       if(r.kind==="sqlserver-metadata-comparison"){
         table(t.findings,[t.digest,t.rule,t.status],list(r.riskChanges),v=>[hash(v.identitySha256),allowed(v.code,["SQLSERVER_CONSTRAINT_DISABLED","SQLSERVER_CONSTRAINT_UNTRUSTED","SQLSERVER_INDEX_DISABLED"]),allowed(v.change,["introduced","resolved","unchanged","unknown"])]);
         table(t.dependencies,[t.object,t.status],list(r.unknownDependencies).map(id=>({id})),v=>[hash(v.id),"UNKNOWN"]);

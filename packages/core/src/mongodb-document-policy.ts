@@ -144,7 +144,23 @@ export function compareMongoDocumentAnalysis(before: unknown, after: unknown) {
       if (x && (definitionChanged||JSON.stringify(x.columns)!==JSON.stringify(y.columns)||x.unique!==y.unique||x.sparse!==y.sparse||x.partial!==y.partial||x.ttlSeconds!==y.ttlSeconds)) emit(id, key, "INDEX_DEFINITION_CHANGE_REVIEW", "medium");
     }
   }
+  // Compare observed index-field edges rather than dropping the previous graph.
+  // An absent edge under partial coverage is unknown, not proof of deletion.
+  const dependencies = mongoIndexDependencies(b);
+  const beforeDependencies = mongoIndexDependencies(a);
+  type Edge = typeof dependencies[number];
+  const key = (edge: Edge) => [edge.collectionSha256, edge.indexSha256, edge.fieldSha256].join(":");
+  const previousEdges = new Map(beforeDependencies.map(edge => [key(edge), edge]));
+  const currentEdges = new Map(dependencies.map(edge => [key(edge), edge]));
+  const dependencyChanges = [...new Set([...previousEdges.keys(), ...currentEdges.keys()])].sort().flatMap(id => {
+    const previous = previousEdges.get(id), current = currentEdges.get(id);
+    if (previous && current && previous.status === current.status) return [];
+    const edge = (previous ?? current)!;
+    return [{collectionSha256:edge.collectionSha256,indexSha256:edge.indexSha256,fieldSha256:edge.fieldSha256,
+      before:previous?.status??null,after:current?.status??null,
+      change:previous&&current?"declared-status-change":"unknown"}];
+  });
   return { kind: "mongodb-document-comparison" as const, version: a.version, scopeSha256: a.scopeSha256,
-    coverage: "partial" as const, findings, dependencies: mongoIndexDependencies(b),
+    coverage: "partial" as const, findings, dependencies, dependencyChanges,
     provenance: "external-unverified" as const, verdict: "INCONCLUSIVE" as const, executable: false as const };
 }

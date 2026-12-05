@@ -162,3 +162,28 @@ test("MongoDB metadata comparison uses coverage on the absent side",async()=>{
   assert.equal(compareMongoMetadata(next,empty).changes[0].kind,"DECLARED_REMOVED");
   assert.equal(compareMongoMetadata({...empty,coverage:"partial"},next).changes[0].kind,"UNKNOWN");
 });
+
+
+test("MongoDB drift preserves individual index changes and previous dependency observations", async () => {
+  const {compareMongoMetadata}=await import("../dist/packages/core/src/mongodb-metadata.js");
+  const {compareMongoDocumentAnalysis}=await import("../dist/packages/core/src/mongodb-document-policy.js");
+  const {normalizeM9Mongo}=await import("../dist/packages/adapters/src/m9-source-normalize.js");
+  const {projectProductResult}=await import("../dist/packages/ui/src/product-result.js");
+  const profile={engine:"mongodb",database:"fixture",version:raw.version};
+  const changed=structuredClone(raw);
+  changed.collections[0].indexes[0].key={"other-private-field":1};
+  const previous=normalizeM9Mongo(raw,profile),current=normalizeM9Mongo(changed,profile);
+  const metadata=compareMongoMetadata(previous,current);
+  assert.equal(metadata.indexChanges.length,1);
+  assert.equal(metadata.indexChanges[0].kind,"DECLARED_CHANGED");
+  const document=compareMongoDocumentAnalysis(analyzeMongoDocuments(raw,scope),analyzeMongoDocuments(changed,scope));
+  assert.equal(document.dependencyChanges.length,2);
+  assert.ok(document.dependencyChanges.every(edge=>edge.change==="unknown"));
+  const missing=structuredClone(current);
+  missing.collections[0].indexes=[];
+  assert.equal(compareMongoMetadata(current,missing).indexChanges[0].kind,"UNKNOWN");
+  assert.equal(compareMongoMetadata(current,{...missing,coverage:"declared-complete"}).indexChanges[0].kind,"DECLARED_REMOVED");
+  assert.doesNotMatch(JSON.stringify([metadata,document]),/private-field|private-index/);
+  for(const locale of ["en","es-AR","pt-BR"])
+    assert.ok(projectProductResult(locale,"mongoMetadataCompare",metadata).tables.some(t=>t.rows.some(row=>row.includes("DECLARED_CHANGED"))));
+});
