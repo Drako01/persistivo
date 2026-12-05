@@ -93,12 +93,11 @@ export function parseEnterpriseSnapshot(value: unknown) {
         "identitySha256",
         "definitionSha256",
         "dependencies",
-        ...(
-          value && typeof value === "object" &&
-          Object.hasOwn(value, "componentSha256")
-            ? ["componentSha256"]
-            : []
-        ),
+        ...(value &&
+        typeof value === "object" &&
+        Object.hasOwn(value, "componentSha256")
+          ? ["componentSha256"]
+          : []),
       ]);
       return {
         identitySha256: sha256(o.identitySha256),
@@ -181,8 +180,8 @@ export function compareEnterpriseSnapshots(before: unknown, after: unknown) {
           ? ["dependencies"]
           : []),
         ...(x.componentSha256 !== undefined &&
-          y.componentSha256 !== undefined &&
-          x.componentSha256 !== y.componentSha256
+        y.componentSha256 !== undefined &&
+        x.componentSha256 !== y.componentSha256
           ? ["component-metadata"]
           : []),
       ];

@@ -37,8 +37,8 @@ export async function previewFrameworkManifest(
   );
   const outputFile =
     report.manifest.kind === "framework-phase-selection"
-      ? "framework-phases.json"
-      : "framework.json";
+      ? ("framework-phases.json" as const)
+      : ("framework.json" as const);
   return { ...report, outputFile, approvalSha256 };
 }
 

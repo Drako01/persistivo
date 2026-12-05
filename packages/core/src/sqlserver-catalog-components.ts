@@ -40,7 +40,9 @@ export function parseSqlServerComponents(
     throw Error("TSQL_CATALOG_COMPONENT_DUPLICATE");
   if (entries.filter((c) => c.kind === "table").length !== 1)
     throw Error("TSQL_CATALOG_COMPONENT_TABLE");
-  return entries.sort((a, b) => a.identitySha256.localeCompare(b.identitySha256));
+  return entries.sort((a, b) =>
+    a.identitySha256.localeCompare(b.identitySha256),
+  );
 }
 
 type ComponentObject = {
@@ -70,20 +72,19 @@ export function compareSqlServerComponents(
       const a = left.get(identitySha256);
       const b = right.get(identitySha256);
       const component = (a ?? b)!.kind;
-      const kind =
-        !a
-          ? leftComplete
-            ? "DECLARED_ADDED"
+      const kind = !a
+        ? leftComplete
+          ? "DECLARED_ADDED"
+          : "UNKNOWN"
+        : !b
+          ? rightComplete
+            ? "DECLARED_REMOVED"
             : "UNKNOWN"
-          : !b
-            ? rightComplete
-              ? "DECLARED_REMOVED"
-              : "UNKNOWN"
-            : a.kind !== b.kind
-              ? "UNKNOWN"
-              : a.definitionSha256 !== b.definitionSha256
-                ? "DECLARED_CHANGED"
-                : null;
+          : a.kind !== b.kind
+            ? "UNKNOWN"
+            : a.definitionSha256 !== b.definitionSha256
+              ? "DECLARED_CHANGED"
+              : null;
       return kind ? [{ objectSha256, identitySha256, component, kind }] : [];
     });
 }

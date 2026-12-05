@@ -212,7 +212,6 @@ test("Liquibase publication binds changelog bytes even when normalized SQL manif
   }
 });
 
-
 test("SQL Server Liquibase XML, YAML and JSON publish exact bound phases for static review", async () => {
   const { readFile } = await import("node:fs/promises");
   const { projectProductResult } = await import(
@@ -303,21 +302,25 @@ test("SQL Server Liquibase XML, YAML and JSON publish exact bound phases for sta
           (table) => table.sourceLinked,
         ),
       );
-    await writeFile(join(root, "initial.sql"), "DROP TABLE dbo.private_canary;");
+    await writeFile(
+      join(root, "initial.sql"),
+      "DROP TABLE dbo.private_canary;",
+    );
     assert.equal(
       (
-        await dispatch(["framework-phase-review", root, "framework-phases.json"])
+        await dispatch([
+          "framework-phase-review",
+          root,
+          "framework-phases.json",
+        ])
       ).code,
       4,
     );
-    assert.throws(() =>
-      parseLiquibaseText(xml, "xml", "8.0.1", "mongodb"),
-    );
+    assert.throws(() => parseLiquibaseText(xml, "xml", "8.0.1", "mongodb"));
   } finally {
     await rm(root, { recursive: true, force: true });
   }
 });
-
 
 test("Liquibase rollback phase binds XML and YAML across five SQL engines", async () => {
   const root = await realpath(
@@ -328,12 +331,15 @@ test("Liquibase rollback phase binds XML and YAML across five SQL engines", asyn
       "</changeSet>",
       '<rollback><sqlFile path="undo.sql" relativeToChangelogFile="true"/></rollback></changeSet>',
     );
-    const yamlDown = yaml + "\n" + [
-      "      rollback:",
-      "        - sqlFile:",
-      "            path: undo.sql",
-      "            relativeToChangelogFile: true",
-    ].join("\n");
+    const yamlDown =
+      yaml +
+      "\n" +
+      [
+        "      rollback:",
+        "        - sqlFile:",
+        "            path: undo.sql",
+        "            relativeToChangelogFile: true",
+      ].join("\n");
     await writeFile(join(root, "initial.sql"), "CREATE TABLE sample(id INT);");
     await writeFile(join(root, "undo.sql"), "DROP TABLE sample;");
     await writeFile(join(root, "changes.xml"), xmlDown);
@@ -348,7 +354,11 @@ test("Liquibase rollback phase binds XML and YAML across five SQL engines", asyn
       const results = [];
       for (const file of ["changes.xml", "changes.yaml"]) {
         const response = await dispatch([
-          "liquibase-text-manifest", root, file, version, engine,
+          "liquibase-text-manifest",
+          root,
+          file,
+          version,
+          engine,
         ]);
         assert.equal(response.stderr, "");
         const manifest = JSON.parse(response.stdout);
@@ -365,16 +375,25 @@ test("Liquibase rollback phase binds XML and YAML across five SQL engines", asyn
     assert.equal(preview.outputFile, "framework-phases.json");
     await writeFile(join(root, "undo.sql"), "DROP TABLE IF EXISTS sample;");
     assert.equal(
-      (await dispatch([
-        "liquibase-manifest-publish", ...args, preview.approvalSha256,
-      ])).code,
+      (
+        await dispatch([
+          "liquibase-manifest-publish",
+          ...args,
+          preview.approvalSha256,
+        ])
+      ).code,
       4,
     );
     assert.throws(() => parseLiquibaseText(xmlDown, "xml", "16.16"));
-    assert.throws(() => parseLiquibaseText(
-      xmlDown.replace("undo.sql", "../outside.sql"),
-      "xml", "16.16", "postgresql", true,
-    ));
+    assert.throws(() =>
+      parseLiquibaseText(
+        xmlDown.replace("undo.sql", "../outside.sql"),
+        "xml",
+        "16.16",
+        "postgresql",
+        true,
+      ),
+    );
   } finally {
     await rm(root, { recursive: true, force: true });
   }

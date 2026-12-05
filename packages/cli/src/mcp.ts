@@ -78,7 +78,12 @@ export function createMcpHandler(
           !/^\d{4}-\d{2}-\d{2}$/.test(p.protocolVersion) ||
           Object.keys(p).some(
             (k) =>
-              !["protocolVersion", "capabilities", "clientInfo", "_meta"].includes(k),
+              ![
+                "protocolVersion",
+                "capabilities",
+                "clientInfo",
+                "_meta",
+              ].includes(k),
           ) ||
           (p.capabilities !== undefined && !isRecord(p.capabilities)) ||
           (p._meta !== undefined && !isRecord(p._meta)) ||
@@ -234,15 +239,17 @@ export async function serveMcp(root: string, expectedWorkspace?: string) {
         const validId =
           isRecord(request) &&
           ((typeof request.id === "string" && request.id.length <= 128) ||
-            (typeof request.id === "number" && Number.isSafeInteger(request.id)));
+            (typeof request.id === "number" &&
+              Number.isSafeInteger(request.id)));
         try {
           await guard.verify();
           response = await handle(request);
           await guard.verify();
         } catch {
-          response = validId && isRecord(request)
-            ? error(request.id, -32003, "Workspace changed")
-            : undefined;
+          response =
+            validId && isRecord(request)
+              ? error(request.id, -32003, "Workspace changed")
+              : undefined;
         }
       } catch {
         response = error(null, -32700, "Invalid request");

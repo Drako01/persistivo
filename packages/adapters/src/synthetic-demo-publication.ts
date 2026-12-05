@@ -133,7 +133,9 @@ export async function publishSyntheticDemo(
   }
 }
 
-function demoReceipt(preview: Awaited<ReturnType<typeof previewSyntheticDemo>>) {
+function demoReceipt(
+  preview: Awaited<ReturnType<typeof previewSyntheticDemo>>,
+) {
   return {
     kind: "synthetic-demo-publication",
     engine: preview.engine,
@@ -157,7 +159,13 @@ export async function verifySyntheticDemo(
   binding?: Guard,
 ) {
   const parent = binding ?? (await rootGuard(root));
-  const preview = await previewSyntheticDemo(root, engine, version, variant, parent);
+  const preview = await previewSyntheticDemo(
+    root,
+    engine,
+    version,
+    variant,
+    parent,
+  );
   const folder = await rootGuard(join(parent.selected, preview.directory));
   const expected = demoReceipt(preview);
   const expectedReceipt = JSON.stringify(expected, null, 2) + "\n";
@@ -194,7 +202,11 @@ export async function verifySyntheticDemo(
       migrations,
       nested.map((f) => f.path.slice(11)),
     );
-  const receipt = await readLocalJson(folder.selected, "demo-receipt.json", 16384);
+  const receipt = await readLocalJson(
+    folder.selected,
+    "demo-receipt.json",
+    16384,
+  );
   if (!receipt.bytes.equals(Buffer.from(expectedReceipt)))
     throw Error("DEMO_RECEIPT_CHANGED");
   await migrations?.verify();

@@ -31,7 +31,7 @@ test(
       const firstKey = h.panel.webview.html.match(
         /data-result-key="([^"]*)"/,
       )[1];
-      assert.match(firstKey, /^[a-f0-9]{64}:engineProject:/);
+      assert.match(firstKey, /^[a-f0-9]{64}:[a-f0-9]{64}$/);
       const config = join(root, "persistivo-engine.json");
       await writeFile(config, (await readFile(config, "utf8")) + "\n");
       await h.execute("persistivo.analyzeSelectedProject");

@@ -1,6 +1,9 @@
 import type * as VSCode from "vscode";
 import type { Locale } from "../../ui/src/i18n.js";
-import { productEngineFamilies } from "../../core/src/product-engine-registry.js";
+import {
+  isProductEngineFamily,
+  productEngineFamilies,
+} from "../../core/src/product-engine-registry.js";
 import { rootGuard } from "../../adapters/src/runtime-journal-store.js";
 import {
   previewSyntheticDemo,
@@ -15,7 +18,8 @@ const copy = {
     scenario: "Synthetic scenario",
     safe: "Expected successful migration",
     regressed: "Missing backfill (expected integrity failure)",
-    confirm: "Create only this new synthetic demo folder? No database is started.",
+    confirm:
+      "Create only this new synthetic demo folder? No database is started.",
     create: "Create demo",
   },
   "es-AR": {
@@ -24,7 +28,8 @@ const copy = {
     scenario: "Escenario sintético",
     safe: "Migración exitosa esperada",
     regressed: "Backfill omitido (fallo de integridad esperado)",
-    confirm: "¿Crear solo esta nueva carpeta sintética? No inicia ninguna base.",
+    confirm:
+      "¿Crear solo esta nueva carpeta sintética? No inicia ninguna base.",
     create: "Crear demo",
   },
   "pt-BR": {
@@ -33,7 +38,8 @@ const copy = {
     scenario: "Cenário sintético",
     safe: "Migração bem-sucedida esperada",
     regressed: "Backfill ausente (falha de integridade esperada)",
-    confirm: "Criar somente esta nova pasta sintética? Não inicia nenhum banco.",
+    confirm:
+      "Criar somente esta nova pasta sintética? Não inicia nenhum banco.",
     create: "Criar demo",
   },
 } as const;
@@ -49,7 +55,7 @@ export async function onboardDemo(
   const engine = await vscode.window.showQuickPick(productEngineFamilies(), {
     placeHolder: t.engine,
   });
-  if (!engine || !current()) return;
+  if (!isProductEngineFamily(engine) || !current()) return;
   const version = await vscode.window.showInputBox({
     prompt: t.version,
     value:
@@ -88,7 +94,11 @@ export async function onboardDemo(
   });
   if (!current()) return;
   const approved = await vscode.window.showInformationMessage(
-    t.confirm + " " + preview.directory + " · SHA-256 " + preview.approvalSha256,
+    t.confirm +
+      " " +
+      preview.directory +
+      " · SHA-256 " +
+      preview.approvalSha256,
     { modal: true },
     t.create,
   );

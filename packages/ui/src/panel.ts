@@ -788,7 +788,9 @@ export function render(
   // The host renders the webview. Bind saved row focus/filter to exact
   // result content, never to a row count that can collide across reviews.
   const resultKey =
-    state.kind === "product" || state.kind === "result" || state.kind === "metadata"
+    state.kind === "product" ||
+    state.kind === "result" ||
+    state.kind === "metadata"
       ? createHash("sha256").update(JSON.stringify(state)).digest("hex")
       : String(resultAction ?? "");
   const config =

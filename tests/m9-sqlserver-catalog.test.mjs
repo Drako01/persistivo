@@ -286,7 +286,6 @@ test("risk-only observations contribute to impact even when definition bytes are
   );
 });
 
-
 test("SQL Server native composite catalog members are redacted and compared independently", async () => {
   const { normalizeM9SqlServer } = await import(
     "../dist/packages/adapters/src/m9-source-normalize.js"
@@ -352,9 +351,7 @@ test("SQL Server native composite catalog members are redacted and compared inde
   );
   const report = compareSqlServerCatalogs(before, after);
   assert.deepEqual(
-    report.componentChanges
-      .map((c) => [c.component, c.kind])
-      .sort(),
+    report.componentChanges.map((c) => [c.component, c.kind]).sort(),
     [
       ["column", "DECLARED_CHANGED"],
       ["foreign-key", "UNKNOWN"],
@@ -370,9 +367,7 @@ test("SQL Server native composite catalog members are redacted and compared inde
         locale,
         "sqlServerMetadataCompare",
         report,
-      ).tables.some((t) =>
-        t.rows.some((row) => row.includes("foreign-key")),
-      ),
+      ).tables.some((t) => t.rows.some((row) => row.includes("foreign-key"))),
     );
   const historical = structuredClone(before);
   delete historical.objects[0].components;
@@ -403,7 +398,6 @@ test("SQL Server native composite catalog members are redacted and compared inde
     }),
   );
 });
-
 
 test("SQL Server redacted native metadata tracks identity and computed definitions without mutable row state", async () => {
   const { normalizeM9SqlServer } = await import(

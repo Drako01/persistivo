@@ -785,30 +785,31 @@ function classify(tokens: readonly Token[]) {
     words.some(
       (w) => blocked.has(w) || w.startsWith("XP_") || w.startsWith("#"),
     ) ||
-    words.some((w, i) =>
-      [
-        "IF",
-        "WHILE",
-        "CURSOR",
-        "TRY",
-        "CATCH",
-        "GOTO",
-        "WAITFOR",
-        "RAISERROR",
-        "THROW",
-        "OUTPUT",
-        "OPENXML",
-        "OPENJSON",
-        "BULK",
-      ].includes(w) &&
-      !(
-        w === "IF" &&
-        i === 2 &&
-        head === "DROP" &&
-        second === "TABLE" &&
-        words[3] === "EXISTS" &&
-        dropTableTargets(tokens) !== null
-      ),
+    words.some(
+      (w, i) =>
+        [
+          "IF",
+          "WHILE",
+          "CURSOR",
+          "TRY",
+          "CATCH",
+          "GOTO",
+          "WAITFOR",
+          "RAISERROR",
+          "THROW",
+          "OUTPUT",
+          "OPENXML",
+          "OPENJSON",
+          "BULK",
+        ].includes(w) &&
+        !(
+          w === "IF" &&
+          i === 2 &&
+          head === "DROP" &&
+          second === "TABLE" &&
+          words[3] === "EXISTS" &&
+          dropTableTargets(tokens) !== null
+        ),
     )
   )
     return {

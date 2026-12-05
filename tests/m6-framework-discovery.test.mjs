@@ -478,10 +478,7 @@ test("Goose source navigation retains native directive offsets including CRLF an
   const sections = parseGooseDialectSections(sql, "postgresql");
   assert.equal(sections.up.start, sql.indexOf("\r\nCREATE"));
   assert.equal(sections.down.start, sql.indexOf("\r\nDROP"));
-  assert.equal(
-    sections.down.text,
-    sql.slice(sections.down.start),
-  );
+  assert.equal(sections.down.text, sql.slice(sections.down.start));
   const { discoverFramework } = await import(
     "../dist/packages/adapters/src/framework-discovery.js"
   );

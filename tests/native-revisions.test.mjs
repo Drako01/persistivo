@@ -151,7 +151,6 @@ test("Liquibase duplicate order and unsupported raw checksum blocked", () => {
   );
 });
 
-
 test("native Alembic and TypeORM phase drafts bind forward and reverse SQL across all five SQL engines", async () => {
   const { parseNativeRevisionPhases } = await import(
     "../dist/packages/core/src/native-revisions.js"
@@ -213,9 +212,8 @@ test("native Alembic and TypeORM phase drafts bind forward and reverse SQL acros
         };
         await writeFile(join(root, "draft.json"), JSON.stringify(draft));
         const preview = JSON.parse(
-          (
-            await dispatch(["framework-manifest-preview", root, "draft.json"])
-          ).stdout,
+          (await dispatch(["framework-manifest-preview", root, "draft.json"]))
+            .stdout,
         );
         assert.equal(preview.outputFile, "framework-phases.json");
         assert.deepEqual(

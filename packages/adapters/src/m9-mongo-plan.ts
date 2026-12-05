@@ -10,7 +10,8 @@ export async function inspectMongoFixturePlan(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("ENGINE_CONFIG_ROOT_MISMATCH");
+  if (guard.selected !== resolve(root))
+    throw Error("ENGINE_CONFIG_ROOT_MISMATCH");
   await guard.verify();
   const raw = await readLocalJson(guard.selected, file, 16384);
   const plan = compileMongoFixturePlan(raw.value);

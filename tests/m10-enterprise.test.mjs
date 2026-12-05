@@ -598,7 +598,6 @@ test("incompatible versions retain exact scope and observation times", async () 
   );
 });
 
-
 test("enterprise unresolved edges retain each consumer and exact observation side", async () => {
   const missing = {
     ...base,
@@ -673,7 +672,6 @@ test("a complete observation after a partial baseline cannot imply complete hist
   assert.equal(report.verdict, "BLOCKED");
 });
 
-
 test("SQL Server component-only enterprise drift retains legacy digest compatibility", async () => {
   const { projectEnterpriseCatalog } = await import(
     "../dist/packages/adapters/src/enterprise-snapshot.js"
@@ -685,15 +683,17 @@ test("SQL Server component-only enterprise drift retains legacy digest compatibi
     scopeSha256: d("a"),
     coverage: "partial",
     omissions: ["BUSINESS_ROWS", "RAW_NAMES"],
-    objects: [{
-      identitySha256: d("b"),
-      definitionSha256: d("c"),
-      dependencies: [],
-      components: [
-        { kind: "table", identitySha256: d("d"), definitionSha256: d("e") },
-        { kind: "column", identitySha256: d("f"), definitionSha256: d("1") },
-      ],
-    }],
+    objects: [
+      {
+        identitySha256: d("b"),
+        definitionSha256: d("c"),
+        dependencies: [],
+        components: [
+          { kind: "table", identitySha256: d("d"), definitionSha256: d("e") },
+          { kind: "column", identitySha256: d("f"), definitionSha256: d("1") },
+        ],
+      },
+    ],
   };
   const capture = (catalog, date) =>
     projectEnterpriseCatalog(catalog, d("9"), "development", date);
@@ -714,7 +714,6 @@ test("SQL Server component-only enterprise drift retains legacy digest compatibi
   assert.equal(comparison.remediation[0].action, "collect-metadata");
   assert.equal(comparison.executable, false);
 });
-
 
 test("strict enterprise coverage rejects asymmetric component metadata even with complete object inventories", () => {
   const first = { ...base, engine: "sqlserver", version: "16.0.1000.6" };

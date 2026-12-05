@@ -141,7 +141,9 @@ function selection(input: unknown, phases: boolean) {
   if (
     r.schemaVersion !== 1 ||
     r.kind !==
-      (phases ? "native-revision-phase-selection" : "native-revision-selection") ||
+      (phases
+        ? "native-revision-phase-selection"
+        : "native-revision-selection") ||
     (r.framework !== "alembic" && r.framework !== "typeorm") ||
     typeof r.version !== "string" ||
     !Array.isArray(r.revisions) ||

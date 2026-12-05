@@ -50,7 +50,12 @@ export async function inspectLiquibaseText(
   const raw = await readBounded(file, 262144);
   const text = new TextDecoder("utf-8", { fatal: true }).decode(raw);
   const selection = filename.endsWith(".json")
-    ? parseLiquibaseChangelog(parseStrictJson(text), version, profile.family, true)
+    ? parseLiquibaseChangelog(
+        parseStrictJson(text),
+        version,
+        profile.family,
+        true,
+      )
     : parseLiquibaseText(
         text,
         filename.endsWith(".xml") ? "xml" : "yaml",
@@ -130,7 +135,10 @@ export async function inspectLiquibaseText(
     await guard.verify();
     if (
       hash(
-        await readBounded(await checkedPath(guard.selected, path), limits.bytes),
+        await readBounded(
+          await checkedPath(guard.selected, path),
+          limits.bytes,
+        ),
       ) !== digest
     )
       throw Error("FRAMEWORK_SOURCE_CHANGED");

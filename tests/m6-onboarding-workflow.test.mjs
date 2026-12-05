@@ -49,7 +49,6 @@ test("onboarding routes all framework paths in each locale and respects cancella
   }
 });
 
-
 test("M9 onboarding publishes reviewed synthetic variants and rejects replaced roots", async () => {
   const { onboardM9 } = await import(
     "../dist/packages/extension/src/onboarding.js"

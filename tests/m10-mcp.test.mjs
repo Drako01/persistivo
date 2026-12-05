@@ -336,7 +336,9 @@ test("MCP rejects malformed lifecycle transitions and ambiguous tool envelopes",
 
 test("generated MCP configuration requires its original workspace at process startup", async () => {
   const { spawnSync } = await import("node:child_process");
-  const { mkdtemp, realpath, mkdir, rename, rm } = await import("node:fs/promises");
+  const { mkdtemp, realpath, mkdir, rename, rm } = await import(
+    "node:fs/promises"
+  );
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
   const { previewHarnessMcpConfig } = await import(
@@ -413,7 +415,6 @@ test("MCP validates optional handshake metadata and rejects malformed ping and t
   );
 });
 
-
 test("Harness configuration preview cannot rebind after the host Node selection prompt", async () => {
   const { mkdtemp, realpath, mkdir, rename, rm } = await import(
     "node:fs/promises"
@@ -444,7 +445,6 @@ test("Harness configuration preview cannot rebind after the host Node selection 
     await rm(parent, { recursive: true, force: true });
   }
 });
-
 
 test("MCP framing handles byte-sized chunks and retains independent frames at exact limit", async () => {
   const { mcpFrames } = await import("../dist/packages/cli/src/mcp.js");

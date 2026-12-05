@@ -147,9 +147,7 @@ export function projectEnterpriseCatalog(
       identitySha256: o.identitySha256,
       definitionSha256: o.definitionSha256,
       dependencies: o.dependencies,
-      ...(o.components
-        ? { componentSha256: digest(o.components) }
-        : {}),
+      ...(o.components ? { componentSha256: digest(o.components) } : {}),
     }));
     for (const object of s.objects)
       for (const code of object.riskCodes ?? [])

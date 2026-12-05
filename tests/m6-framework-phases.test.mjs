@@ -558,7 +558,6 @@ test("SQL Server phase workbench supports seven explicit frameworks and exact bo
   }
 });
 
-
 test("explicit framework publication retains the original pre-dialog workspace binding", async () => {
   const { rename, readdir } = await import("node:fs/promises");
   const { rootGuard } = await import(
@@ -618,7 +617,6 @@ test("explicit framework publication retains the original pre-dialog workspace b
   }
 });
 
-
 test("phase workbench presents native current-state ledger across SQL engines and locales", async () => {
   const { projectProductResult } = await import(
     "../dist/packages/ui/src/product-result.js"
@@ -640,13 +638,15 @@ test("phase workbench presents native current-state ledger across SQL engines an
           framework: "go-migrate",
           engine,
           version,
-          entries: [{
-            id: "1",
-            up: "001_init.up.sql",
-            down: null,
-            dependsOn: [],
-            nativeCombined: false,
-          }],
+          entries: [
+            {
+              id: "1",
+              up: "001_init.up.sql",
+              down: null,
+              dependsOn: [],
+              nativeCombined: false,
+            },
+          ],
         }),
       );
       await writeFile(
@@ -664,16 +664,23 @@ test("phase workbench presents native current-state ledger across SQL engines an
         }),
       );
       const result = await dispatch([
-        "framework-phase-review", root, "phases.json", "ledger.json",
+        "framework-phase-review",
+        root,
+        "phases.json",
+        "ledger.json",
       ]);
       assert.equal(result.stderr, "");
       const report = JSON.parse(result.stdout);
       assert.equal(report.ledger.dirty, true);
       for (const locale of ["en", "es-AR", "pt-BR"]) {
         const view = projectProductResult(locale, "frameworkPhases", report);
-        assert.ok(view.metrics.some((row) => row[0].includes(
-          locale === "en" ? "Dirty" : "inconsistente"
-        ) && row[1] === true));
+        assert.ok(
+          view.metrics.some(
+            (row) =>
+              row[0].includes(locale === "en" ? "Dirty" : "inconsistente") &&
+              row[1] === true,
+          ),
+        );
       }
     }
   } finally {

@@ -86,17 +86,19 @@ test("saved review focus and filters are scoped to exact result content", () => 
       tables: [],
     },
   });
-  const key = (value, scope = "project") =>
+  const project = "1".repeat(64);
+  const key = (value, scope = project) =>
     render("en", state(value), nonce, { reviewScope: scope }).match(
       /data-result-key="([^"]+)"/,
     )[1];
   assert.equal(key("first"), key("first"));
   assert.notEqual(key("first"), key("second"));
-  assert.notEqual(key("first"), key("first", "other-project"));
-  assert.match(key("first"), /^project:[a-f0-9]{64}$/);
+  assert.notEqual(key("first"), key("first", "2".repeat(64)));
+  assert.throws(() => key("first", "project"), /INVALID_REVIEW_SCOPE/);
+  assert.match(key("first"), /^1{64}:[a-f0-9]{64}$/);
   assert.ok(
     render("en", state("second"), nonce).includes(
-      'if(saved.resultKey!==main.dataset.resultKey',
+      "if(saved.resultKey!==main.dataset.resultKey",
     ),
   );
 });

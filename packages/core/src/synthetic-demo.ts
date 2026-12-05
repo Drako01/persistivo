@@ -35,7 +35,8 @@ export function syntheticDemo(
   if (profile.versionStatus !== "candidate") throw Error("DEMO_VERSION");
   const family = profile.family;
   const entries: { path: string; content: string }[] = [];
-  const add = (path: string, content: string) => entries.push({ path, content });
+  const add = (path: string, content: string) =>
+    entries.push({ path, content });
   if (family === "postgresql") {
     const initial = [
       "CREATE TABLE orders (id integer PRIMARY KEY, amount integer NOT NULL);",
@@ -87,7 +88,11 @@ export function syntheticDemo(
     add("sqlserver-plan.json", json(plan));
   } else {
     const up = [
-      { kind: "add-column", table: "orders", column: field("status_code", true) },
+      {
+        kind: "add-column",
+        table: "orders",
+        column: field("status_code", true),
+      },
       ...(variant === "safe"
         ? [
             {

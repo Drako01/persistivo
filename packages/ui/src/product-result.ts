@@ -613,12 +613,25 @@ export function projectProductResult(
       if (ledger.headAlignment !== undefined) {
         const labels = {
           en: ["Head alignment", "Declared heads", "Redundant observed heads"],
-          "es-AR": ["Correspondencia de cabezas", "Cabezas declaradas", "Cabezas observadas redundantes"],
-          "pt-BR": ["Correspondência de pontas", "Pontas declaradas", "Pontas observadas redundantes"],
+          "es-AR": [
+            "Correspondencia de cabezas",
+            "Cabezas declaradas",
+            "Cabezas observadas redundantes",
+          ],
+          "pt-BR": [
+            "Correspondência de pontas",
+            "Pontas declaradas",
+            "Pontas observadas redundantes",
+          ],
         }[locale];
         metrics.push([
           labels[0]!,
-          allowed(ledger.headAlignment, ["unknown", "aligned", "different", "inconsistent"]),
+          allowed(ledger.headAlignment, [
+            "unknown",
+            "aligned",
+            "different",
+            "inconsistent",
+          ]),
         ]);
         for (const [index, ordinals] of [
           [1, ledger.expectedHeads],
@@ -638,7 +651,11 @@ export function projectProductResult(
       metric(copy.completeHistory, ledger.completeHistory);
       metrics.push([
         copy.ledgerCoverage,
-        allowed(ledger.coverage, ["legacy-unverified", "partial", "declared-complete"]),
+        allowed(ledger.coverage, [
+          "legacy-unverified",
+          "partial",
+          "declared-complete",
+        ]),
       ]);
     }
     table(
@@ -876,8 +893,18 @@ export function projectProductResult(
     const policy = record(r.policy);
     const labels = {
       en: ["Critical limit", "High limit", "Drift limit", "Require complete"],
-      "es-AR": ["Límite crítico", "Límite alto", "Límite de drift", "Exigir cobertura completa"],
-      "pt-BR": ["Limite crítico", "Limite alto", "Limite de drift", "Exigir cobertura completa"],
+      "es-AR": [
+        "Límite crítico",
+        "Límite alto",
+        "Límite de drift",
+        "Exigir cobertura completa",
+      ],
+      "pt-BR": [
+        "Limite crítico",
+        "Limite alto",
+        "Limite de drift",
+        "Exigir cobertura completa",
+      ],
     }[locale];
     metrics.push(
       [t.release, "INCONCLUSIVE"],
@@ -3585,9 +3612,27 @@ export function projectProductResult(
     metric(detail.currentOrdinal, frameworkLedger.currentOrdinal);
     metric(detail.unknownHeads, frameworkLedger.unknownHeads);
     const headCopy = {
-      en: ["Declared heads", "Unobserved expected heads", "Redundant observed heads", "Declared ancestors", "Head alignment"],
-      "es-AR": ["Cabezas declaradas", "Cabezas esperadas no observadas", "Cabezas observadas redundantes", "Ancestros declarados", "Correspondencia de cabezas"],
-      "pt-BR": ["Pontas declaradas", "Pontas esperadas não observadas", "Pontas observadas redundantes", "Ancestrais declarados", "Correspondência de pontas"],
+      en: [
+        "Declared heads",
+        "Unobserved expected heads",
+        "Redundant observed heads",
+        "Declared ancestors",
+        "Head alignment",
+      ],
+      "es-AR": [
+        "Cabezas declaradas",
+        "Cabezas esperadas no observadas",
+        "Cabezas observadas redundantes",
+        "Ancestros declarados",
+        "Correspondencia de cabezas",
+      ],
+      "pt-BR": [
+        "Pontas declaradas",
+        "Pontas esperadas não observadas",
+        "Pontas observadas redundantes",
+        "Ancestrais declarados",
+        "Correspondência de pontas",
+      ],
     }[locale];
     if (frameworkLedger.headAlignment !== undefined)
       metrics.push([

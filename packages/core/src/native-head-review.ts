@@ -53,13 +53,14 @@ export function reviewDeclaredHeads(
     declaredAncestors: [...ancestors].sort((a, b) => a - b),
     unobservedExpectedHeads: expectedHeads.filter((id) => !observed.has(id)),
     graphComplete,
-    headAlignment: !graphComplete || unknownHeads
-      ? "unknown"
-      : redundantHeads.length
-        ? "inconsistent"
-        : expectedHeads.length === matchedHeads.length &&
-            expectedHeads.every((id) => observed.has(id))
-          ? "aligned"
-          : "different",
+    headAlignment:
+      !graphComplete || unknownHeads
+        ? "unknown"
+        : redundantHeads.length
+          ? "inconsistent"
+          : expectedHeads.length === matchedHeads.length &&
+              expectedHeads.every((id) => observed.has(id))
+            ? "aligned"
+            : "different",
   } as const;
 }

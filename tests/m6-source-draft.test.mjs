@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, realpath, writeFile, readFile, rm, mkdir } from "node:fs/promises";
+import {
+  mkdtemp,
+  realpath,
+  writeFile,
+  readFile,
+  rm,
+  mkdir,
+} from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { rootCertificates } from "node:tls";
@@ -12,8 +19,11 @@ test("offline source draft publication is exact, redacted and create-only", asyn
   try {
     const ca = rootCertificates.find((pem) => {
       const cert = new X509Certificate(pem);
-      return cert.ca && Date.parse(cert.validFrom) <= Date.now() &&
-        Date.parse(cert.validTo) > Date.now();
+      return (
+        cert.ca &&
+        Date.parse(cert.validFrom) <= Date.now() &&
+        Date.parse(cert.validTo) > Date.now()
+      );
     });
     assert.ok(ca);
     for (const [engine, version, port, file] of [
@@ -25,24 +35,37 @@ test("offline source draft publication is exact, redacted and create-only", asyn
       const root = join(parent, engine);
       await mkdir(root);
       const draft = {
-        schemaVersion: 1, kind: "persistivo-source-draft",
-        engine, version, port, ip: "10.0.0.20", scope: "fixture",
-        role: "metadata", clientSha256: "a".repeat(64),
+        schemaVersion: 1,
+        kind: "persistivo-source-draft",
+        engine,
+        version,
+        port,
+        ip: "10.0.0.20",
+        scope: "fixture",
+        role: "metadata",
+        clientSha256: "a".repeat(64),
         ...(engine === "mongodb"
           ? { database: "fixture", certificateFile: "ca.pem" }
-          : { host: "private.example.test", caFile: "ca.pem",
-              ...(engine === "postgresql" ? { database: "fixture" } : {}) }),
+          : {
+              host: "private.example.test",
+              caFile: "ca.pem",
+              ...(engine === "postgresql" ? { database: "fixture" } : {}),
+            }),
       };
       await writeFile(join(root, "ca.pem"), ca);
       const body = JSON.stringify(draft);
       const write = (content) => writeFile(join(root, "draft.json"), content);
       await write(body);
-      const preview = () => dispatch(["source-profile-preview", root, "draft.json"]);
+      const preview = () =>
+        dispatch(["source-profile-preview", root, "draft.json"]);
       const publish = (approval) =>
         dispatch(["source-profile-publish", root, "draft.json", approval]);
       const initial = await preview();
       assert.equal(initial.code, 3, initial.stderr);
-      assert.doesNotMatch(initial.stdout, /private\.example|10\.0\.0\.20|metadata"/);
+      assert.doesNotMatch(
+        initial.stdout,
+        /private\.example|10\.0\.0\.20|metadata"/,
+      );
       const first = JSON.parse(initial.stdout);
       assert.equal(first.executable, false);
       await assert.rejects(readFile(join(root, file)));
@@ -64,13 +87,23 @@ test("offline source draft publication is exact, redacted and create-only", asyn
     }
     const root = join(parent, "mongodb");
     const bad = {
-      schemaVersion: 1, kind: "persistivo-source-draft", engine: "sqlserver",
-      version: "16.0.1000.6", ip: "127.0.0.1", port: 1433,
-      database: "fixture", scope: "dbo", role: "metadata",
-      certificateFile: "ca.pem", clientSha256: "a".repeat(64),
+      schemaVersion: 1,
+      kind: "persistivo-source-draft",
+      engine: "sqlserver",
+      version: "16.0.1000.6",
+      ip: "127.0.0.1",
+      port: 1433,
+      database: "fixture",
+      scope: "dbo",
+      role: "metadata",
+      certificateFile: "ca.pem",
+      clientSha256: "a".repeat(64),
     };
     await writeFile(join(root, "draft.json"), JSON.stringify(bad));
-    assert.equal((await dispatch(["source-profile-preview", root, "draft.json"])).code, 4);
+    assert.equal(
+      (await dispatch(["source-profile-preview", root, "draft.json"])).code,
+      4,
+    );
   } finally {
     await rm(parent, { recursive: true, force: true });
   }

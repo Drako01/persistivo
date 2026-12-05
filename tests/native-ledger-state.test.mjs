@@ -54,12 +54,12 @@ test("Alembic multiple heads are current state only and unknown heads stay unkno
   ]);
   const r = reviewNativeState(
     manifest,
-    s("alembic", { heads: ["def", "unknown"] }),
+    s("alembic", { heads: ["def", "zz_private_head"] }),
   );
   assert.deepEqual(r.matchedHeads, [2]);
   assert.equal(r.unknownHeads, 1);
   assert.equal(r.completeHistory, false);
-  assert.doesNotMatch(JSON.stringify(r), /unknown"/);
+  assert.doesNotMatch(JSON.stringify(r), /zz_private_head/);
   assert.throws(() =>
     reviewNativeState(manifest, s("alembic", { heads: ["abc", "abc"] })),
   );
@@ -191,7 +191,6 @@ test("TypeORM explicit partial coverage preserves rank gaps without inventing mi
   );
 });
 
-
 test("Alembic declared branch heads distinguish ancestors, divergence and inconsistent heads", () => {
   const manifest = m("alembic", [
     ["base", "a.sql"],
@@ -214,7 +213,10 @@ test("Alembic declared branch heads distinguish ancestors, divergence and incons
   assert.deepEqual(review(["left", "merge"]).redundantHeads, [2]);
   assert.equal(review(["left", "merge"]).headAlignment, "inconsistent");
   assert.equal(review(["private_canary"]).headAlignment, "unknown");
-  assert.doesNotMatch(JSON.stringify(review(["private_canary"])), /private_canary/);
+  assert.doesNotMatch(
+    JSON.stringify(review(["private_canary"])),
+    /private_canary/,
+  );
   for (const locale of ["en", "es-AR", "pt-BR"]) {
     const view = projectProductResult(locale, "engineFramework", {
       ledger: aligned,

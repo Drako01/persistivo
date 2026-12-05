@@ -264,7 +264,6 @@ test("acceptance requires exact local VSIX binding and rejects contradictory sta
   );
 });
 
-
 test("qualification requires a unique explicitly labelled verified artifact receipt", () => {
   const good = log("windows").toString();
   const receipt = good

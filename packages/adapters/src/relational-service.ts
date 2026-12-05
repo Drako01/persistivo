@@ -18,7 +18,8 @@ export async function inspectRelationalPlan(
   binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const guard = binding ?? (await rootGuard(root));
-  if (guard.selected !== resolve(root)) throw Error("ENGINE_CONFIG_ROOT_MISMATCH");
+  if (guard.selected !== resolve(root))
+    throw Error("ENGINE_CONFIG_ROOT_MISMATCH");
   await guard.verify();
   const raw = await readLocalJson(guard.selected, file, 262144),
     plan = compileRelationalPlan(raw.value),
@@ -30,7 +31,9 @@ export async function inspectRelationalPlan(
     throw Error("RELATIONAL_VERSION_UNSUPPORTED");
   await verifyM4Dependencies(guard.selected, plan, sourceSha256);
   await guard.verify();
-  if (!(await readLocalJson(guard.selected, file, 262144)).bytes.equals(raw.bytes))
+  if (
+    !(await readLocalJson(guard.selected, file, 262144)).bytes.equals(raw.bytes)
+  )
     throw Error("ENGINE_CONFIG_CHANGED");
   await guard.verify();
   return {

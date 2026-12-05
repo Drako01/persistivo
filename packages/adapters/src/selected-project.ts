@@ -8,7 +8,10 @@ import {
   verifyStaticReviewFiles,
 } from "./static-review-evidence.js";
 import { parseProjectConfig } from "../../core/src/project-config.js";
-import { describeProductEngine, type ProductEngineFamily } from "../../core/src/product-engine-registry.js";
+import {
+  describeProductEngine,
+  type ProductEngineFamily,
+} from "../../core/src/product-engine-registry.js";
 import { compileRelationalPlan } from "../../core/src/relational-plan.js";
 import { parseMongoFixturePlan } from "../../core/src/mongodb-plan.js";
 import { parseSqlServerFixturePlan } from "../../core/src/sqlserver-fixture-plan.js";
@@ -80,8 +83,14 @@ export async function inspectSelectedProject(
           : file === "relational.json"
             ? compileRelationalPlan(raw.value)
             : file === "mongo-plan.json"
-              ? { ...parseMongoFixturePlan(raw.value), engine: "mongodb" as const }
-              : { ...parseSqlServerFixturePlan(raw.value), engine: "sqlserver" as const };
+              ? {
+                  ...parseMongoFixturePlan(raw.value),
+                  engine: "mongodb" as const,
+                }
+              : {
+                  ...parseSqlServerFixturePlan(raw.value),
+                  engine: "sqlserver" as const,
+                };
       files.push({
         file,
         config,
@@ -113,12 +122,18 @@ export async function inspectSelectedProject(
     if (
       files.length > 2 ||
       (files.length === 2 &&
-        (files.some((f) => ![engineConfigFilename, "persistivo.json"].includes(f.file)) ||
-          JSON.stringify(files[0]!.config) !== JSON.stringify(files[1]!.config)))
+        (files.some(
+          (f) => ![engineConfigFilename, "persistivo.json"].includes(f.file),
+        ) ||
+          JSON.stringify(files[0]!.config) !==
+            JSON.stringify(files[1]!.config)))
     )
       return { status: "conflict" };
     const selected = files[0]!,
-      profile = describeProductEngine(selected.config.engine, selected.config.version);
+      profile = describeProductEngine(
+        selected.config.engine,
+        selected.config.version,
+      );
     return {
       status: "configured",
       file: selected.file,
@@ -127,7 +142,8 @@ export async function inspectSelectedProject(
       candidate: profile.versionStatus === "candidate",
       sha256: selected.sha256,
       ...(selected.file === "persistivo.json" &&
-      "integrity" in selected.config && selected.config.integrity
+      "integrity" in selected.config &&
+      selected.config.integrity
         ? { workspacePlan: true as const }
         : {}),
       ...(![engineConfigFilename, "persistivo.json"].includes(selected.file)

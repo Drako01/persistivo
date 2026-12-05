@@ -375,7 +375,6 @@ test("T-SQL literal-only data projections retain cardinalities and predicates wi
   }
 });
 
-
 test("T-SQL typed review rejects ambiguous identifiers and contradictory declarations", async () => {
   const { inspectSqlServerStatic } = await import(
     "../dist/packages/core/src/sqlserver-static.js"
@@ -399,7 +398,6 @@ test("T-SQL typed review rejects ambiguous identifiers and contradictory declara
   );
   assert.equal(statement("SAVE TRAN SELECT;").transaction, "unknown");
 });
-
 
 test("M9 review cannot read a replacement workspace selected during a host prompt", async () => {
   const { mkdir, rename } = await import("node:fs/promises");

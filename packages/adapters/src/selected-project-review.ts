@@ -31,7 +31,11 @@ export async function reviewSelectedProject(
       : selected.engine === "sqlserver"
         ? {
             action: "sqlServerFixturePlan" as const,
-            report: await inspectSqlServerFixturePlan(root, selected.file, guard),
+            report: await inspectSqlServerFixturePlan(
+              root,
+              selected.file,
+              guard,
+            ),
           }
         : selected.fixture
           ? {
@@ -44,15 +48,17 @@ export async function reviewSelectedProject(
                 report: await workspacePlanSummary(root, selected.file, guard),
               }
             : {
-              action: "engineProject" as const,
-              report: await analyzeEngineProject(
-                root,
-                selected.file,
-                undefined,
-                (value) => { targets = value; },
-                guard,
-              ),
-            };
+                action: "engineProject" as const,
+                report: await analyzeEngineProject(
+                  root,
+                  selected.file,
+                  undefined,
+                  (value) => {
+                    targets = value;
+                  },
+                  guard,
+                ),
+              };
   const observed =
     "configSha256" in review.report
       ? review.report.configSha256

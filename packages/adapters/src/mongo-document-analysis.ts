@@ -243,8 +243,7 @@ export function analyzeMongoDocuments(raw: unknown, scopeSha256: string) {
       const columns = Object.entries(key).map(([name, direction]) => {
         const n = number(direction);
         const kind =
-          n === 1 &&
-          (name === "$**" || name.endsWith(".$**"))
+          n === 1 && (name === "$**" || name.endsWith(".$**"))
             ? "wildcard"
             : n === 1
               ? "ASC"

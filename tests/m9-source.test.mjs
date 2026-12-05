@@ -104,7 +104,6 @@ test("native metadata normalization hashes identities, validators and dependenci
   );
 });
 
-
 test("source capture rejects a replaced selected workspace before approval or credentials", async () => {
   const { mkdtemp, realpath, mkdir, rename, rm } = await import(
     "node:fs/promises"

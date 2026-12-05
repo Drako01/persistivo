@@ -560,6 +560,7 @@ export function activate(
         }
         return;
       }
+      const resultAction = action;
       const publish = (
         value: unknown,
         targets?: readonly (FindingTarget | null)[],
@@ -574,7 +575,7 @@ export function activate(
           } else rememberSources(value, root);
           state = {
             kind: "product",
-            result: projectProductResult(locale(), action, value),
+            result: projectProductResult(locale(), resultAction, value),
           };
         }
       };

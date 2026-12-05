@@ -121,8 +121,12 @@ test("integrated v2 selection remains offline and conflicts with legacy runtime 
 
 test("selected fixture plans have read-only CLI parity and conflict detection", async () => {
   const { dispatch } = await import("../dist/packages/cli/src/commands.js");
-  const { syntheticDemo } = await import("../dist/packages/core/src/synthetic-demo.js");
-  const root = await realpath(await mkdtemp(join(tmpdir(), "selected-fixture-")));
+  const { syntheticDemo } = await import(
+    "../dist/packages/core/src/synthetic-demo.js"
+  );
+  const root = await realpath(
+    await mkdtemp(join(tmpdir(), "selected-fixture-")),
+  );
   try {
     for (const [engine, version, action] of [
       ["sqlite", "3.49.1", "relationalPlan"],
@@ -137,18 +141,34 @@ test("selected fixture plans have read-only CLI parity and conflict detection", 
       assert.equal(selected.status, "configured");
       assert.equal(selected.engine, engine);
       assert.equal(selected.fixture, true);
-      const result = await dispatch(["project-selected-review", root, selected.sha256]);
+      const result = await dispatch([
+        "project-selected-review",
+        root,
+        selected.sha256,
+      ]);
       assert.equal(result.code, 3, result.stderr);
       const report = JSON.parse(result.stdout);
       assert.equal(report.action, action);
       assert.equal(report.executable, false);
       await writeFile(join(root, entry.path), entry.content + "\n");
-      assert.equal((await dispatch(["project-selected-review", root, selected.sha256])).code, 4);
-      await writeFile(join(root, "persistivo.json"), JSON.stringify({
-        schemaVersion: 1, engine: "postgresql", version: "16.16",
-        directory: "migrations", mode: "offline",
-      }));
-      assert.deepEqual(await inspectSelectedProject(root), { status: "conflict" });
+      assert.equal(
+        (await dispatch(["project-selected-review", root, selected.sha256]))
+          .code,
+        4,
+      );
+      await writeFile(
+        join(root, "persistivo.json"),
+        JSON.stringify({
+          schemaVersion: 1,
+          engine: "postgresql",
+          version: "16.16",
+          directory: "migrations",
+          mode: "offline",
+        }),
+      );
+      assert.deepEqual(await inspectSelectedProject(root), {
+        status: "conflict",
+      });
       await rm(join(root, "persistivo.json"));
       await rm(join(root, entry.path));
     }

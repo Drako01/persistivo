@@ -278,7 +278,8 @@ export async function onboardM9(
           await import("../../adapters/src/m9-sqlserver-plan.js")
         ).inspectSqlServerFixturePlan(root, file, guard);
   await guard.verify();
-  if (report.sourceSha256 !== saved.sha256) throw Error("ENGINE_CONFIG_CHANGED");
+  if (report.sourceSha256 !== saved.sha256)
+    throw Error("ENGINE_CONFIG_CHANGED");
   if (current()) return { ...report, configSha256: saved.sha256 };
 }
 

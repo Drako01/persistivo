@@ -61,7 +61,10 @@ async function previewNativeRevisionSelection(
     await guard.verify();
     if (
       hash(
-        await readBounded(await checkedPath(guard.selected, path), limits.bytes),
+        await readBounded(
+          await checkedPath(guard.selected, path),
+          limits.bytes,
+        ),
       ) !== digest
     )
       throw Error("FRAMEWORK_SOURCE_CHANGED");

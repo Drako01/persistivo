@@ -21,7 +21,9 @@ const change = (
   changes: [{ sqlFile: { path, relativeToChangelogFile: true } }],
   ...(down === undefined
     ? {}
-    : { rollback: [{ sqlFile: { path: down, relativeToChangelogFile: true } }] }),
+    : {
+        rollback: [{ sqlFile: { path: down, relativeToChangelogFile: true } }],
+      }),
 });
 
 /** Deliberately restricted XML grammar: no entities, namespaces other than the
@@ -92,9 +94,10 @@ function xmlChanges(input: string): ChangeSet[] {
     const c = attributes(match[1]!, ["id", "author"]);
     const f = attributes(match[2]!, ["path", "relativeToChangelogFile"]);
     if (f.get("relativeToChangelogFile") !== "true") return invalid();
-    const down = match[3] === undefined
-      ? undefined
-      : attributes(match[3], ["path", "relativeToChangelogFile"]);
+    const down =
+      match[3] === undefined
+        ? undefined
+        : attributes(match[3], ["path", "relativeToChangelogFile"]);
     if (down && down.get("relativeToChangelogFile") !== "true")
       return invalid();
     rows.push(

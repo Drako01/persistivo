@@ -459,7 +459,6 @@ test("MongoDB drift preserves individual index changes and previous dependency o
     );
 });
 
-
 test("MongoDB nested array item types remain distinct from literal field names", async () => {
   const { compareMongoDocumentAnalysis } = await import(
     "../dist/packages/core/src/mongodb-document-policy.js"
@@ -502,7 +501,6 @@ test("MongoDB nested array item types remain distinct from literal field names",
     "partial",
   );
 });
-
 
 test("MongoDB hidden index transitions preserve enforcement and never infer wildcard field dependencies", async () => {
   const { compareMongoDocumentAnalysis, parseMongoDocumentAnalysis } =
@@ -573,7 +571,6 @@ test("MongoDB hidden index transitions preserve enforcement and never infer wild
     );
   assert.doesNotMatch(JSON.stringify([a, b, w, report]), /private-|secret-/);
 });
-
 
 test("malformed MongoDB index metadata cannot imply uniqueness relaxation or TTL removal", async () => {
   const { compareMongoDocumentAnalysis, parseMongoDocumentAnalysis } =

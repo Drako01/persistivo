@@ -1,6 +1,10 @@
 import { createHash, X509Certificate } from "node:crypto";
 import { join, resolve } from "node:path";
-import { exactRecord, sha256, boundedInteger } from "../../core/src/rehearsal-contract.js";
+import {
+  exactRecord,
+  sha256,
+  boundedInteger,
+} from "../../core/src/rehearsal-contract.js";
 import { parseM9Source } from "../../core/src/m9-source-contract.js";
 import { validateM9Certificate } from "./m9-source.js";
 import { readBounded, readLocalJson } from "./local-file.js";
@@ -146,7 +150,9 @@ export async function prepareM9SourceProfile(
   const verify = async () => {
     await guard.verify();
     const current = await readBounded(path, 65536);
-    if (createHash("sha256").update(current).digest("hex") !== certificateSha256)
+    if (
+      createHash("sha256").update(current).digest("hex") !== certificateSha256
+    )
       throw Error("M9_SOURCE_CERTIFICATE_CHANGED");
     validateM9Certificate(current, profile);
     await guard.verify();
@@ -161,8 +167,15 @@ function parseSourceDraft(input: unknown): SourceDraft | M9SourceDraft {
   const engine = (input as Record<string, unknown>).engine;
   const m9 = engine === "mongodb" || engine === "sqlserver";
   const keys = [
-    "schemaVersion", "kind", "engine", "version", "ip", "port", "scope",
-    "role", "clientSha256",
+    "schemaVersion",
+    "kind",
+    "engine",
+    "version",
+    "ip",
+    "port",
+    "scope",
+    "role",
+    "clientSha256",
     ...(m9 ? ["database", "certificateFile"] : ["host", "caFile"]),
     ...(engine === "postgresql" ? ["database"] : []),
   ];
@@ -185,14 +198,16 @@ function parseSourceDraft(input: unknown): SourceDraft | M9SourceDraft {
   };
   if (engine === "mongodb" || engine === "sqlserver")
     return {
-      ...common, engine,
+      ...common,
+      engine,
       database: string("database"),
       certificateFile: string("certificateFile"),
     };
   if (engine !== "postgresql" && engine !== "mysql" && engine !== "mariadb")
     throw Error("SOURCE_DRAFT_INVALID");
   return {
-    ...common, engine,
+    ...common,
+    engine,
     host: string("host"),
     caFile: string("caFile"),
     ...(engine === "postgresql" ? { database: string("database") } : {}),
@@ -218,17 +233,24 @@ async function readSourceDraftReview(
       ? await prepareM9SourceProfile(root, draft, guard)
       : await prepareSourceProfile(root, draft, guard);
   const draftSha256 = digest(raw.bytes);
-  const profileSha256 = digest(JSON.stringify(prepared.profile, null, 2) + "\n");
-  const approvalSha256 = digest(JSON.stringify({
-    action: "create-source-profile",
-    workspaceSha256: guard.identitySha256,
-    draftSha256,
-    profileSha256,
-    file: prepared.file,
-  }));
+  const profileSha256 = digest(
+    JSON.stringify(prepared.profile, null, 2) + "\n",
+  );
+  const approvalSha256 = digest(
+    JSON.stringify({
+      action: "create-source-profile",
+      workspaceSha256: guard.identitySha256,
+      draftSha256,
+      profileSha256,
+      file: prepared.file,
+    }),
+  );
   const verify = async () => {
     await guard.verify();
-    if (digest((await readLocalJson(guard.selected, file, 16384)).bytes) !== draftSha256)
+    if (
+      digest((await readLocalJson(guard.selected, file, 16384)).bytes) !==
+      draftSha256
+    )
       throw Error("SOURCE_CHANGED");
     await prepared.verify();
     await guard.verify();
@@ -265,11 +287,14 @@ export async function publishSourceDraft(
   const approved = sha256(approval);
   if (!current()) throw Error("SOURCE_PROFILE_CANCELLED");
   const review = await readSourceDraftReview(root, file);
-  if (review.preview.approvalSha256 !== approved)
-    throw Error("SOURCE_CHANGED");
+  if (review.preview.approvalSha256 !== approved) throw Error("SOURCE_CHANGED");
   const saved = await saveNewReviewedConfiguration(
-    root, review.prepared.file, review.prepared.profile,
-    current, review.guard, review.verify,
+    root,
+    review.prepared.file,
+    review.prepared.profile,
+    current,
+    review.guard,
+    review.verify,
   );
   return { ...review.preview, ...saved };
 }

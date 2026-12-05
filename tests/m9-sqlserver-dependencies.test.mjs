@@ -83,10 +83,7 @@ test("bounded DROP TABLE lists invalidate every explicitly named dependency", ()
 });
 
 test("malformed or cross-database DROP lists never partially invalidate a definition", () => {
-  for (const sql of [
-    "DROP TABLE dbo.A,;",
-    "DROP TABLE dbo.A, other.dbo.B;",
-  ]) {
+  for (const sql of ["DROP TABLE dbo.A,;", "DROP TABLE dbo.A, other.dbo.B;"]) {
     const refs = [];
     inspectSqlServerStatic(sql, (ref) => refs.push(ref));
     assert.equal(refs.length, 1);

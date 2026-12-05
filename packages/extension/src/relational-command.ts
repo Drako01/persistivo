@@ -235,7 +235,11 @@ export async function relationalCommand(
       if (!selection || !current()) return;
       const { previewEnterprisePortfolio, publishEnterprisePortfolio } =
         await import("../../adapters/src/enterprise-snapshot.js");
-      const preview = await previewEnterprisePortfolio(root, selection, binding);
+      const preview = await previewEnterprisePortfolio(
+        root,
+        selection,
+        binding,
+      );
       if (!current()) return;
       await show(preview);
       if (!current()) return;
@@ -264,8 +268,10 @@ export async function relationalCommand(
       const binding = await rootGuard(root);
       const draft = await ask(t.config, "organization-policy-draft.json");
       if (!draft || !current()) return;
-      const { previewOrganizationPolicyPublication, publishOrganizationPolicy } =
-        await import("../../adapters/src/enterprise-policy.js");
+      const {
+        previewOrganizationPolicyPublication,
+        publishOrganizationPolicy,
+      } = await import("../../adapters/src/enterprise-policy.js");
       const preview = await previewOrganizationPolicyPublication(
         root,
         draft,
@@ -302,10 +308,14 @@ export async function relationalCommand(
       );
       const nodePrompt = {
         en: "Absolute path to a trusted standalone Node.js executable (22.16+)",
-        "es-AR": "Ruta absoluta a un ejecutable Node.js independiente de confianza (22.16+)",
-        "pt-BR": "Caminho absoluto do executável Node.js independente confiável (22.16+)",
+        "es-AR":
+          "Ruta absoluta a un ejecutable Node.js independiente de confianza (22.16+)",
+        "pt-BR":
+          "Caminho absoluto do executável Node.js independente confiável (22.16+)",
       }[locale];
-      const nodePath = process.versions.electron ? await ask(nodePrompt) : undefined;
+      const nodePath = process.versions.electron
+        ? await ask(nodePrompt)
+        : undefined;
       if (!current() || (process.versions.electron && !nodePath)) return;
       const result = await previewHarnessMcpConfig(root, nodePath, binding);
       if (current()) await show(result, true);

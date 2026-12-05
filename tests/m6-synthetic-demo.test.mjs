@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, realpath, readFile, rm, mkdir, writeFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  realpath,
+  readFile,
+  rm,
+  mkdir,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { dispatch } from "../dist/packages/cli/src/commands.js";
@@ -54,7 +61,8 @@ test("six synthetic demo projects are reviewed, published create-only and accept
             : engine === "mongodb"
               ? () => inspectMongoFixturePlan(folder, "mongo-plan.json")
               : engine === "sqlserver"
-                ? () => inspectSqlServerFixturePlan(folder, "sqlserver-plan.json")
+                ? () =>
+                    inspectSqlServerFixturePlan(folder, "sqlserver-plan.json")
                 : () => inspectRelationalPlan(folder, "relational.json");
         assert.ok(await inspect());
         const selected = JSON.parse(

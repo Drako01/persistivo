@@ -398,8 +398,7 @@ export function compareMongoDocumentAnalysis(before: unknown, after: unknown) {
       }
       const metadataKnown =
         x?.metadataComplete !== false && y.metadataComplete !== false;
-      if (!metadataKnown)
-        emit(id, key, "INDEX_METADATA_UNKNOWN", "unknown");
+      if (!metadataKnown) emit(id, key, "INDEX_METADATA_UNKNOWN", "unknown");
       if (
         metadataKnown &&
         y.ttlSeconds !== null &&

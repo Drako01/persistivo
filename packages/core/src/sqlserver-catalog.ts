@@ -96,8 +96,7 @@ export function parseSqlServerCatalog(input: unknown) {
         ? parseSqlServerComponents(o.components)
         : undefined;
       totalComponents += components?.length ?? 0;
-      if (totalComponents > 20000)
-        throw Error("TSQL_CATALOG_COMPONENT_LIMIT");
+      if (totalComponents > 20000) throw Error("TSQL_CATALOG_COMPONENT_LIMIT");
       return {
         identitySha256: sha256(o.identitySha256),
         definitionSha256: sha256(o.definitionSha256),

@@ -11,6 +11,11 @@ export function productEngineFamilies() {
 export type ProductEngineFamily = ReturnType<
   typeof productEngineFamilies
 >[number];
+export function isProductEngineFamily(
+  value: unknown,
+): value is ProductEngineFamily {
+  return (productEngineFamilies() as readonly unknown[]).includes(value);
+}
 const partial = (rationale: string): Capability => ({
   support: "partial",
   rationale,
@@ -26,7 +31,9 @@ const unsupported = (rationale: string): Capability => ({
 export function describeProductEngine(engine: unknown, version: string) {
   if (engine !== "mongodb" && engine !== "sqlserver")
     return resolveEngine(engine).describe(version);
-  const mongo = engine === "mongodb";
+  const family =
+    engine === "mongodb" ? ("mongodb" as const) : ("sqlserver" as const);
+  const mongo = family === "mongodb";
   if (!(mongo ? /^8\.0\.\d{1,3}$/ : /^16\.0\.\d{1,6}\.\d{1,5}$/).test(version))
     throw Error("INVALID_ENGINE_VERSION");
   const capabilities = {
@@ -55,7 +62,7 @@ export function describeProductEngine(engine: unknown, version: string) {
   };
   return {
     schemaVersion: 1 as const,
-    family: engine,
+    family,
     version,
     versionStatus: "candidate" as const,
     provenance: "declared" as const,

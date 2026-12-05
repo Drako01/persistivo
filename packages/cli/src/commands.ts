@@ -115,10 +115,17 @@ export async function dispatch(args: readonly string[]): Promise<CliResult> {
     command === "source-profile-publish"
   ) {
     const publish = command === "source-profile-publish";
-    if (!root || !file || args.length !== (publish ? 4 : 3) || (publish && !extra))
+    if (
+      !root ||
+      !file ||
+      args.length !== (publish ? 4 : 3) ||
+      (publish && !extra)
+    )
       return invalid();
     try {
-      const m = await import("../../adapters/src/source-profile-publication.js");
+      const m = await import(
+        "../../adapters/src/source-profile-publication.js"
+      );
       return publish
         ? success(json(await m.publishSourceDraft(root, file, extra)), 0)
         : success(json(await m.previewSourceDraft(root, file)), 3);
@@ -153,7 +160,10 @@ export async function dispatch(args: readonly string[]): Promise<CliResult> {
       const { verifySyntheticDemo } = await import(
         "../../adapters/src/synthetic-demo-publication.js"
       );
-      return success(json(await verifySyntheticDemo(root, file, extra, runId)), 3);
+      return success(
+        json(await verifySyntheticDemo(root, file, extra, runId)),
+        3,
+      );
     } catch {
       return { code: 4, stdout: "", stderr: "DEMO_VERIFY_BLOCKED\n" };
     }
@@ -168,10 +178,15 @@ export async function dispatch(args: readonly string[]): Promise<CliResult> {
       );
       return publish
         ? success(
-            json(await m.publishSyntheticDemo(root, file, extra, runId, args[5])),
+            json(
+              await m.publishSyntheticDemo(root, file, extra, runId, args[5]),
+            ),
             0,
           )
-        : success(json(await m.previewSyntheticDemo(root, file, extra, runId)), 3);
+        : success(
+            json(await m.previewSyntheticDemo(root, file, extra, runId)),
+            3,
+          );
     } catch {
       return { code: 4, stdout: "", stderr: "DEMO_BLOCKED\n" };
     }
@@ -279,13 +294,21 @@ export async function dispatch(args: readonly string[]): Promise<CliResult> {
     command === "enterprise-policy-publish"
   ) {
     const publish = command === "enterprise-policy-publish";
-    if (!root || !file || args.length !== (publish ? 4 : 3) || (publish && !extra))
+    if (
+      !root ||
+      !file ||
+      args.length !== (publish ? 4 : 3) ||
+      (publish && !extra)
+    )
       return invalid();
     try {
       const m = await import("../../adapters/src/enterprise-policy.js");
       return publish
         ? success(json(await m.publishOrganizationPolicy(root, file, extra)), 0)
-        : success(json(await m.previewOrganizationPolicyPublication(root, file)), 3);
+        : success(
+            json(await m.previewOrganizationPolicyPublication(root, file)),
+            3,
+          );
     } catch {
       return { code: 4, stdout: "", stderr: "ENTERPRISE_POLICY_BLOCKED\n" };
     }
