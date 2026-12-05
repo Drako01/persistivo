@@ -396,3 +396,5 @@ RF-41/43: proveedor Prisma vinculado a migration_lock.toml cuando existe, rechaz
 ### Implementación acumulativa 1.0.0 — código c0267ae
 
 RF-41/43: fases Flyway repeatable incluidas sin inferir down, ledger nativo de reruns y selección vinculada; RF-45/46: historial M9 paginado y revisión de journal, riesgos de transición de validators e índices MongoDB, proyecciones de aprobación/entorno. RF-47/48: clasificación de regresiones por cobertura, dependencias desconocidas e impacto. M8: aceptación verifica hashes exactos de los siete consumidores y evidencia TLS M9. Se incorporan regresiones; validación local reservada al owner, NOT_RUN. No se altera el alcance de salida, no se certifica CODE_COMPLETE ni se solicita validación intermedia. Sin PR ni release parcial.
+
+RF-48/RF-50: corrected asymmetric metadata coverage semantics and workspace identity binding for the MCP session; regression tests added. No scope reduction or qualification promotion.

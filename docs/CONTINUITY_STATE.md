@@ -926,3 +926,7 @@ RF-41/43: preview y publicación create-only de manifiestos up/down explícitos 
 ### Implementación acumulativa 1.0.0 — código c0267ae
 
 RF-41/43: fases Flyway repeatable incluidas sin inferir down, ledger nativo de reruns y selección vinculada; RF-45/46: historial M9 paginado y revisión de journal, riesgos de transición de validators e índices MongoDB, proyecciones de aprobación/entorno. RF-47/48: clasificación de regresiones por cobertura, dependencias desconocidas e impacto. M8: aceptación verifica hashes exactos de los siete consumidores y evidencia TLS M9. Se incorporan regresiones; validación local reservada al owner, NOT_RUN. No se altera el alcance de salida, no se certifica CODE_COMPLETE ni se solicita validación intermedia. Sin PR ni release parcial.
+
+### RF-48/RF-50 candidate correction
+
+Baseline `d3035e1eb226614ea0d39c33238731b2d34bd0a5`. Corrected asymmetric absence classification for catalog objects and findings, and prevented an initialized MCP session from silently rebinding to a replacement workspace; added targeted regression tests. Direct git checkout DNS unavailable. Tests/build NOT_RUN for this change. Remaining: full M6–M10 requirement-to-code reconciliation, integrated regression/UX and parity gaps, formatting/typecheck and exact candidate qualification; no individual milestone certified complete. CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO; PUBLICATION_AUTHORIZED=NO. No PR or release.

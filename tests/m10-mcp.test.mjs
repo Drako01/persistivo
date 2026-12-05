@@ -71,3 +71,47 @@ test("stdio integration executes the compiled read-only server with a real local
   }finally{clearTimeout(timer);child.kill();}
  }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test("an initialized MCP session cannot rebind to a replacement workspace", async () => {
+  const { mkdtemp, realpath, mkdir, rename, writeFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { prepareOrganizationPolicy } = await import("../dist/packages/adapters/src/enterprise-policy.js");
+  const parent = await realpath(await mkdtemp(join(tmpdir(), "persistivo-mcp-root-")));
+  const root = join(parent, "workspace");
+  try {
+    await mkdir(root);
+    const handler = createMcpHandler(root);
+    const request = (method, params = {}, id = 1) => handler({ jsonrpc: "2.0", id, method, params });
+    assert.equal((await request("initialize", { protocolVersion: "2025-03-26" })).result.serverInfo.name, "persistivo");
+    await handler({ jsonrpc: "2.0", method: "notifications/initialized" });
+    await rename(root, join(parent, "original"));
+    await mkdir(root);
+    const policy = prepareOrganizationPolicy({
+      schemaVersion: 1, kind: "persistivo-organization-policy-draft",
+      maxCritical: 0, maxHigh: 0, maxDrift: 0, requireComplete: true,
+    });
+    const portfolio = {
+      schemaVersion: 1, kind: "persistivo-enterprise-portfolio", snapshots: [{
+        schemaVersion: 1, kind: "persistivo-enterprise-snapshot",
+        projectSha256: "a".repeat(64), scopeSha256: "b".repeat(64),
+        engine: "sqlite", version: "3.49.1", environment: "development",
+        capturedAt: "2026-12-04T00:00:00.000Z", coverage: "partial",
+        objects: [], findings: [],
+      }],
+    };
+    await writeFile(join(root, "portfolio.json"), JSON.stringify(portfolio));
+    await writeFile(join(root, "policy.json"), JSON.stringify(policy));
+    const params = { name: "persistivo_enterprise_review", arguments: { portfolio: "portfolio.json", policy: "policy.json" } };
+    const denied = await request("tools/call", params);
+    assert.equal(denied.error.code, -32003);
+    assert.equal(denied.result, undefined);
+    const fresh = createMcpHandler(root);
+    await fresh({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26" } });
+    await fresh({ jsonrpc: "2.0", method: "notifications/initialized" });
+    const allowed = await fresh({ jsonrpc: "2.0", id: 2, method: "tools/call", params });
+    assert.equal(allowed.result.isError, false);
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
+});

@@ -9,8 +9,12 @@ function object(value:unknown):Record<string,unknown>{
   if(!value||typeof value!=="object"||Array.isArray(value))throw Error("MCP_REQUEST");
   return value as Record<string,unknown>;
 }
-export function createMcpHandler(root:string){
-  let initialized=false,ready=false;
+export function createMcpHandler(
+  root: string,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
+) {
+  let initialized = false, ready = false;
+  let guard = binding;
   return async (raw:unknown):Promise<unknown>=>{
     let id:unknown=null;
     try{
@@ -29,17 +33,21 @@ export function createMcpHandler(root:string){
         if(initialized)return error(id,-32600,"Already initialized");
         const p=object(r.params);
         if(typeof p.protocolVersion!=="string")return error(id,-32602,"Invalid params");
+        guard ??= await rootGuard(root);
+        await guard.verify();
         initialized=true;
         return success({protocolVersion:protocols.includes(p.protocolVersion)?p.protocolVersion:protocols[0],
           capabilities:{tools:{listChanged:false}},serverInfo:{name:"persistivo",version:"1.0.0"}});
       }
       if(r.method==="ping")return success({});
-      if(!ready)return error(id,-32002,"Not initialized");
+      if(!ready || !guard)return error(id,-32002,"Not initialized");
+      try { await guard.verify(); } catch { return error(id,-32003,"Workspace changed"); }
       if(r.method==="tools/list")return success({tools:enterpriseTools});
       if(r.method==="tools/call"){
         const p=object(r.params);
         try{
-          const report=await callEnterpriseTool(root,p.name,p.arguments);
+          const report = await callEnterpriseTool(guard.selected, p.name, p.arguments, guard);
+          await guard.verify();
           const text=JSON.stringify(report);
           if(Buffer.byteLength(text)>1024*1024)throw Error("MCP_OUTPUT_LIMIT");
           return success({content:[{type:"text",text}],isError:false});
@@ -75,7 +83,7 @@ export async function* mcpFrames(input:AsyncIterable<Buffer|string>){
 }
 export async function serveMcp(root:string){
   const guard=await rootGuard(root);
-  const handle=createMcpHandler(guard.selected);
+  const handle=createMcpHandler(guard.selected, guard);
   for await(const frame of mcpFrames(process.stdin)){
     let response:unknown;
     if(frame===null)response=error(null,-32600,"Invalid or oversized frame");
@@ -83,6 +91,7 @@ export async function serveMcp(root:string){
       await guard.verify();
       const text=new TextDecoder("utf-8",{fatal:true}).decode(frame);
       response=await handle(parseStrictJson(text));
+      await guard.verify();
     }catch{response=error(null,-32700,"Invalid request");}
     if(response!==undefined&&!process.stdout.write(JSON.stringify(response)+"\n"))await once(process.stdout,"drain");
   }

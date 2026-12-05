@@ -129,3 +129,30 @@ test("unresolved dependencies propagate impact without treating newly present re
   assert.ok(report.health[0].violations.includes("dependency-coverage"));
   assert.equal(report.verdict,"BLOCKED");
 });
+
+test("absence is interpreted using the coverage of the snapshot where it occurs", () => {
+  const first = {
+    ...base,
+    findings: [{ identitySha256: d("3"), severity: "high" }],
+  };
+  const partial = {
+    ...next,
+    coverage: "partial",
+    objects: [{ identitySha256: d("7"), definitionSha256: d("8"), dependencies: [] }],
+    findings: [{ identitySha256: d("4"), severity: "critical" }],
+  };
+  const comparison = compareEnterpriseSnapshots(first, partial);
+  assert.equal(comparison.complete, false);
+  assert.equal(comparison.changes.find(c => c.identitySha256 === d("7")).kind, "added");
+  assert.equal(comparison.changes.find(c => c.identitySha256 === d("c")).kind, "unknown");
+  assert.equal(comparison.findingChanges.find(c => c.identitySha256 === d("4")).change, "introduced");
+  assert.equal(comparison.findingChanges.find(c => c.identitySha256 === d("3")).change, "unknown");
+
+  const full = { ...first, capturedAt: "2026-12-03T00:00:00.000Z" };
+  const reverse = compareEnterpriseSnapshots(partial, full);
+  assert.equal(reverse.complete, false);
+  assert.equal(reverse.changes.find(c => c.identitySha256 === d("7")).kind, "removed");
+  assert.equal(reverse.changes.find(c => c.identitySha256 === d("c")).kind, "unknown");
+  assert.equal(reverse.findingChanges.find(c => c.identitySha256 === d("4")).change, "resolved");
+  assert.equal(reverse.findingChanges.find(c => c.identitySha256 === d("3")).change, "unknown");
+});

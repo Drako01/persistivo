@@ -52,11 +52,14 @@ export function compareEnterpriseSnapshots(before:unknown,after:unknown){
   if(a.projectSha256!==b.projectSha256||a.scopeSha256!==b.scopeSha256||a.engine!==b.engine||a.version!==b.version)
     throw Error("ENTERPRISE_SCOPE_MISMATCH");
   if(a.environment===b.environment&&a.capturedAt>=b.capturedAt)throw Error("ENTERPRISE_TIME_ORDER");
-  const complete=a.coverage==="declared-complete"&&b.coverage==="declared-complete";
+  const beforeComplete = a.coverage === "declared-complete";
+  const afterComplete = b.coverage === "declared-complete";
+  const complete = beforeComplete && afterComplete;
   const left=new Map(a.objects.map(o=>[o.identitySha256,o])),right=new Map(b.objects.map(o=>[o.identitySha256,o]));
   const changes=[...new Set([...left.keys(),...right.keys()])].sort().flatMap(id=>{
     const x=left.get(id),y=right.get(id);
-    if(!x||!y)return [{identitySha256:id,kind:complete?(x?"removed":"added"):"unknown"}];
+    if (!x) return [{ identitySha256: id, kind: beforeComplete ? "added" : "unknown" }];
+    if (!y) return [{ identitySha256: id, kind: afterComplete ? "removed" : "unknown" }];
     return x.definitionSha256!==y.definitionSha256||JSON.stringify(x.dependencies)!==JSON.stringify(y.dependencies)?
       [{identitySha256:id,kind:"changed"}]:[];
   });
@@ -67,8 +70,8 @@ export function compareEnterpriseSnapshots(before:unknown,after:unknown){
   const findingChanges=[...new Set([...oldFindings.keys(),...nextFindings.keys()])].sort().map(identitySha256=>{
     const before=oldFindings.get(identitySha256)??null;
     const after=nextFindings.get(identitySha256)??null;
-    const change=before===null?(complete?"introduced":"unknown"):
-      after===null?(complete?"resolved":"unknown"):
+    const change=before===null?(beforeComplete?"introduced":"unknown"):
+      after===null?(afterComplete?"resolved":"unknown"):
       severities.indexOf(after)<severities.indexOf(before)?"escalated":
       severities.indexOf(after)>severities.indexOf(before)?"reduced":"unchanged";
     return {identitySha256,before,after,change};
