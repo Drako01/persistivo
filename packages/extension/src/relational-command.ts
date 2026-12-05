@@ -44,6 +44,7 @@ const copy = {
     yes: "Store",
     config: "Engine configuration or manifest JSON",
     optionalLedger: "Optional engine-bound ledger JSON (leave blank to skip)",
+    optionalPlan: "Optional fixture plan JSON (leave blank for chain-only review)",
     waiver: "Engine-bound risk waiver JSON",
     selection: "Framework selection JSON with ordered SQL exports",
     createFramework: "Create framework.json without replacing existing files?",
@@ -78,6 +79,7 @@ const copy = {
     yes: "Guardar",
     config: "Configuración o manifiesto del motor (JSON)",
     optionalLedger: "Ledger opcional vinculado al motor (vacío para omitir)",
+    optionalPlan: "Plan JSON opcional del fixture (vacío para revisar solo la cadena)",
     waiver: "Política de excepciones del motor (JSON)",
     selection: "JSON de selección de framework con exportaciones SQL ordenadas",
     createFramework: "¿Crear framework.json sin reemplazar archivos existentes?",
@@ -112,6 +114,7 @@ const copy = {
     yes: "Armazenar",
     config: "Configuração ou manifesto do motor (JSON)",
     optionalLedger: "Ledger opcional vinculado ao motor (vazio para omitir)",
+    optionalPlan: "Plano JSON opcional do fixture (vazio para revisar somente a cadeia)",
     waiver: "Política de exceções do motor (JSON)",
     selection: "JSON de seleção de framework com exportações SQL ordenadas",
     createFramework: "Criar framework.json sem substituir arquivos existentes?",
@@ -207,7 +210,7 @@ export async function relationalCommand(
       if (!runId || !current()) return;
       if (action === "m9Journal") {
         const { reviewM9Journal } = await import("../../adapters/src/m9-journal.js");
-        const plan = await ask(t.optionalLedger, "");
+        const plan = await ask(t.optionalPlan, "");
         if (plan === undefined || !current()) return;
         const result = await reviewM9Journal(root,family,runId,plan || undefined);
         if (current()) await show(result);

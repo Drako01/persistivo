@@ -1,6 +1,7 @@
 // Explicit opt-in against trusted, clean consumer checkouts. No installation or repo modification.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { realpath,mkdtemp,writeFile,rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,6 +10,7 @@ import { pathToFileURL } from "node:url";
 import { dispatch } from "../../dist/packages/cli/src/commands.js";
 
 const pins={
+ "probato-pr":{sha:"743528e240ffeff8cac32e5277a0f358fec2d77f",source:"src/reports/sarif-import.ts"},
  noditrivo:{sha:"127e8ad9115cdd34967002407ed38f15a32e0b9f",source:"src/core/evidence.ts"},
  orquestivo:{sha:"2dad9fc0e3acfaa72a296cee2d081e359b0cd715",source:"src/core/evidence/intent.ts"},
  contractivo:{sha:"97db588635e0292306b09e3b80246f415f566d4e",source:"packages/adapters/src/evidence-validation.ts"},
@@ -33,13 +35,29 @@ try{
    // Use only the pinned consumer's existing build dependencies. Bundle in RAM.
    const require=createRequire(join(root,"package.json"));
    const esbuild=require("esbuild");
-   const result=await esbuild.build({entryPoints:[source],absWorkingDir:root,bundle:true,platform:"node",format:"cjs",target:"node22",write:false,logLevel:"silent"});
+   const entry=consumer==="probato-pr"?{stdin:{contents:'export { importSarif } from "./src/reports/sarif-import"; export { ReviewEngine } from "./src/core/review-engine";',resolveDir:root,loader:"ts"}}:{entryPoints:[source]};
+   const result=await esbuild.build({...entry,absWorkingDir:root,bundle:true,platform:"node",format:"cjs",target:"node22",write:false,logLevel:"silent"});
    assert.equal(result.outputFiles.length,1);
    const output=join(temporary,"consumer.cjs");
    await writeFile(output,result.outputFiles[0].contents,{flag:"wx"});
    native=createRequire(import.meta.url)(output);
  }
- if(consumer==="noditrivo"){
+ if(consumer==="probato-pr"){
+  const sql="DROP TABLE secret_canary;\n";
+  const filename="V001__remove.sql";
+  await writeFile(join(temporary,filename),sql);
+  await writeFile(join(temporary,"framework.json"),JSON.stringify({schemaVersion:1,kind:"framework-sql-export",framework:"flyway",engine:"postgresql",version:"16.16",entries:[{id:"1",path:filename,sha256:createHash("sha256").update(sql).digest("hex"),dependsOn:[]}]}));
+  const actual=await dispatch(["exchange-probato-sarif",temporary,"framework.json","--include-paths"]);
+  assert.equal(actual.stderr,"");
+  assert.doesNotMatch(actual.stdout,/secret_canary/);
+  const engine=new native.ReviewEngine([],"contract-fixture");
+  const review=await engine.review({scope:{kind:"working",label:"Synthetic contract",headIsWorkingTree:true},repository:{name:"synthetic",root:temporary},files:[{path:filename,status:"modified",additions:1,deletions:0}],skipped:[]},{});
+  const imported=native.importSarif(actual.stdout,review);
+  assert.ok(imported.findings.length>0);
+  assert.ok(imported.findings.every(f=>f.verification==="evidenced"&&f.attribution==="unknown"&&f.location.file===filename));
+  assert.ok(imported.evidence.every(e=>e.kind==="static-analysis"));
+  assert.equal(native.importSarif(actual.stdout,{...review,changedFiles:["another.sql"]}).findings.length,0);
+ }else if(consumer==="noditrivo"){
   const row=native.createEvidence({analyzer:"sql",rule:"sql.drop-table",severity:"breaking",confidence:"high",file:"migrations/01.sql",subject:"secret-canary",location:"statement[1]"});
   assert.deepEqual(native.parseEvidence(row),row);
   await writeFile(join(temporary,"evidence.json"),JSON.stringify([row]));
