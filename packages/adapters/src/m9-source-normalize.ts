@@ -4,6 +4,10 @@ import {
   type SqlServerRiskCode,
 } from "../../core/src/sqlserver-catalog.js";
 import { exactRecord } from "../../core/src/rehearsal-contract.js";
+import {
+  type SqlServerCatalogComponent,
+  sqlServerComponentKinds,
+} from "../../core/src/sqlserver-catalog-components.js";
 import { parseMongoMetadata } from "../../core/src/mongodb-metadata.js";
 import { hash } from "./runtime-preflight.js";
 import type { M9Source } from "../../core/src/m9-source-contract.js";
@@ -60,6 +64,50 @@ export function normalizeM9Mongo(raw: unknown, p: M9Source) {
     collections,
   });
 }
+// Group composite indexes and foreign keys by their exact declared names.
+// Their member rows are included in the definition digest, never returned raw.
+function sqlServerComponents(
+  tableKey: string,
+  table: Record<string, unknown>,
+  groups: Record<string, unknown>[][],
+  strict: boolean,
+): SqlServerCatalogComponent[] | undefined {
+  if (groups.some((g) => g.some((row) => row.name === undefined))) {
+    if (strict) throw Error("M9_METADATA_COMPONENT_NAME");
+    return undefined;
+  }
+  const components: SqlServerCatalogComponent[] = [
+    {
+      kind: "table",
+      identitySha256: digest([tableKey, "table"]),
+      definitionSha256: digest(table),
+    },
+  ];
+  for (const [i, rows] of groups.entries()) {
+    const kind = sqlServerComponentKinds[i + 1]!;
+    const byName = new Map<string, string[]>();
+    for (const row of rows) {
+      const identifier = name(row.name);
+      const members = byName.get(identifier) ?? [];
+      if (kind === "column" || kind === "check") {
+        if (members.length) throw Error("M9_METADATA_COMPONENT_DUPLICATE");
+      }
+      const definition = JSON.stringify(row);
+      if (members.includes(definition))
+        throw Error("M9_METADATA_COMPONENT_DUPLICATE");
+      members.push(definition);
+      byName.set(identifier, members);
+    }
+    for (const [identifier, members] of byName)
+      components.push({
+        kind,
+        identitySha256: digest([tableKey, kind, identifier]),
+        definitionSha256: digest(members.sort()),
+      });
+  }
+  return components;
+}
+
 export function normalizeM9SqlServer(
   raw: unknown,
   p: M9Source,
@@ -114,9 +162,17 @@ export function normalizeM9SqlServer(
         if (indexes.some((r) => r.is_disabled === true))
           risks.add("SQLSERVER_INDEX_DISABLED");
       }
+      const tableKey = key(p.scope, tableName);
+      const components = sqlServerComponents(
+        tableKey,
+        table,
+        local,
+        requireRiskMetadata,
+      );
       return {
-        identitySha256: key(p.scope, tableName),
+        identitySha256: tableKey,
         definitionSha256: digest([table, ...parts]),
+        ...(components ? { components } : {}),
         dependencies,
         ...(known ? { riskCodes: [...risks].sort() } : {}),
       };

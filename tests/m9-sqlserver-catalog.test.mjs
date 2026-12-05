@@ -285,3 +285,121 @@ test("risk-only observations contribute to impact even when definition bytes are
     "resolved",
   );
 });
+
+
+test("SQL Server native composite catalog members are redacted and compared independently", async () => {
+  const { normalizeM9SqlServer } = await import(
+    "../dist/packages/adapters/src/m9-source-normalize.js"
+  );
+  const { projectProductResult } = await import(
+    "../dist/packages/ui/src/product-result.js"
+  );
+  const profile = {
+    engine: "sqlserver",
+    version: "16.0.1000.6",
+    database: "secret_database",
+    scope: "dbo",
+  };
+  const raw = {
+    version: profile.version,
+    tables: [{ name: "secret_table" }],
+    columns: [
+      { tableName: "secret_table", name: "secret_column", max_length: 16 },
+    ],
+    indexes: [
+      {
+        tableName: "secret_table",
+        name: "secret_index",
+        key_ordinal: 1,
+        is_disabled: false,
+      },
+      {
+        tableName: "secret_table",
+        name: "secret_index",
+        key_ordinal: 2,
+        is_disabled: false,
+      },
+    ],
+    constraints: [],
+    foreignKeys: [
+      {
+        tableName: "secret_table",
+        name: "secret_fk",
+        targetSchema: "dbo",
+        targetTable: "secret_parent",
+        is_disabled: false,
+        is_not_trusted: false,
+      },
+    ],
+  };
+  const before = normalizeM9SqlServer(raw, profile, true);
+  assert.equal(before.objects[0].components.length, 4);
+  const reorder = normalizeM9SqlServer(
+    { ...raw, indexes: [...raw.indexes].reverse() },
+    profile,
+    true,
+  );
+  assert.deepEqual(before, reorder);
+  const after = normalizeM9SqlServer(
+    {
+      ...raw,
+      columns: [{ ...raw.columns[0], max_length: 8 }],
+      indexes: [raw.indexes[0]],
+      foreignKeys: [],
+    },
+    profile,
+    true,
+  );
+  const report = compareSqlServerCatalogs(before, after);
+  assert.deepEqual(
+    report.componentChanges
+      .map((c) => [c.component, c.kind])
+      .sort(),
+    [
+      ["column", "DECLARED_CHANGED"],
+      ["foreign-key", "UNKNOWN"],
+      ["index", "DECLARED_CHANGED"],
+    ],
+  );
+  assert.ok(report.changes[0].components.includes("COMPONENT_METADATA"));
+  assert.ok(report.impacted.includes(before.objects[0].identitySha256));
+  assert.doesNotMatch(JSON.stringify([before, after, report]), /secret_/);
+  for (const locale of ["en", "es-AR", "pt-BR"])
+    assert.ok(
+      projectProductResult(
+        locale,
+        "sqlServerMetadataCompare",
+        report,
+      ).tables.some((t) =>
+        t.rows.some((row) => row.includes("foreign-key")),
+      ),
+    );
+  const historical = structuredClone(before);
+  delete historical.objects[0].components;
+  assert.ok(
+    compareSqlServerCatalogs(historical, before).componentChanges.every(
+      (c) => c.kind === "UNKNOWN",
+    ),
+  );
+  assert.throws(() =>
+    normalizeM9SqlServer(
+      { ...raw, columns: [raw.columns[0], raw.columns[0]] },
+      profile,
+      true,
+    ),
+  );
+  assert.throws(() =>
+    parseSqlServerCatalog({
+      ...before,
+      objects: [
+        {
+          ...before.objects[0],
+          components: [
+            ...before.objects[0].components,
+            before.objects[0].components[0],
+          ],
+        },
+      ],
+    }),
+  );
+});

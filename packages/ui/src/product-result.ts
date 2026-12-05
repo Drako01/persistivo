@@ -2173,7 +2173,7 @@ export function projectProductResult(
           "DECLARED_CHANGED",
         ]),
         list(b.components)
-          .slice(0, 4)
+          .slice(0, 7)
           .map((v) =>
             allowed(v, [
               "VALIDATOR",
@@ -2182,6 +2182,7 @@ export function projectProductResult(
               "DEFINITION",
               "DEPENDENCIES",
               "RISK_METADATA",
+              "COMPONENT_METADATA",
             ]),
           )
           .join(", "),
@@ -2203,6 +2204,28 @@ export function projectProductResult(
           ],
         );
       if (r.kind === "sqlserver-metadata-comparison") {
+        table(
+          t.components,
+          [t.object, t.digest, t.component, t.kind],
+          list(r.componentChanges),
+          (v) => [
+            hash(v.objectSha256),
+            hash(v.identitySha256),
+            allowed(v.component, [
+              "table",
+              "column",
+              "index",
+              "check",
+              "foreign-key",
+            ]),
+            allowed(v.kind, [
+              "UNKNOWN",
+              "DECLARED_CHANGED",
+              "DECLARED_ADDED",
+              "DECLARED_REMOVED",
+            ]),
+          ],
+        );
         table(
           t.findings,
           [t.digest, t.rule, t.status],
