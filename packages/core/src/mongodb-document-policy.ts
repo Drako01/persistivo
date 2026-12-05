@@ -54,10 +54,16 @@ export function parseMongoDocumentAnalysis(input: unknown) {
     }), i => i.identitySha256);
     const validator = choose(c.validator, ["absent", "partial", "declared-subset"] as const);
     if (validator === "absent" && fields.length) throw Error("MONGO_DOCUMENT_POLICY_VALIDATOR");
-    return { identitySha256: sha256(c.identitySha256), validator,
-      validationAction: choose(c.validationAction, ["warn", "error", "unknown"] as const),
-      validationLevel: choose(c.validationLevel, ["off", "moderate", "strict", "unknown"] as const),
-      fields, indexes, findings: unique(array(c.findings, 4).map(f => choose(f, sourceFindings)), f => f) };
+    const validationAction=choose(c.validationAction,["warn","error","unknown"] as const);
+    const validationLevel=choose(c.validationLevel,["off","moderate","strict","unknown"] as const);
+    const declared=unique(array(c.findings,4).map(f=>choose(f,sourceFindings)),f=>f);
+    // Never let a contradictory imported projection suppress visible risks.
+    const findings=new Set<typeof sourceFindings[number]>(declared);
+    if(validationAction==="warn"||validationLevel==="off")findings.add("VALIDATION_NOT_ENFORCED");
+    if(validationLevel==="moderate")findings.add("VALIDATION_PARTIAL");
+    if(indexes.some(i=>i.ttlSeconds!==null))findings.add("TTL_DELETION_POLICY");
+    if(validator==="partial"||validationAction==="unknown"||validationLevel==="unknown"||indexes.some(i=>i.columns.some(k=>k.kind==="UNKNOWN")))findings.add("UNSUPPORTED_METADATA");
+    return {identitySha256:sha256(c.identitySha256),validator,validationAction,validationLevel,fields,indexes,findings:[...findings].sort()};
   }), c => c.identitySha256);
   return { kind: "mongodb-document-analysis" as const, version: r.version,
     scopeSha256: sha256(r.scopeSha256), coverage: "partial" as const, collections, executable: false as const };
@@ -90,10 +96,14 @@ export function compareMongoDocumentAnalysis(before: unknown, after: unknown) {
     const old = left.get(id), next = right.get(id);
     if (!old || !next) { emit(id, id, "COLLECTION_SCOPE_UNKNOWN", "unknown"); continue; }
     if (old.validator === "partial" || next.validator === "partial" ||
-        next.validationAction === "unknown" || next.validationLevel === "unknown")
+        old.validationAction === "unknown" || old.validationLevel === "unknown" || next.validationAction === "unknown" || next.validationLevel === "unknown")
       emit(id, id, "VALIDATOR_SCOPE_UNKNOWN", "unknown");
     if (old.validator !== "absent" && next.validator === "absent")
       emit(id, id, "VALIDATOR_REMOVAL_REVIEW", "high");
+    if (old.validator === "absent" && next.validator !== "absent")
+      emit(id,id,"VALIDATOR_ENABLE_PRECHECK", "high");
+    if (old.validationAction === "warn" && next.validationAction === "error" || old.validationLevel === "off" && ["strict","moderate"].includes(next.validationLevel) || old.validationLevel === "moderate" && next.validationLevel === "strict")
+      emit(id,id,"VALIDATION_STRENGTHENED_PRECHECK","high");
     if (old.validationAction === "error" && next.validationAction === "warn" ||
         old.validationLevel === "strict" && ["off", "moderate"].includes(next.validationLevel) ||
         old.validationLevel === "moderate" && next.validationLevel === "off")
@@ -121,7 +131,9 @@ export function compareMongoDocumentAnalysis(before: unknown, after: unknown) {
       if (!y) { emit(id, key, "INDEX_SCOPE_UNKNOWN", "unknown"); continue; }
       if (y.ttlSeconds !== null && (!x || x.ttlSeconds === null || y.ttlSeconds < x.ttlSeconds))
         emit(id, key, "TTL_DELETION_REVIEW", "high");
-      if (y.unique && !x?.unique) emit(id, key, "UNIQUENESS_PRECHECK_REQUIRED", "high");
+      if (y.unique && (!x?.unique || JSON.stringify(x.columns)!==JSON.stringify(y.columns)||x.partial!==y.partial||x.sparse!==y.sparse)) emit(id, key, "UNIQUENESS_PRECHECK_REQUIRED", "high");
+      if (x?.unique && !y.unique) emit(id,key,"UNIQUENESS_RELAXED_REVIEW","high");
+      if (x?.ttlSeconds!==null && x?.ttlSeconds!==undefined && (y.ttlSeconds===null||y.ttlSeconds>x.ttlSeconds)) emit(id,key,"TTL_RETENTION_REVIEW","medium");
       if (x && JSON.stringify(x) !== JSON.stringify(y)) emit(id, key, "INDEX_DEFINITION_CHANGE_REVIEW", "medium");
     }
   }

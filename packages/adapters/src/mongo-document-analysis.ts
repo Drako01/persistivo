@@ -45,7 +45,7 @@ export function analyzeMongoDocuments(raw:unknown, scopeSha256:string) {
       const properties=record(s.properties);
       const requiredNames=s.required===undefined?[]:Array.isArray(s.required)?s.required.map(identifier):null;
       if(requiredNames===null||requiredNames.length>256||new Set(requiredNames).size!==requiredNames.length)throw Error("MONGO_DOCUMENT_REQUIRED");
-      const constraints=Object.fromEntries(Object.entries(s).filter(([k])=>!["bsonType","properties","required","items","description","title"].includes(k)));
+      const constraints=Object.fromEntries(Object.entries(s).filter(([k])=>!["bsonType","properties","required","items","description","title"].includes(k)).sort(([a],[b])=>a.localeCompare(b)));
       fields.push({identitySha256:digest([identitySha256,path]),required,bsonTypes:normalizedTypes,constraintsSha256:digest(constraints)});
       if(s.properties!==undefined&&!properties)unsupported=true;
       if(properties){
@@ -55,6 +55,10 @@ export function analyzeMongoDocuments(raw:unknown, scopeSha256:string) {
         if(requiredNames.some(key=>!Object.hasOwn(properties,key)))unsupported=true;
       }else if(requiredNames.length)unsupported=true;
       if(s.items!==undefined)unsupported=true; // item schemas are not claimed as field coverage
+      if(s.additionalProperties!==undefined&&typeof s.additionalProperties!=="boolean")unsupported=true;
+      if(s.enum!==undefined&&(!Array.isArray(s.enum)||!s.enum.length||s.enum.length>256))unsupported=true;
+      if(s.uniqueItems!==undefined&&typeof s.uniqueItems!=="boolean")unsupported=true;
+      for(const key of ["minLength","maxLength","minItems","maxItems"]){if(s[key]!==undefined&&(number(s[key])===null||number(s[key])!<0))unsupported=true;}
     };
     const validator=record(options.validator);
     if(options.validator!==undefined){
@@ -71,6 +75,7 @@ export function analyzeMongoDocuments(raw:unknown, scopeSha256:string) {
         if(kind==="UNKNOWN")unsupported=true;
         return {identitySha256:digest([identitySha256,identifier(name).split(".")]),kind};
       });
+      if((index.unique!==undefined&&typeof index.unique!=="boolean")||(index.sparse!==undefined&&typeof index.sparse!=="boolean")||(index.partialFilterExpression!==undefined&&!record(index.partialFilterExpression)))unsupported=true;
       const ttl=index.expireAfterSeconds===undefined?null:number(index.expireAfterSeconds);
       if(index.expireAfterSeconds!==undefined&&(ttl===null||ttl<0))unsupported=true;
       return {identitySha256:digest([scopeSha256,id,identifier(index.name)]),columns,
@@ -80,6 +85,7 @@ export function analyzeMongoDocuments(raw:unknown, scopeSha256:string) {
     if(new Set(indexes.map(i=>i.identitySha256)).size!==indexes.length)throw Error("MONGO_DOCUMENT_DUPLICATE_INDEX");
     const action=options.validationAction==="warn"?"warn":options.validationAction==="error"||options.validationAction===undefined?"error":"unknown";
     const level=options.validationLevel==="off"?"off":options.validationLevel==="moderate"?"moderate":options.validationLevel==="strict"||options.validationLevel===undefined?"strict":"unknown";
+    if(action==="unknown"||level==="unknown")unsupported=true;
     return {identitySha256,validator:options.validator===undefined?"absent":unsupported?"partial":"declared-subset",validationAction:action,validationLevel:level,fields,indexes,
       findings:[...(action==="warn"||level==="off"?["VALIDATION_NOT_ENFORCED"]:[]),...(level==="moderate"?["VALIDATION_PARTIAL"]:[]),
         ...(indexes.some(i=>i.ttlSeconds!==null)?["TTL_DELETION_POLICY"]:[]),...(unsupported?["UNSUPPORTED_METADATA"]:[])]};

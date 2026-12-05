@@ -546,7 +546,7 @@ export function projectProductResult(
     metrics.push([t.engine, "MongoDB"], [t.release, "INCONCLUSIVE"], [t.digest, hash(r.scopeSha256)]);
     table(t.findings, [t.digest,t.object,t.rule,t.severity], list(r.findings), f => [
       hash(f.collectionSha256), hash(f.identitySha256), allowed(f.code, [
-        "COLLECTION_SCOPE_UNKNOWN","VALIDATOR_SCOPE_UNKNOWN","VALIDATOR_REMOVAL_REVIEW","VALIDATION_WEAKENED",
+        "COLLECTION_SCOPE_UNKNOWN","VALIDATOR_SCOPE_UNKNOWN","VALIDATOR_REMOVAL_REVIEW","VALIDATOR_ENABLE_PRECHECK","VALIDATION_STRENGTHENED_PRECHECK","UNIQUENESS_RELAXED_REVIEW","TTL_RETENTION_REVIEW","VALIDATION_WEAKENED",
         "FIELD_SCOPE_UNKNOWN","REQUIRED_FIELD_REVIEW","REQUIRED_FIELD_RELAXED","BSON_TYPE_CHANGE_REVIEW",
         "VALIDATOR_CONSTRAINT_CHANGE_REVIEW","INDEX_SCOPE_UNKNOWN","TTL_DELETION_REVIEW","UNIQUENESS_PRECHECK_REQUIRED","INDEX_DEFINITION_CHANGE_REVIEW",
       ]), allowed(f.severity, ["high","medium","unknown"]),

@@ -91,3 +91,28 @@ test("full MongoDB captures compare catalog options and document semantics toget
     assert.equal((await reviewMongoMetadata(root,"a.json","b.json")).kind,"mongodb-metadata-comparison");
   }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test("Mongo document projections reject false certainty and derive omitted enforcement risks",async()=>{
+  const {parseMongoDocumentAnalysis,compareMongoDocumentAnalysis}=await import("../dist/packages/core/src/mongodb-document-policy.js");
+  const before=analyzeMongoDocuments(raw,scope);
+  const omitted=structuredClone(before);
+  omitted.collections[0].findings=[];
+  assert.deepEqual(parseMongoDocumentAnalysis(omitted).collections[0].findings,["TTL_DELETION_POLICY","VALIDATION_NOT_ENFORCED"]);
+  const malformed=structuredClone(raw);
+  malformed.collections[0].indexes[0].unique="false";
+  assert.ok(analyzeMongoDocuments(malformed,scope).collections[0].findings.includes("UNSUPPORTED_METADATA"));
+  const absent=structuredClone(raw);
+  delete absent.collections[0].options.validator;
+  const enforced=structuredClone(raw);
+  enforced.collections[0].options.validationAction="error";
+  const review=compareMongoDocumentAnalysis(analyzeMongoDocuments(absent,scope),analyzeMongoDocuments(enforced,scope));
+  assert.ok(review.findings.some(f=>f.code==="VALIDATOR_ENABLE_PRECHECK"));
+  assert.ok(review.findings.some(f=>f.code==="VALIDATION_STRENGTHENED_PRECHECK"));
+  const indexed=structuredClone(raw);
+  indexed.collections[0].indexes[0].unique=true;
+  const relaxed=structuredClone(raw);
+  relaxed.collections[0].indexes[0].expireAfterSeconds=7200;
+  const risks=compareMongoDocumentAnalysis(analyzeMongoDocuments(indexed,scope),analyzeMongoDocuments(relaxed,scope));
+  assert.ok(risks.findings.some(f=>f.code==="UNIQUENESS_RELAXED_REVIEW"));
+  assert.ok(risks.findings.some(f=>f.code==="TTL_RETENTION_REVIEW"));
+});
