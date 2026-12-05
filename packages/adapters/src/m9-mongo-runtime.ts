@@ -1,3 +1,4 @@
+import { mongoObservationExpression } from "../../core/src/mongodb-observation.js";
 import { randomBytes } from "node:crypto";
 import { compileMongoFixturePlan } from "../../core/src/mongodb-plan.js";
 import {
@@ -47,9 +48,7 @@ function checkedCommand(command: object, password: string, field?: string) {
     'const result = await session.runCommand(command);' + assertOk +
     (field === undefined
       ? print('{ok:1}')
-      : print('{ok:1,value:Number(' + field.split(".").map((part, i) => i === 0
-        ? "result[" + JSON.stringify(part) + "]"
-        : "[" + JSON.stringify(part) + "]").join("") + ')}'));
+      : print('{ok:1,value:' + mongoObservationExpression(field) + '}'));
 }
 
 async function runMongoFixture(

@@ -36,7 +36,7 @@ const phaseKeys:Readonly<Record<string,readonly string[]>>={
   "check-observed":["stage","id","expected","actual","result"],
   terminal:["result","cleanup","cancelled"],
 };
-const checkIds=["row-count","amount-sum","missing-currency","currency-column","nullable-currency","currency-index"];
+const checkIds=["row-count","amount-sum","missing-currency","currency-column","nullable-currency","currency-index","currency-validator","invalid-amount","invalid-currency"];
 function validateEvent(input:unknown){
   if(!input||typeof input!=="object"||Array.isArray(input))throw Error("M9_EVENT_INVALID");
   const phase=(input as Record<string,unknown>).phase;
@@ -101,7 +101,7 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
     "bootstrap-observed"];
   let preludeIndex=0,stageIndex=0,ordinal=0;
   const stageChecks=new Set<string>();
-  const expectedChecks=(index:number)=>family==="mongodb"?["row-count","missing-currency","amount-sum"]:
+  const expectedChecks=(index:number)=>family==="mongodb"?["row-count","missing-currency","amount-sum","currency-index","currency-validator","invalid-amount","invalid-currency"]:
     transfer!=="destination"&&index%2===0?["row-count","amount-sum","currency-column"]:
       ["row-count","amount-sum","missing-currency","nullable-currency","currency-index"];
   const completeStage=()=>ordinal>0&&expectedChecks(stageIndex).every(id=>stageChecks.has(id))&&

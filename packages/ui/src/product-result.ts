@@ -402,7 +402,7 @@ export function projectProductResult(
         return list(row.checks).map((check) => ({ ...record(check), stage: row.name }));
       }),
       (v) => [allowed(v.stage, ["setup","up","down","forward","restore"]),
-        allowed(v.id, ["row-count","missing-currency","amount-sum","currency-column","nullable-currency","currency-index"]),
+        allowed(v.id, ["row-count","missing-currency","amount-sum","currency-column","nullable-currency","currency-index","currency-validator","invalid-amount","invalid-currency"]),
         bounded(v.actual), allowed(v.result, outcomes)],
     );
     return { locale, action, metrics, tables };
@@ -414,7 +414,7 @@ export function projectProductResult(
       allowed(v.name, ["setup", "up", "down", "forward"]), bounded(v.commands),
     ]);
     table(t.checks, [t.id, t.count], list(r.checks), (v) => [
-      allowed(v.id, ["row-count", "missing-currency", "amount-sum", "currency-column", "nullable-currency", "currency-index"]), bounded(v.expected),
+      allowed(v.id, ["row-count", "missing-currency", "amount-sum", "currency-column", "nullable-currency", "currency-index", "currency-validator", "invalid-amount", "invalid-currency"]), bounded(v.expected),
     ]);
     return { locale, action, metrics, tables };
   }

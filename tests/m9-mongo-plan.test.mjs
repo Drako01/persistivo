@@ -16,6 +16,10 @@ test("MongoDB synthetic command plan is deterministic and independently models d
   assert.equal(plan.beforeChecks[1].expected, 12);
   assert.equal(plan.afterChecks[1].expected, 0);
   assert.equal(plan.transactionClaim, false);
+  assert.equal(plan.beforeChecks.find(c=>c.id==="currency-index").expected,0);
+  assert.equal(plan.afterChecks.find(c=>c.id==="currency-index").expected,1);
+  assert.equal(plan.beforeChecks.find(c=>c.id==="currency-validator").expected,0);
+  assert.equal(plan.afterChecks.find(c=>c.id==="currency-validator").expected,1);
   assert.deepEqual(plan.forward, plan.up);
   assert.ok(plan.up.some((op) => op.update));
   const regressed = compileMongoFixturePlan({ ...input, variant: "regressed" });
@@ -38,7 +42,7 @@ test("CLI and localized UI bind MongoDB fixture review without raw data", async 
     for (const locale of ["en", "es-AR", "pt-BR"]) {
       const ui = projectProductResult(locale, "mongoFixturePlan", report);
       assert.equal(ui.tables[0].rows.length, 4);
-      assert.equal(ui.tables[1].rows.length, 3);
+      assert.equal(ui.tables[1].rows.length, 7);
     }
   } finally { await rm(root, { recursive: true, force: true }); }
 });

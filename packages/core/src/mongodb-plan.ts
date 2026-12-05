@@ -78,6 +78,10 @@ export function compileMongoFixturePlan(input: unknown) {
     { id: "amount-sum", command: {
       aggregate: collection, pipeline: [{ $group: { _id: null, total: { $sum: "$amount" } } }], cursor: {},
     }, field: "cursor.firstBatch.0.total", expected: sum },
+    { id: "currency-index", command: { listIndexes: collection, cursor: { batchSize: 16 } }, field: "@currency-index", expected: currency ? 1 : 0 },
+    { id: "currency-validator", command: { listCollections: 1, filter: { name: collection }, cursor: { batchSize: 2 } }, field: "@currency-validator", expected: currency ? 1 : 0 },
+    { id: "invalid-amount", command: { count: collection, query: { $or: [{ amount: { $not: { $type: "int" } } }, { amount: { $lt: 0 } }] } }, field: "n", expected: 0 },
+    { id: "invalid-currency", command: { count: collection, query: { currency: { $exists: true, $ne: "ARS" } } }, field: "n", expected: 0 },
   ];
   return {
     plan,
