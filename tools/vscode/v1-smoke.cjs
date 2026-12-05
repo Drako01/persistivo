@@ -85,6 +85,68 @@ exports.runV1Smoke = async function ({ workspace, installed, dispatch, render, p
   assert.equal(tsql.batches[0].statements[2].dml.predicate, "equality");
   assert.ok(tsql.dependencies.edges.some(edge => edge.operation === "read"));
   projection("sqlServerBatches", tsql);
+  // Separate synthetic workspaces keep the create-only publication tests isolated.
+  const nativeRoot = join(root, "native-revision");
+  fs.mkdirSync(nativeRoot);
+  const nativeWrite = (file, value) => fs.writeFileSync(join(nativeRoot, file),
+    typeof value === "string" ? value : JSON.stringify(value), { flag: "wx" });
+  nativeWrite("up.sql", "CREATE TABLE dbo." + marker + "(id INT);");
+  nativeWrite("down.sql", "DROP TABLE dbo." + marker + ";");
+  nativeWrite("draft.json", { schemaVersion: 1, kind: "native-revision-phase-selection",
+    framework: "alembic", engine: "sqlserver", version: "16.0.1000.6",
+    revisions: [{ revision: "initial", down_revision: null, depends_on: [],
+      path: "up.sql", down: "down.sql" }] });
+  const revisionPreview = await run(["framework-manifest-preview", nativeRoot, "draft.json"], 4);
+  assert.equal(revisionPreview.outputFile, "framework-phases.json");
+  await run(["framework-manifest-publish", nativeRoot, "draft.json", revisionPreview.approvalSha256], 0);
+  const nativePhases = await run(["framework-phase-review", nativeRoot, "framework-phases.json"], 4);
+  assert.equal(nativePhases.sourceBound, true);
+  assert.equal(nativePhases.migrations[0].rollback, "declared");
+  projection("frameworkPhases", nativePhases);
+  assert.equal((await dispatch(["framework-manifest-publish", nativeRoot, "draft.json", revisionPreview.approvalSha256])).code, 4);
+  const liquibaseRoot = join(root, "liquibase-tsql");
+  fs.mkdirSync(liquibaseRoot);
+  fs.writeFileSync(join(liquibaseRoot, "up.sql"), "CREATE TABLE dbo." + marker + "(id INT);");
+  fs.writeFileSync(join(liquibaseRoot, "changes.xml"),
+    '<databaseChangeLog><changeSet id="001" author="owner"><sqlFile path="up.sql" relativeToChangelogFile="true"/></changeSet></databaseChangeLog>');
+  const liquibaseArgs = [liquibaseRoot, "changes.xml", "16.0.1000.6", "sqlserver"];
+  const liquibasePreview = await run(["liquibase-manifest-preview", ...liquibaseArgs], 4);
+  assert.equal(liquibasePreview.outputFile, "framework-phases.json");
+  await run(["liquibase-manifest-publish", ...liquibaseArgs, liquibasePreview.approvalSha256], 0);
+  const liquibase = await run(["framework-phase-review", liquibaseRoot, "framework-phases.json"], 4);
+  assert.equal(liquibase.migrations[0].rollback, "unknown");
+  projection("frameworkPhases", liquibase);
+
+  const { normalizeM9SqlServer } = await installed("adapters/src/m9-source-normalize.js");
+  const sqlProfile = { engine: "sqlserver", version: "16.0.1000.6", database: "fixture", scope: "dbo" };
+  const sqlRaw = { version: sqlProfile.version, tables: [{ name: marker }],
+    columns: [{ tableName: marker, name: "value", max_length: 16 }],
+    indexes: [], constraints: [], foreignKeys: [] };
+  const sqlBefore = normalizeM9SqlServer(sqlRaw, sqlProfile, true);
+  const sqlAfter = normalizeM9SqlServer({ ...sqlRaw,
+    columns: [{ ...sqlRaw.columns[0], max_length: 8 }] }, sqlProfile, true);
+  write("sql-before.json", sqlBefore);
+  write("sql-after.json", sqlAfter);
+  const sqlDrift = await run(["sqlserver-metadata-compare", root, "sql-before.json", "sql-after.json"], 4);
+  assert.equal(sqlDrift.componentChanges[0].component, "column");
+  assert.equal(sqlDrift.componentChanges[0].kind, "DECLARED_CHANGED");
+  projection("sqlServerMetadataCompare", sqlDrift);
+
+  const { analyzeMongoDocuments } = await installed("adapters/src/mongo-document-analysis.js");
+  const mongoRaw = { version: "8.0.1", collections: [{ name: marker, options: {},
+    indexes: [{ name: "idx", key: { "$**": 1 } }] }] };
+  const mongoScope = sha("synthetic-mongo-scope");
+  const mongoBefore = analyzeMongoDocuments(mongoRaw, mongoScope);
+  const mongoAfter = analyzeMongoDocuments({ ...mongoRaw, collections: [{
+    ...mongoRaw.collections[0], indexes: [{ ...mongoRaw.collections[0].indexes[0], hidden: true }]
+  }] }, mongoScope);
+  write("mongo-before.json", mongoBefore);
+  write("mongo-after.json", mongoAfter);
+  const mongoDrift = await run(["mongodb-metadata-compare", root, "mongo-before.json", "mongo-after.json"], 4);
+  assert.ok(mongoDrift.findings.some(f => f.code === "INDEX_HIDDEN_REVIEW"));
+  assert.equal(mongoDrift.dependencies[0].status, "unknown-field");
+  projection("mongoMetadataCompare", mongoDrift);
+
   write("V1__sample.sql", down);
   write("manifest.json", { schemaVersion: 1, kind: "framework-sql-export",
     framework: "flyway", engine: "postgresql", version: "16.16",
@@ -121,11 +183,16 @@ exports.runV1Smoke = async function ({ workspace, installed, dispatch, render, p
     snapshots: [{ schemaVersion: 1, kind: "persistivo-enterprise-snapshot",
       projectSha256: sha("synthetic-project"), scopeSha256: sha("synthetic-scope"),
       engine: "mongodb", version: "8.0.1", environment: "development",
-      capturedAt: "2026-12-04T00:00:00.000Z", coverage: "partial", objects: [], findings: [] }] });
+      capturedAt: "2026-12-04T00:00:00.000Z", coverage: "partial",
+      objects: [{ identitySha256: sha("object"), definitionSha256: sha("definition"),
+        dependencies: [sha("unresolved-dependency")] }], findings: [] }] });
   const gate = await run(["enterprise-gate", root, "portfolio.json", "organization-policy.json"], 1);
   assert.equal(gate.publicationAuthorized, false);
   const enterprise = await run(["enterprise-review", root, "portfolio.json", "organization-policy.json"]);
   assert.equal(enterprise.verdict, "BLOCKED");
+  assert.deepEqual(enterprise.health[0].observations[0].unresolvedDependencyEdges, [{
+    objectSha256: sha("object"), dependencySha256: sha("unresolved-dependency")
+  }]);
   projection("enterpriseReview", enterprise);
   const { createMcpHandler } = await installed("cli/src/mcp.js");
   const handler = createMcpHandler(root);
@@ -143,5 +210,7 @@ exports.runV1Smoke = async function ({ workspace, installed, dispatch, render, p
   assert.equal(fs.readFileSync(join(root, "001_init.down.sql"), "utf8"), down);
   return { offlineEngineProfiles: profiles.length, frameworkPhases: "PASS",
     nativeExchange: "PASS", m9Plans: "PASS", enterprise: "PASS", mcpContract: "PASS",
-    syntheticDemos: "PASS", selectedProjects: "PASS", policyPublication: "PASS" };
+    syntheticDemos: "PASS", selectedProjects: "PASS", policyPublication: "PASS",
+    nativeRevisionPhases: "PASS", m9CatalogDrift: "PASS",
+    enterpriseDependencyObservations: "PASS" };
 };

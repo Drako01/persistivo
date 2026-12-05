@@ -20,7 +20,8 @@ export function verifyV1InstalledScope(qualification, version) {
   const v1 = qualification?.v1;
   return v1?.offlineEngineProfiles === 6 &&
     ["frameworkPhases", "nativeExchange", "m9Plans", "enterprise", "mcpContract",
-      "syntheticDemos", "selectedProjects", "policyPublication"]
+      "syntheticDemos", "selectedProjects", "policyPublication",
+      "nativeRevisionPhases", "m9CatalogDrift", "enterpriseDependencyObservations"]
       .every(key => v1[key] === "PASS");
 }
 

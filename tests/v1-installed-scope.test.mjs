@@ -13,6 +13,9 @@ test("v1 release requires all installed offline integration receipts", () => {
     syntheticDemos: "PASS",
     selectedProjects: "PASS",
     policyPublication: "PASS",
+    nativeRevisionPhases: "PASS",
+    m9CatalogDrift: "PASS",
+    enterpriseDependencyObservations: "PASS",
   };
   assert.equal(verifyV1InstalledScope({}, "0.5.0"), true);
   assert.equal(verifyV1InstalledScope({}, "1.0.0"), false);
