@@ -15,6 +15,14 @@ const readText = async (path, limit) =>
 const readJson = async (directory, name) =>
   parseStrictJson(await readText(join(directory, name), 1024 * 1024));
 
+export function verifyV1InstalledScope(qualification, version) {
+  if (Number(version.split(".")[0]) < 1) return true;
+  const v1 = qualification?.v1;
+  return v1?.offlineEngineProfiles === 6 &&
+    ["frameworkPhases", "nativeExchange", "m9Plans", "enterprise", "mcpContract"]
+      .every(key => v1[key] === "PASS");
+}
+
 export async function verifyRelease(directory, version, sourceSha) {
   if (
     !/^\d+\.\d+\.\d+$/.test(version ?? "") ||
@@ -79,10 +87,11 @@ export async function verifyRelease(directory, version, sourceSha) {
     evidence.installed.manifestMatched !== true ||
     !Array.isArray(evidence.installations) ||
     evidence.installations.length !== 2 ||
-    !["1.147.0", "1.149.0"].every((version) =>
+    !["1.147.0", "1.149.0"].every((editor) =>
       evidence.installations.some(
         (result) =>
-          result.qualification?.editor === version &&
+          result.qualification?.editor === editor &&
+          verifyV1InstalledScope(result.qualification, version) &&
           result.qualification.runtime === "PASS" &&
           result.artifactSha256 === report.artifactSha256 &&
           result.hostSmoke === "PASS" &&

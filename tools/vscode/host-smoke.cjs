@@ -130,6 +130,8 @@ exports.run = async () => {
   assert.ok(integrated.staticGate.integrated.changes > 0);
   assert.ok(integrated.staticGate.integrated.catalogUnresolved > 0);
   const { dispatch } = await installed("cli/src/commands.js");
+  const { runV1Smoke } = require("./v1-smoke.cjs");
+  const v1Qualification = await runV1Smoke({ workspace, installed, dispatch, render, projectProductResult, exportProductResult });
   const gate = await dispatch([
     "engine-static-gate",
     workspace,
@@ -390,6 +392,7 @@ exports.run = async () => {
         cancellation: "PASS",
         cleanup: "PASS",
         sourcePreserved: true,
+        v1: v1Qualification,
       }),
   );
   console.log(

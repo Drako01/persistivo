@@ -1,0 +1,109 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const { join } = require("node:path");
+const { createHash } = require("node:crypto");
+
+// Exercise installed code against a synthetic workspace, without starting servers.
+exports.runV1Smoke = async function ({ workspace, installed, dispatch, render, projectProductResult, exportProductResult }) {
+  const root = join(workspace, "v1-synthetic");
+  fs.mkdirSync(root);
+  const marker = "persistivo_v1_private_canary";
+  const write = (name, value) => fs.writeFileSync(join(root, name),
+    typeof value === "string" ? value : JSON.stringify(value), { flag: "wx" });
+  const sha = (value) => createHash("sha256").update(value).digest("hex");
+  const run = async (args, code) => {
+    const result = await dispatch(args);
+    assert.equal(result.stderr, "", args[0]);
+    if (code !== undefined) assert.equal(result.code, code, args[0]);
+    return JSON.parse(result.stdout);
+  };
+  const profiles = [["postgresql","16.16"],["mysql","8.4.4"],["mariadb","11.4.5"],
+    ["sqlite","3.49.1"],["sqlserver","16.0.1000.6"],["mongodb","8.0.1"]];
+  for (const [engine, version] of profiles)
+    assert.equal((await run(["engine-capabilities", engine, version])).family, engine);
+  const projection = (action, report, sources = []) => {
+    for (const locale of ["en", "es-AR", "pt-BR"]) {
+      const result = projectProductResult(locale, action, report);
+      assert.ok(result.tables.length > 0, action);
+      assert.ok(!render(locale, { kind: "product", result }, "a".repeat(32),
+        { sources: sources.map(Boolean) }).includes(marker));
+      assert.ok(!exportProductResult(result, locale, "json").content.includes(marker));
+    }
+  };
+  const up = "CREATE TABLE " + marker + "(id int);";
+  const down = "DROP TABLE " + marker + ";";
+  write("001_init.up.sql", up);
+  write("001_init.down.sql", down);
+  write("phases.json", { schemaVersion: 1, kind: "framework-phase-selection",
+    framework: "go-migrate", engine: "postgresql", version: "16.16",
+    entries: [{ id: "1", up: "001_init.up.sql", down: "001_init.down.sql",
+      dependsOn: [], nativeCombined: false }] });
+  const { reviewFrameworkPhases } = await installed("adapters/src/framework-phase-review.js");
+  const { readFindingSource } = await installed("adapters/src/finding-source.js");
+  let targets;
+  const phases = await reviewFrameworkPhases(root, "phases.json", undefined, value => { targets = value; });
+  assert.deepEqual(await run(["framework-phase-review", root, "phases.json"]), phases);
+  assert.equal(phases.rollbackVerified, false);
+  assert.equal(phases.migrations[0].rollback, "declared");
+  const target = targets.find(t => t.relativePath === "001_init.down.sql");
+  assert.ok(target);
+  assert.ok((await readFindingSource(root, target)).text.includes(marker));
+  projection("frameworkPhases", phases, targets);
+  write("V1__sample.sql", down);
+  write("manifest.json", { schemaVersion: 1, kind: "framework-sql-export",
+    framework: "flyway", engine: "postgresql", version: "16.16",
+    entries: [{ id: "1", path: "V1__sample.sql", sha256: sha(down), dependsOn: [] }] });
+  const exchange = await run(["exchange-scoped-export", root, "manifest.json", "probato-pr"], 4);
+  assert.equal(exchange.payload.evidence.executable, false);
+  assert.ok(!JSON.stringify(exchange).includes(marker));
+  const native = await run(["exchange-vinculivo", root, "manifest.json"]);
+  assert.equal(native.schema, "vinculivo-evidence-v1");
+  assert.ok(!JSON.stringify(native).includes(marker));
+  const sarif = await run(["exchange-probato-sarif", root, "manifest.json", "--include-source-paths"]);
+  assert.equal(sarif.version, "2.1.0");
+  assert.ok(!JSON.stringify(sarif).includes(marker));
+  write("sqlserver.json", { schemaVersion: 1, kind: "sqlserver-synthetic-plan",
+    version: "16.0.1000.6", seed: 42, rows: 12, variant: "safe", license: "developer-nonproduction" });
+  write("mongo.json", { schemaVersion: 1, kind: "mongodb-synthetic-plan",
+    version: "8.0.1", seed: 42, rows: 12, variant: "safe" });
+  for (const [command, filename, action] of [
+    ["sqlserver-fixture-plan", "sqlserver.json", "sqlServerFixturePlan"],
+    ["mongodb-fixture-plan", "mongo.json", "mongoFixturePlan"],
+  ]) {
+    const report = await run([command, root, filename], 4);
+    assert.equal(report.executable, false);
+    projection(action, report);
+  }
+  write("draft.json", { schemaVersion: 1, kind: "persistivo-organization-policy-draft",
+    maxCritical: 0, maxHigh: 0, maxDrift: 0, requireComplete: true });
+  const policy = await run(["enterprise-policy-prepare", root, "draft.json"], 0);
+  const { saveNewReviewedConfiguration } = await installed("adapters/src/engine-config-publication.js");
+  await saveNewReviewedConfiguration(root, "organization-policy.json", policy);
+  const original = fs.readFileSync(join(root, "organization-policy.json"));
+  await assert.rejects(saveNewReviewedConfiguration(root, "organization-policy.json", policy));
+  assert.deepEqual(fs.readFileSync(join(root, "organization-policy.json")), original);
+  write("portfolio.json", { schemaVersion: 1, kind: "persistivo-enterprise-portfolio",
+    snapshots: [{ schemaVersion: 1, kind: "persistivo-enterprise-snapshot",
+      projectSha256: sha("synthetic-project"), scopeSha256: sha("synthetic-scope"),
+      engine: "mongodb", version: "8.0.1", environment: "development",
+      capturedAt: "2026-12-04T00:00:00.000Z", coverage: "partial", objects: [], findings: [] }] });
+  const gate = await run(["enterprise-gate", root, "portfolio.json", "organization-policy.json"], 1);
+  assert.equal(gate.publicationAuthorized, false);
+  const enterprise = await run(["enterprise-review", root, "portfolio.json", "organization-policy.json"]);
+  assert.equal(enterprise.verdict, "BLOCKED");
+  projection("enterpriseReview", enterprise);
+  const { createMcpHandler } = await installed("cli/src/mcp.js");
+  const handler = createMcpHandler(root);
+  const request = (method, params, id) => handler({ jsonrpc: "2.0", id, method, params });
+  await request("initialize", { protocolVersion: "2025-03-26" }, 1);
+  await handler({ jsonrpc: "2.0", method: "notifications/initialized" });
+  const result = await request("tools/call", { name: "persistivo_enterprise_review",
+    arguments: { portfolio: "portfolio.json", policy: "organization-policy.json" } }, 2);
+  assert.equal(result.result.isError, false);
+  assert.equal(JSON.parse(result.result.content[0].text).verdict, "BLOCKED");
+  assert.equal((await request("tools/call", { name: "execute", arguments: {} }, 3)).result.isError, true);
+  assert.equal(fs.readFileSync(join(root, "001_init.up.sql"), "utf8"), up);
+  assert.equal(fs.readFileSync(join(root, "001_init.down.sql"), "utf8"), down);
+  return { offlineEngineProfiles: profiles.length, frameworkPhases: "PASS",
+    nativeExchange: "PASS", m9Plans: "PASS", enterprise: "PASS", mcpContract: "PASS" };
+};
