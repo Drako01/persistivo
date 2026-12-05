@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { panelBrandStyles, panelBrandMark } from "./panel-brand.js";
 import { sourceProfileCopy } from "./source-profile-copy.js";
 import { renderApproval, type ApprovalView } from "./approval-review.js";
@@ -784,13 +785,11 @@ export function render(
           : operationActions.some((a) => a === resultAction)
             ? actionView(resultAction as (typeof operationActions)[number])
             : "overview";
+  // The host renders the webview. Bind saved row focus/filter to exact
+  // result content, never to a row count that can collide across reviews.
   const resultKey =
-    state.kind === "product"
-      ? state.result.action +
-        ":" +
-        state.result.metrics.length +
-        ":" +
-        state.result.tables.map((t) => t.rows.length).join(",")
+    state.kind === "product" || state.kind === "result" || state.kind === "metadata"
+      ? createHash("sha256").update(JSON.stringify(state)).digest("hex")
       : String(resultAction ?? "");
   const config =
     state.kind === "result" && state.configSha256

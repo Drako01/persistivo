@@ -11,6 +11,7 @@ export function panelClient(nonce: string) {
     'let filter=filters.some(b=>b.dataset.filter===initial.initialFilter)?initial.initialFilter:"overview";' +
     'search.value=(initial.initialSearch??"").slice(0,120);' +
     'let lastFocus=typeof saved.focus==="string"?saved.focus.slice(0,160):"",restoring=false;' +
+    'if(saved.resultKey!==main.dataset.resultKey&&/^(source:|run:|input:result-)/.test(lastFocus))lastFocus="status";' +
     'const resultSearch=document.getElementById("result-search"),resultFacet=document.getElementById("result-facet");' +
     "if(resultFacet&&saved.resultKey===main.dataset.resultKey&&[...resultFacet.options].some(o=>o.value===saved.resultFacet))resultFacet.value=saved.resultFacet;" +
     'if(resultSearch&&saved.resultKey===main.dataset.resultKey&&typeof saved.resultSearch==="string")resultSearch.value=saved.resultSearch.slice(0,120);' +

@@ -36,6 +36,8 @@ export function relationalFailure(error: unknown): RelationalFailure {
       "ENTERPRISE_POLICY_CHANGED",
       "MCP_CLI_CHANGED",
       "DEMO_FILE_CHANGED",
+      "DEMO_INVENTORY_CHANGED",
+      "DEMO_RECEIPT_CHANGED",
       "DEMO_ROOT_CHANGED",
     ].includes(m)
   )

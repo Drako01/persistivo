@@ -75,3 +75,28 @@ test("navigation state is restored from the host without accepting forged comman
   assert.ok(html.includes('data-initial-filter="schema"'));
   assert.ok(html.includes('data-initial-search="&lt;script&gt;"'));
 });
+
+test("saved review focus and filters are scoped to exact result content", () => {
+  const nonce = "c".repeat(32);
+  const state = (value) => ({
+    kind: "product",
+    result: {
+      action: "enterpriseReview",
+      metrics: [["Policy", value]],
+      tables: [],
+    },
+  });
+  const key = (value, scope = "project") =>
+    render("en", state(value), nonce, { reviewScope: scope }).match(
+      /data-result-key="([^"]+)"/,
+    )[1];
+  assert.equal(key("first"), key("first"));
+  assert.notEqual(key("first"), key("second"));
+  assert.notEqual(key("first"), key("first", "other-project"));
+  assert.match(key("first"), /^project:[a-f0-9]{64}$/);
+  assert.ok(
+    render("en", state("second"), nonce).includes(
+      'if(saved.resultKey!==main.dataset.resultKey',
+    ),
+  );
+});

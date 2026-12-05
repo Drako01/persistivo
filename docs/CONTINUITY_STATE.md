@@ -1057,3 +1057,7 @@ Shared CLI/UI exact-byte and workspace-bound policy preview/publication; create-
 ### RF-39/43, RNF-11, M8 — demo integrity and candidate documentation
 
 Demo verification reconstructs the expected recipe and checks exact file inventory, contents, original workspace identity and receipt. CLI demo-verify is read-only; it returns INCONCLUSIVE for release and cannot authorize a runtime. Historical Windows evidence for `0aa66bfb8acd83ffb4557d71317fc44cc9129bef`: 1259 PASS / 7 SKIP / 0 FAIL, SQLite real and upgrade PASS; this is not a qualification of the newer HEAD. WSL, native consumer matrix and visual/operator acceptance remain pending. New tests written but not executed. No release acceptance modification.
+
+### M7 / RNF-08, RNF-11 — exact-result focus and filters
+
+Webview saved focus and filters are bound to an exact host-rendered result digest, not table dimensions. Changed results cannot restore stale source/run row focus; fallback is the operation status landmark. New demo inventory and receipt mismatches use the existing localized stale diagnostics. Regression written, not executed. Human WCAG review remains independent.
