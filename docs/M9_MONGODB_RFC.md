@@ -47,3 +47,7 @@ Array item schemas now expose nested redacted type and constraint observations u
 ### RF-46.2 — index visibility and wildcard dependency review
 
 Native MongoDB projections retain hidden index state (including explicitly unknown malformed metadata). Comparison reports hide/unhide as review-only operational changes without inferring loss of uniqueness or TTL enforcement. Legacy projections without visibility remain readable. Native wildcard key patterns are identified and never mapped to an exact declared field dependency. The localized Control Center exposes these diagnostics and retains collection identity in dependency changes. Regression tests written; execution NOT_RUN. No authority or acceptance change. Baseline e164953c8615000e9f9b91bc7f89a2ba1bb5540d.
+
+### RF-46.2 — index metadata interpretation boundary
+
+MongoDB native analysis explicitly records whether index options were interpretable. Malformed boolean, TTL or filter metadata remains unknown in risk comparisons rather than masquerading as relaxed uniqueness or removed retention policy. Exact definition digests and valid visibility observations remain reviewable; the localized Control Center exposes unknown metadata. Legacy projections remain readable. Regression written, NOT_RUN. Baseline f9e004314807558efaf6085eb42247ab16445322. No execution or release authority.

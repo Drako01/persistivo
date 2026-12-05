@@ -127,6 +127,10 @@ export function parseMongoDocumentAnalysis(input: unknown) {
             !!value &&
             typeof value === "object" &&
             Object.hasOwn(value, "hidden");
+          const hasCompleteness =
+            !!value &&
+            typeof value === "object" &&
+            Object.hasOwn(value, "metadataComplete");
           const i = exactRecord(value, [
             "identitySha256",
             "columns",
@@ -136,6 +140,7 @@ export function parseMongoDocumentAnalysis(input: unknown) {
             "ttlSeconds",
             ...(hasDefinition ? ["definitionSha256"] : []),
             ...(hasHidden ? ["hidden"] : []),
+            ...(hasCompleteness ? ["metadataComplete"] : []),
           ]);
           const columns = unique(
             array(i.columns, 32).map((value) => {
@@ -155,6 +160,14 @@ export function parseMongoDocumentAnalysis(input: unknown) {
               ? { definitionSha256: sha256(i.definitionSha256) }
               : {}),
             columns,
+            ...(hasCompleteness
+              ? {
+                  metadataComplete:
+                    bool(i.metadataComplete) &&
+                    i.hidden !== null &&
+                    columns.every((column) => column.kind !== "UNKNOWN"),
+                }
+              : {}),
             unique: bool(i.unique),
             ...(hasHidden
               ? { hidden: i.hidden === null ? null : bool(i.hidden) }
@@ -214,7 +227,9 @@ export function parseMongoDocumentAnalysis(input: unknown) {
         validationLevel === "unknown" ||
         indexes.some(
           (i) =>
-            i.hidden === null || i.columns.some((k) => k.kind === "UNKNOWN"),
+            i.metadataComplete === false ||
+            i.hidden === null ||
+            i.columns.some((k) => k.kind === "UNKNOWN"),
         )
       )
         findings.add("UNSUPPORTED_METADATA");
@@ -381,7 +396,12 @@ export function compareMongoDocumentAnalysis(before: unknown, after: unknown) {
         emit(id, key, "INDEX_SCOPE_UNKNOWN", "unknown");
         continue;
       }
+      const metadataKnown =
+        x?.metadataComplete !== false && y.metadataComplete !== false;
+      if (!metadataKnown)
+        emit(id, key, "INDEX_METADATA_UNKNOWN", "unknown");
       if (
+        metadataKnown &&
         y.ttlSeconds !== null &&
         (!x || x.ttlSeconds === null || y.ttlSeconds < x.ttlSeconds)
       )
@@ -392,6 +412,7 @@ export function compareMongoDocumentAnalysis(before: unknown, after: unknown) {
         y.definitionSha256 !== undefined &&
         x.definitionSha256 !== y.definitionSha256;
       if (
+        metadataKnown &&
         y.unique &&
         (!x?.unique ||
           JSON.stringify(x.columns) !== JSON.stringify(y.columns) ||
@@ -400,7 +421,7 @@ export function compareMongoDocumentAnalysis(before: unknown, after: unknown) {
           definitionChanged)
       )
         emit(id, key, "UNIQUENESS_PRECHECK_REQUIRED", "high");
-      if (x?.unique && !y.unique)
+      if (metadataKnown && x?.unique && !y.unique)
         emit(id, key, "UNIQUENESS_RELAXED_REVIEW", "high");
       const visibilityKnown =
         typeof x?.hidden === "boolean" && typeof y.hidden === "boolean";
@@ -415,6 +436,7 @@ export function compareMongoDocumentAnalysis(before: unknown, after: unknown) {
       if (x && (x.hidden === null || y.hidden === null))
         emit(id, key, "INDEX_VISIBILITY_UNKNOWN", "unknown");
       if (
+        metadataKnown &&
         x?.ttlSeconds !== null &&
         x?.ttlSeconds !== undefined &&
         (y.ttlSeconds === null || y.ttlSeconds > x.ttlSeconds)
@@ -425,10 +447,11 @@ export function compareMongoDocumentAnalysis(before: unknown, after: unknown) {
         (definitionChanged ||
           visibilityChanged ||
           JSON.stringify(x.columns) !== JSON.stringify(y.columns) ||
-          x.unique !== y.unique ||
-          x.sparse !== y.sparse ||
-          x.partial !== y.partial ||
-          x.ttlSeconds !== y.ttlSeconds)
+          (metadataKnown &&
+            (x.unique !== y.unique ||
+              x.sparse !== y.sparse ||
+              x.partial !== y.partial ||
+              x.ttlSeconds !== y.ttlSeconds)))
       )
         emit(id, key, "INDEX_DEFINITION_CHANGE_REVIEW", "medium");
     }

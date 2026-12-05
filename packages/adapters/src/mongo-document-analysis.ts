@@ -276,8 +276,18 @@ export function analyzeMongoDocuments(raw: unknown, scopeSha256: string) {
           : number(index.expireAfterSeconds);
       if (index.expireAfterSeconds !== undefined && (ttl === null || ttl < 0))
         unsupported = true;
+      const metadataComplete =
+        (index.unique === undefined || typeof index.unique === "boolean") &&
+        (index.sparse === undefined || typeof index.sparse === "boolean") &&
+        (index.hidden === undefined || typeof index.hidden === "boolean") &&
+        (index.partialFilterExpression === undefined ||
+          record(index.partialFilterExpression) !== null) &&
+        (index.expireAfterSeconds === undefined ||
+          (ttl !== null && ttl >= 0)) &&
+        columns.every((column) => column.kind !== "UNKNOWN");
       return {
         identitySha256: digest([scopeSha256, id, identifier(index.name)]),
+        metadataComplete,
         definitionSha256: mongoIndexDefinitionSha256(index),
         columns,
         unique: index.unique === true,

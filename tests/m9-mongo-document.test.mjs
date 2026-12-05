@@ -573,3 +573,40 @@ test("MongoDB hidden index transitions preserve enforcement and never infer wild
     );
   assert.doesNotMatch(JSON.stringify([a, b, w, report]), /private-|secret-/);
 });
+
+
+test("malformed MongoDB index metadata cannot imply uniqueness relaxation or TTL removal", async () => {
+  const { compareMongoDocumentAnalysis, parseMongoDocumentAnalysis } =
+    await import("../dist/packages/core/src/mongodb-document-policy.js");
+  const before = structuredClone(raw);
+  before.collections[0].indexes[0].unique = true;
+  const after = structuredClone(before);
+  after.collections[0].indexes[0].unique = "false";
+  after.collections[0].indexes[0].expireAfterSeconds = "invalid";
+  const a = analyzeMongoDocuments(before, scope);
+  const b = analyzeMongoDocuments(after, scope);
+  assert.equal(a.collections[0].indexes[0].metadataComplete, true);
+  assert.equal(b.collections[0].indexes[0].metadataComplete, false);
+  b.collections[0].findings = [];
+  assert.ok(
+    parseMongoDocumentAnalysis(b).collections[0].findings.includes(
+      "UNSUPPORTED_METADATA",
+    ),
+  );
+  const review = compareMongoDocumentAnalysis(a, b);
+  assert.ok(review.findings.some((f) => f.code === "INDEX_METADATA_UNKNOWN"));
+  assert.ok(
+    !review.findings.some((f) =>
+      ["UNIQUENESS_RELAXED_REVIEW", "TTL_RETENTION_REVIEW"].includes(f.code),
+    ),
+  );
+  const { projectProductResult } = await import(
+    "../dist/packages/ui/src/product-result.js"
+  );
+  for (const locale of ["en", "es-AR", "pt-BR"])
+    assert.ok(
+      projectProductResult(locale, "mongoMetadataCompare", review).tables.some(
+        (t) => t.rows.some((row) => row.includes("INDEX_METADATA_UNKNOWN")),
+      ),
+    );
+});

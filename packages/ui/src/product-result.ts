@@ -1832,6 +1832,7 @@ export function projectProductResult(
           "INDEX_HIDDEN_REVIEW",
           "INDEX_VISIBLE_REVIEW",
           "INDEX_VISIBILITY_UNKNOWN",
+          "INDEX_METADATA_UNKNOWN",
         ]),
         allowed(f.severity, ["high", "medium", "unknown"]),
       ],
