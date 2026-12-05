@@ -53,6 +53,13 @@ validate() {
 
   stage "12. DOCKER PREFLIGHT"
   docker --version
+  # M9 TLS sources need root-owned native clients; fail here, not after the long matrices.
+  mongosh_client="$(command -v mongosh)" || fail "Falta mongosh en PATH"
+  sqlcmd_client=/opt/mssql-tools18/bin/sqlcmd
+  [[ -x "$sqlcmd_client" ]] || fail "Falta sqlcmd ODBC 18 (paquete mssql-tools18) en $sqlcmd_client"
+  "$mongosh_client" --version
+  # sqlcmd -? may exit nonzero after printing usage; the version line is the check.
+  grep -E '^Version 18\.' <<< "$("$sqlcmd_client" -? 2>&1 || true)"
   test -x /usr/lib/postgresql/16/bin/initdb
   /usr/lib/postgresql/16/bin/postgres --version
   command -v xvfb-run
@@ -109,8 +116,8 @@ NODE
   node tools/relational/test-m9-mongo-real.mjs "$mongo_version" "$mongo_digest" --approve-owned-synthetic
   node tools/relational/test-m9-sqlserver-real.mjs "$mssql_version" "$mssql_digest" --accept-developer-license-and-approve-synthetic
   stage "17B. M9 FUENTES TLS REALES"
-  node tools/relational/test-m9-source-real.mjs mongodb "$mongo_version" "$mongo_digest" "$(command -v mongosh)" --approve-owned-tls-fixture
-  node tools/relational/test-m9-source-real.mjs sqlserver "$mssql_version" "$mssql_digest" "$(command -v sqlcmd)" --accept-developer-license-and-approve-owned-tls-fixture
+  node tools/relational/test-m9-source-real.mjs mongodb "$mongo_version" "$mongo_digest" "$mongosh_client" --approve-owned-tls-fixture
+  node tools/relational/test-m9-source-real.mjs sqlserver "$mssql_version" "$mssql_digest" "$sqlcmd_client" --accept-developer-license-and-approve-owned-tls-fixture
   stage "18. VSIX RELEASE"
   check_head
   clean_tree

@@ -9,6 +9,7 @@ import { mkdtemp, realpath, mkdir, writeFile, readFile, chmod, rm } from "node:f
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { captureM9Source } from "../../dist/packages/adapters/src/m9-source.js";
+import { mongoshFileProgram } from "../../dist/packages/core/src/mongodb-runtime-policy.js";
 
 const [engine, version, digest, executable, approval, ...rest] = process.argv.slice(2);
 const mongo = engine === "mongodb";
@@ -67,7 +68,7 @@ async function ownedInput(args, input, timeout=30000) {
   });
 }
 const mongoAdmin = program => ownedInput(["/usr/bin/mongosh","--nodb","--norc","--quiet","--file","/dev/stdin"],
-  'const conn=new Mongo("mongodb://127.0.0.1:27017/?directConnection=true&tls=true&tlsCAFile=/tmp/persistivo-tls/ca.pem");const admin=conn.getDB("admin");'+program);
+  mongoshFileProgram('const conn=new Mongo("mongodb://127.0.0.1:27017/?directConnection=true&tls=true&tlsCAFile=/tmp/persistivo-tls/ca.pem");const admin=conn.getDB("admin");'+program));
 const sqlAdmin = program => ownedInput(["/bin/sh","-ec",'IFS= read -r SQLCMDPASSWORD; export SQLCMDPASSWORD; exec /opt/mssql-tools18/bin/sqlcmd -S 127.0.0.1,1433 -U sa -d master -N -C -b -r1 -l 3 -t 20 -h -1 -W -x'],
   secret+"\nSET NOCOUNT ON;\n"+program+"\nGO\n");
 try {
@@ -101,15 +102,16 @@ try {
   if(!mongo)await docker(["cp",join(tls,"mssql.conf"),id+":/var/opt/mssql/mssql.conf"]);
   await verify(false);
   await docker(["container","start",id]);
-  let ready=false;
+  let ready=false,lastProbe="none";
   for(let i=0;i<45&&!ready;i++){
     try{
       const output=mongo?await mongoAdmin('print((await admin.runCommand({ping:1})).ok);'):await sqlAdmin("SELECT CONVERT(varchar(32),SERVERPROPERTY('ProductVersion'));");
       ready=output===(mongo?"1":version);
-    }catch{}
+      if(!ready)lastProbe="unexpected readiness output length "+output.length;
+    }catch(error){lastProbe=error.message;}
     if(!ready)await new Promise(r=>setTimeout(r,1000));
   }
-  assert.ok(ready,"native server ready");
+  assert.ok(ready,"native server ready ("+lastProbe+")");
   if(mongo){
     await mongoAdmin('await admin.createUser({user:"bootstrap",pwd:'+JSON.stringify(secret)+',roles:["root"]});');
     await mongoAdmin('await admin.auth("bootstrap",'+JSON.stringify(secret)+');const db=conn.getDB("fixturedb");'+

@@ -1,8 +1,5 @@
 import type { M9Source } from "../../core/src/m9-source-contract.js";
-import {
-  m9SourcePassword,
-  parseM9Source,
-} from "../../core/src/m9-source-contract.js";
+import { parseM9Source } from "../../core/src/m9-source-contract.js";
 import { isIP } from "node:net";
 import { mongoshFileProgram } from "../../core/src/mongodb-runtime-policy.js";
 
@@ -124,18 +121,15 @@ export function sqlServerMetadataArgs(p: M9Source, certificate: string) {
     "-x",
   ];
 }
-export function mongoMetadataProgram(
-  p: M9Source,
-  password: string,
-  certificate: string,
-) {
+/** Environment variable that carries the MongoDB source password to mongosh.
+ * The program file never contains the credential; the script removes the
+ * variable from its own environment as soon as it is read. */
+export const M9_MONGO_PASSWORD_ENV = "PERSISTIVO_M9_SOURCE_PASSWORD";
+export function mongoMetadataProgram(p: M9Source, certificate: string) {
   if (p.engine !== "mongodb" || !isIP(p.ip)) throw Error("M9_SOURCE_ENGINE");
   const ip = isIP(p.ip) === 6 ? "[" + p.ip + "]" : p.ip;
-  const uri =
-    "mongodb://" +
-    encodeURIComponent(p.role) +
-    ":" +
-    encodeURIComponent(m9SourcePassword(password)) +
+  const uriPrefix = "mongodb://" + encodeURIComponent(p.role) + ":";
+  const uriSuffix =
     "@" +
     ip +
     ":" +
@@ -150,8 +144,15 @@ export function mongoMetadataProgram(
   return mongoshFileProgram(
     [
       "await config.set('enableTelemetry',false);await config.set('disableLogging',true);await config.set('updateURL','');await config.set('disableSchemaSampling',true);",
+      "const secret=process.env." +
+        M9_MONGO_PASSWORD_ENV +
+        ";delete process.env." +
+        M9_MONGO_PASSWORD_ENV +
+        ";if(typeof secret!=='string'||!secret)throw Error('METADATA_CREDENTIAL');",
       "const session=new Mongo(" +
-        JSON.stringify(uri) +
+        JSON.stringify(uriPrefix) +
+        "+encodeURIComponent(secret)+" +
+        JSON.stringify(uriSuffix) +
         ").getDB(" +
         JSON.stringify(p.database) +
         ");",

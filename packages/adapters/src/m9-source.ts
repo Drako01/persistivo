@@ -26,6 +26,7 @@ import { rootGuard } from "./runtime-journal-store.js";
 import { readBounded, readLocalJson } from "./local-file.js";
 import { hash } from "./runtime-preflight.js";
 import {
+  M9_MONGO_PASSWORD_ENV,
   mongoMetadataProgram,
   sqlServerMetadataProgram,
   sqlServerMetadataArgs,
@@ -247,13 +248,18 @@ export async function captureM9Source(o: Options) {
       }),
       { mode: 0o600, flag: "wx" },
     );
-    const program =
-      p.engine === "mongodb"
-        ? mongoMetadataProgram(p, password, localCertificate)
-        : sqlServerMetadataProgram(p);
+    // mongosh cannot open /dev/stdin when Node hands it a socket, so its
+    // credential-free program is a private file; sqlcmd reads stdin.
+    const mongoProgram = join(dir, "metadata.js");
+    if (p.engine === "mongodb")
+      await writeFile(mongoProgram, mongoMetadataProgram(p, localCertificate), {
+        mode: 0o600,
+        flag: "wx",
+      });
+    const stdin = p.engine === "mongodb" ? "" : sqlServerMetadataProgram(p);
     const args =
       p.engine === "mongodb"
-        ? ["--nodb", "--norc", "--quiet", "--file", "/dev/stdin"]
+        ? ["--nodb", "--norc", "--quiet", "--file", mongoProgram]
         : sqlServerMetadataArgs(p, localCertificate);
     const authority = await sourceReadOnly(binding, async () => {
       await active();
@@ -282,7 +288,7 @@ export async function captureM9Source(o: Options) {
                 LC_ALL: "C.UTF-8",
                 ...(p.engine === "sqlserver"
                   ? { SQLCMDPASSWORD: password }
-                  : {}),
+                  : { [M9_MONGO_PASSWORD_ENV]: password }),
               },
               shell: false,
               signal: o.signal,
@@ -295,7 +301,7 @@ export async function captureM9Source(o: Options) {
               error ? fail(Error("M9_SOURCE_NATIVE_BLOCKED")) : ok(stdout),
           );
           child.stdin?.on("error", () => {});
-          child.stdin?.end(program);
+          child.stdin?.end(stdin);
         }),
     );
     await active();

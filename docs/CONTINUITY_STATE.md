@@ -8,6 +8,12 @@ Correcciones de esta sesión, todas encontradas ejecutando el producto real:
 - `5a8136b`: la tabla de soporte de frameworks se reconcilió con la discovery nativa.
 - `bbd6c24`: `mongosh --file` rechaza el `await` de nivel superior. Los programas internos MongoDB (rehearsal y metadata) ahora corren dentro de una única función async.
 - `7d2d253`: el binario oficial `sqlservr` trae la file capability `cap_net_bind_service=ep`. Con `cap-drop ALL` y `no-new-privileges` fallaba con exit 126. Ahora se concede solo `NET_BIND_SERVICE`, y las políticas de target y live verifican exactamente ese conjunto: CapBnd = 0x400, CapAmb = 0, y CapEff/CapPrm en 0 o 0x400.
+- Validación integral WSL del owner sobre `8aea0e2`: etapas 00–17 PASS (calidad offline, Docker, matrices M3–M5, TLS MySQL/MariaDB y fixtures M9 MongoDB y SQL Server). Falló la etapa 17B (fuentes TLS M9) por tres defectos, corregidos en el commit siguiente:
+  - El fixture `test-m9-source-real.mjs` enviaba `await` de nivel superior a `mongosh --file`. Ahora reutiliza `mongoshFileProgram`, y el probe de readiness informa la última causa en lugar de tragarla.
+  - La captura MongoDB del producto pasaba el programa por `--file /dev/stdin`. Node entrega stdin como socket y mongosh no puede abrirlo (ENXIO). Ahora el programa, sin credencial, se escribe con modo 0600 en el directorio privado de la captura. La contraseña viaja por `PERSISTIVO_M9_SOURCE_PASSWORD`, igual que `SQLCMDPASSWORD`, y el script la elimina de su entorno al leerla.
+  - El runner WSL tomaba `sqlcmd` de PATH, pero `mssql-tools18` no estaba instalado. Ahora la etapa 12 exige `mongosh` y `/opt/mssql-tools18/bin/sqlcmd` (ODBC 18) antes de las matrices largas, y 17B usa esas rutas.
+  - Resultado sobre el fix: `M9_MONGODB_TLS_SOURCE_REAL=PASS` real en WSL. SQL Server 17B queda NOT_RUN hasta que se instale `mssql-tools18`.
+  - La aceptación exige logs Windows y WSL integrales sobre el SHA final. Esta evidencia parcial no la sustituye.
 - `fcb3b72`: `realpath` devuelve la unidad en mayúscula, y VS Code, las shells e `import.meta.url` pueden entregarla en minúscula. Con eso se rechazaban raíces CLI/MCP y la ruta del CLI del Harness. Un único `localPath` alimenta ahora `rootGuard`, todas las comparaciones de raíz seleccionada y la ruta de proyecto de la extensión.
 
 Evidencia ejecutada en este entorno. No sustituye la validación del owner y no es calificación:

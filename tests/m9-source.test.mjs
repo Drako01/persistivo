@@ -5,6 +5,7 @@ import { parseM9Source } from "../dist/packages/core/src/m9-source-contract.js";
 import {
   sqlServerMetadataProgram,
   sqlServerMetadataArgs,
+  M9_MONGO_PASSWORD_ENV,
   mongoMetadataProgram,
 } from "../dist/packages/adapters/src/m9-source-program.js";
 import {
@@ -45,7 +46,12 @@ test("source profiles and fixed catalog programs reject injected SQL and never o
     port: 27017,
     scope: "fixturedb",
   });
-  const program = mongoMetadataProgram(m, "test-password", "/tmp/root.pem");
+  const program = mongoMetadataProgram(m, "/tmp/root.pem");
+  // The credential travels only through the child environment, never the file.
+  assert.ok(program.includes("=process.env." + M9_MONGO_PASSWORD_ENV + ";"));
+  assert.ok(
+    program.includes("delete process.env." + M9_MONGO_PASSWORD_ENV + ";"),
+  );
   assert.match(program, /showPrivileges:true/);
   assert.match(program, /directConnection=true/);
   assert.match(program, /listCollections/);

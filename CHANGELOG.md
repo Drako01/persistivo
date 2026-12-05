@@ -20,6 +20,8 @@
 - Add localized Control Center and CLI entry points and cumulative Windows/WSL qualification runners; all new engine qualification remains NOT_RUN.
 - Fix MongoDB synthetic rehearsal and metadata programs that used top-level `await` under `mongosh --file`; programs now run inside one async function.
 - Fix SQL Server Developer rehearsal startup: the official `sqlservr` file capability requires exactly `NET_BIND_SERVICE`; target and live isolation verify that single capability and nothing else.
+- Fix MongoDB TLS metadata capture on Linux: mongosh cannot open a socket stdin, so the credential-free program runs from a private 0600 file and the password travels only through the child environment.
+- Fail the WSL runner at preflight when `mongosh` or ODBC `sqlcmd` 18 is missing instead of after the long matrices.
 - Normalize the Windows drive letter spelling at every workspace guard so CLI, MCP and Harness paths match `realpath`.
 - Code is complete for M6–M10. Owner local validation, acceptance and qualification remain pending; this entry does not authorize publication.
 
