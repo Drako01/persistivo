@@ -16,21 +16,21 @@ import { checkedPath } from "./framework-analysis.js";
 import { hash } from "./runtime-preflight.js";
 import type { FindingTarget } from "./finding-targets.js";
 
-/** Review explicitly exported phases, never load a migration script or infer
- * rollback correctness. Missing rollback remains a distinct unknown. */
-export async function reviewFrameworkPhases(root: string, selection: string, ledgerFile?: string,
-  onSources?: (targets: readonly (FindingTarget | null)[]) => void) {
-  const guard = await rootGuard(root);
-  const raw = await readLocalJson(guard.selected, selection, 262144);
-  const r = exactRecord(raw.value, ["schemaVersion","kind","framework","engine","version","entries"]);
-  if (r.schemaVersion !== 1 || r.kind !== "framework-phase-selection" || !Array.isArray(r.entries) ||
-      !r.entries.length || r.entries.length > limits.files || ledgerFile === selection) throw Error("FRAMEWORK_PHASE_SELECTION");
+/** Parse a declared selection; schema 2 binds both physical SQL exports. */
+export function parseFrameworkPhaseSelection(input: unknown) {
+  const r = exactRecord(input, ["schemaVersion","kind","framework","engine","version","entries"]);
+  const bound = r.schemaVersion === 2;
+  if ((!bound && r.schemaVersion !== 1) || r.kind !== "framework-phase-selection" || !Array.isArray(r.entries) ||
+      !r.entries.length || r.entries.length > limits.files) throw Error("FRAMEWORK_PHASE_SELECTION");
   const entries = r.entries.map(value => {
-    const e = exactRecord(value, ["id","up","down","dependsOn","nativeCombined"]);
+    const e = exactRecord(value, ["id","up","down","dependsOn","nativeCombined", ...(bound ? ["upSha256","downSha256"] : [])]);
     if (typeof e.nativeCombined !== "boolean" || !Array.isArray(e.dependsOn) ||
         e.dependsOn.length > limits.files) throw Error("FRAMEWORK_PHASE_SELECTION");
     const id = frameworkId(e.id), up = sqlPath(e.up), down = e.down === null ? null : sqlPath(e.down);
-    return { id, up, down, dependsOn: e.dependsOn.map(frameworkId), nativeCombined:e.nativeCombined };
+    const upSha256 = bound ? sha256(e.upSha256) : null;
+    const downSha256 = bound && down !== null ? sha256(e.downSha256) : null;
+    if (bound && down === null && e.downSha256 !== null) throw Error("FRAMEWORK_PHASE_BINDING");
+    return { id, up, down, dependsOn: e.dependsOn.map(frameworkId), nativeCombined:e.nativeCombined, upSha256, downSha256 };
   });
   const manifest = parseEngineFramework({schemaVersion:1,kind:"framework-sql-export",framework:r.framework,
     engine:r.engine,version:r.version,entries:entries.map(e=>({id:e.id,path:e.up,dependsOn:e.dependsOn,sha256:"0".repeat(64)}))});
@@ -61,6 +61,16 @@ export async function reviewFrameworkPhases(root: string, selection: string, led
     }
     if (framework === "typeorm" && !/^[A-Za-z][A-Za-z0-9_]*\d{13}$/.test(e.id)) throw Error("FRAMEWORK_PHASE_IDENTITY");
   }
+  return {manifest, framework, entries, bound};
+}
+
+/** Review explicitly exported phases without executing SQL. */
+export async function reviewFrameworkPhases(root: string, selection: string, ledgerFile?: string,
+  onSources?: (targets: readonly (FindingTarget | null)[]) => void) {
+  if (ledgerFile === selection) throw Error("FRAMEWORK_PHASE_SELECTION");
+  const guard = await rootGuard(root);
+  const raw = await readLocalJson(guard.selected, selection, 262144);
+  const {manifest, framework, entries, bound} = parseFrameworkPhaseSelection(raw.value);
   const adapter=resolveEngine(manifest.profile.family);
   const digests=new Map<string,string>();
   const targets: FindingTarget[]=[];
@@ -89,6 +99,7 @@ export async function reviewFrameworkPhases(root: string, selection: string, led
   const ledgerEntries:FrameworkEntry[]=[];
   for(const [index,e] of entries.entries()){
     const up=await load(e.up);
+    if (bound && e.upSha256 !== up.digest) throw Error("FRAMEWORK_SOURCE_CHANGED");
     ledgerEntries.push({id:e.id,path:e.up,sha256:up.digest,dependsOn:e.dependsOn});
     let upReview,downReview;
     if(e.nativeCombined){
@@ -100,6 +111,7 @@ export async function reviewFrameworkPhases(root: string, selection: string, led
       if(framework==="goose"&&/--\s*\+goose\b/i.test(up.text))throw Error("FRAMEWORK_PHASE_COMBINED");
       upReview=inspect(up,up.text,1);
       const down=e.down?await load(e.down):null;
+      if (bound && down && e.downSha256 !== down.digest) throw Error("FRAMEWORK_SOURCE_CHANGED");
       if(down&&framework==="goose"&&/--\s*\+goose\b/i.test(down.text))throw Error("FRAMEWORK_PHASE_COMBINED");
       downReview=down?inspect(down,down.text,1):null;
     }
@@ -125,5 +137,5 @@ export async function reviewFrameworkPhases(root: string, selection: string, led
   onSources?.(targets);
   return {kind:"framework-phase-review",framework,profile:manifest.profile,selectionSha256:hash(raw.bytes),
     ledgerSha256:ledgerInput?hash(ledgerInput.bytes):null,ledger,dependencies:inspectFrameworkDependencies(ledgerEntries),
-    migrations,totalBytes,statements,findings,rollbackVerified:false,provenance:"declared-unverified",verdict:"INCONCLUSIVE",executable:false};
+    migrations,totalBytes,statements,findings,sourceBound:bound,rollbackVerified:false,provenance:"declared-unverified",verdict:"INCONCLUSIVE",executable:false};
 }

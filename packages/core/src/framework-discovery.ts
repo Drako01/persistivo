@@ -34,6 +34,12 @@ export function classifyFrameworkPaths(input: unknown, paths: readonly string[])
       migrations.push({ id: frameworkId(name.slice(0, -4)), kind: "repeatable", up: path, down: null, combined: false });
       continue;
     }
+    if (framework === "flyway" && /^U[0-9]+(?:[._][0-9]+)*__[A-Za-z0-9_-]+\.sql$/.test(name)) {
+      const id = nativeVersion("flyway", "V" + name.slice(1));
+      if (downs.has(id)) throw Error("FRAMEWORK_DISCOVERY_AMBIGUOUS");
+      downs.set(id, { path, stem: "" });
+      continue;
+    }
     if (framework === "go-migrate" && /^[0-9]{1,18}_[A-Za-z0-9_-]+\.down\.sql$/.test(name)) {
       const stem = path.slice(0, -9);
       const id = nativeVersion("go-migrate", stem + ".up.sql");
@@ -49,7 +55,7 @@ export function classifyFrameworkPaths(input: unknown, paths: readonly string[])
     throw Error("FRAMEWORK_DISCOVERY_AMBIGUOUS");
   for (const [id, down] of downs) {
     const up = migrations.find(m => m.id === id);
-    if (!up || upStems.get(id) !== down.stem) throw Error("FRAMEWORK_DISCOVERY_ORPHAN_DOWN");
+    if (!up || up.kind !== "versioned" || (framework === "go-migrate" && upStems.get(id) !== down.stem)) throw Error("FRAMEWORK_DISCOVERY_ORPHAN_DOWN");
     up.down = down.path;
   }
   migrations.sort((a, b) => {

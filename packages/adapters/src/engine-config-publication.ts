@@ -2,6 +2,7 @@ import { verifyOrganizationPolicy } from "./enterprise-policy.js";
 import { parseM9Source } from "../../core/src/m9-source-contract.js";
 import { parseMongoFixturePlan } from "../../core/src/mongodb-plan.js";
 import { parseSqlServerFixturePlan } from "../../core/src/sqlserver-fixture-plan.js";
+import { parseFrameworkPhaseSelection } from "./framework-phase-review.js";
 import { parseEngineFramework } from "./engine-framework.js";
 import { parseSourceProfile } from "./postgres-source.js";
 import { parseServerSource } from "./server-source.js";
@@ -33,6 +34,7 @@ export async function saveNewReviewedConfiguration(
     | "postgres-source.json"
     | "server-source.json"
     | "framework.json"
+    | "framework-phases.json"
     | "m9-source.json"
     | "mongo-plan.json"
     | "sqlserver-plan.json"
@@ -46,6 +48,7 @@ export async function saveNewReviewedConfiguration(
       "postgres-source.json",
       "server-source.json",
       "framework.json",
+      "framework-phases.json",
       "m9-source.json",
       "mongo-plan.json",
       "sqlserver-plan.json",
@@ -56,6 +59,9 @@ export async function saveNewReviewedConfiguration(
   if (file === "persistivo-engine.json") parseEngineProjectConfig(config, true);
   else if (file === "postgres-source.json") parseSourceProfile(config);
   else if (file === "framework.json") parseEngineFramework(config);
+  else if (file === "framework-phases.json") {
+    if (!parseFrameworkPhaseSelection(config).bound) throw Error("FRAMEWORK_PHASE_BINDING");
+  }
   else if(file==="m9-source.json")parseM9Source(config);
   else if(file==="mongo-plan.json")parseMongoFixturePlan(config);
   else if(file==="sqlserver-plan.json")parseSqlServerFixturePlan(config);
@@ -68,7 +74,7 @@ export async function saveNewReviewedConfiguration(
     guard.selected,
     ".persistivo-config-" + randomBytes(16).toString("hex") + ".tmp",
   );
-  const maxBytes = file === "framework.json" ? 262144 : 16384;
+  const maxBytes = file === "framework.json" || file === "framework-phases.json" ? 262144 : 16384;
   if (Buffer.byteLength(bytes) > maxBytes) throw Error("CONFIG_BYTE_LIMIT");
   const target = join(guard.selected, file);
   await guard.verify();

@@ -98,7 +98,21 @@ export async function discoverFramework(root: string, frameworkInput: unknown, e
   if (JSON.stringify(await inventory(guard.selected, directory, framework === "prisma")) !== JSON.stringify(paths))
     throw Error("FRAMEWORK_INVENTORY_CHANGED");
   await guard.verify();
-  return { kind: "framework-discovery-review", framework, profile, migrations, gaps: plan.gaps,
+  // Repeatables have a distinct history contract; do not silently omit them
+  // from a phase selection or pretend that they have inverse migrations.
+  const phaseSelection = migrations.some(m => m.kind === "repeatable") ? null : {
+    schemaVersion: 2,
+    kind: "framework-phase-selection",
+    framework,
+    engine: profile.family,
+    version: profile.version,
+    entries: migrations.map(m => ({
+      id: m.id, up: m.up, down: m.down, dependsOn: [],
+      nativeCombined: m.combined, upSha256: m.sourceSha256,
+      downSha256: m.down ? m.downReview?.sha256 ?? null : null,
+    })),
+  };
+  return { kind: "framework-discovery-review", framework, profile, migrations, phaseSelection, gaps: plan.gaps,
     totalBytes, statements, provenance: "local-declared", verdict: "INCONCLUSIVE", executable: false };
 }
 

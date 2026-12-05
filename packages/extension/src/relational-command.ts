@@ -49,6 +49,7 @@ const copy = {
     waiver: "Engine-bound risk waiver JSON",
     selection: "Framework selection JSON with ordered SQL exports",
     createFramework: "Create framework.json without replacing existing files?",
+    createPhases: "Create framework-phases.json with the reviewed source digests, without replacing existing files?",
     create: "Create",
     consumer: "Select evidence consumer (file exchange only)",
     sarifConfirm: "Include relative SQL file paths and line numbers for Probato PR SARIF? No SQL text is exported.",
@@ -85,6 +86,7 @@ const copy = {
     waiver: "Política de excepciones del motor (JSON)",
     selection: "JSON de selección de framework con exportaciones SQL ordenadas",
     createFramework: "¿Crear framework.json sin reemplazar archivos existentes?",
+    createPhases: "¿Crear framework-phases.json con los hashes revisados, sin reemplazar archivos existentes?",
     create: "Crear",
     consumer: "Seleccioná el consumidor (solo intercambio de archivos)",
     sarifConfirm: "¿Incluir rutas SQL relativas y líneas para SARIF de Probato PR? No se exporta texto SQL.",
@@ -121,6 +123,7 @@ const copy = {
     waiver: "Política de exceções do motor (JSON)",
     selection: "JSON de seleção de framework com exportações SQL ordenadas",
     createFramework: "Criar framework.json sem substituir arquivos existentes?",
+    createPhases: "Criar framework-phases.json com os hashes revisados, sem substituir arquivos existentes?",
     create: "Criar",
     consumer: "Selecione o consumidor (somente intercâmbio de arquivos)",
     sarifConfirm: "Incluir caminhos SQL relativos e linhas para SARIF do Probato PR? Nenhum texto SQL é exportado.",
@@ -389,7 +392,7 @@ export async function relationalCommand(
       const { discoverableFrameworks } = await import("../../core/src/framework-discovery.js");
       const framework = await vscode.window.showQuickPick([...discoverableFrameworks]);
       if (!framework || !current()) return;
-      const engine = await vscode.window.showQuickPick(framework === "goose" ? ["postgresql"] : engineFamilies(), { placeHolder: t.engine });
+      const engine = await vscode.window.showQuickPick(engineFamilies(), { placeHolder: t.engine });
       if (!engine || !current()) return;
       const version = await ask(t.version);
       if (!version || !current()) return;
@@ -399,7 +402,21 @@ export async function relationalCommand(
       const ledger = framework === "flyway" ? await ask(t.optionalLedger) : "";
       if (ledger === undefined || !current()) return;
       const report = ledger ? await discoverFlywayWithLedger(root, engine, version, directory, ledger) : await discoverFramework(root, framework, engine, version, directory);
-      if (current()) await show(report);
+      if (!current()) return;
+      await show(report);
+      if (!current() || !report.phaseSelection) return;
+      const approval = await vscode.window.showInformationMessage(t.createPhases, {modal:true}, t.create);
+      if (approval !== t.create || !current()) return;
+      const confirmed = ledger ? await discoverFlywayWithLedger(root, engine, version, directory, ledger) : await discoverFramework(root, framework, engine, version, directory);
+      if (!confirmed.phaseSelection || JSON.stringify(confirmed) !== JSON.stringify(report)) throw Error("FRAMEWORK_SELECTION_CHANGED");
+      if (!current()) return;
+      const {saveNewReviewedConfiguration} = await import("../../adapters/src/engine-config-publication.js");
+      await saveNewReviewedConfiguration(root, "framework-phases.json", confirmed.phaseSelection, current);
+      if (!current()) return;
+      const {reviewFrameworkPhases} = await import("../../adapters/src/framework-phase-review.js");
+      let targets: readonly (FindingTarget | null)[] = [];
+      const review = await reviewFrameworkPhases(root, "framework-phases.json", undefined, value => {targets = value;});
+      if (current()) await show(review, false, targets);
       return;
     }
     if (action === "sqlServerFramework") {

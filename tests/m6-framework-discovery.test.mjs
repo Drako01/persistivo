@@ -63,3 +63,33 @@ test("Goose native phases use each declared relational lexer and retain rollback
     assert.equal((await dispatch(["framework-discover",root,"goose","mysql","8.4.4","migrations"])).stdout,"");
   } finally { await rm(root,{recursive:true,force:true}); }
 });
+
+
+test("Flyway undo discovery pairs by normalized version without inferring repeatable rollback", () => {
+  const result = classifyFrameworkPaths("flyway", ["V1__create.sql","U1__undo.sql","R__view.sql"]);
+  assert.equal(result.migrations[0].down,"U1__undo.sql");
+  assert.equal(result.migrations[1].down,null);
+  assert.throws(() => classifyFrameworkPaths("flyway", ["U2__orphan.sql","V1__create.sql"]));
+  assert.throws(() => classifyFrameworkPaths("flyway", ["V1__create.sql","U1__undo.sql","U1_0__duplicate.sql"]));
+});
+
+test("discovery produces create-only phase selections bound to reviewed source bytes", async () => {
+  const {discoverFramework} = await import("../dist/packages/adapters/src/framework-discovery.js");
+  const {saveNewReviewedConfiguration} = await import("../dist/packages/adapters/src/engine-config-publication.js");
+  const {reviewFrameworkPhases} = await import("../dist/packages/adapters/src/framework-phase-review.js");
+  const root = await realpath(await mkdtemp(join(tmpdir(),"persistivo-bound-phases-")));
+  try {
+    await mkdir(join(root,"sql"));
+    await writeFile(join(root,"sql","V1__create.sql"),"CREATE TABLE orders(id int);");
+    await writeFile(join(root,"sql","U1__undo.sql"),"DROP TABLE orders;");
+    const result = await discoverFramework(root,"flyway","postgresql","16.16","sql");
+    assert.equal(result.phaseSelection.schemaVersion,2);
+    await saveNewReviewedConfiguration(root,"framework-phases.json",result.phaseSelection);
+    await assert.rejects(saveNewReviewedConfiguration(root,"framework-phases.json",result.phaseSelection));
+    assert.equal((await reviewFrameworkPhases(root,"framework-phases.json")).sourceBound,true);
+    await writeFile(join(root,"sql","U1__undo.sql"),"DROP TABLE another;");
+    await assert.rejects(reviewFrameworkPhases(root,"framework-phases.json"),/FRAMEWORK_SOURCE_CHANGED/);
+    await writeFile(join(root,"sql","R__view.sql"),"SELECT 1;");
+    assert.equal((await discoverFramework(root,"flyway","postgresql","16.16","sql")).phaseSelection,null);
+  } finally { await rm(root,{recursive:true,force:true}); }
+});
