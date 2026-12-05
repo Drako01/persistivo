@@ -24,3 +24,6 @@ The Control Center also exposes the same organization gate, redacted history/imp
 
 
 MongoDB metadata capture document findings are retained in portfolio snapshots using stable collection/rule digests after binding version, scope, collection and index identities. A declared disappearance from partial findings is unknown, not a verified resolution. The organization gate can reject even partial captures containing known high-severity findings.
+
+
+Enterprise review now supports consolidated JUnit in addition to JSON and Markdown. Unverified cases are skipped, policy violations fail, and the release case remains an error. Cross-environment version mismatches are reported separately, and strict coverage policies block them. Aggregate historical drift and partial unresolved findings remain distinct from the latest comparison. Core portfolio and output budgets reject excessive input rather than silently truncate evidence.

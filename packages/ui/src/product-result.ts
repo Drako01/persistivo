@@ -402,6 +402,7 @@ export function projectProductResult(
     metric(t.failed,r.violations);
     metric(t.count,r.changes);
     metric(t.unknown,r.unknownChanges);
+    metric(t.history,r.historicalChanges);
     return {locale,action,metrics,tables};
   }
   if(r.kind==="persistivo-enterprise-review"){
@@ -416,9 +417,11 @@ export function projectProductResult(
       hash(v.projectSha256),allowed(v.engine,[...engines,"sqlserver","mongodb"]),
       allowed(v.from,["development","staging","production"]),allowed(v.to,["development","staging","production"]),list(v.changes).length,allowed(v.verdict,outcomes),
     ]);
+    table(t.drift,[t.digest,t.engine,t.from,t.to,t.version,t.status],list(r.incompatible),v=>[hash(v.projectSha256),allowed(v.engine,[...engines,"sqlserver","mongodb"]),allowed(v.from,["development","staging","production"]),allowed(v.to,["development","staging","production"]),[v.fromVersion,v.toVersion].map(x=>typeof x==="string"&&/^\d{1,3}(?:\.\d{1,6}){0,3}$/.test(x)?x:"—").join(" → "),allowed(v.reason,["version-mismatch"])]);
     const histories = list(r.health).flatMap(h=>list(record(h).history).map(entry=>({...record(entry),projectSha256:record(h).projectSha256})));
     const reviews = [...histories,...list(r.comparisons).map(record)];
     table(t.findings,[t.digest,t.object,t.severity],reviews.flatMap(c=>list(record(c).regressions).map(f=>({...record(f),projectSha256:record(c).projectSha256}))),v=>[hash(v.projectSha256),hash(v.identitySha256),allowed(v.severity,riskLevels)]);
+    table(t.findings,[t.digest,t.object,t.severity,t.status],reviews.flatMap(c=>["resolutions","unknownFindings"].flatMap(k=>list(record(c)[k]).map(f=>({...record(f),projectSha256:record(c).projectSha256,state:k==="resolutions"?"resolved":"unknown"})))),v=>[hash(v.projectSha256),hash(v.identitySha256),allowed(v.severity,riskLevels),allowed(v.state,["resolved","unknown"])]);
     table(t.dependencies,[t.digest,t.object],reviews.flatMap(c=>list(record(c).impacted).map(id=>({projectSha256:record(c).projectSha256,id}))),v=>[hash(v.projectSha256),hash(v.id)]);
     table(t.components,[t.digest,t.object,t.rule],reviews.flatMap(c=>list(record(c).remediation).map(remedy=>({...record(remedy),projectSha256:record(c).projectSha256}))),v=>[hash(v.projectSha256),hash(v.identitySha256),allowed(v.action,["collect-metadata","review-removal","review-change"])]);
     table(t.findings,[t.digest,t.rule], [...list(r.health),...list(r.comparisons)].flatMap(c=>list(record(c).violations).map(code=>({projectSha256:record(c).projectSha256,code}))),v=>[hash(v.projectSha256),allowed(v.code,policyCodes)]);

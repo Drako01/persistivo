@@ -69,3 +69,29 @@ test("enterprise gate, impact and remediation are presented in all Control Cente
     assert.ok(gate.metrics.some(row=>row[1]===3));
   }
 });
+
+test("enterprise policy exposes incompatible environment versions and historical totals",()=>{
+  const staged={...next,environment:"staging",version:"8.0.2"};
+  const review=reviewEnterprisePortfolio({...portfolio,snapshots:[base,next,staged]},policy);
+  assert.equal(review.incompatible.length,1);
+  assert.equal(review.incompatiblePolicyViolations,1);
+  assert.equal(review.incompatible[0].reason,"version-mismatch");
+  assert.equal(review.health.find(h=>h.environment==="development").historicalDrift,1);
+  assert.equal(review.verdict,"BLOCKED");
+});
+test("enterprise JUnit includes failures and cannot grant release authority",async()=>{
+  const {enterpriseJUnit}=await import("../dist/packages/adapters/src/enterprise-review.js");
+  const report={...reviewEnterprisePortfolio(portfolio,policy),portfolioSha256:d("e"),inputPolicySha256:d("f")};
+  const xml=enterpriseJUnit(report);
+  assert.match(xml,/<failure message=/);
+  assert.match(xml,/errors="1"/);
+  assert.match(xml,/No release authority/);
+  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-enterprise-junit-")));
+  try{
+    await writeFile(join(root,"portfolio.json"),JSON.stringify(portfolio));
+    await writeFile(join(root,"policy.json"),JSON.stringify(policy));
+    const out=await dispatch(["enterprise-review",root,"portfolio.json","policy.json","junit"]);
+    assert.equal(out.code,4);
+    assert.match(out.stdout,/<testsuite name="persistivo.enterprise"/);
+  }finally{await rm(root,{recursive:true,force:true});}
+});

@@ -66,6 +66,7 @@ export function compareEnterpriseSnapshots(before:unknown,after:unknown){
   const nextFindings=new Map(b.findings.map(f=>[f.identitySha256,f.severity]));
   const resolutions=a.findings.filter(f=>complete&&(!nextFindings.has(f.identitySha256)||severities.indexOf(nextFindings.get(f.identitySha256)!)>severities.indexOf(f.severity)));
   const unknownFindings=complete?[]:a.findings.filter(f=>!nextFindings.has(f.identitySha256));
+  const unknownDependencies=[...new Set([...a.objects,...b.objects].flatMap(o=>o.dependencies.filter(d=>!left.has(d)||!right.has(d))))].sort();
   const impacted=new Set(changes.map(c=>c.identitySha256));
   const reverse=new Map<string,string[]>();
   for(const o of [...a.objects,...b.objects])for(const dependency of o.dependencies){
@@ -75,7 +76,7 @@ export function compareEnterpriseSnapshots(before:unknown,after:unknown){
   for(let i=0;i<queue.length;i++)for(const consumer of reverse.get(queue[i]!)??[]){
     if(!impacted.has(consumer)){impacted.add(consumer);queue.push(consumer);}
   }
-  return {complete,changes,regressions,resolutions,unknownFindings,impacted:[...impacted].sort(),
+  return {complete,changes,regressions,resolutions,unknownFindings,unknownDependencies,impacted:[...impacted].sort(),
     remediation:changes.map(c=>({identitySha256:c.identitySha256,
       action:c.kind==="unknown"?"collect-metadata":c.kind==="removed"?"review-removal":"review-change",
       requiresApproval:true})),provenance:"external-unverified",executable:false};
@@ -86,6 +87,9 @@ export function reviewEnterprisePortfolio(input:unknown,policyInput:unknown){
   if(r.schemaVersion!==1||r.kind!=="persistivo-enterprise-portfolio")throw Error("ENTERPRISE_PORTFOLIO");
   const snapshots=unique(array(r.snapshots,40).map(parseEnterpriseSnapshot),s=>[s.projectSha256,s.scopeSha256,s.engine,s.version,s.environment,s.capturedAt].join(":"));
   if(!snapshots.length)throw Error("ENTERPRISE_EMPTY");
+  const totalObjects=snapshots.reduce((n,s)=>n+s.objects.length,0);
+  const totalEdges=snapshots.reduce((n,s)=>n+s.objects.reduce((k,o)=>k+o.dependencies.length,0),0);
+  if(totalObjects>10000||totalEdges>50000)throw Error("ENTERPRISE_PORTFOLIO_BUDGET");
   const groups=new Map<string,Snapshot[]>();
   for(const s of snapshots){
     const key=[s.projectSha256,s.scopeSha256,s.engine,s.version,s.environment].join(":");
@@ -99,18 +103,27 @@ export function reviewEnterprisePortfolio(input:unknown,policyInput:unknown){
     const high=latest.findings.filter(f=>f.severity==="high").length;
     const drift=history.at(-1)?.changes.filter(c=>c.kind!=="unknown").length??0;
     const unknownDrift=history.at(-1)?.changes.filter(c=>c.kind==="unknown").length??0;
+    const historicalDrift=history.reduce((n,c)=>n+c.changes.filter(x=>x.kind!=="unknown").length,0);
+    const historicalUnknownDrift=history.reduce((n,c)=>n+c.changes.filter(x=>x.kind==="unknown").length,0);
     const violations=[...(critical>p.maxCritical?["critical-limit"]:[]),...(high>p.maxHigh?["high-limit"]:[]),
       ...(drift>p.maxDrift?["drift-limit"]:[]),...(p.requireComplete&&latest.coverage!=="declared-complete"?["coverage"]:[]),
       ...(p.requireComplete&&history.some(comparison=>!comparison.complete)?["history-coverage"]:[])];
     return {projectSha256:latest.projectSha256,scopeSha256:latest.scopeSha256,engine:latest.engine,
-      version:latest.version,environment:latest.environment,capturedAt:latest.capturedAt,critical,high,drift,unknownDrift,
+      version:latest.version,environment:latest.environment,capturedAt:latest.capturedAt,critical,high,drift,unknownDrift,historicalDrift,historicalUnknownDrift,
       coverage:latest.coverage,violations,history,verdict:violations.length?"BLOCKED":"INCONCLUSIVE"};
   });
   const latest=[...groups.values()].map(group=>group[group.length-1]!);
   const comparisons=[];
+  const incompatible: {projectSha256:string;scopeSha256:string;engine:string;from:string;to:string;fromVersion:string;toVersion:string;reason:"version-mismatch"}[]=[];
   for(const a of latest)for(const b of latest){
     if(environments.indexOf(a.environment)>=environments.indexOf(b.environment)||a.projectSha256!==b.projectSha256||
-      a.scopeSha256!==b.scopeSha256||a.engine!==b.engine||a.version!==b.version)continue;
+      a.scopeSha256!==b.scopeSha256||a.engine!==b.engine)continue;
+    if(a.version!==b.version){
+      // Compare only the newest version per environment when recording a mismatch.
+      const newer=(s:Snapshot)=>latest.some(x=>x.projectSha256===s.projectSha256&&x.scopeSha256===s.scopeSha256&&x.engine===s.engine&&x.environment===s.environment&&x.capturedAt>s.capturedAt);
+      if(!newer(a)&&!newer(b))incompatible.push({projectSha256:a.projectSha256,scopeSha256:a.scopeSha256,engine:a.engine,from:a.environment,to:b.environment,fromVersion:a.version,toVersion:b.version,reason:"version-mismatch"});
+      continue;
+    }
     const comparison=compareEnterpriseSnapshots(a,b);
     const drift=comparison.changes.filter(c=>c.kind!=="unknown").length;
     const unknownDrift=comparison.changes.filter(c=>c.kind==="unknown").length;
@@ -121,7 +134,8 @@ export function reviewEnterprisePortfolio(input:unknown,policyInput:unknown){
       ...comparison,drift,unknownDrift,violations,verdict:violations.length?"BLOCKED":"INCONCLUSIVE"});
   }
   return {schemaVersion:1,kind:"persistivo-enterprise-review",policySha256:p.policySha256,
-    projects:new Set(snapshots.map(s=>s.projectSha256)).size,snapshots:snapshots.length,health,comparisons,
-    verdict:health.some(h=>h.violations.length)||comparisons.some(c=>c.violations.length)?"BLOCKED":"INCONCLUSIVE",
+    projects:new Set(snapshots.map(s=>s.projectSha256)).size,snapshots:snapshots.length,health,comparisons,incompatible,
+    verdict:health.some(h=>h.violations.length)||comparisons.some(c=>c.violations.length)||(p.requireComplete&&incompatible.length>0)?"BLOCKED":"INCONCLUSIVE",
+    incompatiblePolicyViolations:p.requireComplete?incompatible.length:0,
     provenance:"external-unverified",release:"INCONCLUSIVE",executable:false};
 }
