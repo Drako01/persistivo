@@ -47,3 +47,7 @@ Portfolio histories now use contiguous engine-version epochs. Returning to an ol
 ### RF-47–49 — historical policy observations
 
 Organization policy now evaluates known critical/high counts throughout each contiguous version epoch, not only its most recent snapshot. Per-snapshot observations retain exact timestamps, drift, coverage and verdict; the gate exposes blocked observation totals while keeping epoch-level violations deduplicated. Markdown and Control Center show the historical observations and scoped impact contexts; JUnit and MCP inherit the same non-authorizing aggregate. Tests written; owner execution pending. No release authority.
+
+### Reviewed policy publication
+
+`enterprise-policy-preview ROOT DRAFT` returns the normalized policy, exact draft digest and workspace-bound approval digest without writing. `enterprise-policy-publish ROOT DRAFT APPROVAL_SHA256` creates only `organization-policy.json` after rechecking the same inputs; changes to whitespace, contents or workspace invalidate the approval. The UI uses the same adapter and explicit digest confirmation. The compatibility command `enterprise-policy-prepare` remains read-only. Neither publication confers execution or release authority.

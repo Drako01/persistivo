@@ -158,3 +158,36 @@ test("enterprise gate reconciles comparison-only policy violations", async () =>
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("policy publication binds exact draft bytes and workspace, never replaces", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "persistivo-policy-")));
+  const other = await realpath(await mkdtemp(join(tmpdir(), "persistivo-policy-")));
+  try {
+    const body = JSON.stringify(draft);
+    await writeFile(join(root, "draft.json"), body);
+    await writeFile(join(other, "draft.json"), body);
+    const preview = async () => {
+      const result = await dispatch(["enterprise-policy-preview", root, "draft.json"]);
+      assert.equal(result.code, 3);
+      return JSON.parse(result.stdout);
+    };
+    const publish = (dir, approval) =>
+      dispatch(["enterprise-policy-publish", dir, "draft.json", approval]);
+    const first = await preview();
+    assert.equal(first.executable, false);
+    await assert.rejects(readFile(join(root, "organization-policy.json")));
+    assert.equal((await publish(other, first.approvalSha256)).code, 4);
+    await writeFile(join(root, "draft.json"), body + "\n");
+    const second = await preview();
+    assert.equal(second.policy.policySha256, first.policy.policySha256);
+    assert.notEqual(second.approvalSha256, first.approvalSha256);
+    assert.equal((await publish(root, first.approvalSha256)).code, 4);
+    assert.equal((await publish(root, second.approvalSha256)).code, 0);
+    const saved = await readFile(join(root, "organization-policy.json"));
+    assert.equal((await publish(root, second.approvalSha256)).code, 4);
+    assert.deepEqual(await readFile(join(root, "organization-policy.json")), saved);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await rm(other, { recursive: true, force: true });
+  }
+});

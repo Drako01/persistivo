@@ -227,11 +227,15 @@ export async function relationalCommand(
       return;
     }
     if (action === "enterprisePortfolio") {
+      const { rootGuard } = await import(
+        "../../adapters/src/runtime-journal-store.js"
+      );
+      const binding = await rootGuard(root);
       const selection = await ask(t.file, "enterprise-selection.json");
       if (!selection || !current()) return;
       const { previewEnterprisePortfolio, publishEnterprisePortfolio } =
         await import("../../adapters/src/enterprise-snapshot.js");
-      const preview = await previewEnterprisePortfolio(root, selection);
+      const preview = await previewEnterprisePortfolio(root, selection, binding);
       if (!current()) return;
       await show(preview);
       if (!current()) return;
@@ -248,19 +252,27 @@ export async function relationalCommand(
         selection,
         answer,
         current,
+        binding,
       );
-      if (current()) await show(saved, true);
+      if (current()) await show({ ...preview, ...saved });
       return;
     }
     if (action === "enterprisePolicy") {
+      const { rootGuard } = await import(
+        "../../adapters/src/runtime-journal-store.js"
+      );
+      const binding = await rootGuard(root);
       const draft = await ask(t.config, "organization-policy-draft.json");
       if (!draft || !current()) return;
-      const { previewOrganizationPolicy } = await import(
-        "../../adapters/src/enterprise-policy.js"
+      const { previewOrganizationPolicyPublication, publishOrganizationPolicy } =
+        await import("../../adapters/src/enterprise-policy.js");
+      const preview = await previewOrganizationPolicyPublication(
+        root,
+        draft,
+        binding,
       );
-      const policy = await previewOrganizationPolicy(root, draft);
       if (!current()) return;
-      await show(policy, true);
+      await show(preview);
       if (!current()) return;
       const approval = await vscode.window.showInformationMessage(
         t.createPolicy,
@@ -268,20 +280,16 @@ export async function relationalCommand(
         t.create,
       );
       if (approval !== t.create || !current()) return;
-      const confirmed = await previewOrganizationPolicy(root, draft);
-      if (confirmed.policySha256 !== policy.policySha256)
-        throw Error("ENTERPRISE_POLICY_CHANGED");
-      if (!current()) return;
-      const { saveNewReviewedConfiguration } = await import(
-        "../../adapters/src/engine-config-publication.js"
-      );
-      await saveNewReviewedConfiguration(
+      const answer = await ask(t.approve);
+      if (!current() || answer !== preview.approvalSha256) return;
+      const saved = await publishOrganizationPolicy(
         root,
-        "organization-policy.json",
-        confirmed,
+        draft,
+        answer,
         current,
+        binding,
       );
-      if (current()) await show(confirmed, true);
+      if (current()) await show(saved);
       return;
     }
     if (action === "enterpriseHarnessConfig") {

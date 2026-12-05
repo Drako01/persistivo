@@ -384,8 +384,10 @@ export async function publishEnterprisePortfolio(
   selection: string,
   approval: unknown,
   current: () => boolean = () => true,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
-  const guard = await rootGuard(root);
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== resolve(root)) throw Error("ENTERPRISE_ROOT_MISMATCH");
   const approved = sha256(approval);
   if (!current()) throw Error("ENTERPRISE_PORTFOLIO_CANCELLED");
   const preview = await previewEnterprisePortfolio(

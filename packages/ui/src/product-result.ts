@@ -814,11 +814,31 @@ export function projectProductResult(
     }
     return { locale, action, metrics, tables };
   }
+  if (r.kind === "enterprise-policy-preview") {
+    const policy = record(r.policy);
+    const labels = {
+      en: ["Critical limit", "High limit", "Drift limit", "Require complete"],
+      "es-AR": ["Límite crítico", "Límite alto", "Límite de drift", "Exigir cobertura completa"],
+      "pt-BR": ["Limite crítico", "Limite alto", "Limite de drift", "Exigir cobertura completa"],
+    }[locale];
+    metrics.push(
+      [t.release, "INCONCLUSIVE"],
+      [t.digest, hash(r.approvalSha256)],
+      [t.source, hash(r.draftSha256)],
+      [t.status, r.created === true],
+      [labels[0]!, bounded(policy.maxCritical)],
+      [labels[1]!, bounded(policy.maxHigh)],
+      [labels[2]!, bounded(policy.maxDrift)],
+      [labels[3]!, bounded(policy.requireComplete)],
+    );
+    return { locale, action, metrics, tables };
+  }
   if (r.kind === "enterprise-portfolio-preview") {
     metrics.push(
       [t.release, "INCONCLUSIVE"],
       [t.digest, hash(r.approvalSha256)],
     );
+    metric(t.status, r.created === true);
     const snapshots = list(record(r.portfolio).snapshots);
     metric(t.records, snapshots.length);
     table(

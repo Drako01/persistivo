@@ -1049,3 +1049,7 @@ Typed SQL Server declarations now reject ambiguous identifier and constraint for
 ### RF-39/43 — six-engine synthetic demo publication
 
 A deterministic demo generator builds the existing PostgreSQL workspace, relational typed-plan, SQL Server or MongoDB fixture contracts, with positive and missing-backfill scenarios. CLI and the localized onboarding menu share an exact workspace-bound preview/create-only adapter. No server startup, network, credentials or runtime consent is implied. Publication never overwrites a directory; interrupted creation retains a new folder without a success receipt for manual inspection. Added planner and UI regression cases. New HEAD validation pending.
+
+### RF-47–49 / RNF-11 — enterprise policy publication parity
+
+Shared CLI/UI exact-byte and workspace-bound policy preview/publication; create-only output, adversarial replay tests, localized policy metrics and visible portfolio creation status. New HEAD validation pending; no release approval.
