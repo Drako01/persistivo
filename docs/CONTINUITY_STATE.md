@@ -963,3 +963,7 @@ Marketplace and Open VSX now independently download the exact published version 
 ### RF-41/43/45.2 — SQL Server phase workbench
 
 The existing phase selection, preview, create-only publication, discovery and Control Center contracts now accept SQL Server 2022 explicit SQL exports. Seven framework selection contracts share the restricted T-SQL inspector, statement spans, transaction groups, redacted forward/rollback dependencies and unknown coverage. Native discovery covers Flyway, Prisma, go-migrate and the supported two-directive Goose subset; Goose rejects GO inside combined phases. Prisma's provider lock binds SQL Server explicitly. The discovery confirmation reuses its original workspace identity and rechecks inventory before publication. No new runtime execution authority. Tests written; exact-head qualification NOT_RUN; CODE_COMPLETE=NO.
+
+### Workspace publication binding
+
+Runtime append-only publication accepts the original root guard and verifies temporary contents before linking; M9 uses it. Config publication checks its exact temp identity and bytes again after asynchronous input confirmation. New regression exercises tampering and replaced workspaces. Exact-head NOT_RUN; no release authorization.

@@ -66,7 +66,7 @@ async function runSqlServerFixture(
         const bytes = JSON.stringify(entry) + "\n";
         await guard.verify();
         await verifyOwnedRun(guard.selected);
-        await publishRuntimeArtifact(guard.selected, "m9-mssql-" + runId + "-" + String(seq+1).padStart(3,"0") + ".json", bytes);
+        await publishRuntimeArtifact(guard.selected, "m9-mssql-" + runId + "-" + String(seq+1).padStart(3,"0") + ".json", bytes, guard);
         previousSha256 = hash(bytes);
         seq++;
       } catch (error) {

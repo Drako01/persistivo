@@ -11,7 +11,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { link, lstat, open, realpath, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseEngineProjectConfig } from "../../core/src/engine-project-config.js";
-import { readLocalJson } from "./local-file.js";
+import { readBounded, readLocalJson } from "./local-file.js";
 import { rootGuard } from "./runtime-journal-store.js";
 
 export const engineConfigFilename = "persistivo-engine.json";
@@ -100,27 +100,28 @@ export async function saveNewReviewedConfiguration(
     } finally {
       await handle.close();
     }
-    await guard.verify();
-    const check = await open(temp, "r");
-    try {
-      const s = await check.stat({ bigint: true });
-      if (
-        !s.isFile() ||
-        !s.ino ||
-        s.dev !== identity.dev ||
-        s.ino !== identity.ino ||
-        s.size !== BigInt(Buffer.byteLength(bytes))
-      )
+    const verifyTemp = async () => {
+      await guard.verify();
+      const named = await lstat(temp, { bigint: true });
+      if (!named.isFile() || named.isSymbolicLink() || (await realpath(temp)) !== temp)
         throw Error("ENGINE_CONFIG_TEMP_CHANGED");
-    } finally {
-      await check.close();
-    }
-    if ((await lstat(temp)).isSymbolicLink() || (await realpath(temp)) !== temp)
-      throw Error("ENGINE_CONFIG_TEMP_CHANGED");
-    await guard.verify();
+      const check = await open(temp, "r");
+      try {
+        const actual = await check.stat({ bigint: true });
+        if (!actual.isFile() || !actual.ino ||
+          actual.dev !== identity.dev || actual.ino !== identity.ino ||
+          actual.size !== BigInt(Buffer.byteLength(bytes)) ||
+          (process.platform !== "win32" && (actual.dev !== named.dev || actual.ino !== named.ino)))
+          throw Error("ENGINE_CONFIG_TEMP_CHANGED");
+      } finally { await check.close(); }
+      if (createHash("sha256").update(await readBounded(temp, maxBytes)).digest("hex") !== sha256)
+        throw Error("ENGINE_CONFIG_TEMP_CHANGED");
+      await guard.verify();
+    };
+    await verifyTemp();
     if (!current()) throw Error("ENGINE_CONFIG_CANCELLED");
     await verifyInputs?.();
-    await guard.verify();
+    await verifyTemp();
     if (!current()) throw Error("ENGINE_CONFIG_CANCELLED");
     await link(temp, target);
     const written = await readLocalJson(guard.selected, file, maxBytes);

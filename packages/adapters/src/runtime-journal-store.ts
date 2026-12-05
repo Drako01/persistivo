@@ -19,6 +19,7 @@ export async function rootGuard(root: string) {
     before = await lstat(selected, { bigint: true });
   if (
     !before.isDirectory() ||
+    before.ino === 0n ||
     before.isSymbolicLink() ||
     (await realpath(selected)) !== selected
   )
@@ -47,7 +48,8 @@ async function syncDirectory(path: string) {
   }
 }
 export async function createRuntimeJournal(root: string) {
-  const { selected, verify } = await rootGuard(root),
+  const guard = await rootGuard(root),
+    { selected, verify } = guard,
     runId = randomBytes(16).toString("hex");
   const records: { entry: unknown; sha256: string }[] = [];
   let writing = false,
@@ -71,7 +73,7 @@ export async function createRuntimeJournal(root: string) {
           digest = hash(bytes);
         inspectRuntimeJournal([...records, { entry, sha256: digest }]);
         await verify();
-        await publishRuntimeArtifact(selected, name(runId, seq), bytes);
+        await publishRuntimeArtifact(selected, name(runId, seq), bytes, guard);
         await verify();
         records.push({ entry, sha256: digest });
       } catch (e) {
@@ -119,6 +121,7 @@ export async function publishRuntimeArtifact(
   root: string,
   file: string,
   bytes: string,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const snapshot =
     /^relational-snapshot-[a-f0-9]{32}-(?:setup|up|down|forward)-snapshot-(?:before|after)\.json$/.test(
@@ -143,7 +146,9 @@ export async function publishRuntimeArtifact(
     Buffer.byteLength(bytes) > maxBytes
   )
     throw new Error("INVALID_RUNTIME_ARTIFACT");
-  const { selected, verify } = await rootGuard(root),
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== resolve(root)) throw Error("JOURNAL_ROOT_CHANGED");
+  const { selected, verify } = guard,
     digest = hash(bytes);
   await verify();
   const temp = join(
@@ -186,6 +191,8 @@ export async function publishRuntimeArtifact(
     } finally {
       await h.close();
     }
+    await verifyTemp(Buffer.byteLength(bytes));
+    if (hash(await readBounded(temp, maxBytes)) !== digest) throw Error("JOURNAL_TEMP_CHANGED");
     await verifyTemp(Buffer.byteLength(bytes));
     await link(temp, out); // immutable publish: never overwrite
     const actual = rendered
