@@ -25,21 +25,23 @@ export function enterpriseMarkdown(report:Awaited<ReturnType<typeof enterpriseRe
     "", "| Project digest | Engine | Environment | Critical | High | Drift | Outcome |","| --- | --- | --- | ---: | ---: | ---: | --- |",
     ...report.health.map(h=>[h.projectSha256,h.engine,h.environment,h.critical,h.high,h.drift,h.verdict].join(" | ")).map(x=>"| "+x+" |"),
     "", "## Environment comparisons",
-    ...report.comparisons.map(c=>"- "+c.engine+" "+c.from+" → "+c.to+": "+c.changes.length+" changes, "+c.impacted.length+" potentially affected objects."),
+    ...report.comparisons.map(c=>"- "+c.engine+" "+c.from+" → "+c.to+": "+c.changes.length+" changes ("+c.unknownDrift+" unknown), "+c.impacted.length+" potentially affected objects; "+c.verdict+". "+c.violations.join(", ")),
     "", "Remediation requires human review. No SQL or document mutation is generated."];
   return lines.join("\n")+"\n";
 }
 
 /** CI may reject observations; it never promotes imported data to release authority. */
 export function enterpriseGate(report: Awaited<ReturnType<typeof enterpriseReview>>) {
-  const violations = report.health.reduce((n, h) => n + h.violations.length, 0);
+  const violations = report.health.reduce((n, h) => n + h.violations.length, 0) +
+    report.comparisons.reduce((n, c) => n + c.violations.length, 0);
   const changes = report.comparisons.reduce((n, c) => n + c.changes.length, 0);
-  const unknownChanges = report.comparisons.reduce((n, c) => n + c.changes.filter(x => x.kind === "unknown").length, 0);
+  const unknownChanges = report.comparisons.reduce((n, c) => n + c.unknownDrift, 0);
+  const unknownHistoryChanges = report.health.reduce((n, h) => n + h.unknownDrift, 0);
   return {
     schemaVersion: 1, kind: "persistivo-enterprise-gate",
     portfolioSha256: report.portfolioSha256, policySha256: report.policySha256,
     inputPolicySha256: report.inputPolicySha256, verdict: report.verdict,
-    projects: report.projects, snapshots: report.snapshots, violations, changes, unknownChanges,
+    projects: report.projects, snapshots: report.snapshots, violations, changes, unknownChanges, unknownHistoryChanges,
     release: "INCONCLUSIVE", publicationAuthorized: false, executable: false,
     provenance: "external-unverified"
   };

@@ -95,10 +95,12 @@ export function reviewEnterprisePortfolio(input:unknown,policyInput:unknown){
     const critical=latest.findings.filter(f=>f.severity==="critical").length;
     const high=latest.findings.filter(f=>f.severity==="high").length;
     const drift=history.at(-1)?.changes.filter(c=>c.kind!=="unknown").length??0;
+    const unknownDrift=history.at(-1)?.changes.filter(c=>c.kind==="unknown").length??0;
     const violations=[...(critical>p.maxCritical?["critical-limit"]:[]),...(high>p.maxHigh?["high-limit"]:[]),
-      ...(drift>p.maxDrift?["drift-limit"]:[]),...(p.requireComplete&&latest.coverage!=="declared-complete"?["coverage"]:[])];
+      ...(drift>p.maxDrift?["drift-limit"]:[]),...(p.requireComplete&&latest.coverage!=="declared-complete"?["coverage"]:[]),
+      ...(p.requireComplete&&history.some(comparison=>!comparison.complete)?["history-coverage"]:[])];
     return {projectSha256:latest.projectSha256,scopeSha256:latest.scopeSha256,engine:latest.engine,
-      version:latest.version,environment:latest.environment,capturedAt:latest.capturedAt,critical,high,drift,
+      version:latest.version,environment:latest.environment,capturedAt:latest.capturedAt,critical,high,drift,unknownDrift,
       coverage:latest.coverage,violations,history,verdict:violations.length?"BLOCKED":"INCONCLUSIVE"};
   });
   const latest=[...groups.values()].map(group=>group[group.length-1]!);
@@ -106,11 +108,17 @@ export function reviewEnterprisePortfolio(input:unknown,policyInput:unknown){
   for(const a of latest)for(const b of latest){
     if(environments.indexOf(a.environment)>=environments.indexOf(b.environment)||a.projectSha256!==b.projectSha256||
       a.scopeSha256!==b.scopeSha256||a.engine!==b.engine||a.version!==b.version)continue;
+    const comparison=compareEnterpriseSnapshots(a,b);
+    const drift=comparison.changes.filter(c=>c.kind!=="unknown").length;
+    const unknownDrift=comparison.changes.filter(c=>c.kind==="unknown").length;
+    const violations=[...(drift>p.maxDrift?["drift-limit"]:[]),
+      ...(p.requireComplete&&!comparison.complete?["comparison-coverage"]:[])];
     comparisons.push({projectSha256:a.projectSha256,scopeSha256:a.scopeSha256,engine:a.engine,
-      from:a.environment,to:b.environment,...compareEnterpriseSnapshots(a,b)});
+      version:a.version,from:a.environment,to:b.environment,fromCapturedAt:a.capturedAt,toCapturedAt:b.capturedAt,
+      ...comparison,drift,unknownDrift,violations,verdict:violations.length?"BLOCKED":"INCONCLUSIVE"});
   }
   return {schemaVersion:1,kind:"persistivo-enterprise-review",policySha256:p.policySha256,
     projects:new Set(snapshots.map(s=>s.projectSha256)).size,snapshots:snapshots.length,health,comparisons,
-    verdict:health.some(h=>h.violations.length)||comparisons.some(c=>c.changes.filter(x=>x.kind!=="unknown").length>p.maxDrift)?"BLOCKED":"INCONCLUSIVE",
+    verdict:health.some(h=>h.violations.length)||comparisons.some(c=>c.violations.length)?"BLOCKED":"INCONCLUSIVE",
     provenance:"external-unverified",release:"INCONCLUSIVE",executable:false};
 }

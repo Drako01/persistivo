@@ -39,3 +39,17 @@ test("enterprise CLI uses digest-bound policy, bounded local input and review-on
   assert.equal((await dispatch(["enterprise-review",root,"portfolio.json","policy.json"])).stderr,"ENTERPRISE_REVIEW_BLOCKED\n");
  }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test("strict portfolio coverage includes historical and environment comparisons", () => {
+  const partial = { ...base, coverage: "partial", objects: [] };
+  const latest = { ...next, findings: [] };
+  const strict = reviewEnterprisePortfolio({ ...portfolio, snapshots: [partial, latest] }, policy);
+  assert.equal(strict.verdict, "BLOCKED");
+  assert.deepEqual(strict.health[0].violations, ["history-coverage"]);
+  assert.equal(strict.health[0].unknownDrift, 2);
+  const cross = reviewEnterprisePortfolio({ ...portfolio, snapshots: [base, { ...latest, environment: "staging" }] }, policy);
+  assert.equal(cross.verdict, "BLOCKED");
+  assert.deepEqual(cross.comparisons[0].violations, ["drift-limit"]);
+  assert.equal(cross.comparisons[0].verdict, "BLOCKED");
+  assert.ok(cross.health.every(h => h.violations.length === 0));
+});

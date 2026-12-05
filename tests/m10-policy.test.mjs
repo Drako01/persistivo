@@ -38,3 +38,23 @@ test("policy CLI, create-only publication and enterprise gate keep release indep
   assert.equal(JSON.parse(reviewed.stdout).publicationAuthorized,false);
  }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test("enterprise gate reconciles comparison-only policy violations", async () => {
+  const { enterpriseGate, enterpriseReview } = await import("../dist/packages/adapters/src/enterprise-review.js");
+  const root = await realpath(await mkdtemp(join(tmpdir(), "persistivo-org-comparison-")));
+  try {
+    const policy = prepareOrganizationPolicy(draft);
+    const d = c => c.repeat(64);
+    const first = { schemaVersion: 1, kind: "persistivo-enterprise-snapshot", projectSha256: d("a"),
+      scopeSha256: d("b"), engine: "mongodb", version: "8.0.1", environment: "development",
+      capturedAt: "2026-12-04T00:00:00.000Z", coverage: "declared-complete",
+      objects: [{ identitySha256: d("c"), definitionSha256: d("d"), dependencies: [] }], findings: [] };
+    const second = { ...first, environment: "production", objects: [{ ...first.objects[0], definitionSha256: d("e") }] };
+    await writeFile(join(root, "policy.json"), JSON.stringify(policy));
+    await writeFile(join(root, "portfolio.json"), JSON.stringify({ schemaVersion: 1, kind: "persistivo-enterprise-portfolio", snapshots: [first, second] }));
+    const gate = enterpriseGate(await enterpriseReview(root, "portfolio.json", "policy.json"));
+    assert.equal(gate.verdict, "BLOCKED");
+    assert.equal(gate.violations, 1);
+    assert.equal(gate.publicationAuthorized, false);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});

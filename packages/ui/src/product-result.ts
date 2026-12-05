@@ -385,9 +385,9 @@ export function projectProductResult(
       hash(v.projectSha256),allowed(v.engine,[...engines,"sqlserver","mongodb"]),
       allowed(v.environment,["development","staging","production"]),bounded(v.critical),bounded(v.drift),allowed(v.verdict,outcomes),
     ]);
-    table(t.drift,[t.digest,t.engine,t.from,t.to,t.count],list(r.comparisons),v=>[
+    table(t.drift,[t.digest,t.engine,t.from,t.to,t.count,t.result],list(r.comparisons),v=>[
       hash(v.projectSha256),allowed(v.engine,[...engines,"sqlserver","mongodb"]),
-      allowed(v.from,["development","staging","production"]),allowed(v.to,["development","staging","production"]),list(v.changes).length,
+      allowed(v.from,["development","staging","production"]),allowed(v.to,["development","staging","production"]),list(v.changes).length,allowed(v.verdict,outcomes),
     ]);
     return {locale,action,metrics,tables};
   }
