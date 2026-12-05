@@ -1,3 +1,4 @@
+import { rootGuard } from "./runtime-journal-store.js";
 import { readFile } from "node:fs/promises";
 import { analyzeEngineFramework } from "./engine-framework.js";
 import { readLocalJson } from "./local-file.js";
@@ -64,13 +65,18 @@ export async function importScopedExchange(
   file: string,
   expected?: string,
 ) {
-  const raw = await readLocalJson(root, file, 65536);
+  const guard = await rootGuard(root);
+  const raw = await readLocalJson(guard.selected, file, 65536);
   const inputSha256 = hash(raw.bytes);
   if (expected !== undefined && sha256(expected) !== inputSha256)
     throw Error("EXCHANGE_DIGEST_MISMATCH");
   const envelope = parseScopedExchange(raw.value);
   if (hash(JSON.stringify(envelope.payload)) !== envelope.payloadSha256)
     throw Error("EXCHANGE_PAYLOAD_CHANGED");
+  await guard.verify();
+  if (!(await readLocalJson(guard.selected, file, 65536)).bytes.equals(raw.bytes))
+    throw Error("EXCHANGE_INPUT_CHANGED");
+  await guard.verify();
   return {
     envelope,
     inputSha256,

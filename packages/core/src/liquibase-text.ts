@@ -13,22 +13,32 @@ function xmlChanges(input: string): ChangeSet[] {
   if (/^<\?xml version="1\.0"(?: encoding="UTF-8")?\?>/.test(text))
     text = text.replace(/^<\?xml version="1\.0"(?: encoding="UTF-8")?\?>\s*/, "");
   if (/[&\u0000]/.test(text) || /<!|<\?/.test(text)) return invalid();
-  const opening = /^<databaseChangeLog(?: xmlns="http:\/\/www\.liquibase\.org\/xml\/ns\/dbchangelog")?>/.exec(text);
+  const opening = /^<databaseChangeLog(?:\s+([^<>]*))?>/.exec(text);
   if (!opening || !text.endsWith("</databaseChangeLog>")) return invalid();
   text = text.slice(opening[0].length, -"</databaseChangeLog>".length).trim();
   const rows: ChangeSet[] = [];
-  const attributes = (source: string, names: readonly string[]) => {
+  const attributes = (source: string, names: readonly string[], required = names) => {
     const values = new Map<string, string>();
     let rest = source.trim();
     while (rest) {
-      const a = /^([A-Za-z]+)\s*=\s*(?:"([^"]*)"|'([^']*)')(?:\s+|$)/.exec(rest);
+      const a = /^([A-Za-z][A-Za-z0-9:._-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')(?:\s+|$)/.exec(rest);
       if (!a || !names.includes(a[1]!) || values.has(a[1]!)) return invalid();
       values.set(a[1]!, a[2] ?? a[3]!);
       rest = rest.slice(a[0].length).trim();
     }
-    if (values.size !== names.length) return invalid();
+    if (required.some(name => !values.has(name))) return invalid();
     return values;
   };
+  // Standard Liquibase XSD declarations are metadata only. Never resolve URLs.
+  const root = attributes(opening[1] ?? "", ["xmlns", "xmlns:xsi", "xsi:schemaLocation"], []);
+  const namespace = "http://www.liquibase.org/xml/ns/dbchangelog";
+  if (root.has("xmlns") && root.get("xmlns") !== namespace) return invalid();
+  if (root.has("xmlns:xsi") && root.get("xmlns:xsi") !== "http://www.w3.org/2001/XMLSchema-instance") return invalid();
+  if (root.has("xsi:schemaLocation")) {
+    const values = root.get("xsi:schemaLocation")!.trim().split(/\s+/);
+    if (root.get("xmlns") !== namespace || !root.has("xmlns:xsi") || values.length !== 2 ||
+        values[0] !== namespace || !/^https?:\/\/www\.liquibase\.org\/xml\/ns\/dbchangelog\/dbchangelog-(?:latest|[0-9]+\.[0-9]+)\.xsd$/.test(values[1]!)) return invalid();
+  }
   while (text) {
     const match = /^<changeSet\s+([^<>]+)>\s*<sqlFile\s+([^<>]+?)\/>\s*<\/changeSet>/.exec(text);
     if (!match || rows.length >= limits.files) return invalid();
@@ -44,7 +54,7 @@ function xmlChanges(input: string): ChangeSet[] {
 /** Fixed YAML indentation and scalar subset; reject aliases, anchors, tags,
  * multiline values and arbitrary mappings rather than interpreting them. */
 function yamlChanges(input: string): ChangeSet[] {
-  const lines = input.replace(/\r\n/g, "\n").split("\n").filter(line => line.trim() !== "");
+  const lines = input.replace(/\r\n/g, "\n").split("\n").filter(line => line.trim() !== "" && !/^\s*#/.test(line));
   if (lines.shift() !== "databaseChangeLog:" || !lines.length || lines.length % 7 !== 0 || lines.length / 7 > limits.files) return invalid();
   const rows: ChangeSet[] = [];
   const scalar = (line: string, prefix: string) => {
@@ -56,8 +66,18 @@ function yamlChanges(input: string): ChangeSet[] {
   for (let i = 0; i < lines.length; i += 7) {
     const block = lines.slice(i, i + 7);
     if (block[0] !== "  - changeSet:" || block[3] !== "      changes:" ||
-      block[4] !== "        - sqlFile:" || block[6] !== "            relativeToChangelogFile: true") return invalid();
-    rows.push(change(scalar(block[1]!, "      id: "), scalar(block[2]!, "      author: "), scalar(block[5]!, "            path: ")));
+      block[4] !== "        - sqlFile:") return invalid();
+    const identity = block.slice(1, 3);
+    const fields = block.slice(5, 7);
+    const one = (values: string[], prefix: string) => {
+      const matches = values.filter(value => value.startsWith(prefix));
+      if (matches.length !== 1) return invalid();
+      return matches[0]!;
+    };
+    if (one(fields, "            relativeToChangelogFile: ") !== "            relativeToChangelogFile: true") return invalid();
+    rows.push(change(scalar(one(identity, "      id: "), "      id: "),
+      scalar(one(identity, "      author: "), "      author: "),
+      scalar(one(fields, "            path: "), "            path: ")));
   }
   return rows;
 }
