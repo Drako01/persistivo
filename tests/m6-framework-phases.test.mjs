@@ -167,3 +167,39 @@ test("phase dependencies combine declared and SQL references without certifying 
     assert.doesNotMatch(JSON.stringify(report),/private_canary/);
   } finally { await rm(root,{recursive:true,force:true}); }
 });
+
+test("SQL Server phase workbench supports seven explicit frameworks and exact bound publication",async()=>{
+  const {previewFrameworkPhaseSelection,publishFrameworkPhaseSelection}=await import("../dist/packages/adapters/src/framework-phase-review.js");
+  const {projectProductResult}=await import("../dist/packages/ui/src/product-result.js");
+  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-tsql-phases-")));
+  try {
+    for(const [framework,id,up,down,combined] of [
+      ["flyway","1","V1__init.sql","U1__init.sql",false],
+      ["liquibase","owner.1","liquibase-up.sql","liquibase-down.sql",false],
+      ["prisma","20261204000000","20261204000000_init/migration.sql",null,false],
+      ["typeorm","Init1760000000000","typeorm-up.sql","typeorm-down.sql",false],
+      ["alembic","a1234","alembic-up.sql","alembic-down.sql",false],
+      ["go-migrate","1","001_init.up.sql","001_init.down.sql",false],
+      ["goose","1","001_init.sql",null,true],
+    ]){
+      await mkdir(dirname(join(root,up)),{recursive:true});
+      const create="CREATE TABLE dbo.private_canary(id INT);",drop="DROP TABLE dbo.private_canary;";
+      await writeFile(join(root,up),combined?"-- +goose Up\n"+create+"\n-- +goose Down\n"+drop+"\n":"BEGIN TRAN;\nGO\n"+create+"\nGO\nCOMMIT;");
+      if(down)await writeFile(join(root,down),drop);
+      const config={schemaVersion:1,kind:"framework-phase-selection",framework,engine:"sqlserver",version:"16.0.1000.6",entries:[{id,up,down,dependsOn:[],nativeCombined:combined}]};
+      await writeFile(join(root,"draft.json"),JSON.stringify(config));
+      const report=await reviewFrameworkPhases(root,"draft.json");
+      assert.equal(report.profile.family,"sqlserver");
+      assert.equal(report.migrations[0].rollback,down||combined?"declared":"unknown");
+      assert.equal(report.rollbackVerified,false);
+      assert.equal(report.executable,false);
+      if(!combined)assert.equal(report.migrations[0].upReview.transactions.groups[0].outcome,"declared-commit");
+      for(const locale of ["en","es-AR","pt-BR"])assert.ok(projectProductResult(locale,"frameworkPhases",report).tables.some(t=>t.sourceLinked));
+      assert.doesNotMatch(JSON.stringify(report),/private_canary/);
+      const preview=await previewFrameworkPhaseSelection(root,"draft.json");
+      assert.equal((await publishFrameworkPhaseSelection(root,"draft.json",preview.approvalSha256)).created,true);
+      assert.equal((await reviewFrameworkPhases(root,"framework-phases.json")).sourceBound,true);
+      await rm(join(root,"framework-phases.json"));
+    }
+  }finally{await rm(root,{recursive:true,force:true});}
+});

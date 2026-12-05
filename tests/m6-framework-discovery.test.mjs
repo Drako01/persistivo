@@ -119,3 +119,27 @@ test("Prisma lock binds the declared provider, including MariaDB's mysql provide
     await assert.rejects(discoverFramework(root,"prisma","mysql","8.4.4","migrations"),/PRISMA_LOCK_INVALID/);
   }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test("SQL Server native discovery recognizes Prisma provider and separates Goose phases",async()=>{
+  const {discoverFramework}=await import("../dist/packages/adapters/src/framework-discovery.js");
+  const {saveNewReviewedConfiguration}=await import("../dist/packages/adapters/src/engine-config-publication.js");
+  const {reviewFrameworkPhases}=await import("../dist/packages/adapters/src/framework-phase-review.js");
+  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-tsql-discovery-")));
+  try{
+    await mkdir(join(root,"prisma","20261204120000_init"),{recursive:true});
+    await writeFile(join(root,"prisma","migration_lock.toml"),'provider = "sqlserver"\n');
+    await writeFile(join(root,"prisma","20261204120000_init","migration.sql"),"CREATE TABLE dbo.private_canary(id INT);");
+    const discovered=await discoverFramework(root,"prisma","sqlserver","16.0.1000.6","prisma");
+    assert.equal(discovered.prismaLock.provider,"sqlserver");
+    assert.equal(discovered.phaseSelection.engine,"sqlserver");
+    await saveNewReviewedConfiguration(root,"framework-phases.json",discovered.phaseSelection);
+    assert.equal((await reviewFrameworkPhases(root,"framework-phases.json")).sourceBound,true);
+    await mkdir(join(root,"goose"));
+    await writeFile(join(root,"goose","001_init.sql"),"-- +goose Up\r\nCREATE TABLE dbo.private_canary(id INT);\r\n-- +goose Down\r\nDROP TABLE dbo.private_canary;\r\n");
+    const goose=await discoverFramework(root,"goose","sqlserver","16.0.1000.6","goose");
+    assert.equal(goose.migrations[0].downReview.spans[0].line,4);
+    assert.equal(goose.executable,false);
+    await writeFile(join(root,"goose","001_init.sql"),"-- +goose Up\nCREATE TABLE dbo.t(id INT);\nGO\nCREATE TABLE dbo.u(id INT);\n-- +goose Down\nDROP TABLE dbo.t;");
+    await assert.rejects(discoverFramework(root,"goose","sqlserver","16.0.1000.6","goose"),/UNSUPPORTED_GOOSE_SECTION/);
+  }finally{await rm(root,{recursive:true,force:true});}
+});

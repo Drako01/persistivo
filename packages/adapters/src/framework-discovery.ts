@@ -3,11 +3,13 @@ import type { FindingTarget } from "./finding-targets.js";
 import { readLocalJson } from "./local-file.js";
 import { reviewFlywayDiscoveryLedger } from "../../core/src/flyway-discovery-ledger.js";
 import { lstat, opendir, realpath } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { classifyFrameworkPaths, discoverableFramework } from "../../core/src/framework-discovery.js";
 import { sqlPath } from "../../core/src/framework-manifest.js";
 import { limits } from "../../core/src/migrations.js";
 import { resolveEngine } from "../../core/src/engine-registry.js";
+import { describeProductEngine } from "../../core/src/product-engine-registry.js";
+import { inspectSqlServerFrameworkPhase } from "./sqlserver-framework-phase.js";
 import { parseGooseDialectSections } from "../../core/src/goose-native.js";
 import { rootGuard } from "./runtime-journal-store.js";
 import { checkedPath } from "./framework-analysis.js";
@@ -58,11 +60,13 @@ export function parsePrismaMigrationProvider(text:string){
   return (match[1]??match[2])!;
 }
 export async function discoverFramework(root: string, frameworkInput: unknown, engine: string, version: string, directory: string,
-  onSources?: (targets:readonly FindingTarget[])=>void) {
+  onSources?: (targets:readonly FindingTarget[])=>void, binding?: Awaited<ReturnType<typeof rootGuard>>) {
   const framework = discoverableFramework(frameworkInput);
-  const adapter = resolveEngine(engine);
-  const profile = adapter.describe(version);
-  const guard = await rootGuard(root);
+  const adapter = engine==="sqlserver"?null:resolveEngine(engine);
+  const profile = adapter?adapter.describe(version):describeProductEngine("sqlserver",version);
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected!==resolve(root)) throw Error("FRAMEWORK_ROOT_MISMATCH");
+  await guard.verify();
   const inventoryBefore = await inventory(guard.selected, directory, framework === "prisma");
   const plan = classifyFrameworkPaths(framework, inventoryBefore.files);
   const readLock=async(file:string)=>{
@@ -87,7 +91,7 @@ export async function discoverFramework(root: string, frameworkInput: unknown, e
     return { digest, text, file, bytes:bytes.length };
   };
   const summarize = (text: string, sha256: string, firstLine: number, source:Awaited<ReturnType<typeof read>>) => {
-    const inspection = adapter.inspect(text);
+    const inspection = adapter?adapter.inspect(text):inspectSqlServerFrameworkPhase(text,1);
     statements += inspection.statements.length;
     if (statements > 10000) throw Error("FRAMEWORK_DISCOVERY_LIMIT");
     return { sha256, firstLine, status: inspection.status, statements: inspection.statements.length,
@@ -101,11 +105,11 @@ export async function discoverFramework(root: string, frameworkInput: unknown, e
   for (const migration of plan.migrations) {
     const up = await read(migration.up);
     if (migration.combined) {
-      const sections = parseGooseDialectSections(up.text, profile.family);
+      const sections = parseGooseDialectSections(up.text, adapter?.family ?? "sqlserver");
       const downStart = up.text.length - sections.down.text.length;
       // Up's actual offset is immediately following its native directive.
       const upOffset = up.text.indexOf("-- +goose Up") + "-- +goose Up".length;
-      const line = (offset: number) => up.text.slice(0, offset).split("\n").length;
+      const line = (offset: number) => up.text.slice(0, offset).split(/\r\n|\r|\n/).length;
       migrations.push({ ...migration, sourceSha256: up.digest,
         upReview: summarize(sections.up.text, hash(sections.up.text), line(upOffset),up),
         downReview: summarize(sections.down.text, hash(sections.down.text), line(downStart),up) });
@@ -143,13 +147,15 @@ export async function discoverFramework(root: string, frameworkInput: unknown, e
     totalBytes, statements, provenance: "local-declared", verdict: "INCONCLUSIVE", executable: false };
 }
 
-export async function discoverFlywayWithLedger(root: string, engine: string, version: string, directory: string, ledgerFile: string,onSources?:(targets:readonly FindingTarget[])=>void) {
-  const guard = await rootGuard(root);
+export async function discoverFlywayWithLedger(root: string, engine: string, version: string, directory: string, ledgerFile: string,onSources?:(targets:readonly FindingTarget[])=>void,binding?:Awaited<ReturnType<typeof rootGuard>>) {
+  const guard = binding ?? (await rootGuard(root));
+  if(guard.selected!==resolve(root))throw Error("FRAMEWORK_ROOT_MISMATCH");
+  await guard.verify();
   const input = await readLocalJson(guard.selected, ledgerFile, 262144);
   let targets:readonly FindingTarget[]=[];
-  const discovery = await discoverFramework(guard.selected, "flyway", engine, version, directory,value=>{targets=value;});
+  const discovery = await discoverFramework(guard.selected, "flyway", engine, version, directory,value=>{targets=value;},guard);
   const ledger = reviewFlywayDiscoveryLedger(discovery.migrations.map(m => m.up), input.value);
-  const again = await discoverFramework(guard.selected, "flyway", engine, version, directory);
+  const again = await discoverFramework(guard.selected, "flyway", engine, version, directory,undefined,guard);
   if (JSON.stringify(discovery) !== JSON.stringify(again) ||
     !(await readLocalJson(guard.selected, ledgerFile, 262144)).bytes.equals(input.bytes))
     throw Error("FRAMEWORK_LEDGER_CHANGED");

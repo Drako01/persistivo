@@ -2,12 +2,14 @@ import { resolve } from "node:path";
 import { reviewFlywayDiscoveryLedger } from "../../core/src/flyway-discovery-ledger.js";
 import { maxReviewSources } from "../../core/src/review-source-slots.js";
 import { exactRecord, sha256 } from "../../core/src/rehearsal-contract.js";
-import { frameworkId, frameworkPath, sqlPath, type FrameworkEntry } from "../../core/src/framework-manifest.js";
+import { frameworkId, frameworkPath, frameworks, sqlPath, type Framework, type FrameworkEntry } from "../../core/src/framework-manifest.js";
 import { inspectFrameworkDependencies } from "../../core/src/framework-dependencies.js";
 import { compareNativeVersions, nativeVersion } from "../../core/src/native-framework.js";
 import { gooseVersion, parseGooseDialectSections } from "../../core/src/goose-native.js";
 import { limits } from "../../core/src/migrations.js";
 import { resolveEngine } from "../../core/src/engine-registry.js";
+import { describeProductEngine } from "../../core/src/product-engine-registry.js";
+import { inspectSqlServerFrameworkPhase } from "./sqlserver-framework-phase.js";
 import { relationalRisks, reviewRelationalDependencies, type DependencyRef } from "../../core/src/relational-risk.js";
 import { combineFrameworkDependencies } from "../../core/src/framework-dependency-review.js";
 import { collectSqlDependencies } from "./sql-dependencies.js";
@@ -42,7 +44,10 @@ export function parseFrameworkPhaseSelection(input: unknown) {
   // parser without changing its historical native-ledger semantics.
   const versioned = entries.filter(entry => !repeatable(entry));
   const manifestEntries=entries.map(e=>({id:e.id,path:e.up,dependsOn:e.dependsOn,sha256:"0".repeat(64)}));
-  const manifest = versioned.length ? parseEngineFramework({schemaVersion:1,kind:"framework-sql-export",framework:r.framework,
+  const manifest = r.engine === "sqlserver" ? (()=>{
+    if (typeof r.version!=="string" || typeof r.framework!=="string" || !frameworks.includes(r.framework as Framework)) throw Error("FRAMEWORK_PHASE_IDENTITY");
+    return { framework:r.framework as Framework, profile:describeProductEngine("sqlserver",r.version), entries:manifestEntries };
+  })() : versioned.length ? parseEngineFramework({schemaVersion:1,kind:"framework-sql-export",framework:r.framework,
     engine:r.engine,version:r.version,entries:versioned.map(e=>({id:e.id,path:e.up,dependsOn:e.dependsOn,sha256:"0".repeat(64)}))}) : (()=>{
       if(r.framework!=="flyway"||typeof r.version!=="string"||typeof r.engine!=="string")throw Error("FRAMEWORK_PHASE_IDENTITY");
       return {framework:"flyway" as const,profile:resolveEngine(r.engine).describe(r.version),entries:manifestEntries};
@@ -95,7 +100,7 @@ export async function reviewFrameworkPhases(root: string, selection: string, led
   await guard.verify();
   const raw = await readLocalJson(guard.selected, selection, 262144);
   const {manifest, framework, entries, bound} = parseFrameworkPhaseSelection(raw.value);
-  const adapter=resolveEngine(manifest.profile.family);
+  const adapter=manifest.profile.family==="sqlserver"?null:resolveEngine(manifest.profile.family);
   const digests=new Map<string,string>();
   const targets: FindingTarget[]=[];
   const upRefs: DependencyRef[] = [], downRefs = new Map<number, DependencyRef[]>();
@@ -110,21 +115,40 @@ export async function reviewFrameworkPhases(root: string, selection: string, led
     return {text:new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes),bytes:bytes.length,digest,path};
   };
   function inspect(source:Awaited<ReturnType<typeof load>>,sql:string,firstLine:number, ordinal:number, phase:"up"|"down") {
-    const projection=adapter.inspect(sql);
     const refs = phase === "up" ? upRefs : [] as DependencyRef[];
-    collectSqlDependencies(refs, adapter.family, sql, ordinal, projection);
+    let status: string, count: number;
+    let risks: readonly {id:string;severity:string;line:number;column:number}[];
+    let transactions: ReturnType<typeof inspectSqlServerFrameworkPhase>["transactions"] | undefined;
+    if (adapter) {
+      const projection = adapter.inspect(sql);
+      collectSqlDependencies(refs, adapter.family, sql, ordinal, projection);
+      status = projection.status;
+      count = projection.statements.length;
+      if (status !== "partial" || !count || projection.statements.some(statement => statement.features?.includes("dependency-scope-unknown")))
+        (phase === "up" ? unknownUp : unknownDown).push(ordinal);
+      risks=adapter.family==="postgresql"?staticRisks(summarizeGrammar(sql),hash(sql)):relationalRisks(projection,hash(sql));
+    } else {
+      const projection = inspectSqlServerFrameworkPhase(sql, ordinal);
+      status = projection.status;
+      count = projection.statements.length;
+      risks = projection.findings;
+      transactions = projection.transactions;
+      for (const ref of projection.refs) {
+        refs.push(ref);
+        if (refs.length > 20000) throw Error("DEPENDENCY_LIMIT");
+      }
+      if (status !== "partial") (phase === "up" ? unknownUp : unknownDown).push(ordinal);
+    }
     if (phase === "down") downRefs.set(ordinal, refs);
-    if (projection.status !== "partial" || !projection.statements.length || projection.statements.some(statement => statement.features?.includes("dependency-scope-unknown")))
-      (phase === "up" ? unknownUp : unknownDown).push(ordinal);
-    const risks=adapter.family==="postgresql"?staticRisks(summarizeGrammar(sql),hash(sql)):relationalRisks(projection,hash(sql));
-    statements+=projection.statements.length;findings+=risks.length;
+    statements += count;
+    findings += risks.length;
     if(statements>10000||findings>20000)throw Error("FRAMEWORK_PHASE_LIMIT");
     const rows=risks.map(f=>{
       const sourceIndex=targets.length;
       if(sourceIndex<maxReviewSources)targets.push({relativePath:source.path,sha256:source.digest,bytes:source.bytes,line:firstLine+f.line-1,column:f.column});
       return {id:f.id,severity:f.severity,line:firstLine+f.line-1,column:f.column,sourceIndex:sourceIndex<maxReviewSources?sourceIndex:null};
     });
-    return {sourceSha256:source.digest,phaseSha256:hash(sql),status:projection.status,statements:projection.statements.length,findings:rows};
+    return {sourceSha256:source.digest,phaseSha256:hash(sql),status,statements:count,findings:rows,...(transactions?{transactions}:{})};
   }
   const migrations=[];
   const ledgerEntries:FrameworkEntry[]=[];
@@ -134,8 +158,8 @@ export async function reviewFrameworkPhases(root: string, selection: string, led
     ledgerEntries.push({id:e.id,path:e.up,sha256:up.digest,dependsOn:e.dependsOn});
     let upReview,downReview;
     if(e.nativeCombined){
-      const phases=parseGooseDialectSections(up.text, manifest.profile.family), upStart=up.text.indexOf("-- +goose Up")+"-- +goose Up".length;
-      const line=(offset:number)=>up.text.slice(0,offset).split("\n").length;
+      const phases=parseGooseDialectSections(up.text, adapter?.family ?? "sqlserver"), upStart=up.text.indexOf("-- +goose Up")+"-- +goose Up".length;
+      const line=(offset:number)=>up.text.slice(0,offset).split(/\r\n|\r|\n/).length;
       upReview=inspect(up,phases.up.text,line(upStart),index+1,"up");
       downReview=inspect(up,phases.down.text,line(up.text.length-phases.down.text.length),index+1,"down");
     }else{

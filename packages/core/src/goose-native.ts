@@ -1,4 +1,5 @@
 import { inspectPostgres } from "./lexical.js";
+import { inspectSqlServerStatic } from "./sqlserver-static.js";
 import { resolveEngine, type EngineFamily } from "./engine-registry.js";
 import { summarizeGrammar } from "./postgres-grammar.js";
 import { staticRisks } from "./risk-rules.js";
@@ -46,8 +47,18 @@ export function parseGooseSections(sql: string) {
 }
 /** Native phase boundaries are validated with the declared engine's own
  * lexer. Ambiguous delimiters or procedural directives remain unsupported. */
-export function parseGooseDialectSections(sql: string, family: EngineFamily) {
+export function parseGooseDialectSections(sql: string, family: EngineFamily | "sqlserver") {
   if (family === "postgresql") return parseGooseSections(sql);
+  if (family === "sqlserver") {
+    const sections = splitGooseSections(sql).map(text => {
+      const batches = inspectSqlServerStatic(text);
+      if (batches.length !== 1 || !batches[0]!.statements.length ||
+          batches[0]!.statements.some(statement => statement.kind === "unsupported" || !/^\s*;/.test(text.slice(statement.span.end))))
+        throw Error("UNSUPPORTED_GOOSE_SECTION");
+      return { text };
+    });
+    return { up: sections[0]!, down: sections[1]! };
+  }
   const adapter = resolveEngine(family);
   const sections = splitGooseSections(sql).map(text => {
     const inspection = adapter.inspect(text);

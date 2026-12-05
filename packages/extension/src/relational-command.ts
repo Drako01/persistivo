@@ -456,7 +456,7 @@ export async function relationalCommand(
       const { discoverableFrameworks } = await import("../../core/src/framework-discovery.js");
       const framework = await vscode.window.showQuickPick([...discoverableFrameworks]);
       if (!framework || !current()) return;
-      const engine = await vscode.window.showQuickPick(engineFamilies(), { placeHolder: t.engine });
+      const engine = await vscode.window.showQuickPick([...engineFamilies(),"sqlserver"], { placeHolder: t.engine });
       if (!engine || !current()) return;
       const version = await ask(t.version);
       if (!version || !current()) return;
@@ -467,17 +467,25 @@ export async function relationalCommand(
       if (ledger === undefined || !current()) return;
       let discoveryTargets:readonly FindingTarget[]=[];
       const sources=(value:readonly FindingTarget[])=>{discoveryTargets=value;};
-      const report = ledger ? await discoverFlywayWithLedger(root, engine, version, directory, ledger,sources) : await discoverFramework(root, framework, engine, version, directory,sources);
+      const {rootGuard}=await import("../../adapters/src/runtime-journal-store.js");
+      const binding=await rootGuard(root);
+      const discover=(onSources?: (targets:readonly FindingTarget[])=>void)=>ledger
+        ? discoverFlywayWithLedger(binding.selected,engine,version,directory,ledger,onSources,binding)
+        : discoverFramework(binding.selected,framework,engine,version,directory,onSources,binding);
+      const report = await discover(sources);
       if (!current()) return;
       await show(report,false,discoveryTargets);
       if (!current() || !report.phaseSelection) return;
       const approval = await vscode.window.showInformationMessage(t.createPhases, {modal:true}, t.create);
       if (approval !== t.create || !current()) return;
-      const confirmed = ledger ? await discoverFlywayWithLedger(root, engine, version, directory, ledger) : await discoverFramework(root, framework, engine, version, directory);
-      if (!confirmed.phaseSelection || JSON.stringify(confirmed) !== JSON.stringify(report)) throw Error("FRAMEWORK_SELECTION_CHANGED");
+      const verifyInputs=async()=>{
+        const confirmed=await discover();
+        if(!confirmed.phaseSelection||JSON.stringify(confirmed)!==JSON.stringify(report))throw Error("FRAMEWORK_SELECTION_CHANGED");
+      };
+      await verifyInputs();
       if (!current()) return;
       const {saveNewReviewedConfiguration} = await import("../../adapters/src/engine-config-publication.js");
-      await saveNewReviewedConfiguration(root, "framework-phases.json", confirmed.phaseSelection, current);
+      await saveNewReviewedConfiguration(binding.selected, "framework-phases.json", report.phaseSelection, current,binding,verifyInputs);
       if (!current()) return;
       const {reviewFrameworkPhases} = await import("../../adapters/src/framework-phase-review.js");
       let targets: readonly (FindingTarget | null)[] = [];

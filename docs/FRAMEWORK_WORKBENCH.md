@@ -27,3 +27,7 @@ The central editor now groups all operations by intent and exposes framework ana
 The [native ingestion candidate](NATIVE_RELEASE_ENGINEERING.md) adds bounded path/version draft generation and a strict Liquibase JSON sqlFile subset; the original export profiles and execution restrictions remain unchanged.
 
 Framework phase create-only approvals are now bound to the canonical workspace directory identity and the exact reviewed bytes. Replacing the workspace or copying the draft to another directory requires a new approval; selected inputs are revalidated immediately before publication.
+
+### RF-41/43/45.2 — SQL Server phase workbench
+
+The existing phase selection, preview, create-only publication, discovery and Control Center contracts now accept SQL Server 2022 explicit SQL exports. Seven framework selection contracts share the restricted T-SQL inspector, statement spans, transaction groups, redacted forward/rollback dependencies and unknown coverage. Native discovery covers Flyway, Prisma, go-migrate and the supported two-directive Goose subset; Goose rejects GO inside combined phases. Prisma's provider lock binds SQL Server explicitly. The discovery confirmation reuses its original workspace identity and rechecks inventory before publication. No new runtime execution authority. Tests written; exact-head qualification NOT_RUN; CODE_COMPLETE=NO.

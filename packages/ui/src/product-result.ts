@@ -343,11 +343,15 @@ export function projectProductResult(
     const migrations=list(r.migrations);
     table(t.migrations,[t.ordinal,t.kind,t.digest,t.statements,t.count,t.rollback],migrations,m=>[bounded(m.ordinal),allowed(m.kind,["versioned","repeatable"]),hash(record(m.upReview).sourceSha256),bounded(record(m.upReview).statements),bounded(record(m.downReview).statements),allowed(m.rollback,["declared","unknown"])]);
     const findings=migrations.flatMap(m=>["up","down"].flatMap(phase=>list(record(record(m)[phase+"Review"]).findings).map(f=>({...record(f),phase,ordinal:record(m).ordinal}))));
-    table(t.findings,[t.ordinal,t.stage,t.severity,t.line,t.column],findings,f=>[bounded(f.ordinal),allowed(f.phase,["up","down"]),allowed(f.severity,riskLevels),bounded(f.line),bounded(f.column)]);
+    table(t.findings,[t.ordinal,t.stage,t.severity,t.line,t.column],findings,f=>[bounded(f.ordinal),allowed(f.phase,["up","down"]),allowed(f.severity,[...riskLevels,"unknown"]),bounded(f.line),bounded(f.column)]);
     if(findings.length){
       const last=tables[tables.length-1]!;
       last.sourceLinked=true;
       last.sourceIndexes=findings.slice(0,200).map(f=>{const index=record(f).sourceIndex;return typeof index==="number"&&Number.isInteger(index)&&index>=0&&index<maxReviewSources?index:null;});
+    }
+    if(p.family==="sqlserver"){
+      const groups=migrations.flatMap(m=>["up","down"].flatMap(phase=>list(record(record(record(m)[phase+"Review"]).transactions).groups).map(g=>({...record(g),phase,ordinal:record(m).ordinal}))));
+      table(t.stages,[t.ordinal,t.stage,t.from,t.to,t.result],groups,g=>[bounded(g.ordinal),allowed(g.phase,["up","down"]),bounded(record(g.begin).batch),bounded(record(g.end).batch),allowed(g.outcome,["declared-commit","declared-rollback","unknown"])]);
     }
     const deps=record(r.dependencies);
     table(t.dependencies,[t.from,t.to,t.status],list(deps.edges),e=>[bounded(e.from),bounded(e.to),allowed(e.status,["resolved","missing","out-of-order"])]);
@@ -371,9 +375,9 @@ export function projectProductResult(
         bounded(record(v.upReview).statements), bounded(record(v.downReview).statements)]);
     metric(t.pending, list(r.gaps).length);
     const lock=record(r.prismaLock);
-    if(r.framework==="prisma")metrics.push([t.engine,allowed(lock.provider,["postgresql","mysql","sqlite"])],[t.digest,hash(lock.sha256)]);
+    if(r.framework==="prisma")metrics.push([t.engine,allowed(lock.provider,["postgresql","mysql","sqlite","sqlserver"])],[t.digest,hash(lock.sha256)]);
     const spans=list(r.migrations).flatMap((m,i)=>["up","down"].flatMap(phase=>list(record(record(m)[phase+"Review"]).spans).map(s=>({...record(s),ordinal:i+1,phase}))));
-    table(t.migrations,[t.ordinal,t.stage,t.kind,t.line,t.column],spans,v=>[bounded(v.ordinal),allowed(v.phase,["up","down"]),allowed(v.kind,["create-table","alter-table","drop-table","create-index","drop-index","insert","update","delete","select","unknown","unsupported"]),bounded(v.line),bounded(v.column)]);
+    table(t.migrations,[t.ordinal,t.stage,t.kind,t.line,t.column],spans,v=>[bounded(v.ordinal),allowed(v.phase,["up","down"]),allowed(v.kind,["create-table","alter-table","drop-table","create-index","drop-index","insert","update","delete","select","truncate-table","transaction-control","unknown","unsupported"]),bounded(v.line),bounded(v.column)]);
     if(spans.length){
       const last=tables.at(-1)!;
       last.sourceLinked=true;
