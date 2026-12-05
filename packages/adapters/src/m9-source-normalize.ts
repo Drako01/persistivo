@@ -85,24 +85,24 @@ function sqlServerComponents(
   ];
   for (const [i, rows] of groups.entries()) {
     const kind = sqlServerComponentKinds[i + 1]!;
-    const byName = new Map<string, string[]>();
+    const byName = new Map<string, Set<string>>();
     for (const row of rows) {
       const identifier = name(row.name);
-      const members = byName.get(identifier) ?? [];
+      const members = byName.get(identifier) ?? new Set<string>();
       if (kind === "column" || kind === "check") {
-        if (members.length) throw Error("M9_METADATA_COMPONENT_DUPLICATE");
+        if (members.size) throw Error("M9_METADATA_COMPONENT_DUPLICATE");
       }
       const definition = JSON.stringify(row);
-      if (members.includes(definition))
+      if (members.has(definition))
         throw Error("M9_METADATA_COMPONENT_DUPLICATE");
-      members.push(definition);
+      members.add(definition);
       byName.set(identifier, members);
     }
     for (const [identifier, members] of byName)
       components.push({
         kind,
         identitySha256: digest([tableKey, kind, identifier]),
-        definitionSha256: digest(members.sort()),
+        definitionSha256: digest([...members].sort()),
       });
   }
   return components;
@@ -128,16 +128,24 @@ export function normalizeM9SqlServer(
       rows(v[key], 10000),
     );
   const known = new Set(tables.map((t) => name(t.name)));
-  if (
-    known.size !== tables.length ||
-    groups.some((g) => g.some((r) => !known.has(name(r.tableName))))
-  )
-    throw Error("M9_METADATA_BINDING");
+  if (known.size !== tables.length) throw Error("M9_METADATA_BINDING");
+  const byTable = new Map(
+    [...known].map((table) => [
+      table,
+      groups.map(() => [] as Record<string, unknown>[]),
+    ]),
+  );
+  for (const [index, group] of groups.entries())
+    for (const row of group) {
+      const local = byTable.get(name(row.tableName));
+      if (!local) throw Error("M9_METADATA_BINDING");
+      local[index]!.push(row);
+    }
   const key = (schema: string, table: string) => digest([schema, table]);
   const objects = tables
     .map((table) => {
       const tableName = name(table.name),
-        local = groups.map((g) => g.filter((r) => r.tableName === tableName));
+        local = byTable.get(tableName)!;
       const parts = local.map((g) => g.map((r) => JSON.stringify(r)).sort());
       const dependencies = [
         ...new Set(

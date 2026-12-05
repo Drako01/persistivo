@@ -403,3 +403,58 @@ test("SQL Server native composite catalog members are redacted and compared inde
     }),
   );
 });
+
+
+test("SQL Server redacted native metadata tracks identity and computed definitions without mutable row state", async () => {
+  const { normalizeM9SqlServer } = await import(
+    "../dist/packages/adapters/src/m9-source-normalize.js"
+  );
+  const profile = {
+    engine: "sqlserver",
+    version: "16.0.1000.6",
+    database: "private_database",
+    scope: "dbo",
+  };
+  const raw = {
+    version: profile.version,
+    tables: [{ name: "private_table", temporal_type: 0 }],
+    columns: [
+      {
+        tableName: "private_table",
+        name: "private_column",
+        identitySeed: "1",
+        identityIncrement: "1",
+        computedDefinition: null,
+      },
+    ],
+    indexes: [],
+    constraints: [],
+    foreignKeys: [],
+  };
+  const before = normalizeM9SqlServer(raw, profile, true);
+  const after = normalizeM9SqlServer(
+    {
+      ...raw,
+      columns: [{ ...raw.columns[0], identityIncrement: "2" }],
+    },
+    profile,
+    true,
+  );
+  const review = compareSqlServerCatalogs(before, after);
+  assert.equal(review.componentChanges.length, 1);
+  assert.equal(review.componentChanges[0].component, "column");
+  assert.equal(review.componentChanges[0].kind, "DECLARED_CHANGED");
+  assert.doesNotMatch(JSON.stringify(review), /private_/);
+  assert.throws(
+    () =>
+      normalizeM9SqlServer(
+        {
+          ...raw,
+          columns: [{ ...raw.columns[0], tableName: "unknown_table" }],
+        },
+        profile,
+        true,
+      ),
+    /METADATA_BINDING/,
+  );
+});

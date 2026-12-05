@@ -552,3 +552,7 @@ Review of current Alembic head metadata now distinguishes declared terminal revi
 ### RF-41.1 — explicit Liquibase rollback phases
 
 Phase-aware XML/YAML/JSON import accepts one declared local rollback SQL file and binds Up/Down bytes to existing create-only approval across five SQL engines. Forward-only legacy APIs remain strict. Duplicate, escaping, remote or arbitrary declarations rejected. No execution or rollback verification claim; regression tests NOT_RUN. Baseline c55c98d6225174cd41263ed031527dab340f21a1.
+
+### RF-45.2 / RNF-04 — broader fixed SQL Server catalog metadata
+
+The catalog-only source program now includes type schema, identity seed/increment (not current value), computed column definition/persistence, generated/hidden columns, temporal history identity, index options and replication flags. Left joins retain index headers where no ordinary column is exposed. All raw metadata stays inside the redacted normalization boundary. Component grouping uses indexed table lookup and set membership instead of repeated global scans. Regression written; native server verification and full validation NOT_RUN. Baseline be607293ea5131502251bc8e287ff3784d70b397. No execution or release authority.

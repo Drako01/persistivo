@@ -35,30 +35,31 @@ export function sqlServerMetadataProgram(p: M9Source) {
   const sections = [
     [
       "tables",
-      "SELECT TOP (1001) t.name,t.temporal_type,t.is_memory_optimized FROM " +
+      "SELECT TOP (1001) t.name,t.temporal_type,t.is_memory_optimized,t.durability,t.is_filetable,t.lock_escalation,t.history_retention_period,t.history_retention_period_unit,hs.name AS historySchema,ht.name AS historyTable FROM " +
         table +
+        " LEFT JOIN sys.tables ht ON ht.object_id=t.history_table_id LEFT JOIN sys.schemas hs ON hs.schema_id=ht.schema_id" +
         where +
         " ORDER BY t.name",
     ],
     [
       "columns",
-      "SELECT TOP (10001) t.name AS tableName,c.name,c.column_id,ty.name AS typeName,c.max_length,c.precision,c.scale,c.is_nullable,c.is_identity,c.collation_name,dc.definition AS defaultDefinition FROM " +
+      "SELECT TOP (10001) t.name AS tableName,c.name,c.column_id,ty.name AS typeName,ts.name AS typeSchema,ty.is_user_defined,ty.is_assembly_type,c.max_length,c.precision,c.scale,c.is_nullable,c.is_identity,c.collation_name,c.is_computed,c.is_sparse,c.is_column_set,c.is_hidden,c.generated_always_type,c.is_rowguidcol,c.is_filestream,c.encryption_type,c.is_masked,dc.definition AS defaultDefinition,cc.definition AS computedDefinition,cc.is_persisted,CONVERT(nvarchar(128),ic.seed_value) AS identitySeed,CONVERT(nvarchar(128),ic.increment_value) AS identityIncrement,ic.is_not_for_replication AS identityNotForReplication FROM " +
         table +
-        " JOIN sys.columns c ON c.object_id=t.object_id JOIN sys.types ty ON ty.user_type_id=c.user_type_id LEFT JOIN sys.default_constraints dc ON dc.object_id=c.default_object_id" +
+        " JOIN sys.columns c ON c.object_id=t.object_id JOIN sys.types ty ON ty.user_type_id=c.user_type_id JOIN sys.schemas ts ON ts.schema_id=ty.schema_id LEFT JOIN sys.default_constraints dc ON dc.object_id=c.default_object_id LEFT JOIN sys.computed_columns cc ON cc.object_id=c.object_id AND cc.column_id=c.column_id LEFT JOIN sys.identity_columns ic ON ic.object_id=c.object_id AND ic.column_id=c.column_id" +
         where +
         " ORDER BY t.name,c.column_id",
     ],
     [
       "indexes",
-      "SELECT TOP (10001) t.name AS tableName,i.name,i.type,i.is_unique,i.is_primary_key,i.is_unique_constraint,i.is_disabled,i.is_hypothetical,i.has_filter,i.filter_definition,ic.key_ordinal,ic.index_column_id,ic.is_descending_key,ic.is_included_column,c.name AS columnName FROM " +
+      "SELECT TOP (10001) t.name AS tableName,i.name,i.type,i.is_unique,i.is_primary_key,i.is_unique_constraint,i.is_disabled,i.is_hypothetical,i.has_filter,i.filter_definition,i.fill_factor,i.is_padded,i.ignore_dup_key,i.allow_row_locks,i.allow_page_locks,ic.key_ordinal,ic.index_column_id,ic.is_descending_key,ic.is_included_column,c.name AS columnName FROM " +
         table +
-        " JOIN sys.indexes i ON i.object_id=t.object_id JOIN sys.index_columns ic ON ic.object_id=i.object_id AND ic.index_id=i.index_id JOIN sys.columns c ON c.object_id=t.object_id AND c.column_id=ic.column_id" +
+        " JOIN sys.indexes i ON i.object_id=t.object_id LEFT JOIN sys.index_columns ic ON ic.object_id=i.object_id AND ic.index_id=i.index_id LEFT JOIN sys.columns c ON c.object_id=t.object_id AND c.column_id=ic.column_id" +
         where +
         " AND i.index_id>0 ORDER BY t.name,i.name,ic.index_column_id",
     ],
     [
       "constraints",
-      "SELECT TOP (10001) t.name AS tableName,c.name,c.type,c.definition,c.is_disabled,c.is_not_trusted FROM " +
+      "SELECT TOP (10001) t.name AS tableName,c.name,c.type,c.definition,c.is_disabled,c.is_not_trusted,c.is_not_for_replication,c.parent_column_id FROM " +
         table +
         " JOIN sys.check_constraints c ON c.parent_object_id=t.object_id" +
         where +
@@ -66,7 +67,7 @@ export function sqlServerMetadataProgram(p: M9Source) {
     ],
     [
       "foreignKeys",
-      "SELECT TOP (10001) t.name AS tableName,f.name,rs.name AS targetSchema,rt.name AS targetTable,pc.name AS columnName,rc.name AS targetColumn,fc.constraint_column_id,f.delete_referential_action,f.update_referential_action,f.is_disabled,f.is_not_trusted FROM " +
+      "SELECT TOP (10001) t.name AS tableName,f.name,rs.name AS targetSchema,rt.name AS targetTable,pc.name AS columnName,rc.name AS targetColumn,fc.constraint_column_id,f.delete_referential_action,f.update_referential_action,f.is_disabled,f.is_not_trusted,f.is_not_for_replication,f.key_index_id FROM " +
         table +
         " JOIN sys.foreign_keys f ON f.parent_object_id=t.object_id JOIN sys.foreign_key_columns fc ON fc.constraint_object_id=f.object_id JOIN sys.tables rt ON rt.object_id=f.referenced_object_id JOIN sys.schemas rs ON rs.schema_id=rt.schema_id JOIN sys.columns pc ON pc.object_id=t.object_id AND pc.column_id=fc.parent_column_id JOIN sys.columns rc ON rc.object_id=rt.object_id AND rc.column_id=fc.referenced_column_id" +
         where +

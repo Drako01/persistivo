@@ -40,9 +40,7 @@ export function parseSqlServerComponents(
     throw Error("TSQL_CATALOG_COMPONENT_DUPLICATE");
   if (entries.filter((c) => c.kind === "table").length !== 1)
     throw Error("TSQL_CATALOG_COMPONENT_TABLE");
-  return entries.sort((a, b) =>
-    a.identitySha256.localeCompare(b.identitySha256),
-  );
+  return entries.sort((a, b) => a.identitySha256.localeCompare(b.identitySha256));
 }
 
 type ComponentObject = {
