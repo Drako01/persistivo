@@ -50,3 +50,8 @@ Added bounded redacted projections for explicitly schema-qualified literal INSER
 ### RF-45.2 / RF-46.2 — redacted index and dependency evolution
 
 Mongo catalog comparisons expose individual index changes; missing collections remain unknown at index level, and absence under partial inventory is not deletion. Document comparisons retain both previous and current dependency observations, including unknown disappearance and changed declared-field status. SQL Server risk changes respect missing-side coverage and propagate possible dependency impact even when only risk metadata changed. CLI and localized Control Center share the same results; stale Prisma and approval errors have localized closed diagnostics. Tests written; owner execution pending. No execution or publication authority.
+
+
+### RF-45.2 — bounded static savepoint review
+
+The SQL Server batch and framework reviewers distinguish explicit savepoints and partial rollback from full rollback, with case-sensitive digest identities, scope isolation, conservative handling of duplicate/unknown names and rollback-invalidated later savepoints. UI exposes bounded redacted observations in all existing locales. This is static review only; no runtime authority. Regression written; owner execution NOT_RUN. No release or PR.

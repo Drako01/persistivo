@@ -358,6 +358,8 @@ export function projectProductResult(
     if(p.family==="sqlserver"){
       const groups=migrations.flatMap(m=>["up","down"].flatMap(phase=>list(record(record(record(m)[phase+"Review"]).transactions).groups).map(g=>({...record(g),phase,ordinal:record(m).ordinal}))));
       table(t.stages,[t.ordinal,t.stage,t.from,t.to,t.result],groups,g=>[bounded(g.ordinal),allowed(g.phase,["up","down"]),bounded(record(g.begin).batch),bounded(record(g.end).batch),allowed(g.outcome,["declared-commit","declared-rollback","unknown"])]);
+      const savepoints=migrations.flatMap(m=>["up","down"].flatMap(phase=>list(record(record(record(m)[phase+"Review"]).transactions).savepoints).map(v=>({...record(v),phase,ordinal:record(m).ordinal}))));
+      table(t.stages,[t.ordinal,t.stage,t.line,t.kind,t.digest,t.status],savepoints,v=>[bounded(v.ordinal),allowed(v.phase,["up","down"]),bounded(record(v.at).statement),allowed(v.operation,["savepoint","rollback-savepoint"]),hash(v.digest),allowed(v.status,["declared","unknown"])]);
     }
     const deps=record(r.dependencies);
     table(t.dependencies,[t.from,t.to,t.status],list(deps.edges),e=>[bounded(e.from),bounded(e.to),allowed(e.status,["resolved","missing","out-of-order"])]);
@@ -594,6 +596,7 @@ export function projectProductResult(
     table(t.dependencies,[t.from,t.to,t.status,t.digest],list(deps.candidates),e=>[bounded(record(e.from).file),bounded(record(e.to).file),allowed(e.status,["forward"]),hash(e.identitySha256)]);
     table(t.findings,[t.ordinal,t.line,t.rule,t.digest],list(deps.uncertain),e=>[bounded(record(e.at).file),bounded(record(e.at).statement),allowed(e.reason,["duplicate-definition","ambiguous-definition"]),hash(e.identitySha256)]);
     table(t.stages, [t.ordinal,t.from,t.to,t.count,t.result], list(r.files).flatMap(f=>list(record(record(f).transactions).groups).map(g=>({...record(g),ordinal:record(f).ordinal}))), v=>[bounded(v.ordinal),bounded(record(v.begin).batch),bounded(record(v.end).batch),bounded(v.statements),allowed(v.outcome,["declared-commit","declared-rollback","unknown"])]);
+    table(t.stages,[t.ordinal,t.line,t.kind,t.digest,t.status],list(r.files).flatMap(f=>list(record(record(f).transactions).savepoints).map(v=>({...record(v),ordinal:record(f).ordinal}))),v=>[bounded(v.ordinal),bounded(record(v.at).statement),allowed(v.operation,["savepoint","rollback-savepoint"]),hash(v.digest),allowed(v.status,["declared","unknown"])]);
     return {locale,action,metrics,tables};
   }
   if (r.kind === "mongodb-document-comparison") {
@@ -632,7 +635,8 @@ export function projectProductResult(
       table(t.dependencies,[t.from,t.to,t.status,t.digest],list(dependencies.candidates),e=>[bounded(record(e.from).batch),bounded(record(e.to).batch),allowed(e.status,["forward"]),hash(e.identitySha256)]);
       table(t.findings,[t.ordinal,t.line,t.rule,t.digest],list(dependencies.uncertain),e=>[bounded(record(e.at).batch),bounded(record(e.at).statement),allowed(e.reason,["duplicate-definition","ambiguous-definition"]),hash(e.identitySha256)]);
       table(t.stages, [t.from,t.to,t.statements,t.result], list(transactions.groups), g => [bounded(record(g.begin).batch),bounded(record(g.end).batch),bounded(g.statements),allowed(g.outcome,["declared-commit","declared-rollback","unknown"])]);
-      table(t.findings,[t.ordinal,t.line,t.rule],list(transactions.findings),g=>[bounded(record(g.at).batch),bounded(record(g.at).statement),allowed(g.code,["NESTED_TRANSACTION_UNSUPPORTED","UNMATCHED_TRANSACTION_END","TRANSACTION_SEMANTICS_UNKNOWN","UNCLOSED_TRANSACTION"])]);
+      table(t.stages,[t.ordinal,t.line,t.kind,t.digest,t.status],list(transactions.savepoints),v=>[bounded(record(v.at).batch),bounded(record(v.at).statement),allowed(v.operation,["savepoint","rollback-savepoint"]),hash(v.digest),allowed(v.status,["declared","unknown"])]);
+      table(t.findings,[t.ordinal,t.line,t.rule],list(transactions.findings),g=>[bounded(record(g.at).batch),bounded(record(g.at).statement),allowed(g.code,["NESTED_TRANSACTION_UNSUPPORTED","UNMATCHED_TRANSACTION_END","TRANSACTION_SEMANTICS_UNKNOWN","UNCLOSED_TRANSACTION","SAVEPOINT_SEMANTICS_UNKNOWN"])]);
       table(t.migrations, [t.ordinal, t.line, t.digest], list(r.batches), (b) => [
         bounded(b.ordinal), bounded(b.firstLine), hash(b.sha256),
       ]);

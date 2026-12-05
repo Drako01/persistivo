@@ -84,3 +84,29 @@ test("SQL Server supports all seven framework native ledger contracts without na
     }
   } finally { await rm(root,{recursive:true,force:true}); }
 });
+
+
+test("bounded SQL Server savepoints are redacted, scoped and never treated as full rollback", () => {
+  const sql = "BEGIN TRAN; SAVE TRAN private_canary;\nGO\nROLLBACK TRAN private_canary; COMMIT;";
+  const statements = inspectSqlServerStatic(sql);
+  const report = reviewSqlServerTransactions(statements);
+  assert.equal(report.groups.length, 1);
+  assert.equal(report.groups[0].outcome, "declared-commit");
+  assert.equal(report.coverage, "declared-boundaries");
+  assert.deepEqual(report.savepoints.map(v => v.status), ["declared", "declared"]);
+  assert.equal(report.savepoints[0].digest, report.savepoints[1].digest);
+  assert.doesNotMatch(JSON.stringify({statements,report}), /private_canary/);
+  for (const invalid of [
+    "SAVE TRAN p;",
+    "BEGIN TRAN; ROLLBACK TRAN missing; COMMIT;",
+    "BEGIN TRAN; SAVE TRAN p; SAVE TRAN p; COMMIT;",
+    "BEGIN TRAN; SAVE TRAN p; SAVE TRAN q; ROLLBACK TRAN p; ROLLBACK TRAN q; COMMIT;",
+    "BEGIN TRAN; SAVE TRAN P; ROLLBACK TRAN p; COMMIT;",
+    "BEGIN TRAN; SAVE TRAN @p; COMMIT;",
+    "BEGIN TRAN; SAVE TRAN p; COMMIT; BEGIN TRAN; ROLLBACK TRAN p; COMMIT;",
+  ]) {
+    const review = reviewSqlServerTransactions(inspectSqlServerStatic(invalid));
+    assert.equal(review.coverage, "unknown", invalid);
+    assert.equal(review.executable, false);
+  }
+});

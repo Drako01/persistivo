@@ -1031,3 +1031,8 @@ PRODUCTION_GO=NO
 PUBLICATION_AUTHORIZED=NO
 PR_CREATED=NO
 ```
+
+
+### RF-45.2 — bounded static savepoint review
+
+The SQL Server batch and framework reviewers distinguish explicit savepoints and partial rollback from full rollback, with case-sensitive digest identities, scope isolation, conservative handling of duplicate/unknown names and rollback-invalidated later savepoints. UI exposes bounded redacted observations in all existing locales. This is static review only; no runtime authority. Regression written; owner execution NOT_RUN. No release or PR.

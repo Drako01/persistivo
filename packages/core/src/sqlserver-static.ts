@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { splitSqlServerBatches } from "./sqlserver-batches.js";
 
 type Token = { kind: "word" | "identifier" | "literal" | "symbol" | "number"; text: string; identity?: string; start: number; end: number };
@@ -421,7 +422,7 @@ function classify(tokens: readonly Token[]) {
   const base={features,declaredTypes};
   if (words.some((w) => blocked.has(w) || w.startsWith("XP_") || w.startsWith("#"))||
       words.some(w=>["IF","WHILE","CURSOR","TRY","CATCH","GOTO","WAITFOR","RAISERROR","THROW","OUTPUT","OPENXML","OPENJSON","BULK"].includes(w)))
-    return { kind: "unsupported", risk: "unknown", ...base, semantic:"unsupported",columns:[],references:0,transaction:"unknown",tableConstraints:[] as ConstraintProjection[],index:null as IndexProjection | null,dml:null as DmlProjection | null };
+    return { kind: "unsupported", risk: "unknown", ...base, semantic:"unsupported",columns:[],references:0,transaction:"unknown",savepointSha256:null as string | null,tableConstraints:[] as ConstraintProjection[],index:null as IndexProjection | null,dml:null as DmlProjection | null };
   let kind = "unknown", risk = "unknown", semantic="lexical-only";
   const columns: ColumnProjection[]=[];
   let references=0;
@@ -490,19 +491,26 @@ function classify(tokens: readonly Token[]) {
     dml = dmlProjection(tokens, "select");
     if (dml) { kind = "select"; risk = "read-only-review"; semantic = "typed-dml-projection"; }
   } else if ((head === "BEGIN" && ["TRAN", "TRANSACTION"].includes(second ?? "")) ||
-      head === "COMMIT" || head === "ROLLBACK") {
+      head === "COMMIT" || head === "ROLLBACK" || head === "SAVE") {
     kind = "transaction-control";
   }
   let transaction = "none";
+  let savepointSha256: string | null = null;
   const sequence = words.join(" ");
   if (kind === "transaction-control") {
-    transaction = /^(BEGIN TRAN|BEGIN TRANSACTION)$/.test(sequence) ? "begin" :
+    const name = tokens[2];
+    if (tokens.length === 3 && (head === "SAVE" || head === "ROLLBACK") &&
+      ["TRAN", "TRANSACTION"].includes(second ?? "") && name?.kind === "word" &&
+      name.identity && /^[A-Za-z_][A-Za-z0-9_]{0,31}$/.test(name.identity)) {
+      transaction = head === "SAVE" ? "savepoint" : "rollback-savepoint";
+      savepointSha256 = createHash("sha256").update(name.identity, "utf8").digest("hex");
+    } else transaction = /^(BEGIN TRAN|BEGIN TRANSACTION)$/.test(sequence) ? "begin" :
       /^(COMMIT|COMMIT TRAN|COMMIT TRANSACTION)$/.test(sequence) ? "commit" :
       /^(ROLLBACK|ROLLBACK TRAN|ROLLBACK TRANSACTION)$/.test(sequence) ? "rollback" : "unknown";
   } else if (words.some(word => ["BEGIN", "COMMIT", "ROLLBACK", "SAVE", "TRANSACTION", "IMPLICIT_TRANSACTIONS", "XACT_ABORT"].includes(word))) {
     transaction = "unknown";
   }
-  return { kind, risk, ...base, semantic,columns,references,transaction,tableConstraints,index,dml };
+  return { kind, risk, ...base, semantic,columns,references,transaction,savepointSha256,tableConstraints,index,dml };
 }
 
 export type SqlServerReference = {

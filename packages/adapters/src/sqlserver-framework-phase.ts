@@ -37,17 +37,17 @@ export function inspectSqlServerFrameworkPhase(sql: string, ordinal: number) {
     captured.some(reference => reference.identity === null) ||
     statements.some(statement => statement.semantic === "unsupported" ||
       (statement.semantic === "lexical-only" &&
-        !(statement.kind === "transaction-control" && ["begin", "commit", "rollback"].includes(statement.transaction))));
+        !(statement.kind === "transaction-control" && ["begin", "commit", "rollback", "savepoint", "rollback-savepoint"].includes(statement.transaction))));
   const findings = statements.map(statement => ({
     id: statement.risk === "potentially-destructive" ? "TSQL_DESTRUCTIVE_REVIEW" :
       statement.risk === "schema-change" ? "TSQL_SCHEMA_REVIEW" :
       statement.risk === "data-change" ? "TSQL_DATA_REVIEW" :
       statement.risk === "read-only-review" ? "TSQL_READ_REVIEW" :
-      statement.kind === "transaction-control" && ["begin","commit","rollback"].includes(statement.transaction) ? "TSQL_TRANSACTION_REVIEW" : "TSQL_SEMANTICS_UNKNOWN",
+      statement.kind === "transaction-control" && ["begin","commit","rollback","savepoint","rollback-savepoint"].includes(statement.transaction) ? "TSQL_TRANSACTION_REVIEW" : "TSQL_SEMANTICS_UNKNOWN",
     severity: statement.risk === "potentially-destructive" ? "high" :
       statement.risk === "schema-change" || statement.risk === "data-change" ? "medium" :
       statement.risk === "read-only-review" ? "info" :
-      statement.kind === "transaction-control" && ["begin","commit","rollback"].includes(statement.transaction) ? "info" : "unknown",
+      statement.kind === "transaction-control" && ["begin","commit","rollback","savepoint","rollback-savepoint"].includes(statement.transaction) ? "info" : "unknown",
     line: statement.line, column: statement.column,
   }));
   return { status: unknown ? "unknown" as const : "partial" as const,
