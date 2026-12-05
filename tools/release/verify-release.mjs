@@ -23,7 +23,13 @@ export function verifyV1InstalledScope(qualification, version) {
       .every(key => v1[key] === "PASS");
 }
 
-export async function verifyRelease(directory, version, sourceSha) {
+export function requireV1PublicationUpgrade(evidence, version, priorSha256) {
+  if (version !== "1.0.0") return;
+  if (!digest(priorSha256) || evidence?.upgradeStatus !== "PASS" || !Array.isArray(evidence.upgrades) || evidence.upgrades.length !== 2 ||
+      !evidence.upgrades.every(result=>result.lifecycle?.upgrade?.fromSha256===priorSha256)) fail();
+}
+
+export async function verifyRelease(directory, version, sourceSha, options = {}) {
   if (
     !/^\d+\.\d+\.\d+$/.test(version ?? "") ||
     !/^[a-f0-9]{40}$/.test(sourceSha ?? "")
@@ -120,6 +126,7 @@ export async function verifyRelease(directory, version, sourceSha) {
       }))) fail();
   } else if (evidence.upgradeStatus !== undefined &&
       (evidence.upgradeStatus !== "NOT_RUN" || !Array.isArray(evidence.upgrades) || evidence.upgrades.length)) fail();
+  if (options.publication) requireV1PublicationUpgrade(evidence, version, options.priorSha256);
   return {
     artifact: basename(file),
     sha256: report.artifactSha256,
@@ -132,9 +139,8 @@ if (
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   const [directory, version, sourceSha, ...rest] = process.argv.slice(2);
-  if (!directory || rest.length)
-    throw Error("Usage: verify-release DIRECTORY VERSION SOURCE_SHA");
-  console.log(
-    JSON.stringify(await verifyRelease(directory, version, sourceSha)),
-  );
+  if (!directory || (rest.length && (rest.length !== 1 || rest[0] !== "--publication")))
+    throw Error("Usage: verify-release DIRECTORY VERSION SOURCE_SHA [--publication]");
+  const options = rest.length ? {publication:true,priorSha256:process.env.PERSISTIVO_PRIOR_SHA256} : {};
+  console.log(JSON.stringify(await verifyRelease(directory, version, sourceSha, options)));
 }

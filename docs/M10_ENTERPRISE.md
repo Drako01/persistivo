@@ -4,9 +4,9 @@ Candidate only, not qualified. Portfolio JSON accepts bounded, digest-redacted d
 
 CLI: `pnpm persistivo enterprise-review ROOT PORTFOLIO POLICY [json|markdown]`. Exit 4 blocks, 3 is inconclusive. The Control Center exposes the same use case in EN/es-AR/pt-BR.
 
-MCP stdio: `node dist/packages/cli/src/main.js mcp-stdio ROOT`. An explicitly configured root is required; one tool, no server network listener, mutations, credential reads, shell, arbitrary SQL or document execution. Harness clients use the standard initialize/notifications/initialized/tools/list/tools/call flow. Input is two project-relative JSON files. No native Harness acceptance has yet been run.
+MCP stdio: `node dist/packages/cli/src/main.js mcp-stdio ROOT`. An explicitly configured root is required; two tools (enterprise review and gate), no server network listener, mutations, credential reads, shell, arbitrary SQL or document execution. Harness clients use the standard initialize/notifications/initialized/tools/list/tools/call flow. Input is two project-relative JSON files. No native Harness acceptance has yet been run.
 
-The input schema is defined in enterprise-intelligence.ts; policySha256 is SHA-256 of the normalized policy object excluding policySha256. Tests use synthetic documents only. Native snapshot producers and actual Harness integration remain pending.
+The input schema is defined in enterprise-intelligence.ts; policySha256 is SHA-256 of the normalized policy object excluding policySha256. Tests use synthetic documents only. Native catalog projection and Harness process runner are implemented as candidates; actual Harness qualification remains pending.
 
 ## Portfolio and Harness integration
 
@@ -18,3 +18,6 @@ The input schema is defined in enterprise-intelligence.ts; policySha256 is SHA-2
 ## Policy coverage across scopes
 
 Strict organization policies now require complete declared coverage for every historical comparison, not only the latest snapshot. Cross-environment comparisons expose version, timestamps, known/unknown drift, explicit violations and their own verdict. The consolidated gate counts both health and comparison violations; a comparison-only violation can never report zero violations. Declared coverage is not authenticated evidence, and no enterprise outcome authorizes publication.
+
+
+The Control Center also exposes the same organization gate, redacted history/impact/remediation views and an explicit MCP configuration preview in Settings. The MCP gate tool returns the same non-authorizing result as the CLI gate. No agent or IDE configuration is changed automatically.

@@ -118,3 +118,13 @@ test("release verification binds VSIX bytes, both tested editors and source revi
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("publication of 1.0 requires both installed upgrade receipts bound to the accepted prior VSIX",async()=>{
+  const {requireV1PublicationUpgrade}=await import("../tools/release/verify-release.mjs");
+  const prior="a".repeat(64);
+  assert.throws(()=>requireV1PublicationUpgrade({upgradeStatus:"NOT_RUN"},"1.0.0",prior));
+  const evidence={upgradeStatus:"PASS",upgrades:[{lifecycle:{upgrade:{fromSha256:prior}}},{lifecycle:{upgrade:{fromSha256:prior}}}]};
+  assert.doesNotThrow(()=>requireV1PublicationUpgrade(evidence,"1.0.0",prior));
+  assert.throws(()=>requireV1PublicationUpgrade(evidence,"1.0.0","b".repeat(64)));
+  assert.doesNotThrow(()=>requireV1PublicationUpgrade({},"0.5.0",undefined));
+});

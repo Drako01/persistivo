@@ -300,3 +300,26 @@ test("same-version qualified recovery is manual and keeps exact artifact gates",
     true;
   assert.throws(() => releasePlan(f), /unexpired qualified artifact/);
 });
+
+test("1.0 stable release cannot bypass independent local acceptance or change reviewed code", () => {
+  const f=fixture();
+  f.manifest.version="1.0.0";
+  f.acceptance.version="1.0.0";
+  f.env.GITHUB_REF="refs/tags/v1.0.0";
+  f.changelog="## [1.0.0] — 2026-12-04\n";
+  assert.throws(()=>releasePlan(f),/1.0.0 independent acceptance/);
+  const reviewedSourceSha="e".repeat(40);
+  f.acceptance.v1={reviewedSourceSha,priorVsixSha256:"f".repeat(64),ownerAcceptance:true,operatorAcceptance:true,visualAcceptance:true,
+    localReports:["windows","wsl","contracts"].map((platform,i)=>({platform,sourceSha:reviewedSourceSha,result:"PASS",logSha256:String(i+1).repeat(64)}))};
+  const endpoint="compare/"+reviewedSourceSha+"..."+"b".repeat(40);
+  f.data.set(endpoint,{status:"ahead",behind_by:0,files:[{filename:"release/acceptance.json",status:"modified"},{filename:"CHANGELOG.md",status:"modified"}]});
+  assert.equal(releasePlan(f).publish,"true");
+  f.data.get(endpoint).files.push({filename:"packages/core/src/changed.ts",status:"modified"});
+  assert.throws(()=>releasePlan(f),/reviewed source changed/);
+  f.data.get(endpoint).files.pop();
+  f.acceptance.v1.localReports[1].sourceSha="a".repeat(40);
+  assert.throws(()=>releasePlan(f),/independent acceptance/);
+  f.acceptance.v1.localReports[1].sourceSha=reviewedSourceSha;
+  f.acceptance.v1.visualAcceptance=false;
+  assert.throws(()=>releasePlan(f),/independent acceptance/);
+});

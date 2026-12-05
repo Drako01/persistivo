@@ -70,3 +70,8 @@ confirmation PUBLISH_PERSISTIVO, the unchanged version, and registries both.
 The existing failed run is bound to the old commit and must not be rerun for recovery.
 The recovery workflow verifies and reuses the corrective PR's exact qualified artifact,
 never the old tree's VSIX. Do not bump the version merely to retry an unpublished release.
+
+
+## Stable 1.0 acceptance
+
+The candidate remains pending until the owner has reviewed the Windows, WSL and native consumer/Harness validation logs on the same reviewed source SHA and recorded their SHA-256 digests. The qualified acceptance document requires a v1 object with reviewedSourceSha, priorVsixSha256 (exact published 0.5.0 artifact), localReports (one each windows/wsl/contracts with sourceSha, result PASS and logSha256), ownerAcceptance, operatorAcceptance and visualAcceptance. These are explicit owner declarations, not signed test attestations. Do not fill in unobserved results. After qualification, only acceptance.json and CHANGELOG.md may change before the PR's exact-head Quality; any other source change requires new owner validation. Hosted Quality downloads and verifies the exact prior VSIX and exercises both upgrade hosts. Publish rejects NOT_RUN or mismatched prior hashes for 1.0.0 and reuses the qualified artifact. Existing pre-1.0 release gates remain intact.

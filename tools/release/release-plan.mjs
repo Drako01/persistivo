@@ -26,6 +26,25 @@ function validateReleaseManifest(manifest) {
     deny("release manifest");
 }
 
+/** The first stable release needs owner-reviewed local evidence in addition to
+ * hosted Quality. Digests identify the retained reports; they are not signatures
+ * or a substitute for the owner actually inspecting them. */
+export function validateV1Acceptance(acceptance) {
+  const v = acceptance?.v1;
+  const digest = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+  if (acceptance.status !== "qualified" || !v ||
+      !/^[a-f0-9]{40}$/.test(v.reviewedSourceSha ?? "") ||
+      !digest(v.priorVsixSha256) ||
+      !Array.isArray(v.localReports) || v.localReports.length !== 3 ||
+      !["windows","wsl","contracts"].every(platform =>
+        v.localReports.filter(r => r?.platform === platform && r.sourceSha === v.reviewedSourceSha &&
+          r.result === "PASS" && digest(r.logSha256)).length === 1) ||
+      new Set(v.localReports.map(r=>r.logSha256)).size !== 3 ||
+      v.ownerAcceptance !== true || v.operatorAcceptance !== true || v.visualAcceptance !== true)
+    deny("1.0.0 independent acceptance");
+  return v;
+}
+
 export function validateReleaseMetadata({ manifest, changelog, acceptance }) {
   validateReleaseManifest(manifest);
   const version = manifest.version;
@@ -52,6 +71,7 @@ export function validateReleaseMetadata({ manifest, changelog, acceptance }) {
     acceptance.screenshots.length < 2
   )
     deny("production acceptance");
+  if (version === "1.0.0") validateV1Acceptance(acceptance);
   return version;
 }
 
@@ -114,6 +134,18 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
   );
   if (prs.length !== 1) deny("one merged same-repository PR required");
   const head = prs[0].head.sha;
+  if (version === "1.0.0") {
+    const v = validateV1Acceptance(acceptance);
+    // The only changes after owner qualification may finalize acceptance and
+    // the changelog. Quality still tests the exact resulting merged tree.
+    if (v.reviewedSourceSha !== head) {
+      const comparison = get("compare/"+v.reviewedSourceSha+"..."+head);
+      if (comparison.status !== "ahead" || comparison.behind_by !== 0 ||
+          !Array.isArray(comparison.files) || !comparison.files.length || comparison.files.length > 2 ||
+          comparison.files.some(f=>!["release/acceptance.json","CHANGELOG.md"].includes(f.filename)||f.status!=="modified"))
+        deny("1.0.0 reviewed source changed");
+    }
+  }
   if (acceptance.status === "owner-authorized-release-repair") {
     const parent = get(`git/commits/${sha}`).parents?.[0]?.sha;
     if (

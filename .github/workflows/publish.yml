@@ -87,7 +87,10 @@ jobs:
           VERSION: ${{ needs.authorize.outputs.version }}
           SOURCE_SHA: ${{ needs.authorize.outputs.source_sha }}
         run: |
-          node tools/release/verify-release.mjs dist/approved-release "$VERSION" "$SOURCE_SHA" > dist/verified-release.json
+          if [ "$VERSION" = 1.0.0 ]; then
+            export PERSISTIVO_PRIOR_SHA256="$(node -p 'require("./release/acceptance.json").v1.priorVsixSha256')"
+          fi
+          node tools/release/verify-release.mjs dist/approved-release "$VERSION" "$SOURCE_SHA" --publication > dist/verified-release.json
           node -e 'const r=require("./dist/verified-release.json"); console.log("sha256="+r.sha256)' >> "$GITHUB_OUTPUT"
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
