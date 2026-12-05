@@ -52,6 +52,7 @@ export function projectEnterpriseCatalog(input:unknown,projectSha256:string,envi
     objects=s.collections.map(c=>({identitySha256:c.identitySha256,definitionSha256:digest([c.validatorSha256,c.optionsSha256,c.indexes]),dependencies:[]}));
   }else if(r.kind==="sqlserver-metadata-projection"){
     const s=parseSqlServerCatalog(input);engine="sqlserver";version=s.version;scopeSha256=s.scopeSha256;objects=s.objects;
+    for(const object of s.objects)for(const code of object.riskCodes??[])add(object.identitySha256,code);
   }else if(["mysql","mariadb","sqlite"].includes(String(r.family))){
     const s=parseRelationalCatalog(input);engine=s.family;version=s.version;scopeSha256=s.scopeSha256;
     objects=s.objects.map(o=>({identitySha256:o.key,definitionSha256:digest([o.digest,o.components??null]),dependencies:o.dependencies}));

@@ -75,7 +75,7 @@ export async function captureM9Source(o:Options){
  };
  await trustedClient(o.client,p.clientSha256);
  const details={engine:p.engine,version:p.version,ip:p.ip,port:p.port,scope:p.scope,database:p.database,
- role:p.role,profileSha256,certificateSha256:p.certificateSha256,clientSha256:p.clientSha256,
+ role:p.role,profileSha256,certificateSha256:p.certificateSha256,clientSha256:p.clientSha256,workspaceSha256:guard.identitySha256,
  tls:p.engine==="mongodb"?"ca-ip-validation":"strict-exact-certificate-ip-pin",metadataOnly:true,expiresAt:deadline};
  const binding=hash(JSON.stringify(details));
  if(!await o.approve({phase:"connect",digest:binding,details:structuredClone(details),expiresAt:deadline}))throw Error("M9_SOURCE_DENIED");
@@ -107,7 +107,7 @@ export async function captureM9Source(o:Options){
   const payload=p.engine==="mongodb"?output.split(/\r?\n/).filter(line=>line.startsWith("PERSISTIVO_M9 ")):null;
   if(payload&&payload.length!==1)throw Error("M9_SOURCE_OUTPUT");
   const value=parseStrictJson(payload?payload[0]!.slice("PERSISTIVO_M9 ".length):decodeSqlServerMetadata(output));
-  const snapshot=p.engine==="mongodb"?normalizeM9Mongo(value,p):normalizeM9SqlServer(value,p);
+  const snapshot=p.engine==="mongodb"?normalizeM9Mongo(value,p):normalizeM9SqlServer(value,p,true);
   return {kind:"m9-source-capture",engine:p.engine,version:p.version,profileSha256,snapshot,
     readOnlyVerified:true,tls:details.tls,coverage:"partial",release:"INCONCLUSIVE",executable:false,
     ...(p.engine==="mongodb"?{documentAnalysis:analyzeMongoDocuments(value,snapshot.scopeSha256)}:{})};

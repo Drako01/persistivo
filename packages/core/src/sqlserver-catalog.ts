@@ -1,5 +1,7 @@
 import { exactRecord,sha256 } from "./rehearsal-contract.js";
 export const sqlServerOmissions=["BUSINESS_ROWS","RAW_NAMES","VIEWS","PROCEDURES","TRIGGERS","FULL_CATALOG_COVERAGE"] as const;
+export const sqlServerRiskCodes=["SQLSERVER_CONSTRAINT_DISABLED","SQLSERVER_CONSTRAINT_UNTRUSTED","SQLSERVER_INDEX_DISABLED"] as const;
+export type SqlServerRiskCode=typeof sqlServerRiskCodes[number];
 export function parseSqlServerCatalog(input:unknown){
   const r=exactRecord(input,["schemaVersion","kind","version","scopeSha256","coverage","objects","omissions"]);
   if(r.schemaVersion!==1||r.kind!=="sqlserver-metadata-projection"||typeof r.version!=="string"||!/^16\.0\.\d{1,6}\.\d{1,5}$/.test(r.version)||
@@ -11,11 +13,21 @@ export function parseSqlServerCatalog(input:unknown){
   }).sort();
   if(new Set(omissions).size!==omissions.length||r.coverage==="declared-complete"&&omissions.includes("FULL_CATALOG_COVERAGE"))throw Error("TSQL_CATALOG_COVERAGE");
   const objects=r.objects.map(x=>{
-    const o=exactRecord(x,["identitySha256","definitionSha256","dependencies"]);
+    const hasRisks=!!x&&typeof x==="object"&&Object.hasOwn(x,"riskCodes");
+    const o=exactRecord(x,["identitySha256","definitionSha256","dependencies",...(hasRisks?["riskCodes"]:[])]);
     if(!Array.isArray(o.dependencies)||o.dependencies.length>1000)throw Error("TSQL_CATALOG_DEPENDENCIES");
     const dependencies=o.dependencies.map(sha256).sort();
     if(new Set(dependencies).size!==dependencies.length)throw Error("TSQL_CATALOG_DUPLICATE");
-    return {identitySha256:sha256(o.identitySha256),definitionSha256:sha256(o.definitionSha256),dependencies};
+    const codes:SqlServerRiskCode[]=[];
+    if(hasRisks){
+      if(!Array.isArray(o.riskCodes)||o.riskCodes.length>sqlServerRiskCodes.length)throw Error("TSQL_CATALOG_RISKS");
+      for(const code of o.riskCodes){
+        if(typeof code!=="string"||!sqlServerRiskCodes.includes(code as SqlServerRiskCode)||codes.includes(code as SqlServerRiskCode))throw Error("TSQL_CATALOG_RISKS");
+        codes.push(code as SqlServerRiskCode);
+      }
+      codes.sort();
+    }
+    return {identitySha256:sha256(o.identitySha256),definitionSha256:sha256(o.definitionSha256),dependencies,...(hasRisks?{riskCodes:codes}:{})};
   }).sort((a,b)=>a.identitySha256.localeCompare(b.identitySha256));
   if(new Set(objects.map(o=>o.identitySha256)).size!==objects.length)throw Error("TSQL_CATALOG_DUPLICATE");
   return {schemaVersion:1 as const,kind:"sqlserver-metadata-projection" as const,version:r.version,
@@ -30,8 +42,15 @@ export function compareSqlServerCatalogs(before:unknown,after:unknown){
     const old=left.get(identitySha256),next=right.get(identitySha256);
     if(!old||!next)return [{identitySha256,kind:complete?(old?"DECLARED_REMOVED":"DECLARED_ADDED"):"UNKNOWN",components:[] as string[]}];
     const components=[...(old.definitionSha256!==next.definitionSha256?["DEFINITION"]:[]),
-      ...(JSON.stringify(old.dependencies)!==JSON.stringify(next.dependencies)?["DEPENDENCIES"]:[])];
+      ...(JSON.stringify(old.dependencies)!==JSON.stringify(next.dependencies)?["DEPENDENCIES"]:[]),
+      ...(old.riskCodes!==undefined&&next.riskCodes!==undefined&&JSON.stringify(old.riskCodes)!==JSON.stringify(next.riskCodes)?["RISK_METADATA"]:[])];
     return components.length?[{identitySha256,kind:"DECLARED_CHANGED",components}]:[];
+  });
+  const riskChanges=[...new Set([...left.keys(),...right.keys()])].sort().flatMap(identitySha256=>{
+    const old=left.get(identitySha256),next=right.get(identitySha256);
+    const previous=new Set(old?.riskCodes??[]),current=new Set(next?.riskCodes??[]);
+    return [...new Set([...previous,...current])].sort().map(code=>({identitySha256,code,
+      change:previous.has(code)&&current.has(code)?"unchanged":current.has(code)&&old?.riskCodes!==undefined?"introduced":previous.has(code)&&next?.riskCodes!==undefined?"resolved":"unknown"}));
   });
   const consumers=new Map<string,Set<string>>();
   for(const o of [...a.objects,...b.objects])for(const dep of o.dependencies){
@@ -42,5 +61,5 @@ export function compareSqlServerCatalogs(before:unknown,after:unknown){
     if(!affected.has(id)){affected.add(id);queue.push(id);}
   }
   return {kind:"sqlserver-metadata-comparison",version:a.version,coverage:complete?"declared-complete":"partial",
-    changes,impacted:[...affected].sort(),provenance:"external-unverified",verdict:"INCONCLUSIVE",executable:false};
+    changes,riskChanges,impacted:[...affected].sort(),provenance:"external-unverified",verdict:"INCONCLUSIVE",executable:false};
 }

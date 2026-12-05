@@ -404,6 +404,7 @@ export function projectProductResult(
     const objects=list(s.objects??s.collections);
     metric(t.count,objects.length);
     table(t.catalog,[t.digest,t.component],objects,v=>[hash(v.identitySha256),hash(v.definitionSha256??v.optionsSha256)]);
+    if(r.engine==="sqlserver")table(t.findings,[t.digest,t.rule],objects.flatMap(o=>list(record(o).riskCodes).map(code=>({identitySha256:record(o).identitySha256,code}))),f=>[hash(f.identitySha256),allowed(f.code,["SQLSERVER_CONSTRAINT_DISABLED","SQLSERVER_CONSTRAINT_UNTRUSTED","SQLSERVER_INDEX_DISABLED"])]);
     if (r.engine === "mongodb") {
       const collections = list(record(r.documentAnalysis).collections);
       table(t.components, [t.digest,t.status,t.count,t.records], collections, c => [
@@ -622,8 +623,9 @@ export function projectProductResult(
       table(t.drift, [t.digest, t.kind, t.component], list(r.changes), (b) => [
         hash(b.identitySha256),
         allowed(b.kind, ["UNKNOWN", "DECLARED_ADDED", "DECLARED_REMOVED", "DECLARED_CHANGED"]),
-        list(b.components).slice(0, 3).map((v) => allowed(v, ["VALIDATOR", "OPTIONS", "INDEX_METADATA","DEFINITION","DEPENDENCIES"])).join(", "),
+        list(b.components).slice(0, 4).map((v) => allowed(v, ["VALIDATOR", "OPTIONS", "INDEX_METADATA","DEFINITION","DEPENDENCIES","RISK_METADATA"])).join(", "),
       ]);
+      if(r.kind==="sqlserver-metadata-comparison")table(t.findings,[t.digest,t.rule,t.status],list(r.riskChanges),v=>[hash(v.identitySha256),allowed(v.code,["SQLSERVER_CONSTRAINT_DISABLED","SQLSERVER_CONSTRAINT_UNTRUSTED","SQLSERVER_INDEX_DISABLED"]),allowed(v.change,["introduced","resolved","unchanged","unknown"])]);
     }
     return { locale, action, metrics, tables };
   }

@@ -32,3 +32,25 @@ test("SQL Server capture output is directly comparable through CLI",async()=>{
     assert.deepEqual(JSON.parse(result.stdout).impacted,[d("a"),d("c")]);
   }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test("SQL Server declared constraint and index states flow to enterprise findings without names",async()=>{
+  const {normalizeM9SqlServer}=await import("../dist/packages/adapters/src/m9-source-normalize.js");
+  const {projectEnterpriseCatalog}=await import("../dist/packages/adapters/src/enterprise-snapshot.js");
+  const {projectProductResult}=await import("../dist/packages/ui/src/product-result.js");
+  const profile={engine:"sqlserver",version:"16.0.1000.6",database:"private_database",scope:"dbo"};
+  const raw={version:profile.version,tables:[{name:"private_table"}],columns:[],indexes:[{tableName:"private_table",name:"private_idx",is_disabled:true}],constraints:[{tableName:"private_table",name:"private_constraint",is_disabled:true,is_not_trusted:true}],foreignKeys:[]};
+  const a=normalizeM9SqlServer(raw,profile,true);
+  assert.deepEqual(a.objects[0].riskCodes,["SQLSERVER_CONSTRAINT_DISABLED","SQLSERVER_CONSTRAINT_UNTRUSTED","SQLSERVER_INDEX_DISABLED"]);
+  const b=normalizeM9SqlServer({...raw,indexes:[{...raw.indexes[0],is_disabled:false}],constraints:[{...raw.constraints[0],is_disabled:false,is_not_trusted:false}]},profile,true);
+  const report=compareSqlServerCatalogs(a,b);
+  assert.equal(report.riskChanges.filter(c=>c.change==="resolved").length,3);
+  assert.ok(report.changes[0].components.includes("RISK_METADATA"));
+  const snapshot=projectEnterpriseCatalog(a,d("f"),"development","2026-12-05T00:00:00.000Z");
+  assert.equal(snapshot.findings.filter(f=>f.severity==="high").length,3);
+  assert.doesNotMatch(JSON.stringify([a,b,report,snapshot]),/private_/);
+  const legacy=structuredClone(a);delete legacy.objects[0].riskCodes;
+  assert.ok(compareSqlServerCatalogs(legacy,a).riskChanges.every(c=>c.change==="unknown"));
+  assert.throws(()=>normalizeM9SqlServer({...raw,indexes:[{...raw.indexes[0],is_disabled:"false"}]},profile,true),/RISK_SHAPE/);
+  for(const locale of ["en","es-AR","pt-BR"])
+    assert.ok(projectProductResult(locale,"sqlServerMetadataCompare",report).tables.some(t=>t.rows.some(row=>row.includes("SQLSERVER_INDEX_DISABLED"))));
+});

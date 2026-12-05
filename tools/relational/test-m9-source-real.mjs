@@ -119,7 +119,7 @@ try {
       'await db.createUser({user:"metadata_reader",pwd:'+JSON.stringify(reader)+',roles:["metadata_only"]});');
   }else{
     await sqlAdmin("CREATE DATABASE fixturedb;");
-    await sqlAdmin("CREATE LOGIN metadata_reader WITH PASSWORD=N'"+reader+"';\nGO\nUSE fixturedb;\nGO\nCREATE USER metadata_reader FOR LOGIN metadata_reader; GRANT VIEW DEFINITION TO metadata_reader; CREATE TABLE dbo.private_parent(id int PRIMARY KEY); CREATE TABLE dbo.private_orders(id int PRIMARY KEY,parent_id int REFERENCES dbo.private_parent(id),secret nvarchar(80)); INSERT dbo.private_parent VALUES(1); INSERT dbo.private_orders VALUES(1,1,N'persistivo-private-canary'); CREATE INDEX amount_idx ON dbo.private_orders(parent_id);");
+    await sqlAdmin("CREATE LOGIN metadata_reader WITH PASSWORD=N'"+reader+"';\nGO\nUSE fixturedb;\nGO\nCREATE USER metadata_reader FOR LOGIN metadata_reader; GRANT VIEW DEFINITION TO metadata_reader; CREATE TABLE dbo.private_parent(id int PRIMARY KEY); CREATE TABLE dbo.private_orders(id int PRIMARY KEY,parent_id int REFERENCES dbo.private_parent(id),secret nvarchar(80)); INSERT dbo.private_parent VALUES(1); INSERT dbo.private_orders VALUES(1,1,N'persistivo-private-canary'); CREATE INDEX amount_idx ON dbo.private_orders(parent_id); ALTER TABLE dbo.private_orders WITH NOCHECK ADD CONSTRAINT private_untrusted CHECK(id>0); ALTER INDEX amount_idx ON dbo.private_orders DISABLE;");
   }
   const certificate=await readFile(join(tls,mongo?"ca.pem":"server.pem"));
   await writeFile(join(root,"certificate.pem"),certificate,{flag:"wx"});
@@ -134,6 +134,10 @@ try {
   assert.equal(result.readOnlyVerified,true);assert.equal(result.release,"INCONCLUSIVE");
   assert.equal(result.snapshot.coverage,"partial");
   assert.equal(mongo?result.snapshot.collections.length:result.snapshot.objects.length,mongo?1:2);
+  if(!mongo){
+    assert.ok(result.snapshot.objects.some(o=>o.riskCodes.includes("SQLSERVER_INDEX_DISABLED")));
+    assert.ok(result.snapshot.objects.some(o=>o.riskCodes.includes("SQLSERVER_CONSTRAINT_UNTRUSTED")));
+  }
   assert.doesNotMatch(JSON.stringify(result),/private_orders|private-canary|metadata_reader|fixturedb/);
   assert.ok(!JSON.stringify(result).includes(reader));
   assert.equal(approvals,1);assert.equal(credentials,1);

@@ -1,4 +1,4 @@
-import { parseSqlServerCatalog,sqlServerOmissions } from "../../core/src/sqlserver-catalog.js";
+import { parseSqlServerCatalog,sqlServerOmissions,type SqlServerRiskCode } from "../../core/src/sqlserver-catalog.js";
 import { exactRecord } from "../../core/src/rehearsal-contract.js";
 import { parseMongoMetadata } from "../../core/src/mongodb-metadata.js";
 import { hash } from "./runtime-preflight.js";
@@ -38,7 +38,7 @@ export function normalizeM9Mongo(raw:unknown,p:M9Source){
  return parseMongoMetadata({schemaVersion:1,kind:"mongodb-metadata-projection",version:p.version,scopeSha256,
  coverage:"partial",collections});
 }
-export function normalizeM9SqlServer(raw:unknown,p:M9Source){
+export function normalizeM9SqlServer(raw:unknown,p:M9Source,requireRiskMetadata=false){
  const v=exactRecord(raw,["version","tables","columns","indexes","constraints","foreignKeys"]);
  if(v.version!==p.version||p.engine!=="sqlserver")throw Error("M9_METADATA_VERSION");
  const tables=rows(v.tables,1000),groups=["columns","indexes","constraints","foreignKeys"].map(key=>rows(v[key],10000));
@@ -46,9 +46,19 @@ export function normalizeM9SqlServer(raw:unknown,p:M9Source){
  if(known.size!==tables.length||groups.some(g=>g.some(r=>!known.has(name(r.tableName)))))throw Error("M9_METADATA_BINDING");
  const key=(schema:string,table:string)=>digest([schema,table]);
  const objects=tables.map(table=>{
-  const tableName=name(table.name),parts=groups.map(g=>g.filter(r=>r.tableName===tableName).map(r=>JSON.stringify(r)).sort());
-  const dependencies=[...new Set(groups[3]!.filter(r=>r.tableName===tableName).map(r=>key(name(r.targetSchema),name(r.targetTable))))].sort();
-  return {identitySha256:key(p.scope,tableName),definitionSha256:digest([table,...parts]),dependencies};
+  const tableName=name(table.name),local=groups.map(g=>g.filter(r=>r.tableName===tableName));
+  const parts=local.map(g=>g.map(r=>JSON.stringify(r)).sort());
+  const dependencies=[...new Set(local[3]!.map(r=>key(name(r.targetSchema),name(r.targetTable))))].sort();
+  const constraints=[...local[2]!,...local[3]!],indexes=local[1]!;
+  const risks=new Set<SqlServerRiskCode>();
+  const known=constraints.every(r=>typeof r.is_disabled==="boolean"&&typeof r.is_not_trusted==="boolean")&&indexes.every(r=>typeof r.is_disabled==="boolean");
+  if(requireRiskMetadata&&!known)throw Error("M9_METADATA_RISK_SHAPE");
+  if(known){
+    if(constraints.some(r=>r.is_disabled===true))risks.add("SQLSERVER_CONSTRAINT_DISABLED");
+    if(constraints.some(r=>r.is_not_trusted===true))risks.add("SQLSERVER_CONSTRAINT_UNTRUSTED");
+    if(indexes.some(r=>r.is_disabled===true))risks.add("SQLSERVER_INDEX_DISABLED");
+  }
+  return {identitySha256:key(p.scope,tableName),definitionSha256:digest([table,...parts]),dependencies,...(known?{riskCodes:[...risks].sort()}:{})};
  }).sort((a,b)=>a.identitySha256.localeCompare(b.identitySha256));
  return parseSqlServerCatalog({schemaVersion:1,kind:"sqlserver-metadata-projection",version:p.version,scopeSha256:digest([p.engine,p.database,p.scope]),
  coverage:"partial",objects,omissions:sqlServerOmissions});
