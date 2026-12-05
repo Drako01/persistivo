@@ -1,3 +1,5 @@
+import { constants } from "node:fs";
+import { decodeSqlServerMetadata } from "./m9-source-output.js";
 import { createHash,X509Certificate } from "node:crypto";
 import { open,lstat,realpath,mkdtemp,writeFile,rm,mkdir } from "node:fs/promises";
 import { dirname,join,isAbsolute,resolve } from "node:path";
@@ -27,7 +29,7 @@ async function trustedClient(path:string,expected:string){
  }
  const named=await lstat(path);
  if(named.isSymbolicLink()||!named.isFile())throw Error("M9_SOURCE_CLIENT");
- const h=await open(path,"r");
+ const h=await open(path,constants.O_RDONLY|(constants.O_NOFOLLOW??0)|(constants.O_NONBLOCK??0));
  try{
   const s=await h.stat({bigint:true});
   if(!s.isFile()||s.uid!==0n||(s.mode&0o022n)!==0n||(s.mode&0o111n)===0n||s.size<1n||s.size>268435456n)
@@ -87,7 +89,7 @@ export async function captureM9Source(o:Options){
   // Noninteractive mongosh settings preseeded in a fresh private home.
   const configDir=join(dir,".mongodb","mongosh");
   await mkdir(configDir,{recursive:true,mode:0o700});
-  await writeFile(join(configDir,"config"),JSON.stringify({enableTelemetry:false,disableLogging:true,updateURL:"",disableSchemaSampling:true}),{mode:0o600,flag:"wx"});
+  await writeFile(join(configDir,"config"),JSON.stringify({enableTelemetry:false,disableLogging:true,updateURL:"",disableSchemaSampling:true,browser:false}),{mode:0o600,flag:"wx"});
   const program=p.engine==="mongodb"?mongoMetadataProgram(p,password,localCertificate):sqlServerMetadataProgram(p);
   const args=p.engine==="mongodb"?["--nodb","--norc","--quiet","--file","/dev/stdin"]:sqlServerMetadataArgs(p,localCertificate);
   const authority=await sourceReadOnly(binding,async()=>{
@@ -102,9 +104,9 @@ export async function captureM9Source(o:Options){
    child.stdin?.on("error",()=>{});child.stdin?.end(program);
   }));
   await active();
-  const payload=p.engine==="mongodb"?output.split(/\r?\n/).filter(line=>line.startsWith("PERSISTIVO_M9 ")): [output.trim().replace(/\r?\n/g,"")];
-  if(payload.length!==1)throw Error("M9_SOURCE_OUTPUT");
-  const value=parseStrictJson(p.engine==="mongodb"?payload[0]!.slice("PERSISTIVO_M9 ".length):payload[0]!);
+  const payload=p.engine==="mongodb"?output.split(/\r?\n/).filter(line=>line.startsWith("PERSISTIVO_M9 ")):null;
+  if(payload&&payload.length!==1)throw Error("M9_SOURCE_OUTPUT");
+  const value=parseStrictJson(payload?payload[0]!.slice("PERSISTIVO_M9 ".length):decodeSqlServerMetadata(output));
   const snapshot=p.engine==="mongodb"?normalizeM9Mongo(value,p):normalizeM9SqlServer(value,p);
   return {kind:"m9-source-capture",engine:p.engine,version:p.version,profileSha256,snapshot,
     readOnlyVerified:true,tls:details.tls,coverage:"partial",release:"INCONCLUSIVE",executable:false,

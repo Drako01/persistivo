@@ -24,15 +24,19 @@ export function sqlServerMetadataProgram(p:M9Source){
   ["constraints","SELECT TOP (10001) t.name AS tableName,c.name,c.type,c.definition,c.is_disabled,c.is_not_trusted FROM "+table+" JOIN sys.check_constraints c ON c.parent_object_id=t.object_id"+where+" ORDER BY t.name,c.name"],
   ["foreignKeys","SELECT TOP (10001) t.name AS tableName,f.name,rs.name AS targetSchema,rt.name AS targetTable,pc.name AS columnName,rc.name AS targetColumn,fc.constraint_column_id,f.delete_referential_action,f.update_referential_action,f.is_disabled,f.is_not_trusted FROM "+table+" JOIN sys.foreign_keys f ON f.parent_object_id=t.object_id JOIN sys.foreign_key_columns fc ON fc.constraint_object_id=f.object_id JOIN sys.tables rt ON rt.object_id=f.referenced_object_id JOIN sys.schemas rs ON rs.schema_id=rt.schema_id JOIN sys.columns pc ON pc.object_id=t.object_id AND pc.column_id=fc.parent_column_id JOIN sys.columns rc ON rc.object_id=rt.object_id AND rc.column_id=fc.referenced_column_id"+where+" ORDER BY t.name,f.name,fc.constraint_column_id"],
  ];
- return guard+"SELECT "+version+" AS version,"+sections.map(([name,sql])=>"JSON_QUERY(("+sql+" FOR JSON PATH, INCLUDE_NULL_VALUES)) AS "+name).join(",")+
- " FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;\nGO\n";
+ return guard+"DECLARE @persistivo_json nvarchar(max)=(SELECT "+version+" AS version,"+sections.map(([name,sql])=>"JSON_QUERY(("+sql+" FOR JSON PATH, INCLUDE_NULL_VALUES)) AS "+name).join(",")+
+ " FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);\n"+
+ "DECLARE @persistivo_bytes varbinary(max)=CONVERT(varbinary(max),@persistivo_json); DECLARE @persistivo_size int=DATALENGTH(@persistivo_bytes);\n"+
+ "IF @persistivo_size IS NULL OR @persistivo_size<2 OR @persistivo_size>262144 THROW 50005,\x27METADATA_OUTPUT_LIMIT\x27,1;\n"+
+ "DECLARE @persistivo_offset int=1; WHILE @persistivo_offset<=@persistivo_size BEGIN SELECT \x27PERSISTIVO_M9_HEX \x27+CONVERT(varchar(6000),SUBSTRING(@persistivo_bytes,@persistivo_offset,3000),2); SET @persistivo_offset=@persistivo_offset+3000; END;\n"+
+ "SELECT \x27PERSISTIVO_M9_END \x27+CONVERT(varchar(12),@persistivo_size);\nGO\n";
 }
 export function sqlServerMetadataArgs(p:M9Source,certificate:string){
  if(p.engine!=="sqlserver"||!isIP(p.ip))throw Error("M9_SOURCE_ENGINE");
  // -Ns + -J pins the exact server certificate; local expiry/IP identity
  // is verified before invoking sqlcmd. No -C or SQLCMD scripts are imported.
  return ["-S","tcp:"+p.ip+","+p.port,"-d",p.database,"-U",p.role,"-Ns","-J",certificate,
- "-b","-r1","-l","5","-t","25","-h","-1","-w","65535","-y","0","-x"];
+ "-b","-r1","-l","5","-t","25","-h","-1","-w","8192","-W","-x"];
 }
 export function mongoMetadataProgram(p:M9Source,password:string,certificate:string){
  if(p.engine!=="mongodb"||!isIP(p.ip))throw Error("M9_SOURCE_ENGINE");
