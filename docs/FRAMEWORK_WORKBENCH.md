@@ -36,3 +36,8 @@ The existing phase selection, preview, create-only publication, discovery and Co
 ### RF-41/43 — Prisma provider binding
 
 Prisma native discovery now emits phase selection schema 3, binding the exact migration_lock.toml SHA-256 or observed absence to the derived migration directory. Review and re-publication recheck provider and lock bytes; added, removed or modified locks invalidate the review. Legacy schema 1/2 selections remain readable without implying provider binding. The Control Center exposes the bound provider/digest/absence in three locales; regression covers CLI-shared review, changed bytes, wrong provider and formerly absent locks. No new execution authority. Tests written, exact-head NOT_RUN. CODE_COMPLETE=NO; no PR or release.
+
+
+### RF-39/41/43 — framework onboarding and native discovery publication
+
+Added one localized onboarding entry for the database wizard and all seven framework paths, reusing existing editor operations and source slots. Native discovery preview/publish is now a shared adapter with CLI parity, root identity, exact report/ledger/source digest consent and create-only publication. Regression coverage includes stale approval, no overwrite and localized routing. No execution authority or acceptance changes. Code written; owner execution pending.

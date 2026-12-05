@@ -474,3 +474,8 @@ Added bounded redacted projections for explicitly schema-qualified literal INSER
 
 The installed v1 smoke now exercises Prisma provider binding and mutation rejection, typed T-SQL data review with read dependencies and three-locale redacted rendering, and MCP malformed readiness rejection. Native SQL Server and MongoDB metadata transport now decodes bounded stdout bytes with fatal UTF-8 before normalization; duplicate MongoDB frames and malformed bytes are rejected. Regression tests written, execution NOT_RUN. No changes to release gates or authority. Prior implementation HEAD: `24b4faf37b29ea2c452aa43311e63100c26b213b`. CODE_COMPLETE=NO; owner validation pending; no PR or release.
 
+
+
+### RF-39/41/43 — framework onboarding and native discovery publication
+
+Added one localized onboarding entry for the database wizard and all seven framework paths, reusing existing editor operations and source slots. Native discovery preview/publish is now a shared adapter with CLI parity, root identity, exact report/ledger/source digest consent and create-only publication. Regression coverage includes stale approval, no overwrite and localized routing. No execution authority or acceptance changes. Code written; owner execution pending.

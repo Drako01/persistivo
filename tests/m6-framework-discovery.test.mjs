@@ -178,3 +178,28 @@ test("Prisma phase publication binds provider lock bytes and absence across late
     await rm(root, { recursive: true, force: true });
   }
 });
+
+
+test("native discovery CLI publishes only the approved workspace, inventory and exact source bytes", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const root = await realpath(await mkdtemp(join(tmpdir(), "persistivo-discovery-publish-")));
+  try {
+    await mkdir(join(root, "migrations"));
+    const source = join(root, "migrations", "V1__init.sql");
+    await writeFile(source, "CREATE TABLE t(id INT);");
+    const args = [root, "flyway", "postgresql", "16.16", "migrations"];
+    const preview = async () => JSON.parse((await dispatch(["framework-discovery-preview", ...args])).stdout);
+    const publish = token => dispatch(["framework-discovery-publish", ...args, token]);
+    const first = await preview();
+    await writeFile(source, "CREATE TABLE t(id BIGINT);");
+    assert.equal((await publish(first.approvalSha256)).stderr, "FRAMEWORK_DISCOVERY_BLOCKED\n");
+    const second = await preview();
+    assert.notEqual(second.approvalSha256, first.approvalSha256);
+    assert.equal((await publish(second.approvalSha256)).code, 0);
+    const original = await readFile(join(root, "framework-phases.json"));
+    assert.equal((await publish(second.approvalSha256)).code, 4);
+    assert.deepEqual(await readFile(join(root, "framework-phases.json")), original);
+    const reviewed = await dispatch(["framework-phase-review", root, "framework-phases.json"]);
+    assert.equal(JSON.parse(reviewed.stdout).sourceBound, true);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});

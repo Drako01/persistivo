@@ -462,30 +462,20 @@ export async function relationalCommand(
       if (!version || !current()) return;
       const directory = await ask(t.dir, "migrations");
       if (!directory || !current()) return;
-      const { discoverFramework, discoverFlywayWithLedger } = await import("../../adapters/src/framework-discovery.js");
+      const { previewNativeDiscovery, publishNativeDiscovery } = await import("../../adapters/src/framework-discovery.js");
       const ledger = framework === "flyway" ? await ask(t.optionalLedger) : "";
       if (ledger === undefined || !current()) return;
-      let discoveryTargets:readonly FindingTarget[]=[];
-      const sources=(value:readonly FindingTarget[])=>{discoveryTargets=value;};
-      const {rootGuard}=await import("../../adapters/src/runtime-journal-store.js");
-      const binding=await rootGuard(root);
-      const discover=(onSources?: (targets:readonly FindingTarget[])=>void)=>ledger
-        ? discoverFlywayWithLedger(binding.selected,engine,version,directory,ledger,onSources,binding)
-        : discoverFramework(binding.selected,framework,engine,version,directory,onSources,binding);
-      const report = await discover(sources);
+      const input = { framework, engine, version, directory, ...(ledger ? { ledger } : {}) };
+      let discoveryTargets: readonly FindingTarget[] = [];
+      const { rootGuard } = await import("../../adapters/src/runtime-journal-store.js");
+      const binding = await rootGuard(root);
+      const preview = await previewNativeDiscovery(root, input, value => { discoveryTargets = value; }, binding);
       if (!current()) return;
-      await show(report,false,discoveryTargets);
-      if (!current() || !report.phaseSelection) return;
-      const approval = await vscode.window.showInformationMessage(t.createPhases, {modal:true}, t.create);
+      await show(preview.report, false, discoveryTargets);
+      if (!current()) return;
+      const approval = await vscode.window.showInformationMessage(t.createPhases, { modal: true }, t.create);
       if (approval !== t.create || !current()) return;
-      const verifyInputs=async()=>{
-        const confirmed=await discover();
-        if(!confirmed.phaseSelection||JSON.stringify(confirmed)!==JSON.stringify(report))throw Error("FRAMEWORK_SELECTION_CHANGED");
-      };
-      await verifyInputs();
-      if (!current()) return;
-      const {saveNewReviewedConfiguration} = await import("../../adapters/src/engine-config-publication.js");
-      await saveNewReviewedConfiguration(binding.selected, "framework-phases.json", report.phaseSelection, current,binding,verifyInputs);
+      await publishNativeDiscovery(root, input, preview.approvalSha256, current, binding);
       if (!current()) return;
       const {reviewFrameworkPhases} = await import("../../adapters/src/framework-phase-review.js");
       let targets: readonly (FindingTarget | null)[] = [];

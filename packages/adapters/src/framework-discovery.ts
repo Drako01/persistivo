@@ -152,3 +152,48 @@ export async function discoverFlywayWithLedger(root: string, engine: string, ver
   onSources?.(targets);
   return { ...discovery, ledger, ledgerSha256: hash(input.bytes) };
 }
+
+
+export type NativeDiscoverySelection = {
+  framework: string;
+  engine: string;
+  version: string;
+  directory: string;
+  ledger?: string;
+};
+
+/** Same review and create-only approval protocol for CLI and editor. */
+export async function previewNativeDiscovery(root: string, input: NativeDiscoverySelection,
+  onSources?: (targets: readonly FindingTarget[]) => void,
+  binding?: Awaited<ReturnType<typeof rootGuard>>) {
+  const guard = binding ?? await rootGuard(root);
+  if (guard.selected !== resolve(root)) throw Error("FRAMEWORK_ROOT_MISMATCH");
+  await guard.verify();
+  if (input.ledger !== undefined && input.framework !== "flyway") throw Error("FRAMEWORK_LEDGER_BINDING");
+  const report = input.ledger === undefined
+    ? await discoverFramework(guard.selected, input.framework, input.engine, input.version, input.directory, onSources, guard)
+    : await discoverFlywayWithLedger(guard.selected, input.engine, input.version, input.directory, input.ledger, onSources, guard);
+  const { parseFrameworkPhaseSelection } = await import("./framework-phase-review.js");
+  parseFrameworkPhaseSelection(report.phaseSelection);
+  await guard.verify();
+  const approvalSha256 = hash(JSON.stringify({ action: "create-native-framework-phases",
+    workspaceSha256: guard.identitySha256, selection: input, report }));
+  return { report, approvalSha256, executable: false as const };
+}
+
+export async function publishNativeDiscovery(root: string, input: NativeDiscoverySelection, approval: string,
+  current: () => boolean = () => true, binding?: Awaited<ReturnType<typeof rootGuard>>) {
+  const guard = binding ?? await rootGuard(root);
+  if (!current()) throw Error("ENGINE_CONFIG_CANCELLED");
+  if (!/^[a-f0-9]{64}$/.test(approval)) throw Error("FRAMEWORK_DISCOVERY_APPROVAL");
+  const preview = await previewNativeDiscovery(root, input, undefined, guard);
+  if (preview.approvalSha256 !== approval) throw Error("FRAMEWORK_SELECTION_CHANGED");
+  const verifyInputs = async () => {
+    if (!current()) throw Error("ENGINE_CONFIG_CANCELLED");
+    if ((await previewNativeDiscovery(root, input, undefined, guard)).approvalSha256 !== approval)
+      throw Error("FRAMEWORK_SELECTION_CHANGED");
+  };
+  const { saveNewReviewedConfiguration } = await import("./engine-config-publication.js");
+  return saveNewReviewedConfiguration(guard.selected, "framework-phases.json", preview.report.phaseSelection,
+    current, guard, verifyInputs);
+}

@@ -4,6 +4,7 @@ import { type EngineFamily } from "../../core/src/engine-registry.js";
 import { analyzeEngineDirectory } from "../../adapters/src/engine-analysis.js";
 import type { Locale } from "../../ui/src/i18n.js";
 import type * as VSCode from "vscode";
+import type { RelationalAction } from "../../ui/src/actions.js";
 
 const copy = {
   en: {
@@ -154,4 +155,37 @@ export async function onboardM9(vscode: typeof VSCode, locale: Locale, root: str
   const report=engine==="mongodb"?await (await import("../../adapters/src/m9-mongo-plan.js")).inspectMongoFixturePlan(root,file):
     await (await import("../../adapters/src/m9-sqlserver-plan.js")).inspectSqlServerFixturePlan(root,file);
   if(current())return {...report,configSha256:saved.sha256};
+}
+
+
+/** A single entry point for the seven supported framework workflows. */
+export async function chooseOnboardingWorkflow(vscode: typeof VSCode, locale: Locale, current: () => boolean):
+  Promise<"database" | RelationalAction | undefined> {
+  const labels = {
+    en: { prompt: "Choose project setup", database: "Database engine / synthetic fixture",
+      native: "Native SQL discovery — Flyway, Prisma, Goose, golang-migrate",
+      liquibase: "Liquibase local changelog — JSON, XML, YAML",
+      phases: "Explicit up/down SQL exports — all seven frameworks",
+      manifest: "Ordered SQL manifest — all seven frameworks" },
+    "es-AR": { prompt: "Elegí la configuración del proyecto", database: "Motor de base de datos / fixture sintética",
+      native: "Descubrimiento SQL nativo — Flyway, Prisma, Goose, golang-migrate",
+      liquibase: "Changelog local Liquibase — JSON, XML, YAML",
+      phases: "Exportaciones SQL up/down explícitas — los siete frameworks",
+      manifest: "Manifiesto SQL ordenado — los siete frameworks" },
+    "pt-BR": { prompt: "Escolha a configuração do projeto", database: "Motor de banco de dados / fixture sintética",
+      native: "Descoberta SQL nativa — Flyway, Prisma, Goose, golang-migrate",
+      liquibase: "Changelog local Liquibase — JSON, XML, YAML",
+      phases: "Exportações SQL up/down explícitas — os sete frameworks",
+      manifest: "Manifesto SQL ordenado — os sete frameworks" },
+  }[locale];
+  if (!current()) return;
+  const choices: { label: string; value: "database" | RelationalAction }[] = [
+    { label: labels.database, value: "database" },
+    { label: labels.native, value: "frameworkDiscover" },
+    { label: labels.liquibase, value: "liquibaseTextManifest" },
+    { label: labels.phases, value: "frameworkPhases" },
+    { label: labels.manifest, value: "engineFrameworkSetup" },
+  ];
+  const chosen = await vscode.window.showQuickPick(choices, { placeHolder: labels.prompt });
+  if (current()) return chosen?.value;
 }

@@ -53,7 +53,7 @@ import {
   reviewAndRemoveArchive,
 } from "./product-settings.js";
 import { projectProductResult } from "../../ui/src/product-result.js";
-import { onboard } from "./onboarding.js";
+import { onboard, chooseOnboardingWorkflow } from "./onboarding.js";
 import { relationalCommand } from "./relational-command.js";
 import { postgresWorkspaceCommand } from "./postgres-workspace-command.js";
 import { postgresSourceCommand } from "./postgres-source-command.js";
@@ -476,6 +476,18 @@ export function activate(
         return;
       }
       if (action === "onboarding") {
+        const workflow = await chooseOnboardingWorkflow(vscode, locale(), projectValid);
+        if (!workflow || !projectValid()) return;
+        if (workflow !== "database") {
+          await relationalCommand(vscode, locale(), workflow, filesystemRoot, projectValid, context,
+            (value, targets) => {
+              if (!projectValid()) return;
+              if (targets) { sources = targets; sourceRoot = root; }
+              else rememberSources(value, root);
+              state = { kind: "product", result: projectProductResult(locale(), workflow, value) };
+            }, progress, reason => { if (projectValid()) state = { kind: "failed", reason }; }, selectedRun);
+          return;
+        }
         const result = await onboard(
           vscode,
           locale(),
