@@ -8,7 +8,22 @@ function identifier(value: unknown) {
     throw Error("M9_SOURCE_IDENTIFIER");
   return value;
 }
-export function parseM9Source(input: unknown) {
+export type M9Source = {
+  schemaVersion: 1;
+  kind: "persistivo-m9-metadata-source";
+  engine: "mongodb" | "sqlserver";
+  version: string;
+  ip: string;
+  port: number;
+  database: string;
+  scope: string;
+  role: string;
+  certificateFile: string;
+  certificateSha256: string;
+  clientSha256: string;
+};
+
+export function parseM9Source(input: unknown): M9Source {
   const p = exactRecord(input, [
     "schemaVersion",
     "kind",
@@ -64,7 +79,6 @@ export function parseM9Source(input: unknown) {
     clientSha256: sha256(p.clientSha256),
   };
 }
-export type M9Source = ReturnType<typeof parseM9Source>;
 export function m9SourcePassword(value: unknown): string {
   if (
     typeof value !== "string" ||
