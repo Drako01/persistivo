@@ -209,9 +209,9 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
       checks++;if(event.result==="FAIL"){failed++;if(event.stage==="setup")setupFailed=true;}
     }
     if(event.phase==="terminal"){
-      if(event.cleanup==="NOT_REQUIRED"&&started||event.cleanup==="CLEANED"&&!targetSha256)throw Error("M9_JOURNAL_CLEANUP_BINDING");
       if(event.result==="PASS"&&(event.reason!=null||pending||failed||!checks||!targetSha256||event.cleanup!=="CLEANED"||event.cancelled!==false||preludeIndex!==prelude.length||stageIndex!==activeStages.length-1||!completeStage()||(transfer==="origin"&&backupState!==2)))
         throw Error("M9_JOURNAL_TERMINAL");
+      if(event.cleanup==="NOT_REQUIRED"&&started||event.cleanup==="CLEANED"&&!targetSha256)throw Error("M9_JOURNAL_CLEANUP_BINDING");
       terminal=event;
     }
     previousSha256=hash(raw.bytes);

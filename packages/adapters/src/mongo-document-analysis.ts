@@ -73,7 +73,7 @@ export function analyzeMongoDocuments(raw:unknown, scopeSha256:string) {
       });
       const ttl=index.expireAfterSeconds===undefined?null:number(index.expireAfterSeconds);
       if(index.expireAfterSeconds!==undefined&&(ttl===null||ttl<0))unsupported=true;
-      return {identitySha256:digest([identitySha256,identifier(index.name)]),columns,
+      return {identitySha256:digest([scopeSha256,id,identifier(index.name)]),columns,
         unique:index.unique===true,sparse:index.sparse===true,partial:index.partialFilterExpression!==undefined,
         ttlSeconds:ttl!==null&&ttl>=0?ttl:null};
     });
