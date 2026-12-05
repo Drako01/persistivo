@@ -332,12 +332,10 @@ test("1.0 stable release cannot bypass independent local acceptance or change re
     ],
   });
   assert.equal(releasePlan(f).publish, "true");
-  f.data
-    .get(endpoint)
-    .files.push({
-      filename: "packages/core/src/changed.ts",
-      status: "modified",
-    });
+  f.data.get(endpoint).files.push({
+    filename: "packages/core/src/changed.ts",
+    status: "modified",
+  });
   assert.throws(() => releasePlan(f), /reviewed source changed/);
   f.data.get(endpoint).files.pop();
   f.acceptance.v1.localReports[1].sourceSha = "a".repeat(40);

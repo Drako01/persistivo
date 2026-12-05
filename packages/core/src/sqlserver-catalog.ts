@@ -156,24 +156,22 @@ export function compareSqlServerCatalogs(before: unknown, after: unknown) {
         next = right.get(identitySha256);
       const previous = new Set(old?.riskCodes ?? []),
         current = new Set(next?.riskCodes ?? []);
-      return [...new Set([...previous, ...current])]
-        .sort()
-        .map((code) => ({
-          identitySha256,
-          code,
-          change:
-            previous.has(code) && current.has(code)
-              ? "unchanged"
-              : current.has(code) &&
-                  (old?.riskCodes !== undefined ||
-                    (!old && a.coverage === "declared-complete"))
-                ? "introduced"
-                : previous.has(code) &&
-                    (next?.riskCodes !== undefined ||
-                      (!next && b.coverage === "declared-complete"))
-                  ? "resolved"
-                  : "unknown",
-        }));
+      return [...new Set([...previous, ...current])].sort().map((code) => ({
+        identitySha256,
+        code,
+        change:
+          previous.has(code) && current.has(code)
+            ? "unchanged"
+            : current.has(code) &&
+                (old?.riskCodes !== undefined ||
+                  (!old && a.coverage === "declared-complete"))
+              ? "introduced"
+              : previous.has(code) &&
+                  (next?.riskCodes !== undefined ||
+                    (!next && b.coverage === "declared-complete"))
+                ? "resolved"
+                : "unknown",
+      }));
     });
   const consumers = new Map<string, Set<string>>();
   for (const o of [...a.objects, ...b.objects])
