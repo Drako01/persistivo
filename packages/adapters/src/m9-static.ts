@@ -75,7 +75,12 @@ export async function reviewMongoMetadata(root: string, before: string, after: s
 export async function reviewSqlServerCatalogs(root:string,before:string,after:string){
   const guard=await rootGuard(root);
   const a=await readLocalJson(guard.selected,before),b=await readLocalJson(guard.selected,after);
-  const report=(await import("../../core/src/sqlserver-catalog.js")).compareSqlServerCatalogs(a.value,b.value);
+  const unwrap=(value:unknown)=>{
+    if(!value||typeof value!=="object"||Array.isArray(value))return value;
+    const r=value as Record<string,unknown>;
+    return r.kind==="m9-source-capture"&&r.engine==="sqlserver"?r.snapshot:value;
+  };
+  const report=(await import("../../core/src/sqlserver-catalog.js")).compareSqlServerCatalogs(unwrap(a.value),unwrap(b.value));
   await guard.verify();
   if(!(await readLocalJson(guard.selected,before)).bytes.equals(a.bytes)||!(await readLocalJson(guard.selected,after)).bytes.equals(b.bytes))throw Error("TSQL_CATALOG_CHANGED");
   await guard.verify();

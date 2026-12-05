@@ -1,3 +1,5 @@
+import { relationalFailureMessage } from "./relational-failure.js";
+import type { RelationalFailure } from "../../core/src/relational-failure.js";
 import {
   runtimeProductDetails,
   runtimeDetailCopy,
@@ -71,6 +73,7 @@ const path = (v: unknown): string =>
     : "—";
 const allowed = (v: unknown, values: readonly string[]): string =>
   typeof v === "string" && values.includes(v) ? v : "—";
+const runtimeFailureCodes = ["UNSUPPORTED","STALE","APPROVAL_DENIED","INTERRUPTED","IDENTITY","TLS","AUTH","PRIVILEGES","CONNECTION","CLIENT","INTEGRITY","JOURNAL","UNCERTAIN","BLOCKED"] as const;
 const outcomes = [
   "PASS",
   "FAIL",
@@ -427,6 +430,7 @@ export function projectProductResult(
       metrics.push([t.result,allowed(r.claimedResult,outcomes)],[t.cleanup,allowed(r.cleanup,outcomes)],
         [t.digest,hash(r.chainSha256)]);
       metric(t.records,r.records);metric(t.observed,r.observed);metric(t.failed,r.failed);
+      if(runtimeFailureCodes.includes(r.reason as RelationalFailure))metrics.push([t.status,relationalFailureMessage(locale,r.reason as RelationalFailure)]);
     }else{
       metrics.push([t.digest,hash(r.cleanupChainSha256)]);
       metric(t.unknown,r.residualUnknown);
@@ -441,6 +445,7 @@ export function projectProductResult(
       [t.cleanup, allowed(r.cleanup, outcomes)],
       [t.digest, hash(r.planSha256)],
     );
+    if(runtimeFailureCodes.includes(r.reason as RelationalFailure))metrics.push([t.status,relationalFailureMessage(locale,r.reason as RelationalFailure)]);
     if (r.kind === "mongodb-owned-rehearsal" && r.topology !== undefined) {
       const copy = mongoTopologyCopy[locale];
       metrics.push([copy.topology, allowed(r.topology, ["standalone", "single-node-replica"])]);

@@ -16,3 +16,19 @@ test("SQL Server catalog drift preserves scope and transitive dependency impact"
  assert.throws(()=>compareSqlServerCatalogs(snapshot,{...snapshot,scopeSha256:d("e")}));
  assert.throws(()=>parseSqlServerCatalog({...snapshot,objects:[snapshot.objects[0],snapshot.objects[0]]}));
 });
+
+test("SQL Server capture output is directly comparable through CLI",async()=>{
+  const {mkdtemp,realpath,writeFile,rm}=await import("node:fs/promises");
+  const {tmpdir}=await import("node:os");
+  const {join}=await import("node:path");
+  const {dispatch}=await import("../dist/packages/cli/src/commands.js");
+  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-tsql-capture-drift-")));
+  try{
+    await writeFile(join(root,"before.json"),JSON.stringify(snapshot));
+    const next=structuredClone(snapshot);next.objects[0].definitionSha256=d("e");
+    await writeFile(join(root,"after.json"),JSON.stringify({kind:"m9-source-capture",engine:"sqlserver",snapshot:next}));
+    const result=await dispatch(["sqlserver-metadata-compare",root,"before.json","after.json"]);
+    assert.equal(result.stderr,"");
+    assert.deepEqual(JSON.parse(result.stdout).impacted,[d("a"),d("c")]);
+  }finally{await rm(root,{recursive:true,force:true});}
+});

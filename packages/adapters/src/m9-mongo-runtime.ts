@@ -1,3 +1,4 @@
+import { relationalFailure } from "../../core/src/relational-failure.js";
 import { mongoObservationExpression } from "../../core/src/mongodb-observation.js";
 import { randomBytes } from "node:crypto";
 import { compileMongoFixturePlan } from "../../core/src/mongodb-plan.js";
@@ -109,6 +110,7 @@ async function runMongoFixture(
     let target: OwnedTarget | undefined;
     let attempted = false;
     let journalPersisted = true;
+    let reason: ReturnType<typeof relationalFailure> | null = null;
     let transactionProbeObserved = false;
     const stages: { name: string; checks: { id: string; expected: number; actual: number; result: "PASS" | "FAIL" }[] }[] = [];
     const append = async (event: object) => {
@@ -327,16 +329,19 @@ async function runMongoFixture(
               const finalDaemon=await daemonObservation(run);
               if(!finalDaemon.ready||finalDaemon.id!==daemon.id)throw Error("MONGO_DAEMON_CHANGED");
               state.cleanup="CLEANED";
-            } catch { state.cleanup="UNKNOWN"; }
+            } catch (error) { state.cleanup="UNKNOWN"; reason=relationalFailure(error); }
           } else if(attempted) state.cleanup="UNKNOWN";
         }
       });
-    } catch { state.result="INCONCLUSIVE"; }
+    } catch (error) { reason=relationalFailure(error); state.result=reason==="APPROVAL_DENIED"&&!attempted?"BLOCKED":"INCONCLUSIVE"; }
     if(state.cleanup==="UNKNOWN" || signal?.aborted || !journalPersisted) state.result="INCONCLUSIVE";
-    try { await append({phase:"terminal",result:state.result,cleanup:state.cleanup,cancelled:signal?.aborted===true}); }
-    catch { state.result="INCONCLUSIVE"; }
+    if(signal?.aborted)reason="INTERRUPTED";
+    else if(!journalPersisted)reason="JOURNAL";
+    else if(state.cleanup==="UNKNOWN" && !reason)reason="UNCERTAIN";
+    try { await append({phase:"terminal",result:state.result,cleanup:state.cleanup,cancelled:signal?.aborted===true,reason}); }
+    catch { state.result="INCONCLUSIVE"; reason="JOURNAL"; }
     return {kind:"mongodb-owned-rehearsal",runId,planSha256,sourceSha256,version:policy.version,
-      result:state.result,cleanup:state.cleanup,journalPersisted,stages,topology:compiled.topology,transactionProbeObserved,independentRestore:false,
+      result:state.result,cleanup:state.cleanup,reason,journalPersisted,stages,topology:compiled.topology,transactionProbeObserved,independentRestore:false,
       release:"INCONCLUSIVE",executable:false};
 }
 

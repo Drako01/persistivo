@@ -94,3 +94,24 @@ test("M9 bound journal rejects a forged command even with a valid chain",async()
     await assert.rejects(()=>reviewM9Journal(root,"mongodb",runId,"plan.json"),/M9_JOURNAL_STATEMENT_BINDING/);
   }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test("M9 terminal evidence refuses unknown diagnostics and contradictory cleanup",async()=>{
+  const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-m9-terminal-")));
+  const entry=(seq,previousSha256,event)=>JSON.stringify({schemaVersion:1,kind:"mongodb-owned-checkpoint",runId,seq,previousSha256,planSha256:d("2"),at:new Date(1760000000000+seq).toISOString(),event});
+  const path=seq=>join(root,"m9-mongo-"+runId+"-"+String(seq).padStart(3,"0")+".json");
+  try{
+    const first=entry(1,null,{phase:"review",sourceSha256:d("b"),version:"8.0.0",imageDigest:"sha256:"+d("c")});
+    await writeFile(path(1),first);
+    const terminal={phase:"terminal",result:"BLOCKED",cleanup:"NOT_REQUIRED",cancelled:false,reason:"APPROVAL_DENIED"};
+    await writeFile(path(2),entry(2,hash(first),terminal));
+    assert.equal((await reviewM9Journal(root,"mongodb",runId)).reason,"APPROVAL_DENIED");
+    await writeFile(path(2),entry(2,hash(first),{...terminal,reason:"PRIVATE_CANARY"}));
+    await assert.rejects(()=>reviewM9Journal(root,"mongodb",runId),/M9_EVENT_REASON/);
+    await writeFile(path(2),entry(2,hash(first),{...terminal,cleanup:"CLEANED"}));
+    await assert.rejects(()=>reviewM9Journal(root,"mongodb",runId),/M9_JOURNAL_CLEANUP_BINDING/);
+    const {relationalFailure}=await import("../dist/packages/core/src/relational-failure.js");
+    assert.equal(relationalFailure(Error("M9_SOURCE_PIN_IP")),"TLS");
+    assert.equal(relationalFailure(Error("M9_SOURCE_CLIENT_CHANGED")),"STALE");
+    assert.equal(relationalFailure(Error("PRIVATE_CANARY")),"BLOCKED");
+  }finally{await rm(root,{recursive:true,force:true});}
+});

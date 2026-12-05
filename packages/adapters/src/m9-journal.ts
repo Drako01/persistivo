@@ -43,7 +43,9 @@ function validateEvent(input:unknown){
   if(typeof phase!=="string"||!Object.hasOwn(phaseKeys,phase))throw Error("M9_EVENT_INVALID");
   const transferFields=phase==="review"&&Object.hasOwn(input,"transfer")?["transfer","archiveSha256","originTargetSha256"]:[];
   const topologyFields=phase==="review"&&Object.hasOwn(input,"topology")?["topology"]:[];
-  const event=exactRecord(input,["phase",...phaseKeys[phase]!,...transferFields,...topologyFields]);
+  const reasonFields=phase==="terminal"&&Object.hasOwn(input,"reason")?["reason"]:[];
+  const event=exactRecord(input,["phase",...phaseKeys[phase]!,...transferFields,...topologyFields,...reasonFields]);
+  if(reasonFields.length&&event.reason!==null&&(typeof event.reason!=="string"||!["UNSUPPORTED","STALE","APPROVAL_DENIED","INTERRUPTED","IDENTITY","TLS","AUTH","PRIVILEGES","CONNECTION","CLIENT","INTEGRITY","JOURNAL","UNCERTAIN","BLOCKED"].includes(event.reason)))throw Error("M9_EVENT_REASON");
   if(topologyFields.length)mongoTopology(event.topology);
   if(transferFields.length){
     if(!["none","origin","destination"].includes(String(event.transfer)))throw Error("M9_TRANSFER_INVALID");
@@ -207,7 +209,8 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
       checks++;if(event.result==="FAIL"){failed++;if(event.stage==="setup")setupFailed=true;}
     }
     if(event.phase==="terminal"){
-      if(event.result==="PASS"&&(pending||failed||!checks||!targetSha256||event.cleanup!=="CLEANED"||event.cancelled!==false||preludeIndex!==prelude.length||stageIndex!==activeStages.length-1||!completeStage()||(transfer==="origin"&&backupState!==2)))
+      if(event.cleanup==="NOT_REQUIRED"&&started||event.cleanup==="CLEANED"&&!targetSha256)throw Error("M9_JOURNAL_CLEANUP_BINDING");
+      if(event.result==="PASS"&&(event.reason!=null||pending||failed||!checks||!targetSha256||event.cleanup!=="CLEANED"||event.cancelled!==false||preludeIndex!==prelude.length||stageIndex!==activeStages.length-1||!completeStage()||(transfer==="origin"&&backupState!==2)))
         throw Error("M9_JOURNAL_TERMINAL");
       terminal=event;
     }
@@ -224,6 +227,6 @@ export async function reviewM9Journal(root:string,familyInput:unknown,runInput:u
     topology:family==="mongodb"?topology:null,transfer,archiveSha256,originTargetSha256,backupObserved:backupState===2,
     chainSha256:previousSha256,records:files.length,intents,observed,checks,failed,
     provisionAttempted:started,claimedResult:terminal?.result??"INCONCLUSIVE",
-    cleanup:terminal?.cleanup??"UNKNOWN",complete:terminal!==null,
+    cleanup:terminal?.cleanup??"UNKNOWN",reason:terminal?.reason??null,complete:terminal!==null,
     planBound:boundStages!==null,provenance:"local-unverified",release:"INCONCLUSIVE",executable:false};
 }
