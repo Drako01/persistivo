@@ -1,15 +1,14 @@
 import { readLocalJson } from "./local-file.js";
 import { rootGuard } from "./runtime-journal-store.js";
 import { hash } from "./runtime-preflight.js";
-import { parseOrganizationPolicy,reviewEnterprisePortfolio } from "../../core/src/enterprise-intelligence.js";
+import { verifyOrganizationPolicy } from "./enterprise-policy.js";
+import { reviewEnterprisePortfolio } from "../../core/src/enterprise-intelligence.js";
 
 export async function enterpriseReview(root:string,portfolio:string,policy:string){
   const guard=await rootGuard(root);
   const a=await readLocalJson(guard.selected,portfolio,1024*1024);
   const b=await readLocalJson(guard.selected,policy,16384);
-  const parsed=parseOrganizationPolicy(b.value);
-  const {policySha256,...body}=parsed;
-  if(hash(JSON.stringify(body))!==policySha256)throw Error("ENTERPRISE_POLICY_DIGEST");
+  const parsed=verifyOrganizationPolicy(b.value);
   const result=reviewEnterprisePortfolio(a.value,parsed);
   const portfolioSha256=hash(a.bytes),inputPolicySha256=hash(b.bytes);
   await guard.verify();
@@ -29,4 +28,19 @@ export function enterpriseMarkdown(report:Awaited<ReturnType<typeof enterpriseRe
     ...report.comparisons.map(c=>"- "+c.engine+" "+c.from+" → "+c.to+": "+c.changes.length+" changes, "+c.impacted.length+" potentially affected objects."),
     "", "Remediation requires human review. No SQL or document mutation is generated."];
   return lines.join("\n")+"\n";
+}
+
+/** CI may reject observations; it never promotes imported data to release authority. */
+export function enterpriseGate(report: Awaited<ReturnType<typeof enterpriseReview>>) {
+  const violations = report.health.reduce((n, h) => n + h.violations.length, 0);
+  const changes = report.comparisons.reduce((n, c) => n + c.changes.length, 0);
+  const unknownChanges = report.comparisons.reduce((n, c) => n + c.changes.filter(x => x.kind === "unknown").length, 0);
+  return {
+    schemaVersion: 1, kind: "persistivo-enterprise-gate",
+    portfolioSha256: report.portfolioSha256, policySha256: report.policySha256,
+    inputPolicySha256: report.inputPolicySha256, verdict: report.verdict,
+    projects: report.projects, snapshots: report.snapshots, violations, changes, unknownChanges,
+    release: "INCONCLUSIVE", publicationAuthorized: false, executable: false,
+    provenance: "external-unverified"
+  };
 }

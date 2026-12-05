@@ -1,3 +1,4 @@
+import { verifyOrganizationPolicy } from "./enterprise-policy.js";
 import { parseM9Source } from "../../core/src/m9-source-contract.js";
 import { parseMongoFixturePlan } from "../../core/src/mongodb-plan.js";
 import { parseSqlServerFixturePlan } from "../../core/src/sqlserver-fixture-plan.js";
@@ -34,7 +35,8 @@ export async function saveNewReviewedConfiguration(
     | "framework.json"
     | "m9-source.json"
     | "mongo-plan.json"
-    | "sqlserver-plan.json",
+    | "sqlserver-plan.json"
+    | "organization-policy.json",
   config: unknown,
   current: () => boolean = () => true,
 ) {
@@ -47,6 +49,7 @@ export async function saveNewReviewedConfiguration(
       "m9-source.json",
       "mongo-plan.json",
       "sqlserver-plan.json",
+      "organization-policy.json",
     ].includes(file)
   )
     throw Error("INVALID_CONFIG_NAME");
@@ -56,6 +59,7 @@ export async function saveNewReviewedConfiguration(
   else if(file==="m9-source.json")parseM9Source(config);
   else if(file==="mongo-plan.json")parseMongoFixturePlan(config);
   else if(file==="sqlserver-plan.json")parseSqlServerFixturePlan(config);
+  else if(file==="organization-policy.json")verifyOrganizationPolicy(config);
   else parseServerSource(config);
   const guard = await rootGuard(root);
   const bytes = JSON.stringify(config, null, 2) + "\n",

@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, realpath, writeFile, readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { prepareOrganizationPolicy, verifyOrganizationPolicy } from "../dist/packages/adapters/src/enterprise-policy.js";
+import { saveNewReviewedConfiguration } from "../dist/packages/adapters/src/engine-config-publication.js";
+import { dispatch } from "../dist/packages/cli/src/commands.js";
+const draft={schemaVersion:1,kind:"persistivo-organization-policy-draft",maxCritical:0,maxHigh:0,maxDrift:0,requireComplete:true};
+test("policy creation is canonical, digest bound, and rejects additional authority fields",()=>{
+ const policy=prepareOrganizationPolicy(draft);
+ assert.equal(policy.policySha256,prepareOrganizationPolicy({...draft}).policySha256);
+ assert.equal(verifyOrganizationPolicy(policy).policySha256,policy.policySha256);
+ assert.throws(()=>verifyOrganizationPolicy({...policy,maxHigh:10}));
+ assert.throws(()=>prepareOrganizationPolicy({...draft,publicationAuthorized:true}));
+});
+test("policy CLI, create-only publication and enterprise gate keep release independent",async()=>{
+ const root=await realpath(await mkdtemp(join(tmpdir(),"persistivo-org-policy-")));
+ try{
+  await writeFile(join(root,"draft.json"),JSON.stringify(draft));
+  const preview=await dispatch(["enterprise-policy-prepare",root,"draft.json"]);
+  assert.equal(preview.code,0);
+  const policy=JSON.parse(preview.stdout);
+  await saveNewReviewedConfiguration(root,"organization-policy.json",policy);
+  const original=await readFile(join(root,"organization-policy.json"));
+  await assert.rejects(saveNewReviewedConfiguration(root,"organization-policy.json",prepareOrganizationPolicy({...draft,maxHigh:1})));
+  assert.deepEqual(await readFile(join(root,"organization-policy.json")),original);
+  const snapshot={schemaVersion:1,kind:"persistivo-enterprise-snapshot",projectSha256:"a".repeat(64),scopeSha256:"b".repeat(64),engine:"mongodb",version:"8.0.1",environment:"development",capturedAt:"2026-12-04T00:00:00.000Z",coverage:"partial",objects:[],findings:[]};
+  await writeFile(join(root,"portfolio.json"),JSON.stringify({schemaVersion:1,kind:"persistivo-enterprise-portfolio",snapshots:[snapshot]}));
+  const args=["enterprise-gate",root,"portfolio.json","organization-policy.json"];
+  const blocked=await dispatch(args);
+  assert.equal(blocked.code,1);
+  assert.equal(JSON.parse(blocked.stdout).publicationAuthorized,false);
+  await writeFile(join(root,"portfolio.json"),JSON.stringify({schemaVersion:1,kind:"persistivo-enterprise-portfolio",snapshots:[{...snapshot,coverage:"declared-complete"}]}));
+  const reviewed=await dispatch(args);
+  assert.equal(reviewed.code,3);
+  assert.equal(JSON.parse(reviewed.stdout).verdict,"INCONCLUSIVE");
+  assert.equal(JSON.parse(reviewed.stdout).publicationAuthorized,false);
+ }finally{await rm(root,{recursive:true,force:true});}
+});

@@ -21,6 +21,7 @@ import { reviewRelationalJournal } from "../../adapters/src/relational-journal.j
 const copy = {
   en: {
     engine: "Database engine",
+    createPolicy: "Create organization-policy.json without replacing an existing policy?",
     version: "Exact engine version",
     dir: "Project-relative SQL directory",
     file: "Project-relative JSON rehearsal plan",
@@ -56,6 +57,7 @@ const copy = {
   },
   "es-AR": {
     engine: "Motor de base de datos",
+    createPolicy: "¿Crear organization-policy.json sin reemplazar una política existente?",
     version: "Versión exacta del motor",
     dir: "Directorio SQL relativo al proyecto",
     file: "Plan JSON de ensayo relativo al proyecto",
@@ -91,6 +93,7 @@ const copy = {
   },
   "pt-BR": {
     engine: "Motor de banco de dados",
+    createPolicy: "Criar organization-policy.json sem substituir uma política existente?",
     version: "Versão exata do motor",
     dir: "Diretório SQL relativo ao projeto",
     file: "Plano JSON de ensaio relativo ao projeto",
@@ -191,6 +194,24 @@ export async function relationalCommand(
       if(!current())return;
       const document=await vscode.workspace.openTextDocument({language:"json",content:JSON.stringify(result,null,2)+"\n"});
       if(current())await vscode.window.showTextDocument(document,{viewColumn:vscode.ViewColumn.Beside,preview:true});
+      return;
+    }
+    if (action === "enterprisePolicy") {
+      const draft = await ask(t.config, "organization-policy-draft.json");
+      if (!draft || !current()) return;
+      const { previewOrganizationPolicy } = await import("../../adapters/src/enterprise-policy.js");
+      const policy = await previewOrganizationPolicy(root, draft);
+      if (!current()) return;
+      await show(policy, true);
+      if (!current()) return;
+      const approval = await vscode.window.showInformationMessage(t.createPolicy, {modal:true}, t.create);
+      if (approval !== t.create || !current()) return;
+      const confirmed = await previewOrganizationPolicy(root, draft);
+      if (confirmed.policySha256 !== policy.policySha256) throw Error("ENTERPRISE_POLICY_CHANGED");
+      if (!current()) return;
+      const { saveNewReviewedConfiguration } = await import("../../adapters/src/engine-config-publication.js");
+      await saveNewReviewedConfiguration(root, "organization-policy.json", confirmed, current);
+      if (current()) await show(confirmed, true);
       return;
     }
     if (action === "enterpriseReview") {
