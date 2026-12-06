@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.0] — PENDING
+
+- Add an MCP server for AI agents (`dist/mcp.mjs`, built with `@armotusitio/mcp-kit`). ArmotuSitio IDE finds it from the `armotusitio.mcp` declaration of the installed extension, without setup. It offers `persistivo_analyze_migrations` (offline analysis of one migration folder) and the existing `persistivo_enterprise_review` and `persistivo_enterprise_gate`, all read-only, local and without database access. The `mcp-stdio ROOT` server is unchanged.
+- The VSIX inventory requires the three server files exactly (`dist/mcp.mjs`, `dist/mcp-tools.json`, `dist/mcp-licenses.txt`); the license texts of the bundled packages ship in `dist/mcp-licenses.txt`.
+- The installed-package smoke test starts the installed server over stdio and checks its tools against its manifest.
+
 ## [1.0.1] — 2026-12-05
 
 - Verify Marketplace and Open VSX distribution over the exact package bytes the registry sends: Marketplace gzip transfers are hashed after bounded decompression, the Open VSX Eclipse content host is trusted exactly, and the default transport never decodes silently.

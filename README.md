@@ -18,6 +18,18 @@ Version 1.0 adds SQL Server Developer 2022 and MongoDB 8.0 standalone and single
 
 In a trusted empty project, use **Project setup → Synthetic demo** to review and create a new sample folder for any of the six engines. Choose a successful or deliberately regressed synthetic fixture. No service is started. The CLI equivalents are `demo-preview ROOT ENGINE VERSION safe|regressed`, `demo-publish ROOT ENGINE VERSION VARIANT APPROVAL_SHA256` and read-only `demo-verify ROOT ENGINE VERSION VARIANT`. Open the generated folder as its own workspace. For Enterprise policies, `enterprise-policy-preview ROOT DRAFT` and `enterprise-policy-publish ROOT DRAFT APPROVAL_SHA256` share the editor's create-only approval flow. All runtime operations still require separate approvals.
 
+## AI agents (MCP)
+
+Version 1.1 ships an MCP server, so AI agents such as Lola in ArmotuSitio IDE can use Persistivo without any setup. The IDE finds it inside the installed extension and passes the open project. Other MCP clients can start it with `node <extension folder>/dist/mcp.mjs mcp` and the project in `ARMOTUSITIO_PROJECT_ROOT`.
+
+| Tool | What it does |
+| --- | --- |
+| `persistivo_analyze_migrations` | Analyzes the `.sql` migrations of one top-level folder (for example `migrations`) for PostgreSQL, MySQL, MariaDB or SQLite: order, gaps, statements, risks by severity, suggested checks and safer alternatives. |
+| `persistivo_enterprise_review` | Reviews a declared portfolio against an organization policy, both JSON files of the project. |
+| `persistivo_enterprise_gate` | Evaluates the organization policy and says whether it blocks. |
+
+The three tools only read: they never connect to a database, run a migration or write a file, and they never return SQL text or literals. The earlier `mcp-stdio ROOT` command keeps working for clients configured by hand.
+
 ## Evidence and quality gates — M5 (0.5.0 candidate)
 
 The cumulative development branch adds sealed redacted evidence, explicit baseline regression reviews, bounded archives and fail-closed gates. Local and imported evidence cannot authorize publication. The 0.5.0 candidate includes explicit native cancellation, archived baseline selection by SHA-256 and redacted review diagnostics. Local Windows and WSL qualification passed; official release requires exact-head CI and artifact verification. The branch includes journal timestamps, catalog comparisons, scoped policies, run history, and consent-bound exports. See [M5 implementation traceability](https://github.com/Drako01/persistivo/blob/main/docs/M5_EVIDENCE_QUALITY.md).

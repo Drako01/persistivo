@@ -6,6 +6,8 @@ CLI: `pnpm persistivo enterprise-review ROOT PORTFOLIO POLICY [json|markdown]`. 
 
 MCP stdio: `node dist/packages/cli/src/main.js mcp-stdio ROOT`. An explicitly configured root is required; two tools (enterprise review and gate), no server network listener, mutations, credential reads, shell, arbitrary SQL or document execution. Harness clients use the standard initialize/notifications/initialized/tools/list/tools/call flow. Input is two project-relative JSON files. No native Harness acceptance has yet been run.
 
+Since 1.1.0 the extension also ships `dist/mcp.mjs`, a server built with `@armotusitio/mcp-kit` that ArmotuSitio IDE starts by itself from the `armotusitio.mcp` declaration, with the open project as root. It offers the same two enterprise tools (same name, description and input schema, taken from `enterpriseTools`) plus `persistivo_analyze_migrations`. The `mcp-stdio ROOT` server above stays for clients configured by hand.
+
 The input schema is defined in enterprise-intelligence.ts; policySha256 is SHA-256 of the normalized policy object excluding policySha256. Tests use synthetic documents only. Native catalog projection and Harness process runner are implemented as candidates; actual Harness qualification remains pending.
 
 ## Portfolio and Harness integration

@@ -1,3 +1,13 @@
+## 1.1.0 — servidor MCP con el kit — 2026-12-06 ART
+
+Rama `feat/mcp-kit` desde main `08a978d`. Plan: `PLAN_MCP_PERSISTIVO_SATURIVO.md`, sección 4.
+
+- `mcp/server.ts` y `mcp/main.ts`, empaquetados por `tools/build-mcp.mjs` en `dist/mcp.mjs`, con `dist/mcp-tools.json` y `dist/mcp-licenses.txt`. Fuera de `packages/`, así las etapas Docker de la calificación no se repiten.
+- Herramientas: `persistivo_analyze_migrations` (nueva, usa `analyzeEngineDirectory`), `persistivo_enterprise_review` y `persistivo_enterprise_gate` (las de `enterpriseTools`). Las tres de solo lectura y sin red.
+- `inspect-vsix` exige los tres archivos con nombre exacto. La prueba instalada llama al servidor instalado por stdio.
+- El servidor viejo `mcp-stdio` no cambia. Pendiente para otra entrega: informa la versión `"1.0.0"` fija.
+- `release/acceptance.json`: 1.1.0 `pending` hasta la calificación local (Windows, WSL y contratos).
+
 ## Calificación local 1.0.1 sobre `260a9e1` — 2026-12-05 ART
 
 1.0.0 publicada en GitHub Releases, Marketplace y Open VSX (PR #40, `a36efd0`). Los bytes de los tres destinos coinciden con sha256 `8a1daa99…cbda`. Los jobs de verificación de registros fallaron por defectos del verificador, no del artefacto: Marketplace sirve gzip y Open VSX redirige a `openvsx.eclipsecontent.org`. Ambos se corrigen en 1.0.1.

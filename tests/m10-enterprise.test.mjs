@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { mkdtemp, realpath, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,48 +8,7 @@ import {
   reviewEnterprisePortfolio,
 } from "../dist/packages/core/src/enterprise-intelligence.js";
 import { dispatch } from "../dist/packages/cli/src/commands.js";
-const d = (c) => c.repeat(64),
-  hash = (v) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
-const base = {
-  schemaVersion: 1,
-  kind: "persistivo-enterprise-snapshot",
-  projectSha256: d("a"),
-  scopeSha256: d("b"),
-  engine: "mongodb",
-  version: "8.0.1",
-  environment: "development",
-  capturedAt: "2026-12-01T00:00:00.000Z",
-  coverage: "declared-complete",
-  objects: [
-    { identitySha256: d("c"), definitionSha256: d("d"), dependencies: [] },
-    {
-      identitySha256: d("e"),
-      definitionSha256: d("f"),
-      dependencies: [d("c")],
-    },
-  ],
-  findings: [],
-};
-const next = {
-  ...base,
-  capturedAt: "2026-12-02T00:00:00.000Z",
-  objects: [{ ...base.objects[0], definitionSha256: d("1") }, base.objects[1]],
-  findings: [{ identitySha256: d("2"), severity: "critical" }],
-};
-const body = {
-  schemaVersion: 1,
-  kind: "persistivo-organization-policy",
-  maxCritical: 0,
-  maxHigh: 1,
-  maxDrift: 0,
-  requireComplete: true,
-};
-const policy = { ...body, policySha256: hash(body) };
-const portfolio = {
-  schemaVersion: 1,
-  kind: "persistivo-enterprise-portfolio",
-  snapshots: [base, next, { ...next, environment: "staging" }],
-};
+import { base, d, next, policy, portfolio } from "./enterprise-fixture.mjs";
 test("enterprise comparison preserves scope, propagation, unknown and review-only remediation", () => {
   const review = compareEnterpriseSnapshots(base, next);
   assert.deepEqual(review.impacted, [d("c"), d("e")]);

@@ -22,6 +22,9 @@ const required = [
   "extension/branding/assets/persistivo-icon-256.png",
   "extension/branding/assets/persistivo-activity-bar.svg",
   "extension/dist/packages/extension/src/host.js",
+  "extension/dist/mcp.mjs",
+  "extension/dist/mcp-tools.json",
+  "extension/dist/mcp-licenses.txt",
 ];
 const canonical = (name) =>
   ({

@@ -689,7 +689,7 @@ RF-16–23: subset implementado y sometido a calificación local integral Window
 | RF-47 | Parcial / NOT RUN | Multi-engine portfolio, policy, evolution |
 | RF-48 | Parcial / NOT RUN | Environment comparisons, regression, impact and review-only remediation |
 | RF-49 | Parcial / NOT RUN | Policy gates, versioned API and exports |
-| RF-50 | Parcial / NOT RUN | Local MCP stdio and actual Harness host qualification |
+| RF-50 | Parcial | Local MCP stdio and actual Harness host qualification. 1.1.0: kit server `dist/mcp.mjs` tested over real stdio (`tests/mcp-kit.test.mjs`) and from the installed package (`run-installed-smoke.mjs`); ArmotuSitio IDE acceptance pending |
 
 No change to existing release gates. The single 1.0.0 delivery requires all agreed criteria.
 
