@@ -4,7 +4,7 @@ Rama `feat/mcp-kit` desde main `08a978d`. Plan: `PLAN_MCP_PERSISTIVO_SATURIVO.md
 
 - `mcp/server.ts` y `mcp/main.ts`, empaquetados por `tools/build-mcp.mjs` en `dist/mcp.mjs`, con `dist/mcp-tools.json` y `dist/mcp-licenses.txt`. Fuera de `packages/`, así las etapas Docker de la calificación no se repiten.
 - Herramientas: `persistivo_analyze_migrations` (nueva, usa `analyzeEngineDirectory`), `persistivo_enterprise_review` y `persistivo_enterprise_gate` (las de `enterpriseTools`). Las tres de solo lectura y sin red.
-- `inspect-vsix` exige los tres archivos con nombre exacto. La prueba instalada llama al servidor instalado por stdio.
+- El inventario de compilación exige los tres archivos en el candidato; `inspect-vsix` los acepta solo con su nombre exacto, para que la 1.0.1 publicada siga pasando la inspección. La prueba instalada llama al servidor instalado por stdio.
 - El servidor viejo `mcp-stdio` no cambia. Pendiente para otra entrega: informa la versión `"1.0.0"` fija.
 - `release/acceptance.json`: 1.1.0 `pending` hasta la calificación local (Windows, WSL y contratos).
 

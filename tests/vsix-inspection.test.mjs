@@ -18,6 +18,7 @@ for (const name of [
   "extension/../evil",
   "extension/node_modules/x/index.js",
   "extension/dist/packages/core/src/malicious.ts",
+  "extension/dist/mcp-extra.mjs",
 ])
   test("VSIX denies unexpected entry " + name, () =>
     assert.throws(() => inspectVsix(zip([...fixture(), [name, "secret"]]))),
@@ -45,4 +46,13 @@ test("VSIX rejects duplicate/missing entries, CRC mutation, dependencies and for
       message: "INVALID_VSIX",
     });
   }
+});
+test("VSIX accepts the kit MCP server files by exact name only", () => {
+  const server = [
+    "extension/dist/mcp.mjs",
+    "extension/dist/mcp-tools.json",
+    "extension/dist/mcp-licenses.txt",
+  ];
+  const r = inspectVsix(zip([...fixture(), ...server.map((n) => [n, "x"])]));
+  assert.equal(r.files.length, files.length + server.length);
 });
