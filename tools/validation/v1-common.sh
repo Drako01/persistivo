@@ -10,7 +10,7 @@
 V1_ROOT="$(cd -- "$(dirname -- "$BASH_SOURCE")/../.." && pwd -P)"
 V1_VERSION="$(sed -n 's/^  "version": "\([0-9][0-9.]*\)",$/\1/p' "$V1_ROOT/package.json")"
 V1_FRESH=false
-V1_JOBS="${PERSISTIVO_VALIDATION_JOBS:-5}"
+V1_JOBS="${PERSISTIVO_VALIDATION_JOBS:-3}"
 V1_EVIDENCE="tools/validation/stage-evidence.mjs"
 # Declared stage inputs (git pathspecs). Engine stages run the built core,
 # adapters and CLI against real servers; everything else depends on the tree.

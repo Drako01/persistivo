@@ -36,7 +36,7 @@ require_root_owned_client() {
 # Every native client, image and daemon the long stages need, checked before
 # the first of them runs. Sets the clients, digests and fingerprints they use.
 environment_preflight() {
-  stage "03. ENTORNO NATIVO Y DOCKER"
+  stage "02B. ENTORNO NATIVO Y DOCKER"
   if [[ "$install_clients" == true ]]; then
     sudo apt-get install -y --no-install-recommends mariadb-client-core
   fi
@@ -163,28 +163,23 @@ await withLocalDocker(async run => {
 NODE
 
   # Engine lanes, TLS sources and M9 fixtures are independent: ephemeral ports,
-  # id-scoped containers and private temp roots. Longest first.
-  stage "11. MOTORES REALES EN PARALELO"
+  # id-scoped containers and private temp roots. They still share the host:
+  # the product's server rehearsal and the fixtures' readiness probes have
+  # fixed deadlines, so the relational lanes and the heavy M9 servers (SQL
+  # Server, MongoDB) run as two groups instead of all at once. Longest first.
   local engine="${V1_INPUTS_ENGINE[*]}" rel="$V1_FP_BASE $V1_FP_RELATIONAL"
-  run_parallel \
-    "docker-postgresql|11A. MATRIZ M3–M5 POSTGRESQL|docker_lane postgresql|$rel|$engine" \
-    "docker-mysql|11B. MATRIZ M3–M5 MYSQL|docker_lane mysql|$rel|$engine" \
-    "docker-mariadb|11C. MATRIZ M3–M5 MARIADB|docker_lane mariadb|$rel|$engine" \
-    "m9-sqlserver|11D. M9 SQL SERVER FIXTURE Y FUENTE TLS|stage_m9_sqlserver|$V1_FP_BASE $V1_FP_SQLSERVER|$engine" \
-    "m9-mongodb|11E. M9 MONGODB FIXTURE Y FUENTE TLS|stage_m9_mongodb|$V1_FP_BASE $V1_FP_MONGO|$engine" \
-    "docker-sqlite|11F. MATRIZ M4 SQLITE|docker_lane sqlite|$rel|$engine" \
-    "mysql-tls|11G. MYSQL TLS|stage_mysql_tls|$rel $V1_FP_MYSQL|$engine" \
-    "mariadb-tls|11H. MARIADB TLS|stage_mariadb_tls|$rel $V1_FP_MARIADB|$engine"
-  # Each lane is evidence for exactly its declared inputs; lanes replayed from
-  # an identical earlier tree are listed as STAGE_REUSED above.
+  stage "11. MOTORES RELACIONALES EN PARALELO"
+  run_parallel     "docker-postgresql|11A. MATRIZ M3–M5 POSTGRESQL|docker_lane postgresql|$rel|$engine"     "docker-mysql|11B. MATRIZ M3–M5 MYSQL|docker_lane mysql|$rel|$engine"     "docker-mariadb|11C. MATRIZ M3–M5 MARIADB|docker_lane mariadb|$rel|$engine"     "docker-sqlite|11D. MATRIZ M4 SQLITE|docker_lane sqlite|$rel|$engine"     "mysql-tls|11E. MYSQL TLS|stage_mysql_tls|$rel $V1_FP_MYSQL|$engine"     "mariadb-tls|11F. MARIADB TLS|stage_mariadb_tls|$rel $V1_FP_MARIADB|$engine"
+  stage "12. MOTORES M9 EN PARALELO"
+  run_parallel     "m9-sqlserver|12A. M9 SQL SERVER FIXTURE Y FUENTE TLS|stage_m9_sqlserver|$V1_FP_BASE $V1_FP_SQLSERVER|$engine"     "m9-mongodb|12B. M9 MONGODB FIXTURE Y FUENTE TLS|stage_m9_mongodb|$V1_FP_BASE $V1_FP_MONGO|$engine"
   printf 'M3_DOCKER_MATRIX=PASS SOURCE_SHA=%s\nM4_DOCKER_MATRIX=PASS SOURCE_SHA=%s\nM5_SERVER_MATRIX=PASS SOURCE_SHA=%s\n' \
     "$PERSISTIVO_SOURCE_SHA" "$PERSISTIVO_SOURCE_SHA" "$PERSISTIVO_SOURCE_SHA"
 
-  stage "12. CONTROL SHA"
+  stage "13. CONTROL SHA"
   check_head
   clean_tree
-  run_stage release "13. VSIX RELEASE" stage_release "$V1_FP_BASE $V1_FP_PRIOR" "${V1_INPUTS_ALL[@]}"
-  stage "14. RESULTADO"
+  run_stage release "14. VSIX RELEASE" stage_release "$V1_FP_BASE $V1_FP_PRIOR" "${V1_INPUTS_ALL[@]}"
+  stage "15. RESULTADO"
   check_head
   clean_tree
   git status --short
