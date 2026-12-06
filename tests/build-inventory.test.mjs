@@ -28,6 +28,9 @@ async function fixture(fn) {
       "assets/screenshots/rehearsal.jpg",
       "docs/SPEC.md",
       "dist/packages/core/src/example.js",
+      "dist/mcp.mjs",
+      "dist/mcp-tools.json",
+      "dist/mcp-licenses.txt",
       "pnpm-lock.yaml",
     ];
     for (const p of paths) {

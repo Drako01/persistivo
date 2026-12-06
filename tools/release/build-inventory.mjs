@@ -18,6 +18,9 @@ const fixed = [
   "package.nls.pt-br.json",
   "branding/README.md",
   "branding/BRAND_GUIDELINES.md",
+  "dist/mcp.mjs",
+  "dist/mcp-tools.json",
+  "dist/mcp-licenses.txt",
 ];
 const aliases = {
   "extension/readme.md": "README.md",

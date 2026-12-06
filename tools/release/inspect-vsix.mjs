@@ -23,6 +23,13 @@ const required = [
   "extension/branding/assets/persistivo-activity-bar.svg",
   "extension/dist/packages/extension/src/host.js",
 ];
+// The kit MCP server (1.1.0 and later). Optional here so earlier releases still inspect; the build
+// inventory requires them in a new candidate.
+const mcpServer = [
+  "extension/dist/mcp.mjs",
+  "extension/dist/mcp-tools.json",
+  "extension/dist/mcp-licenses.txt",
+];
 const canonical = (name) =>
   ({
     "extension/readme.md": "extension/README.md",
@@ -32,6 +39,7 @@ const canonical = (name) =>
   })[name.toLowerCase()] ?? name;
 const allowed = (name) =>
   required.includes(canonical(name)) ||
+  mcpServer.includes(name) ||
   /^extension\/dist\/packages\/(?:adapters|core|cli|extension|ui)\/src\/[a-z0-9-]+\.js$/.test(
     name,
   ) ||

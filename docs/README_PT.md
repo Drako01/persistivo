@@ -13,6 +13,18 @@ principal do VS Code. PostgreSQL, MySQL, MariaDB e SQLite têm capacidades indep
 
 A versão 1.0 incorpora ensaios sintéticos SQL Server Developer 2022 e MongoDB 8.0 standalone e replica set de um nó, revisão de journal, limpeza e restauração nativa independente, além de captura metadata-only de fontes TLS para SQL Server 2025 (TDS 8.0 estrito) e MongoDB 8.0. O release 1.0.0 passou pela qualificação completa em Windows e WSL, com matrizes reais de motores em Docker, antes da publicação. A versão 1.0.1 reforça a verificação de distribuição e os runners de qualificação local; o comportamento da extensão não muda.
 
+## Agentes de IA (MCP)
+
+A versão 1.1 traz um servidor MCP, então agentes de IA como a Lola no ArmotuSitio IDE usam o Persistivo sem nenhuma configuração. O IDE o encontra dentro da extensão instalada e passa o projeto aberto. Outros clientes MCP podem iniciá-lo com `node <pasta da extensão>/dist/mcp.mjs mcp` e o projeto em `ARMOTUSITIO_PROJECT_ROOT`.
+
+| Ferramenta | O que faz |
+| --- | --- |
+| `persistivo_analyze_migrations` | Analisa as migrações `.sql` de uma pasta de primeiro nível (por exemplo `migrations`) para PostgreSQL, MySQL, MariaDB ou SQLite: ordem, lacunas, instruções, riscos por gravidade, verificações sugeridas e alternativas mais seguras. |
+| `persistivo_enterprise_review` | Revisa um portfólio declarado contra uma política da organização, os dois arquivos JSON do projeto. |
+| `persistivo_enterprise_gate` | Avalia a política da organização e diz se ela bloqueia. |
+
+As três ferramentas só leem: nunca se conectam a um banco, não executam migrações nem gravam arquivos, e nunca devolvem texto SQL nem literais. O comando anterior `mcp-stdio ROOT` continua funcionando para clientes configurados manualmente.
+
 ## Evidência e quality gates — M5 (candidato 0.5.0)
 
 O ramo cumulativo incorpora evidência redigida e selada, comparação com baseline explícito, arquivos limitados e gates fail-closed. Evidência local ou importada não autoriza publicação. O candidato 0.5.0 inclui cancelamento nativo explícito, seleção de baseline histórico por SHA-256 e diagnósticos redigidos. Qualificação local Windows e WSL aprovada; a publicação oficial exige CI do HEAD exato e verificação do artefato. Inclui timestamps dos journals, comparação de catálogos, políticas locais por escopo, histórico e exportações com consentimento. Consulte [rastreabilidade M5](https://github.com/Drako01/persistivo/blob/main/docs/M5_EVIDENCE_QUALITY.md).

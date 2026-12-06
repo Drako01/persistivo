@@ -1,6 +1,6 @@
 {
   "name": "persistivo",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": false,
   "preview": false,
   "type": "module",
@@ -10,12 +10,12 @@
     "vscode": "^1.147.0"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "build": "tsc",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.mcp.json",
+    "build": "tsc && node tools/build-mcp.mjs",
     "test": "pnpm build && node --test --experimental-test-coverage --test-coverage-include=dist/packages/core/src/*.js tests/*.test.mjs",
     "analyze": "node dist/packages/cli/src/analyze.js",
-    "format": "prettier --write packages tests package.json tsconfig.json",
-    "format:check": "prettier --check packages tests package.json tsconfig.json",
+    "format": "prettier --write packages mcp tests package.json tsconfig.json",
+    "format:check": "prettier --check packages mcp tests package.json tsconfig.json",
     "persistivo": "node dist/packages/cli/src/main.js",
     "package:candidate": "pnpm build && node tools/release/package-candidate.mjs",
     "inspect:vsix": "node tools/release/inspect-vsix.mjs",
@@ -29,10 +29,12 @@
     "test:m5:docker": "node tools/relational/qualify-m4-docker.mjs"
   },
   "devDependencies": {
+    "@armotusitio/mcp-kit": "0.1.1",
     "@types/node": "22.15.30",
     "@types/vscode": "1.99.1",
     "@vscode/test-electron": "2.5.2",
     "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
     "ovsx": "1.4.0",
     "prettier": "3.5.3",
     "typescript": "5.8.3"
@@ -60,6 +62,17 @@
     "onCommand:persistivo.capturePostgresSource",
     "onCommand:persistivo.analyzeSelectedProject"
   ],
+  "armotusitio": {
+    "mcp": {
+      "protocol": 1,
+      "command": "node",
+      "args": [
+        "dist/mcp.mjs",
+        "mcp"
+      ],
+      "tools": "dist/mcp-tools.json"
+    }
+  },
   "extensionKind": [
     "workspace"
   ],
@@ -126,6 +139,9 @@
   "files": [
     "extension.cjs",
     "dist/packages/**/*.js",
+    "dist/mcp.mjs",
+    "dist/mcp-tools.json",
+    "dist/mcp-licenses.txt",
     "package.nls*.json",
     "README.md",
     "LICENSE",

@@ -1,6 +1,7 @@
 import { writeProductSmokeFixture } from "./product-smoke-fixture.mjs";
 import { cleanupSmoke } from "./smoke-cleanup.mjs";
 import { codeCli } from "./code-cli.mjs";
+import { callMcpServer } from "./mcp-stdio-client.mjs";
 // Operator supplies trusted existing VS Code executable and expected exact VSIX hash.
 // Isolated profile only, no marketplace downloads or publication.
 import { spawn } from "node:child_process";
@@ -212,6 +213,31 @@ try {
   const qualification = JSON.parse(
     hostLine.slice("PERSISTIVO_HOST_QUALIFICATION ".length),
   );
+  // The MCP server Lola starts must answer from the installed bytes with the tools of its manifest.
+  const installedManifest = JSON.parse(
+    await readFile(join(installed, "dist", "mcp-tools.json"), "utf8"),
+  );
+  const [mcpList, mcpAnalysis] = await callMcpServer(
+    join(installed, "dist", "mcp.mjs"),
+    workspace,
+    [
+      { method: "tools/list" },
+      {
+        method: "tools/call",
+        params: {
+          name: "persistivo_analyze_migrations",
+          arguments: { engine: "sqlite", version: "3.49.1", directory: "migrations" },
+        },
+      },
+    ],
+  );
+  if (
+    JSON.stringify(mcpList.tools.map((t) => t.name)) !==
+    JSON.stringify(installedManifest.tools.map((t) => t.name))
+  )
+    throw Error("MCP_TOOLS_MISMATCH");
+  if (mcpAnalysis.isError || mcpAnalysis.structuredContent.migrations.length !== 2)
+    throw Error("MCP_ANALYSIS_FAILED");
   const after = await verifyInstalledPackage(installed, report);
   if (JSON.stringify(before) !== JSON.stringify(after))
     throw Error("INSTALLED_PACKAGE_CHANGED");
@@ -234,9 +260,10 @@ try {
         lifecycle: { cleanInstall: prior ? "NOT_RUN" : "PASS", uninstall: "PASS", workspacePreserved: true,
           ...(upgrade ? { upgrade: { ...upgrade, result: "PASS" } } : {}) },
         hostSmoke: "PASS",
+        mcp: { tools: mcpList.tools.length, analyzeMigrations: "PASS" },
         qualification,
         scope:
-          "installed bytes: central lifecycle, six engine profiles, framework/exchange contracts, enterprise/MCP, and synthetic SQLite rehearsal/recovery; physical click, visual UX and server Docker qualification are separate",
+          "installed bytes: central lifecycle, six engine profiles, framework/exchange contracts, enterprise/MCP, the kit MCP server over stdio, and synthetic SQLite rehearsal/recovery; physical click, visual UX and server Docker qualification are separate",
       },
       null,
       2,
