@@ -79,9 +79,23 @@ The candidate remains pending until the owner has reviewed the Windows, WSL and 
 
 ### Owner acceptance preparation
 
-Local Windows/WSL qualification requires `PERSISTIVO_PRIOR_VSIX` and `PERSISTIVO_PRIOR_SHA256` for the exact published 0.5.0 VSIX. The contracts runner also requires `PERSISTIVO_EXPECTED_SOURCE_SHA` matching the other two hosts. After actually reviewing successful logs, the owner can run `node tools/release/prepare-v1-acceptance.mjs WINDOWS_LOG WSL_LOG CONTRACTS_LOG PRIOR_VSIX PRIOR_SHA256 --accept-owner --accept-operator --accept-visual` to preview qualified acceptance JSON. This performs no Git or registry writes. It rejects absent/mismatched scope, upgrade, runtime and contract markers. The preview is not signed evidence or a substitute for reviewing every test result. Apply acceptance and finalize changelog only after the actual owner decisions.
+Local Windows/WSL qualification requires `PERSISTIVO_PRIOR_VSIX` and `PERSISTIVO_PRIOR_SHA256` for the exact published prior VSIX (0.5.0 for 1.0.0). The contracts runner also requires `PERSISTIVO_EXPECTED_SOURCE_SHA` matching the other two hosts. After actually reviewing successful logs, the owner can run `node tools/release/prepare-v1-acceptance.mjs WINDOWS_LOG WSL_LOG CONTRACTS_LOG PRIOR_VSIX PRIOR_SHA256 --accept-owner --accept-operator --accept-visual` to preview qualified acceptance JSON. This performs no Git or registry writes. It rejects absent/mismatched scope, upgrade, runtime and contract markers. The preview is not signed evidence or a substitute for reviewing every test result. Apply acceptance and finalize changelog only after the actual owner decisions.
 
 For 1.0.0, the pre-merge metadata gate additionally verifies the reviewed SHA is a real ancestor with pending acceptance, and that only acceptance (required) and changelog (optional) changed. Quality uses full Git ancestry for that check without adding a fifth required job. Acceptance preparation requires the explicit offline-quality marker, exact-SHA M3/M4/M5 matrix markers and pending human acceptance markers from local scripts.
+
+### Fast local qualification (1.0.1)
+
+The Windows, WSL and contracts runners share `tools/validation/v1-common.sh`. Expensive stages run through `run_stage`, which keys each stage on its shell function body, an environment fingerprint (toolchain, image digests, native clients, prior VSIX) and the committed blob ids of its declared input paths (`tools/validation/stage-evidence.mjs`). Passed stages are recorded under `~/.cache/persistivo-validation` (override with `PERSISTIVO_VALIDATION_STORE`).
+
+- Rerunning on the same commit after a failure replays the passed stages (`STAGE_REUSED=... FROM_SHA=...` plus their markers) and resumes at the failed one.
+- After a new commit, only stages whose inputs or environment changed run again. Engine stages depend on `packages/core`, `packages/adapters`, `packages/cli`, `tools/relational`, `tools/postgres` and the lockfile, so UI, docs or runner-only changes do not rerun the Docker matrices. Test, benchmark and release stages depend on the whole tree.
+- `--fresh` ignores every record. `PERSISTIVO_VALIDATION_JOBS` (default 3) bounds concurrency.
+- On WSL, the M3–M5 lanes (one per engine, defined once in `tools/relational/docker-matrix.mjs`) and the MySQL/MariaDB TLS sources run concurrently, then both M9 engines run together. The product's 180 s server-rehearsal budget and the fixtures' readiness probes are fixed; running every engine at once on one host exhausted them (INCONCLUSIVE rehearsals, SQL Server not ready), so the groups stay separate. Outputs are printed whole after every stage ends.
+- Native clients, Docker images and the prior VSIX are checked before the first long stage. `mysql` must be the MySQL 8.4 client: on Ubuntu 26.04 `mysql-client-core` and `mariadb-client-core` conflict, so install the `mysql` binary from `mysql-client-core` into `/usr/local/bin` (root, 0755) and keep `mariadb` from `mariadb-client-core`.
+- `PERSISTIVO_PRIOR_VSIX` and `PERSISTIVO_PRIOR_SHA256` name the latest published release, verified against its `SHA256SUMS`. The upgrade fixture derives the prior version from that VSIX and requires it to be strictly older.
+- The contracts runner checks consumer dependencies first: `probato-pr`, `orquestivo` and `vivativo` need their own `esbuild`, and `vinculivo` needs its built `dist`. `probato-pr` pins pnpm 12, which the corepack in Node 22.16 cannot launch. Run that exact version's `bin/pnpm.mjs` with Node instead.
+
+The Marketplace serves VSIX downloads gzip-encoded even when identity is requested. The registry verifier uses a raw HTTPS transport and hashes the decompressed package, with bounded sizes. Open VSX redirects downloads to `openvsx.eclipsecontent.org`.
 
 ### M8 distribution byte verification
 

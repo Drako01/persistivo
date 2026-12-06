@@ -9,13 +9,9 @@ principal do VS Code. PostgreSQL, MySQL, MariaDB e SQLite têm capacidades indep
 
 ![Central de controle instalada com dados sintéticos](https://raw.githubusercontent.com/Drako01/persistivo/5cbeff068ea596a799399b6149a9dcb894e8bd83/assets/screenshots/overview-en.jpg)
 
-## Candidato de desenvolvimento 1.0.0 — não publicado
+## Persistivo 1.0
 
-O ramo acumulativo incorpora ensaios sintéticos SQL Server Developer e MongoDB standalone e replica set de um nó, revisão de journal, limpeza e restauração nativa independente. Os novos runtimes ainda não foram qualificados. A captura metadata-only das fontes e a revisão de evolução documental possuem implementações candidatas; cobertura semântica e qualificação integrada continuam pendentes. A versão publicada de quatro motores permanece inalterada.
-
-### Demonstração e políticas do candidato
-
-Em um projeto vazio confiável, use a configuração do projeto e selecione a demonstração sintética para revisar e criar uma nova pasta de qualquer um dos seis motores. Escolha um fixture bem-sucedido ou deliberadamente regressivo. Nenhum serviço é iniciado. Os equivalentes CLI são `demo-preview ROOT ENGINE VERSION safe|regressed`, `demo-publish ROOT ENGINE VERSION VARIANT APPROVAL_SHA256` e `demo-verify ROOT ENGINE VERSION VARIANT` (somente leitura). Abra a pasta gerada como workspace independente. Para políticas Enterprise, `enterprise-policy-preview ROOT DRAFT` e `enterprise-policy-publish ROOT DRAFT APPROVAL_SHA256` compartilham o fluxo de aprovação create-only do editor. O runtime exige aprovações separadas. A qualificação do candidato exato continua pendente; resultados Windows anteriores não se aplicam a novos commits.
+A versão 1.0 incorpora ensaios sintéticos SQL Server Developer 2022 e MongoDB 8.0 standalone e replica set de um nó, revisão de journal, limpeza e restauração nativa independente, além de captura metadata-only de fontes TLS para SQL Server 2025 (TDS 8.0 estrito) e MongoDB 8.0. O release 1.0.0 passou pela qualificação completa em Windows e WSL, com matrizes reais de motores em Docker, antes da publicação. A versão 1.0.1 reforça a verificação de distribuição e os runners de qualificação local; o comportamento da extensão não muda.
 
 ## Evidência e quality gates — M5 (candidato 0.5.0)
 

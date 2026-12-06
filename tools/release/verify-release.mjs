@@ -6,6 +6,7 @@ import { compareCandidateBuild } from "./build-inventory.mjs";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inspectFile, createSbom } from "./inspect-vsix.mjs";
+import { isUpgrade } from "./semver.mjs";
 
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const digest = (value) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
@@ -122,7 +123,7 @@ export async function verifyRelease(directory, version, sourceSha, options = {})
           result.hostSmoke === "PASS" && result.artifactSha256 === report.artifactSha256 &&
           result.manifestMatched === true && result.verifiedFiles === verifiedFiles &&
           result.lifecycle?.workspacePreserved === true && result.lifecycle?.uninstall === "PASS" &&
-          u?.result === "PASS" && u.fromVersion === "0.5.0" && digest(u.fromSha256) &&
+          u?.result === "PASS" && isUpgrade(u.fromVersion, version) && digest(u.fromSha256) &&
           u.fromSha256 === evidence.upgrades[0].lifecycle.upgrade.fromSha256 &&
           u.toVersion === version && u.toSha256 === report.artifactSha256;
       }))) fail();

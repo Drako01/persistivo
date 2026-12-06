@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inspectVsix } from "../release/inspect-vsix.mjs";
+import { isUpgrade } from "../release/semver.mjs";
 import {
   readExactLocal,
   verifyInstalledPackage,
@@ -43,7 +44,7 @@ const bytes = await readExactLocal(artifact, 20 * 1024 * 1024),
 if (report.artifactSha256 !== expected) throw Error("VSIX_DIGEST_MISMATCH");
 const priorBytes = priorArtifact ? await readExactLocal(priorArtifact, 20 * 1024 * 1024) : null;
 const prior = priorBytes ? inspectVsix(priorBytes) : null;
-if (prior && (prior.artifactSha256 !== priorExpected || prior.version !== "0.5.0" || report.version !== "1.0.0"))
+if (prior && (prior.artifactSha256 !== priorExpected || !isUpgrade(prior.version, report.version)))
   throw Error("VSIX_UPGRADE_BINDING");
 const root = await mkdtemp(
     join(await realpath(tmpdir()), "persistivo-installed-"),
@@ -151,11 +152,11 @@ try {
     await command(["--install-extension", priorCopy, "--force"]);
     const oldListed = (await command(["--list-extensions", "--show-versions"]))
       .split(/\r?\n/).map(x => x.trim().toLowerCase());
-    if (!oldListed.includes("armotusitio.persistivo@0.5.0"))
+    if (!oldListed.includes("armotusitio.persistivo@" + prior.version))
       throw Error("PRIOR_VSIX_NOT_LISTED");
     const oldDirs = (await readdir(extensions, { withFileTypes: true }))
       .filter(e => e.isDirectory() && !e.isSymbolicLink() &&
-        (e.name === "armotusitio.persistivo-0.5.0" || e.name.startsWith("armotusitio.persistivo-0.5.0-")));
+        (e.name === "armotusitio.persistivo-" + prior.version || e.name.startsWith("armotusitio.persistivo-" + prior.version + "-")));
     if (oldDirs.length !== 1) throw Error("PRIOR_VSIX_AMBIGUOUS");
     await verifyInstalledPackage(join(extensions, oldDirs[0].name), prior);
     upgrade = { fromVersion: prior.version, fromSha256: prior.artifactSha256,
@@ -174,7 +175,7 @@ try {
     ).length !== 1
   )
     throw Error("VSIX_INSTALL_NOT_LISTED");
-  if (prior && listed.some(x => x.toLowerCase() === "armotusitio.persistivo@0.5.0"))
+  if (prior && listed.some(x => x.toLowerCase() === "armotusitio.persistivo@" + prior.version))
     throw Error("PRIOR_VSIX_STILL_REGISTERED");
   const candidates = (
     await readdir(extensions, { withFileTypes: true })

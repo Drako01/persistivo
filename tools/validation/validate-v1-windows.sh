@@ -3,23 +3,22 @@ set -euo pipefail
 source "$(dirname -- "$0")/v1-common.sh"
 
 validate() {
-  [[ $# -eq 0 ]] || fail "Uso: bash tools/validation/validate-v1-windows.sh"
+  parse_common_options "$@"
+  (( ${#V1_ARGS[@]} == 0 )) || fail "Uso: bash tools/validation/validate-v1-windows.sh [--fresh]"
   stage "00. ENTORNO WINDOWS"
   if [[ -d /f/persistivo-toolchain/node-v22.16.0-win-x64 ]]; then
     export PATH="/f/persistivo-toolchain/node-v22.16.0-win-x64:$PATH"
   fi
   preflight win32
+  prior_vsix_preflight
   quality
 
-  stage "12. CONTROL SHA"
+  stage "10. CONTROL SHA"
   check_head
   clean_tree
 
-  stage "13. VSIX RELEASE"
-  prior_upgrade_fixture
-  pnpm test:release
-  verify_local_release
-  stage "14. RESULTADO"
+  run_stage release "11. VSIX RELEASE" stage_release "$V1_FP_BASE $V1_FP_PRIOR" "${V1_INPUTS_ALL[@]}"
+  stage "12. RESULTADO"
   check_head
   clean_tree
   git status --short

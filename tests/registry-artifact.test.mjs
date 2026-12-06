@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import {
   registryPackageUrl,
   verifyRegistryArtifact,
@@ -98,11 +99,86 @@ test("registry eventual visibility is bounded and redirects cannot escape truste
   assert.throws(() => registryPackageUrl("open-vsx", "../latest"));
 });
 
+test("Marketplace gzip transfer is verified over the decompressed exact VSIX bytes", async () => {
+  const compressed = gzipSync(bytes);
+  const receipt = await verifyRegistryArtifact("marketplace", version, sha, {
+    fetcher: async () =>
+      new Response(compressed, {
+        headers: {
+          "content-encoding": "gzip",
+          "content-length": String(compressed.length),
+        },
+      }),
+    sleep,
+  });
+  assert.equal(receipt.artifactSha256, sha);
+  assert.equal(receipt.bytes, bytes.length);
+  for (const body of [gzipSync(Buffer.from("other artifact")), compressed]) {
+    await assert.rejects(
+      verifyRegistryArtifact("marketplace", version, sha, {
+        fetcher: async () =>
+          new Response(body, {
+            headers: {
+              "content-encoding": "gzip",
+              "content-length": String(
+                body === compressed ? body.length + 1 : body.length,
+              ),
+            },
+          }),
+        sleep,
+      }),
+      /REGISTRY_ARTIFACT_MISMATCH|REGISTRY_HTTP_REJECTED/,
+    );
+  }
+  await assert.rejects(
+    verifyRegistryArtifact("marketplace", version, sha, {
+      fetcher: async () =>
+        new Response(Buffer.from("not gzip"), {
+          headers: { "content-encoding": "gzip" },
+        }),
+      sleep,
+    }),
+    /REGISTRY_HTTP_REJECTED/,
+  );
+});
+
+test("Open VSX download redirect to its Eclipse content host is trusted exactly", async () => {
+  const urls = [];
+  const receipt = await verifyRegistryArtifact("open-vsx", version, sha, {
+    fetcher: async (url) => {
+      urls.push(url);
+      return urls.length === 1
+        ? new Response(null, {
+            status: 302,
+            headers: {
+              location:
+                "https://openvsx.eclipsecontent.org/armotusitio/persistivo/1.0.0/armotusitio.persistivo-1.0.0.vsix",
+            },
+          })
+        : new Response(bytes);
+    },
+    sleep,
+  });
+  assert.equal(receipt.result, "PASS");
+  assert.equal(urls.length, 2);
+  await assert.rejects(
+    verifyRegistryArtifact("open-vsx", version, sha, {
+      fetcher: async () =>
+        new Response(null, {
+          status: 302,
+          headers: { location: "https://evil.eclipsecontent.org/file.vsix" },
+        }),
+      sleep,
+    }),
+    /REGISTRY_REDIRECT_BLOCKED/,
+  );
+});
+
 test("registry receipts reject contradictory transport metadata even for matching bytes", async () => {
   for (const headers of [
     { "content-length": String(bytes.length + 1) },
     { "content-length": String(bytes.length - 1) },
-    { "content-encoding": "gzip" },
+    { "content-encoding": "br" },
   ]) {
     let calls = 0;
     await assert.rejects(

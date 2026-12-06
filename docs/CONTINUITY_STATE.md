@@ -1,3 +1,16 @@
+## Calificación local 1.0.1 sobre `260a9e1` — 2026-12-05 ART
+
+1.0.0 publicada en GitHub Releases, Marketplace y Open VSX (PR #40, `a36efd0`). Los bytes de los tres destinos coinciden con sha256 `8a1daa99…cbda`. Los jobs de verificación de registros fallaron por defectos del verificador, no del artefacto: Marketplace sirve gzip y Open VSX redirige a `openvsx.eclipsecontent.org`. Ambos se corrigen en 1.0.1.
+
+1.0.1 en `feat/v1.0.1-fast-validation`. La validación se reanuda por etapa y es selectiva por cambios (`tools/validation/stage-evidence.mjs`).
+
+- Primer intento WSL sobre `1b455d8`, con los cinco motores reales en paralelo: MySQL y MariaDB agotaron el presupuesto de 180 s del rehearsal (INCONCLUSIVE), y SQL Server no llegó a readiness. El producto falla cerrado y se mantiene. `260a9e1` separa la tanda relacional de la M9 y baja la concurrencia por defecto a 3.
+- Sobre `260a9e1`:
+  - Windows: `V1_WINDOWS_IMPLEMENTED_SCOPE=PASS`, con 1311 tests pass y 0 fail.
+  - WSL: `V1_WSL_IMPLEMENTED_SCOPE=PASS`, exit 0. Reutilizó PostgreSQL, SQLite, TLS y MongoDB, y ejecutó solo MySQL, MariaDB y SQL Server.
+  - Contratos: `V1_NATIVE_CONTRACTS=PASS`.
+- Prior VSIX: el asset oficial v1.0.0, verificado contra `SHA256SUMS`.
+
 ## Validación integral 1.0.0 sobre `e3c2ff7` — 2026-12-05 ART
 
 Logs completos, sin empalmes, sobre `e3c2ff7992a61e49dfa1d941c5c299b6a83d5e1f`:

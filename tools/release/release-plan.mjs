@@ -1,3 +1,4 @@
+import { compareReleaseVersions, isReleaseVersion } from "./semver.mjs";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -15,9 +16,7 @@ const deny = (message) => {
 
 function validateReleaseManifest(manifest) {
   if (
-    !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(
-      manifest.version ?? "",
-    ) ||
+    !isReleaseVersion(manifest.version) ||
     manifest.name !== "persistivo" ||
     manifest.publisher !== "armotusitio" ||
     manifest.private !== false ||
@@ -109,7 +108,7 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
     const priorVersion = JSON.parse(
       Buffer.from(prior.content, "base64").toString("utf8"),
     ).version;
-    if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(priorVersion ?? ""))
+    if (!isReleaseVersion(priorVersion))
       deny("previous manifest version");
     if (version === priorVersion) {
       if (
@@ -118,10 +117,7 @@ export function releasePlan({ env, manifest, changelog, acceptance, get }) {
       )
         return { publish: "false" };
     } else {
-      const parts = version.split(".").map(Number),
-        old = priorVersion.split(".").map(Number);
-      const first = parts.findIndex((part, index) => part !== old[index]);
-      if (first < 0 || parts[first] <= old[first])
+      if (compareReleaseVersions(version, priorVersion) <= 0)
         deny("version must increase");
     }
   } else if (event === "push") {
