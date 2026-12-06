@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.0.0] — Unreleased candidate
+## [1.0.0] — 2026-12-05
 
 - Add six-engine deterministic demo preview, create-only publication and read-only verification; integrate source, credentials and capability review in onboarding.
 - Harden typed SQL Server grammar and nested MongoDB array observations; share exact-byte/workspace-bound Enterprise policy publication across CLI and editor.
@@ -25,7 +25,8 @@
 - Fix the SQL Server metadata least-privilege guard, which rejected the `VIEW SECURITY DEFINITION` and `VIEW PERFORMANCE DEFINITION` permissions that SQL Server 2022+ derives from `VIEW DEFINITION`.
 - Fail the WSL runner at preflight when `mongosh` or ODBC `sqlcmd` 18 is missing instead of after the long matrices.
 - Normalize the Windows drive letter spelling at every workspace guard so CLI, MCP and Harness paths match `realpath`.
-- Code is complete for M6–M10. Owner local validation, acceptance and qualification remain pending; this entry does not authorize publication.
+- Prefix the WSL runner's os-release banner so it never collides with the unique `VERSION` acceptance marker.
+- Qualified on `40fdecb`: full Windows, WSL and native contract validation PASS, upgrading from the official 0.5.0 VSIX, with owner, operator and visual acceptance.
 
 ## [0.5.0] — 2026-12-04
 
