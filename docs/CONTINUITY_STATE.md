@@ -6,7 +6,7 @@ Rama `feat/mcp-kit` desde main `08a978d`. Plan: `PLAN_MCP_PERSISTIVO_SATURIVO.md
 - Herramientas: `persistivo_analyze_migrations` (nueva, usa `analyzeEngineDirectory`), `persistivo_enterprise_review` y `persistivo_enterprise_gate` (las de `enterpriseTools`). Las tres de solo lectura y sin red.
 - El inventario de compilación exige los tres archivos en el candidato; `inspect-vsix` los acepta solo con su nombre exacto, para que la 1.0.1 publicada siga pasando la inspección. La prueba instalada llama al servidor instalado por stdio.
 - El servidor viejo `mcp-stdio` no cambia. Pendiente para otra entrega: informa la versión `"1.0.0"` fija.
-- `release/acceptance.json`: 1.1.0 `pending` hasta la calificación local (Windows, WSL y contratos).
+- Calificación local sobre `6c0c2b4`, con 1.0.1 como VSIX anterior: Windows `V1_WINDOWS_IMPLEMENTED_SCOPE=PASS`, WSL `V1_WSL_IMPLEMENTED_SCOPE=PASS` (el primer intento dio INCONCLUSIVE en el ensayo M4 de MySQL y MariaDB por la carga de la máquina; el reintento por etapas pasó sin cambios de código) y contratos `V1_NATIVE_CONTRACTS=PASS`. `release/acceptance.json`: 1.1.0 `qualified`.
 
 ## Calificación local 1.0.1 sobre `260a9e1` — 2026-12-05 ART
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.1.0] — PENDING
+## [1.1.0] — 2026-12-06
 
 - Add an MCP server for AI agents (`dist/mcp.mjs`, built with `@armotusitio/mcp-kit`). ArmotuSitio IDE finds it from the `armotusitio.mcp` declaration of the installed extension, without setup. It offers `persistivo_analyze_migrations` (offline analysis of one migration folder) and the existing `persistivo_enterprise_review` and `persistivo_enterprise_gate`, all read-only, local and without database access. The `mcp-stdio ROOT` server is unchanged.
 - The build inventory requires the three server files (`dist/mcp.mjs`, `dist/mcp-tools.json`, `dist/mcp-licenses.txt`) in a new candidate, and the VSIX inspector accepts them by exact name only, so earlier releases still inspect; the license texts of the bundled packages ship in `dist/mcp-licenses.txt`.
