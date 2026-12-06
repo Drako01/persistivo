@@ -1,4 +1,7 @@
 import { createHash } from "node:crypto";
+import { Readable, Transform } from "node:stream";
+import { createGunzip } from "node:zlib";
+import { request as httpsRequest } from "node:https";
 import { setTimeout as delay } from "node:timers/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,11 +23,66 @@ function trustedRedirect(registry, url) {
   const host = url.hostname;
   return url.protocol === "https:" && !url.username && !url.password && !url.port && !url.hash &&
     (registry === "marketplace" ? host === "marketplace.visualstudio.com" || host.endsWith(".vsassets.io") :
-      host === "open-vsx.org" || host.endsWith(".open-vsx.org") ||
+      host === "open-vsx.org" || host.endsWith(".open-vsx.org") || host === "openvsx.eclipsecontent.org" ||
       host === "openvsx.blob.core.windows.net" || host === "openvsx.azureedge.net" || host === "storage.googleapis.com");
 }
 
+/** Hashes the package bytes. The Marketplace serves gzip even when identity is
+ * requested; the digest is then taken over the decompressed VSIX, and both the
+ * transferred and decompressed sizes stay bounded. Other encodings are refused. */
+async function bodyDigest(body, encoding, length) {
+  const coding = encoding === null ? "identity" : encoding.trim().toLowerCase();
+  if (coding !== "identity" && coding !== "gzip") {
+    await body.cancel();
+    throw Error("REGISTRY_HTTP_REJECTED");
+  }
+  let transferred = 0;
+  const counted = Readable.fromWeb(body).pipe(new Transform({
+    transform(chunk, _encoding, done) {
+      transferred += chunk.byteLength;
+      done(transferred > maxBytes ? Error("REGISTRY_ARTIFACT_LIMIT") : null, chunk);
+    },
+  }));
+  const source = coding === "gzip" ? counted.pipe(createGunzip({ maxOutputLength: maxBytes })) : counted;
+  const hash = createHash("sha256");
+  let bytes = 0;
+  try {
+    for await (const chunk of source) {
+      bytes += chunk.byteLength;
+      if (bytes > maxBytes) throw Error("REGISTRY_ARTIFACT_LIMIT");
+      hash.update(chunk);
+    }
+  } catch (error) {
+    counted.destroy();
+    if (error?.message === "REGISTRY_ARTIFACT_LIMIT" || error?.code === "ERR_BUFFER_TOO_LARGE")
+      throw Error("REGISTRY_ARTIFACT_LIMIT");
+    throw Error("REGISTRY_HTTP_REJECTED");
+  }
+  if (!bytes) throw Error("REGISTRY_EMPTY_BODY");
+  if (length !== null && Number(length) !== transferred) throw Error("REGISTRY_HTTP_REJECTED");
+  return { sha256: hash.digest("hex"), bytes };
+}
+
 class NotVisible extends Error {}
+
+/** fetch() transparently decodes gzip while keeping the content-encoding
+ * header, so the bytes it yields are not the bytes the registry sent. This
+ * transport never decodes; redirects stay manual for the trusted-host check. */
+export function rawHttpsFetch(url, { method, headers, signal }) {
+  return new Promise((resolvePromise, reject) => {
+    const request = httpsRequest(url, { method, headers, signal }, (response) => {
+      const responseHeaders = new Headers();
+      for (const [name, value] of Object.entries(response.headers))
+        if (typeof value === "string") responseHeaders.set(name, value);
+      const status = response.statusCode ?? 0;
+      const empty = status === 204 || status === 304;
+      if (empty) response.resume();
+      resolvePromise(new Response(empty ? null : Readable.toWeb(response), { status, headers: responseHeaders }));
+    });
+    request.on("error", reject);
+    request.end();
+  });
+}
 
 async function downloadDigest(registry, version, fetcher) {
   let url = new URL(registryPackageUrl(registry, version));
@@ -54,26 +112,12 @@ async function downloadDigest(registry, version, fetcher) {
       throw Error("REGISTRY_HTTP_REJECTED");
     }
     if (!response.body) throw Error("REGISTRY_EMPTY_BODY");
-    const encoding = response.headers.get("content-encoding");
-    if (encoding !== null && encoding.toLowerCase() !== "identity") {
-      await response.body.cancel();
-      throw Error("REGISTRY_HTTP_REJECTED");
-    }
     const length = response.headers.get("content-length");
     if (length !== null && (!/^\d+$/.test(length) || Number(length) > maxBytes)) {
       await response.body.cancel();
       throw Error("REGISTRY_ARTIFACT_LIMIT");
     }
-    const hash = createHash("sha256");
-    let bytes = 0;
-    for await (const chunk of response.body) {
-      bytes += chunk.byteLength;
-      if (bytes > maxBytes) throw Error("REGISTRY_ARTIFACT_LIMIT");
-      hash.update(chunk);
-    }
-    if (!bytes) throw Error("REGISTRY_EMPTY_BODY");
-    if (length !== null && Number(length) !== bytes) throw Error("REGISTRY_HTTP_REJECTED");
-    return { sha256: hash.digest("hex"), bytes };
+    return bodyDigest(response.body, response.headers.get("content-encoding"), length);
   }
   throw Error("REGISTRY_REDIRECT_BLOCKED");
 }
@@ -81,7 +125,7 @@ async function downloadDigest(registry, version, fetcher) {
 /** A duplicate upload is not a successful distribution receipt until the
  * publicly downloadable exact version matches the qualified artifact bytes. */
 export async function verifyRegistryArtifact(registry, version, expectedSha256, {
-  fetcher = globalThis.fetch, sleep = delay, attempts = 6,
+  fetcher = rawHttpsFetch, sleep = delay, attempts = 6,
 } = {}) {
   if (typeof expectedSha256 !== "string" || !/^[a-f0-9]{64}$/.test(expectedSha256))
     throw Error("REGISTRY_EXPECTED_SHA");

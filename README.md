@@ -10,13 +10,13 @@ Control Center in VS Code. PostgreSQL, MySQL, MariaDB and SQLite have independen
 
 ![The installed Persistivo Control Center](https://raw.githubusercontent.com/Drako01/persistivo/5cbeff068ea596a799399b6149a9dcb894e8bd83/assets/screenshots/overview-en.jpg)
 
-## Development candidate 1.0.0 — not released
+## Persistivo 1.0
 
-SQL Server Developer and MongoDB standalone and single-node replica synthetic rehearsal, journal review, cleanup and independent native restore are being implemented on the cumulative branch. The new runtimes have not been qualified. Metadata-only source capture and document evolution review have candidate implementations; semantic coverage and integrated qualification remain pending. The published four-engine version is unchanged.
+Version 1.0 adds SQL Server Developer 2022 and MongoDB 8.0 standalone and single-node replica synthetic rehearsal, journal review, cleanup and independent native restore, plus metadata-only TLS source capture for SQL Server 2025 (strict TDS 8.0) and MongoDB 8.0. Release 1.0.0 passed full Windows and WSL qualification, including real Docker engine matrices, before publication. Version 1.0.1 hardens distribution verification and the local qualification runners; extension behavior is unchanged.
 
-### Candidate demo and policy workflow
+### Demo and policy workflow
 
-In a trusted empty project, use **Project setup → Synthetic demo** to review and create a new sample folder for any of the six engines. Choose a successful or deliberately regressed synthetic fixture. No service is started. The CLI equivalents are `demo-preview ROOT ENGINE VERSION safe|regressed`, `demo-publish ROOT ENGINE VERSION VARIANT APPROVAL_SHA256` and read-only `demo-verify ROOT ENGINE VERSION VARIANT`. Open the generated folder as its own workspace. For Enterprise policies, `enterprise-policy-preview ROOT DRAFT` and `enterprise-policy-publish ROOT DRAFT APPROVAL_SHA256` share the editor's create-only approval flow. All runtime operations still require separate approvals. Exact candidate qualification is pending; earlier Windows results do not transfer to new commits.
+In a trusted empty project, use **Project setup → Synthetic demo** to review and create a new sample folder for any of the six engines. Choose a successful or deliberately regressed synthetic fixture. No service is started. The CLI equivalents are `demo-preview ROOT ENGINE VERSION safe|regressed`, `demo-publish ROOT ENGINE VERSION VARIANT APPROVAL_SHA256` and read-only `demo-verify ROOT ENGINE VERSION VARIANT`. Open the generated folder as its own workspace. For Enterprise policies, `enterprise-policy-preview ROOT DRAFT` and `enterprise-policy-publish ROOT DRAFT APPROVAL_SHA256` share the editor's create-only approval flow. All runtime operations still require separate approvals.
 
 ## Evidence and quality gates — M5 (0.5.0 candidate)
 

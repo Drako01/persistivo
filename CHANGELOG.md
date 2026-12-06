@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.1] — Unreleased candidate
+
+- Verify Marketplace and Open VSX distribution over the exact package bytes the registry sends: Marketplace gzip transfers are hashed after bounded decompression, the Open VSX Eclipse content host is trusted exactly, and the default transport never decodes silently.
+- Bind the installed upgrade fixture to the published prior release derived from its own VSIX instead of fixed versions; one shared release-version module backs the release plan, upgrade and verification checks.
+- Local qualification runners record per-stage evidence keyed by the stage function, environment fingerprint and committed input blobs. A rerun resumes after a failed stage, and a new commit reruns only the stages its changes can affect; `--fresh` ignores all records.
+- Run the M3–M5 relational lanes, MySQL/MariaDB TLS sources and the M9 SQL Server and MongoDB fixtures concurrently, and run the full test suite once with the coverage gate instead of three times.
+- Check native clients (including `mysql` resolving to the MariaDB client), Docker images, the prior VSIX and contract consumer dependencies before any long stage.
+- Update the README release section for the published 1.0 line.
+
 ## [1.0.0] — 2026-12-05
 
 - Add six-engine deterministic demo preview, create-only publication and read-only verification; integrate source, credentials and capability review in onboarding.
