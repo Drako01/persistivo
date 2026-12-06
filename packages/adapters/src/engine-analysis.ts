@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { lstat, realpath } from "node:fs/promises";
 import {
   relationalRisks,
@@ -18,6 +18,7 @@ import { readBounded } from "./local-file.js";
 import { rootGuard } from "./runtime-journal-store.js";
 import { opendir } from "node:fs/promises";
 import { collectSqlDependencies } from "./sql-dependencies.js";
+import { localPath } from "./local-path.js";
 
 export async function analyzeEngineDirectory(
   root: string,
@@ -40,13 +41,17 @@ export async function readEngineDirectoryReview(
   family: string,
   version: string,
   directory: string,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const adapter = resolveEngine(family),
     profile = adapter.describe(version);
   if (!/^[A-Za-z0-9_-]{1,80}$/.test(directory))
     throw Error("INVALID_DIRECTORY");
-  const project = await rootGuard(resolve(root)),
-    folder = await rootGuard(join(project.selected, directory));
+  const project = binding ?? (await rootGuard(localPath(root)));
+  if (project.selected !== localPath(root))
+    throw Error("ENGINE_CONFIG_ROOT_MISMATCH");
+  await project.verify();
+  const folder = await rootGuard(join(project.selected, directory));
   const list = async () => {
     await project.verify();
     await folder.verify();

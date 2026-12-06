@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "0.5.0",
+  "version": "1.0.0",
   "minimumEditor": "1.147.0",
   "status": "qualified",
   "screenshots": [
@@ -8,5 +8,32 @@
     "assets/screenshots/rehearsal-en.jpg",
     "assets/screenshots/evidence-es.jpg",
     "assets/screenshots/migrations-es.jpg"
-  ]
+  ],
+  "v1": {
+    "reviewedSourceSha": "40fdecb21a6b929ea5504fb8e223bf7bc4e637e4",
+    "priorVsixSha256": "5abda4f432c388ba25b4281c60182f7202251a3e2dc104ceedfec27f0d1333be",
+    "localReports": [
+      {
+        "platform": "windows",
+        "sourceSha": "40fdecb21a6b929ea5504fb8e223bf7bc4e637e4",
+        "result": "PASS",
+        "logSha256": "80449068358ab9a01df7cd616855b18ac7f1d3c3bc40b5dd3a52314c72b22e74"
+      },
+      {
+        "platform": "wsl",
+        "sourceSha": "40fdecb21a6b929ea5504fb8e223bf7bc4e637e4",
+        "result": "PASS",
+        "logSha256": "d8d5cb325f5081ed3d2993e4fa69e60a43ea7d38dbec6c3fea721d151779283b"
+      },
+      {
+        "platform": "contracts",
+        "sourceSha": "40fdecb21a6b929ea5504fb8e223bf7bc4e637e4",
+        "result": "PASS",
+        "logSha256": "0fabf99e0e9ea14ee1ce7fe481cb43c36f09931795d004a0b0e41ece993497a1"
+      }
+    ],
+    "ownerAcceptance": true,
+    "operatorAcceptance": true,
+    "visualAcceptance": true
+  }
 }

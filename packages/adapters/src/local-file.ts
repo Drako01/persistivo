@@ -1,7 +1,8 @@
 import { constants } from "node:fs";
 import { lstat, open, realpath } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { parseStrictJson } from "../../core/src/strict-json.js";
+import { localPath } from "./local-path.js";
 
 export async function readBounded(
   path: string,
@@ -19,7 +20,9 @@ export async function readBounded(
   if (before.size > BigInt(maxBytes)) throw new Error("BYTE_LIMIT");
   const file = await open(
     path,
-    constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+    constants.O_RDONLY |
+      (constants.O_NOFOLLOW ?? 0) |
+      (constants.O_NONBLOCK ?? 0),
   );
   try {
     const initial = await file.stat({ bigint: true });
@@ -53,7 +56,9 @@ export async function readBounded(
     }
     const verification = await open(
       path,
-      constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+      constants.O_RDONLY |
+        (constants.O_NOFOLLOW ?? 0) |
+        (constants.O_NONBLOCK ?? 0),
     );
     try {
       const identity = await verification.stat({ bigint: true });
@@ -101,7 +106,7 @@ export async function readLocalJson(
     );
   if (!/^[a-zA-Z0-9_-]{1,80}\.json$/.test(name) && !checkpoint)
     throw new Error("INVALID_JSON_NAME");
-  const selected = resolve(root);
+  const selected = localPath(root);
   if (
     (await realpath(selected)) !== selected ||
     !(await lstat(selected)).isDirectory()

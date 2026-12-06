@@ -1,13 +1,14 @@
 import { randomBytes } from "node:crypto";
 import { link, lstat, open, realpath, unlink } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { journalSummary } from "./journal-analysis.js";
 import { readLocalJson } from "./local-file.js";
+import { localPath } from "./local-path.js";
 
 // Explicit local export only. No overwrite, no resource cleanup, no automatic retention.
 // Publish with hard link (same filesystem) so competing writers cannot replace an archive.
 export async function archiveJournal(root: string, file: string) {
-  const selected = resolve(root);
+  const selected = localPath(root);
   const before = await lstat(selected, { bigint: true });
   if (
     !before.isDirectory() ||

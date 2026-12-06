@@ -24,6 +24,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0 # Verify the reviewed 1.0 source ancestor before merging.
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -116,6 +117,20 @@ jobs:
             sudo chmod 4755 "$sandbox"
             test "$(stat -c '%u:%g:%a' "$sandbox")" = '0:0:4755'
           done
+      - name: Bind stable upgrade fixture to accepted prior artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "$(node -p 'require("./package.json").version')" = 1.0.0 ]; then
+            expected="$(node -p 'require("./release/acceptance.json").v1.priorVsixSha256')"
+            [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
+            mkdir -p "$RUNNER_TEMP/persistivo-prior"
+            gh release download v0.5.0 --repo Drako01/persistivo --pattern persistivo-0.5.0.vsix --dir "$RUNNER_TEMP/persistivo-prior"
+            prior="$RUNNER_TEMP/persistivo-prior/persistivo-0.5.0.vsix"
+            echo "$expected  $prior" | sha256sum --check -
+            printf 'PERSISTIVO_PRIOR_VSIX=%s\nPERSISTIVO_PRIOR_SHA256=%s\n' "$prior" "$expected" >> "$GITHUB_ENV"
+          fi
       - name: Qualify the exact package in VS Code 1.147.0 and 1.149.0
         env:
           PERSISTIVO_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}

@@ -105,7 +105,7 @@ Fuente de verdad: [PRODUCT_SCOPE](PRODUCT_SCOPE.md) y [ACCEPTANCE_CHECKLIST](ACC
 | M6   | 0.7.0-beta       | CLI, CI, adaptadores, MySQL/MariaDB/SQLite, UX completa | Paridad y matriz real independiente                                          |
 | M7   | 0.9.0-rc         | Hardening, benchmark, plataformas y packaging           | RNF, pruebas de seguridad, VSIX real                                         |
 | M8   | 1.0.0            | Release relacional estable                              | Aceptación, autorización y registros verificados                             |
-| M9   | 1.x              | SQL Server/MongoDB                                      | RFC y gates propios por motor                                                |
+| M9   | 1.0.0            | SQL Server/MongoDB                                      | RFC y gates propios por motor                                                |
 
 ## M1 — Discovery and foundation
 
@@ -169,7 +169,7 @@ Fuente de verdad: [PRODUCT_SCOPE](PRODUCT_SCOPE.md) y [ACCEPTANCE_CHECKLIST](ACC
 - [ ] RF-43 Localization and onboarding: Complete EN/es-AR/pt-BR, synthetic demo, actionable setup and real screenshots.
 - [ ] RF-44 Multi-engine parity: Qualify PostgreSQL, MySQL, MariaDB and SQLite separately with capability matrix and real fixtures.
 
-## M9 — Expansion after stable relational release
+## M9 — Expansion included in the 1.0.0 delivery
 
 - [ ] RF-45 SQL Server expansion: Versioned adapter, separate dialect/runtime/permission tests and acceptance.
 - [ ] RF-46 Document databases: MongoDB schema/data evolution and validators as separate capability model; no fake SQL equivalence.
@@ -628,3 +628,106 @@ Checkpoint de código `8d8f4a3b895be494f211cf628f72fe62226b07d9`, rama `feat/m3-
 ## M3 — calificación local aceptada (0.3.0)
 
 RF-16–23: subset implementado y sometido a calificación local integral Windows/WSL más revalidación TLS/VSIX. M3.G local PASS. Referencia del candidato funcional y evidencias: [CONTINUITY_STATE.md](CONTINUITY_STATE.md). Las entradas anteriores NOT_RUN y pendientes son históricas. Se autoriza PR con AutoMerge condicionado a CI obligatorio; publicación todavía pendiente. Los límites funcionales del subset y el bloqueo de cleanup Windows interrumpido permanecen vigentes. No se declara producción general ni soporte ilimitado de SQL.
+
+## M10 — Enterprise Database Intelligence & Automation (1.0.0)
+
+- [ ] RF-47 Multi-project, multi-engine portfolio, policy and health history.
+- [ ] RF-48 Metadata-only environment comparison, regressions, dependency impact and review-only remediation.
+- [ ] RF-49 Organizational gates, versioned API and consolidated export.
+- [ ] RF-50 Local read-only MCP and explicit ArmoTuSitio IDE Harness integration.
+
+See [the cumulative roadmap](upgrades/ROADMAP.md) and [continuity](CONTINUITY_STATE.md). Candidate implementations do not establish acceptance.
+
+
+### M9 candidate contracts
+
+See [SQL Server RFC](M9_SQLSERVER_RFC.md), [MongoDB RFC](M9_MONGODB_RFC.md) and [continuity](CONTINUITY_STATE.md). The single-node replica topology, native framework ledgers, document policy and multi-dialect framework review are implementation candidates, not qualified features. M6–M10 remain open.
+
+
+### Implementación acumulativa 1.0.0 — código c0267ae
+
+RF-41/43: fases Flyway repeatable incluidas sin inferir down, ledger nativo de reruns y selección vinculada; RF-45/46: historial M9 paginado y revisión de journal, riesgos de transición de validators e índices MongoDB, proyecciones de aprobación/entorno. RF-47/48: clasificación de regresiones por cobertura, dependencias desconocidas e impacto. M8: aceptación verifica hashes exactos de los siete consumidores y evidencia TLS M9. Se incorporan regresiones; validación local reservada al owner, NOT_RUN. No se altera el alcance de salida, no se certifica CODE_COMPLETE ni se solicita validación intermedia. Sin PR ni release parcial.
+
+
+### Continuity — M6 phase dependency integration (2026-12-04)
+
+Framework phase review now combines declared and SQL-derived forward dependencies and reviews Down exports in reverse order with an explicitly unknown baseline. Missing Down exports and uncertain parser scope are represented as unknown; no rollback or execution authority is inferred. Control Center exposes the phase-specific results. Regression written; exact-head execution NOT_RUN. CODE_COMPLETE=NO; all existing qualification and publication requirements remain in force.
+
+### RF-47–50 / RNF-04 — exact enterprise observation and transport attribution
+
+Historical missing dependencies now block the exact observation where they are present, even when repaired later; epoch violations remain deduplicated. Incompatible environment versions retain scope and both capture timestamps in JSON, Markdown and the localized Control Center. MCP validates optional initialization, ping and tool metadata without breaking the minimal legacy handshake, and bounds the serialized wire response rather than the unescaped report alone. Regression tests written, NOT_RUN. No change to execution or release authority; CODE_COMPLETE remains NO. Baseline a373ad0bc328e5419e78fc6b1be3c3c94919030e.
+
+### RF-41.3/41.4 / RF-45.2 — exact phase coordinates and multi-target dependency review
+
+Goose native sections now retain the parser's exact offsets, reused by both discovery and explicit phase review (including CRLF and indented directives). T-SQL dependency review observes every bounded DROP TABLE target, including the exact IF EXISTS form, rejects ambiguous lists without partially invalidating known definitions, and enforces the source limit before constructing line offsets. Tests written, owner execution NOT_RUN; no new execution authority or acceptance. Baseline 055f87410f5c2b347272748ba93b0c17ba76f0fb.
+
+### RF-45.2 / RF-45.4 — SQL Server native component-level catalog drift
+
+Native metadata captures now preserve separate redacted digests for tables, columns, composite indexes, checks and foreign keys. Component identity is scoped to its owning table; member ordering is canonical without losing ordinal metadata. CLI and the localized Control Center expose individual changes and preserve transitive impact. Legacy digest-only snapshots remain readable; missing components under partial coverage or a legacy snapshot are UNKNOWN. Duplicate components and missing names in native captures fail closed. No execution or publication authority. Regression tests written; integral local validation pending. Baseline 13dbbb9f9134475d1a28e92f303bbf10e763d6f4.
+
+### RF-41/43/45/46/50 / RNF-11 — workspace identity across interactive reviews
+
+Framework discovery, explicit phases and manifest publication now retain the original workspace identity before host prompts through review, approval, create-only publication and final review. M9 catalog/static review and Harness MCP configuration preview accept the same pre-prompt binding. Replacing a selected directory cannot redirect these operations to another workspace. CLI signatures remain backward compatible. Adversarial regression tests added; exact-head tests not run. No change to release or runtime authority; CODE_COMPLETE remains NO. Baseline 67ba00b4ba0d218d13538948b1a7ee4e224d2e78.
+
+### RF-46.2 — index visibility and wildcard dependency review
+
+Native MongoDB projections retain hidden index state (including explicitly unknown malformed metadata). Comparison reports hide/unhide as review-only operational changes without inferring loss of uniqueness or TTL enforcement. Legacy projections without visibility remain readable. Native wildcard key patterns are identified and never mapped to an exact declared field dependency. The localized Control Center exposes these diagnostics and retains collection identity in dependency changes. Regression tests written; execution NOT_RUN. No authority or acceptance change. Baseline e164953c8615000e9f9b91bc7f89a2ba1bb5540d.
+
+### RF-47–50 — scoped unresolved dependency edges and historical coverage
+
+Enterprise comparisons retain each unresolved consumer-to-target edge and its exact before/after observation instead of only a deduplicated missing-target count. Historical observations expose the original consumers, scope, environment and timestamp in JSON, Markdown and the three-locale Control Center. A complete later observation following a partial baseline is explicitly blocked by strict history coverage. Aggregate gate compatibility and non-authorizing semantics remain unchanged. Regression tests written; NOT_RUN. Baseline 7750739e335b299a82b7899a590f8a228a53824b.
+
+### RF-41.1/41.4 / RF-45.2 — SQL Server native Liquibase changelog parity
+
+The existing restricted local XML/YAML/JSON SQL-file changelog parser now accepts exact SQL Server versions. SQL Server exports use the existing schema-2 phase contract, not an incompatible legacy relational manifest. CLI preview identifies the create-only destination; the Control Center offers SQL Server in the same localized onboarding flow and navigates to the bound phase review. Missing rollback remains UNKNOWN; MongoDB, remote includes, entities and arbitrary native programs remain rejected. Existing four-engine manifest behavior is preserved. Added three-format, exact-byte approval, duplicate publication, source mutation, redaction and UI regressions; NOT_RUN. Baseline 715cb36721e364c972f7b9baad3332f2ece393fe. No PR/release or completion claim.
+
+### RF-41.2/41.4 / RF-45 — native revision phase exports for Alembic and TypeORM
+
+The existing manifest preview/publish use case now accepts a strict native-revision-phase-selection draft (schemaVersion 1, engine/version, framework, revisions). Alembic revision/down_revision/depends_on/path/down and TypeORM name/timestamp/path/down entries bind explicit Up and optional Down SQL, with graph/timestamp ordering, global path uniqueness and exact source digests. All five SQL engines share schema-2 phase review, CLI create-only publication and localized editor onboarding; MongoDB and executable ORM modules remain excluded. Legacy PostgreSQL forward-only native-manifest stays compatible. Shared editor manifest workflow removes duplicate routing. Matrix and stale Down approval regression tests written; NOT_RUN. Baseline 765825ef78d53599f697185305ed75fe8e766d20. No release or qualification authority.
+
+### M7/M8 — installed qualification for native phase and catalog changes
+
+The installed VSIX smoke now exercises create-only Alembic and Liquibase SQL Server phase publication, exact phase review, component-level SQL Server drift, MongoDB wildcard/hidden index review and scoped enterprise unresolved dependency edges. Three-locale projections are checked for canary redaction. The v1 artifact verifier requires the corresponding receipts at both editor versions (including upgraded installs); historical releases are unaffected. All tests remain NOT_RUN in this environment; no acceptance or release authority changed. Baseline 4b554eb4660d9cfbf4b7685b3765d1f69fa38021.
+
+### RF-45.2 / RNF-04 — broader fixed SQL Server catalog metadata
+
+The catalog-only source program now includes type schema, identity seed/increment (not current value), computed column definition/persistence, generated/hidden columns, temporal history identity, index options and replication flags. Left joins retain index headers where no ordinary column is exposed. All raw metadata stays inside the redacted normalization boundary. Component grouping uses indexed table lookup and set membership instead of repeated global scans. Regression written; native server verification and full validation NOT_RUN. Baseline be607293ea5131502251bc8e287ff3784d70b397. No execution or release authority.
+
+
+### Cierre de código 1.0.0 — M6–M10 — 2026-12-05 ART
+
+Código hasta `fcb3b72ae5bf6f40c6e41af80841c791e01f9826` en `feat/m6-m8-integral-product-delivery`. Sin PR, merge ni release. Esta entrada separa el código completo de un producto calificado: la validación local integral del owner y la calificación siguen pendientes.
+
+Correcciones de esta sesión, todas encontradas ejecutando el producto real:
+
+- `a119028`: se restauró el typecheck estricto (literales, familia de motor, QuickPick y narrowing de clausura), se alinearon tres tests desactualizados y se normalizó el formato.
+- `5a8136b`: la tabla de soporte de frameworks se reconcilió con la discovery nativa.
+- `bbd6c24`: `mongosh --file` rechaza el `await` de nivel superior. Los programas internos MongoDB (rehearsal y metadata) ahora corren dentro de una única función async.
+- `7d2d253`: el binario oficial `sqlservr` trae la file capability `cap_net_bind_service=ep`. Con `cap-drop ALL` y `no-new-privileges` fallaba con exit 126. Ahora se concede solo `NET_BIND_SERVICE`, y las políticas de target y live verifican exactamente ese conjunto: CapBnd = 0x400, CapAmb = 0, y CapEff/CapPrm en 0 o 0x400.
+- `fcb3b72`: `realpath` devuelve la unidad en mayúscula, y VS Code, las shells e `import.meta.url` pueden entregarla en minúscula. Con eso se rechazaban raíces CLI/MCP y la ruta del CLI del Harness. Un único `localPath` alimenta ahora `rootGuard`, todas las comparaciones de raíz seleccionada y la ruta de proyecto de la extensión.
+
+Evidencia ejecutada en este entorno. No sustituye la validación del owner y no es calificación:
+
+- Windows, Node v24.22.3 (no es el pin 22.16.0), cwd con unidad en minúscula, sobre `fcb3b72`: `format:check`, `typecheck` y `build` PASS; suite 1306 tests, 1299 pass, 0 fail, 7 skip (solo POSIX).
+- WSL Ubuntu, Node v22.16.0, sobre `fcb3b72`: suite 1306 tests, 1302 pass, 0 fail, 4 skip.
+- Sobre `fcb3b72` (Windows): coverage gate exit 0, 98.00 % de líneas y 90.23 % de branches (umbral 80); benchmark offline exit 0. Sobre `a119028`: `qualify-candidate.mjs` exit 0 (VSIX 1.0.0 local).
+- M9 MongoDB real, `mongo:8.0.13@sha256:cf340b1e5283843c63eb12999922f20c463ae31285f746d30f05dcc21cd1d47c`, sobre `bbd6c24`: STANDALONE_FIXTURE, INDEPENDENT_RESTORE, SINGLE_NODE_REPLICA y CRASH_RECOVERY, todas PASS.
+- M9 SQL Server real, `16.0.4315.2@sha256:11927f5edc5122658e90b3a80ee36e8aef779310bf771415c1d89271859c73fd`, sobre `7d2d253`: DEVELOPER_FIXTURE, INDEPENDENT_RESTORE y CRASH_RECOVERY, todas PASS, exit 0, sin contenedores propios residuales.
+- Contratos externos (seis consumidores y Harness) con Node 22.16.0: PASS.
+- NOT_RUN aquí: runners TLS de origen M9 (falta `sqlcmd` en WSL), matriz Docker M3–M5, TLS MySQL/MariaDB, Extension Host e Installed VSIX con los pines exactos, upgrade desde el asset oficial 0.5.0, y CI del SHA exacto. `release/acceptance.json` permanece pending.
+
+```ini
+VERSION_TARGET=1.0.0
+M6_CODE_COMPLETE=YES
+M7_CODE_COMPLETE=YES
+M8_CODE_COMPLETE=YES
+M9_CODE_COMPLETE=YES
+M10_CODE_COMPLETE=YES
+CODE_COMPLETE=YES
+OWNER_LOCAL_VALIDATION=PENDING
+QUALIFICATION_GO=NO
+PRODUCTION_GO=NO
+PUBLICATION_AUTHORIZED=NO
+PR_CREATED=NO
+```
+

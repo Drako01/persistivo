@@ -11,6 +11,7 @@ import {
   mkdir,
   writeFile,
   readdir,
+  readFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -21,15 +22,17 @@ import {
   verifyInstalledPackage,
 } from "../release/installed-integrity.mjs";
 const [binary, artifact, expected, ...rest] = process.argv.slice(2);
+const [priorArtifact, priorExpected] = rest;
 if (
   !binary ||
   !artifact ||
   !expected ||
-  rest.length ||
+  (rest.length !== 0 && rest.length !== 2) ||
+  (rest.length === 2 && (!priorArtifact || !/^[a-f0-9]{64}$/.test(priorExpected))) ||
   !/^[a-f0-9]{64}$/.test(expected)
 )
   throw Error(
-    "Usage: node tools/vscode/run-installed-smoke.mjs TRUSTED_CODE_EXECUTABLE VSIX EXPECTED_SHA256",
+    "Usage: node tools/vscode/run-installed-smoke.mjs TRUSTED_CODE_EXECUTABLE VSIX EXPECTED_SHA256 [PRIOR_VSIX PRIOR_SHA256]",
   );
 const exe = await realpath(resolve(binary));
 if (!(await lstat(exe)).isFile() || /\.(cmd|bat)$/i.test(exe))
@@ -38,6 +41,10 @@ const cli = await codeCli(exe);
 const bytes = await readExactLocal(artifact, 20 * 1024 * 1024),
   report = inspectVsix(bytes);
 if (report.artifactSha256 !== expected) throw Error("VSIX_DIGEST_MISMATCH");
+const priorBytes = priorArtifact ? await readExactLocal(priorArtifact, 20 * 1024 * 1024) : null;
+const prior = priorBytes ? inspectVsix(priorBytes) : null;
+if (prior && (prior.artifactSha256 !== priorExpected || prior.version !== "0.5.0" || report.version !== "1.0.0"))
+  throw Error("VSIX_UPGRADE_BINDING");
 const root = await mkdtemp(
     join(await realpath(tmpdir()), "persistivo-installed-"),
   ),
@@ -47,6 +54,12 @@ const root = await mkdtemp(
   copy = join(root, "candidate.vsix");
 await Promise.all([mkdir(user), mkdir(extensions), mkdir(workspace)]);
 await writeProductSmokeFixture(workspace);
+const sentinel = join(workspace, "owner-sentinel.txt");
+const sentinelBytes = Buffer.from("Persistivo synthetic workspace owner data\n");
+await writeFile(sentinel, sentinelBytes, { flag: "wx", mode: 0o600 });
+const originalSources = await Promise.all(
+  ["persistivo-engine.json", "migrations/001_init.sql", "migrations/002_drop.sql"].map(async (name) => ({ name, bytes: await readFile(join(workspace, name)) })),
+);
 await writeFile(copy, bytes, { flag: "wx", mode: 0o600 });
 const common = [
   "--user-data-dir",
@@ -60,9 +73,15 @@ const common = [
 let safe = true;
 function command(args, extraEnv = {}) {
   const isCli =
-    args[0] === "--install-extension" || args[0] === "--list-extensions";
+    args[0] === "--install-extension" ||
+    args[0] === "--list-extensions" ||
+    args[0] === "--uninstall-extension";
   const stage =
-    args[0] === "--install-extension" ? "INSTALL" : isCli ? "LIST" : "HOST";
+    args[0] === "--install-extension"
+      ? "INSTALL"
+      : args[0] === "--uninstall-extension"
+        ? "UNINSTALL"
+        : isCli ? "LIST" : "HOST";
   return new Promise((resolve, reject) => {
     const env = { ...process.env, ...extraEnv };
     delete env.ELECTRON_RUN_AS_NODE;
@@ -125,6 +144,23 @@ function command(args, extraEnv = {}) {
   });
 }
 try {
+  let upgrade = null;
+  if (prior) {
+    const priorCopy = join(root, "prior.vsix");
+    await writeFile(priorCopy, priorBytes, { flag: "wx", mode: 0o600 });
+    await command(["--install-extension", priorCopy, "--force"]);
+    const oldListed = (await command(["--list-extensions", "--show-versions"]))
+      .split(/\r?\n/).map(x => x.trim().toLowerCase());
+    if (!oldListed.includes("armotusitio.persistivo@0.5.0"))
+      throw Error("PRIOR_VSIX_NOT_LISTED");
+    const oldDirs = (await readdir(extensions, { withFileTypes: true }))
+      .filter(e => e.isDirectory() && !e.isSymbolicLink() &&
+        (e.name === "armotusitio.persistivo-0.5.0" || e.name.startsWith("armotusitio.persistivo-0.5.0-")));
+    if (oldDirs.length !== 1) throw Error("PRIOR_VSIX_AMBIGUOUS");
+    await verifyInstalledPackage(join(extensions, oldDirs[0].name), prior);
+    upgrade = { fromVersion: prior.version, fromSha256: prior.artifactSha256,
+      toVersion: report.version, toSha256: report.artifactSha256 };
+  }
   await command(["--install-extension", copy, "--force"]);
   const listed = (await command(["--list-extensions", "--show-versions"]))
     .split(/\r?\n/)
@@ -138,6 +174,8 @@ try {
     ).length !== 1
   )
     throw Error("VSIX_INSTALL_NOT_LISTED");
+  if (prior && listed.some(x => x.toLowerCase() === "armotusitio.persistivo@0.5.0"))
+    throw Error("PRIOR_VSIX_STILL_REGISTERED");
   const candidates = (
     await readdir(extensions, { withFileTypes: true })
   ).filter(
@@ -176,14 +214,28 @@ try {
   const after = await verifyInstalledPackage(installed, report);
   if (JSON.stringify(before) !== JSON.stringify(after))
     throw Error("INSTALLED_PACKAGE_CHANGED");
+  // A normal uninstall must remove the registration without changing project data.
+  await command(["--uninstall-extension", "armotusitio.persistivo"]);
+  const remaining = (await command(["--list-extensions", "--show-versions"]))
+    .split(/\r?\n/)
+    .map((line) => line.trim().toLowerCase());
+  if (remaining.some((line) => /^armotusitio\.persistivo(?:@|$)/.test(line)))
+    throw Error("VSIX_UNINSTALL_NOT_OBSERVED");
+  if (!(await readFile(sentinel)).equals(sentinelBytes))
+    throw Error("UNINSTALL_WORKSPACE_CHANGED");
+  for (const source of originalSources)
+    if (!(await readFile(join(workspace, source.name))).equals(source.bytes))
+      throw Error("UNINSTALL_WORKSPACE_CHANGED");
   console.log(
     JSON.stringify(
       {
         ...after,
+        lifecycle: { cleanInstall: prior ? "NOT_RUN" : "PASS", uninstall: "PASS", workspacePreserved: true,
+          ...(upgrade ? { upgrade: { ...upgrade, result: "PASS" } } : {}) },
         hostSmoke: "PASS",
         qualification,
         scope:
-          "installed bytes: central lifecycle, offline analysis and synthetic SQLite rehearsal/recovery; physical click, visual UX and server Docker qualification are separate",
+          "installed bytes: central lifecycle, six engine profiles, framework/exchange contracts, enterprise/MCP, and synthetic SQLite rehearsal/recovery; physical click, visual UX and server Docker qualification are separate",
       },
       null,
       2,

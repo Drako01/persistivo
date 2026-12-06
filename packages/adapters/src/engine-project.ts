@@ -13,15 +13,20 @@ import { readEngineDirectoryReview } from "./engine-analysis.js";
 import { reviewStaticPolicy } from "./static-review-policy.js";
 import { readLocalJson } from "./local-file.js";
 import { rootGuard } from "./runtime-journal-store.js";
+import { localPath } from "./local-path.js";
 const hash = (v: Buffer) => createHash("sha256").update(v).digest("hex");
 export async function analyzeEngineProject(
   root: string,
   file: string,
   waiver?: string,
   onSources?: (targets: readonly (FindingTarget | null)[]) => void,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
-  const guard = await rootGuard(root),
-    raw = await readLocalJson(guard.selected, file, 16384),
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== localPath(root))
+    throw Error("ENGINE_CONFIG_ROOT_MISMATCH");
+  await guard.verify();
+  const raw = await readLocalJson(guard.selected, file, 16384),
     {
       project: r,
       evidence: selection,
@@ -39,6 +44,7 @@ export async function analyzeEngineProject(
     r.engine,
     r.version,
     r.directory,
+    guard,
   );
   if (
     hash((await readLocalJson(guard.selected, file, 16384)).bytes) !==

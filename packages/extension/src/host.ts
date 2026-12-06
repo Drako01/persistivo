@@ -22,7 +22,8 @@ import {
   inspectSelectedProject,
   type ProjectSelection,
 } from "../../adapters/src/selected-project.js";
-import { analyzeEngineProject } from "../../adapters/src/engine-project.js";
+import { reviewSelectedProject } from "../../adapters/src/selected-project-review.js";
+import { rootGuard } from "../../adapters/src/runtime-journal-store.js";
 import {
   relationalFailure,
   type RelationalFailure,
@@ -53,7 +54,8 @@ import {
   reviewAndRemoveArchive,
 } from "./product-settings.js";
 import { projectProductResult } from "../../ui/src/product-result.js";
-import { onboard } from "./onboarding.js";
+import { onboard, chooseOnboardingWorkflow } from "./onboarding.js";
+import { onboardDemo } from "./onboarding-demo.js";
 import { relationalCommand } from "./relational-command.js";
 import { postgresWorkspaceCommand } from "./postgres-workspace-command.js";
 import { postgresSourceCommand } from "./postgres-source-command.js";
@@ -348,7 +350,8 @@ export function activate(
       const filesystemRoot = projectPath(picked.uri);
       resetSources();
       selection = undefined;
-      const inspected = await inspectSelectedProject(filesystemRoot);
+      const binding = await rootGuard(filesystemRoot);
+      const inspected = await inspectSelectedProject(filesystemRoot, binding);
       if (!projectValid()) return;
       selection = inspected;
       reviewCache.bind(root, selectionBinding(inspected));
@@ -363,16 +366,16 @@ export function activate(
         }
         let targets: readonly (FindingTarget | null)[] | undefined;
         const expected = selection.sha256,
-          result = await analyzeEngineProject(
+          result = await reviewSelectedProject(
             filesystemRoot,
-            selection.file,
-            undefined,
+            expected,
             (value) => {
               targets = value;
             },
+            binding,
           );
         if (!projectValid()) return;
-        const latest = await inspectSelectedProject(filesystemRoot);
+        const latest = await inspectSelectedProject(filesystemRoot, binding);
         if (!projectValid()) return;
         if (
           result.configSha256 !== expected ||
@@ -387,21 +390,34 @@ export function activate(
         if (targets) {
           sources = targets;
           sourceRoot = root;
-        } else rememberSources(result, root);
+        }
         state = {
           kind: "product",
-          result: projectProductResult(locale(), "engineProject", result),
+          result: projectProductResult(locale(), result.action, result.report),
         };
         return {
           kind: "offline-project-review" as const,
-          engine: result.report.profile.family,
-          version: result.report.profile.version,
-          migrations: result.report.migrations.length,
-          findings: result.report.totalFindings,
+          engine: result.engine,
+          version: result.version,
+          migrations:
+            result.action === "engineProject"
+              ? result.report.report.migrations.length
+              : 0,
+          findings:
+            result.action === "engineProject"
+              ? result.report.report.totalFindings
+              : 0,
           release: "INCONCLUSIVE" as const,
           executable: false as const,
         };
       }
+      const workflow =
+        action === "onboarding"
+          ? await chooseOnboardingWorkflow(vscode, locale(), projectValid)
+          : undefined;
+      if (action === "onboarding" && (!workflow || !projectValid())) return;
+      if (workflow === "configureSource" || workflow === "manageCredential")
+        action = workflow;
       if (action === "configureSource") {
         const result = await configureSource(
           vscode,
@@ -476,6 +492,54 @@ export function activate(
         return;
       }
       if (action === "onboarding") {
+        if (
+          !workflow ||
+          workflow === "configureSource" ||
+          workflow === "manageCredential" ||
+          !projectValid()
+        )
+          return;
+        if (workflow === "demo") {
+          const result = await onboardDemo(
+            vscode,
+            locale(),
+            filesystemRoot,
+            projectValid,
+          );
+          if (result && projectValid())
+            state = {
+              kind: "product",
+              result: projectProductResult(locale(), action, result),
+            };
+          return;
+        }
+        if (workflow !== "database") {
+          await relationalCommand(
+            vscode,
+            locale(),
+            workflow,
+            filesystemRoot,
+            projectValid,
+            context,
+            (value, targets) => {
+              if (!projectValid()) return;
+              if (targets) {
+                sources = targets;
+                sourceRoot = root;
+              } else rememberSources(value, root);
+              state = {
+                kind: "product",
+                result: projectProductResult(locale(), workflow, value),
+              };
+            },
+            progress,
+            (reason) => {
+              if (projectValid()) state = { kind: "failed", reason };
+            },
+            selectedRun,
+          );
+          return;
+        }
         const result = await onboard(
           vscode,
           locale(),
@@ -496,6 +560,7 @@ export function activate(
         }
         return;
       }
+      const resultAction = action;
       const publish = (
         value: unknown,
         targets?: readonly (FindingTarget | null)[],
@@ -510,7 +575,7 @@ export function activate(
           } else rememberSources(value, root);
           state = {
             kind: "product",
-            result: projectProductResult(locale(), action, value),
+            result: projectProductResult(locale(), resultAction, value),
           };
         }
       };

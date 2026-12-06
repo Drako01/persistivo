@@ -70,11 +70,18 @@ const dedicated: Partial<Record<OperationAction, View>> = {
   workspaceIndependentReview: "recovery",
   workspaceCleanup: "recovery",
   relationalCleanup: "recovery",
+  m9Cleanup: "recovery",
+  m9RestoreReview: "recovery",
+  m9Source: "environments",
+  mongoIndependent: "recovery",
+  sqlServerIndependent: "recovery",
   projectReview: "settings",
   projectPortfolio: "settings",
   retentionReview: "settings",
   policyReview: "settings",
   enginePolicy: "settings",
+  enterprisePolicy: "settings",
+  enterpriseHarnessConfig: "settings",
 };
 export function actionView(action: OperationAction): View {
   if (action === "analyze") return "overview";

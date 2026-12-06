@@ -2,7 +2,6 @@ import { sourceReadOnly, readSource } from "./runtime-authority.js";
 import { lstat, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { resolve } from "node:path";
 import { readLocalJson } from "./local-file.js";
 import { rootGuard } from "./runtime-journal-store.js";
 import { bindSnapshotBytes } from "./snapshot-source.js";
@@ -21,6 +20,7 @@ import {
   describeTypeShape,
   type TypeShape,
 } from "../../core/src/type-transition.js";
+import { localPath } from "./local-path.js";
 const hash = (v: unknown) =>
   createHash("sha256").update(JSON.stringify(v)).digest("hex");
 const key = (scope: string, name: string) => hash([scope, name]);
@@ -281,7 +281,7 @@ export async function captureLocalSqliteCatalog(root: string, file: string) {
     await verify();
     return normalizeSqliteCatalog(
       snapshot,
-      JSON.stringify([resolve(root), file]),
+      JSON.stringify([localPath(root), file]),
     );
   });
 }

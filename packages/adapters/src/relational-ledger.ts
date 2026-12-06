@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
-import { resolve } from "node:path";
 import { rootGuard } from "./runtime-journal-store.js";
 import { readLocalJson } from "./local-file.js";
 import { readEngineDirectoryReview } from "./engine-analysis.js";
 import { parseLedger } from "../../core/src/ledger-input.js";
 import { compareLedger } from "../../core/src/ledger.js";
 import { resolveEngine } from "../../core/src/engine-registry.js";
+import { localPath } from "./local-path.js";
 const hash = (v: string | Buffer) =>
   createHash("sha256").update(v).digest("hex");
 export async function reviewEngineLedger(
@@ -15,7 +15,7 @@ export async function reviewEngineLedger(
   directory: string,
   file: string,
 ) {
-  const guard = await rootGuard(resolve(root)),
+  const guard = await rootGuard(localPath(root)),
     raw = await readLocalJson(guard.selected, file, 1024 * 1024);
   if (!raw.value || typeof raw.value !== "object" || Array.isArray(raw.value))
     throw Error("ENGINE_LEDGER_SHAPE");

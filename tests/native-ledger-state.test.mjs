@@ -54,12 +54,12 @@ test("Alembic multiple heads are current state only and unknown heads stay unkno
   ]);
   const r = reviewNativeState(
     manifest,
-    s("alembic", { heads: ["def", "unknown"] }),
+    s("alembic", { heads: ["def", "zz_private_head"] }),
   );
   assert.deepEqual(r.matchedHeads, [2]);
   assert.equal(r.unknownHeads, 1);
   assert.equal(r.completeHistory, false);
-  assert.doesNotMatch(JSON.stringify(r), /unknown"/);
+  assert.doesNotMatch(JSON.stringify(r), /zz_private_head/);
   assert.throws(() =>
     reviewNativeState(manifest, s("alembic", { heads: ["abc", "abc"] })),
   );
@@ -189,4 +189,42 @@ test("TypeORM explicit partial coverage preserves rank gaps without inventing mi
       coverage: "declared-complete",
     }),
   );
+});
+
+test("Alembic declared branch heads distinguish ancestors, divergence and inconsistent heads", () => {
+  const manifest = m("alembic", [
+    ["base", "a.sql"],
+    ["left", "b.sql"],
+    ["right", "c.sql"],
+    ["merge", "d.sql"],
+  ]);
+  manifest.entries[1].dependsOn = ["base"];
+  manifest.entries[2].dependsOn = ["base"];
+  manifest.entries[3].dependsOn = ["left", "right"];
+  const review = (heads) =>
+    reviewNativeState(manifest, s("alembic", { heads }));
+  const aligned = review(["merge"]);
+  assert.deepEqual(aligned.expectedHeads, [4]);
+  assert.deepEqual(aligned.declaredAncestors, [1, 2, 3]);
+  assert.equal(aligned.headAlignment, "aligned");
+  assert.equal(aligned.completeHistory, false);
+  assert.deepEqual(review(["left", "right"]).unobservedExpectedHeads, [4]);
+  assert.equal(review(["left", "right"]).headAlignment, "different");
+  assert.deepEqual(review(["left", "merge"]).redundantHeads, [2]);
+  assert.equal(review(["left", "merge"]).headAlignment, "inconsistent");
+  assert.equal(review(["private_canary"]).headAlignment, "unknown");
+  assert.doesNotMatch(
+    JSON.stringify(review(["private_canary"])),
+    /private_canary/,
+  );
+  for (const locale of ["en", "es-AR", "pt-BR"]) {
+    const view = projectProductResult(locale, "engineFramework", {
+      ledger: aligned,
+    });
+    assert.ok(view.metrics.some((row) => row.includes("aligned")));
+  }
+  manifest.entries[0].dependsOn = ["merge"];
+  assert.equal(review(["merge"]).graphComplete, false);
+  assert.equal(review(["merge"]).headAlignment, "unknown");
+  assert.deepEqual(review(["merge"]).declaredAncestors, []);
 });

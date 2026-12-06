@@ -59,7 +59,25 @@ export async function importExchange(
   };
 }
 export async function exchangeSummary(root: string, file: string) {
-  const r = await importExchange(root, file);
+  const raw = await readLocalJson(root, file, 65536);
+  const inputSha256 = hash(raw.bytes);
+  if (
+    raw.value &&
+    typeof raw.value === "object" &&
+    "schemaVersion" in raw.value &&
+    raw.value.schemaVersion === 2
+  ) {
+    const { importScopedExchange } = await import("./m6-exchange.js");
+    const r = await importScopedExchange(root, file, inputSha256);
+    return {
+      inputSha256,
+      normalizedSha256: r.envelope.payloadSha256,
+      metrics: r.envelope.payload.evidence.metrics,
+      verdict: r.verdict,
+      executable: false as const,
+    };
+  }
+  const r = await importExchange(root, file, inputSha256);
   return {
     inputSha256: r.inputSha256,
     normalizedSha256: r.normalizedSha256,

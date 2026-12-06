@@ -10,6 +10,7 @@ import { hash } from "./runtime-preflight.js";
 import { publishRuntimeArtifact, rootGuard } from "./runtime-journal-store.js";
 import { readLocalJson } from "./local-file.js";
 import { progressCounter, type RuntimeObserver } from "./operation-progress.js";
+import { localPath } from "./local-path.js";
 
 type Binding = {
   runId: string;
@@ -54,7 +55,8 @@ function validate(e: Event) {
   } else if (e.phase === "intent" || e.phase === "observed") {
     sha256(e.targetSha256);
     if (
-      !["container", "file", "directory"].includes(String(e.action)) ||
+      typeof e.action !== "string" ||
+      !["container", "file", "directory"].includes(e.action) ||
       (e.phase === "intent"
         ? e.outcome !== null
         : e.outcome !== "ABSENT" && e.outcome !== "UNKNOWN")
@@ -95,6 +97,7 @@ export async function createCleanupAttempt(
       guard.selected,
       filename(b.runId, attemptId, seq + 1),
       JSON.stringify(raw) + "\n",
+      guard,
     );
     seq++;
     blocked = false;
@@ -159,21 +162,35 @@ export async function reviewCleanupAttempt(
   root: string,
   runId: string,
   attemptId: string,
+  current: () => boolean = () => true,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
-  const guard = await rootGuard(root),
-    prefix =
-      "cleanup-" + runtimeRunId(runId) + "-" + runtimeRunId(attemptId) + "-";
-  const names: string[] = [];
-  let count = 0;
-  for await (const item of await opendir(guard.selected)) {
-    if (++count > 10000) throw Error("CLEANUP_JOURNAL_LIMIT");
-    if (!item.name.startsWith(prefix)) continue;
-    if (!item.isFile() || item.isSymbolicLink() || names.length >= 12)
-      throw Error("CLEANUP_JOURNAL_INVALID");
-    names.push(item.name);
-  }
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== localPath(root)) throw Error("CLEANUP_ROOT_CHANGED");
+  const active = async () => {
+    if (!current()) throw Error("CLEANUP_REVIEW_CANCELLED");
+    await guard.verify();
+  };
+  await active();
+  const prefix =
+    "cleanup-" + runtimeRunId(runId) + "-" + runtimeRunId(attemptId) + "-";
+  const inventory = async () => {
+    await active();
+    const names: string[] = [];
+    let count = 0;
+    for await (const item of await opendir(guard.selected)) {
+      if (!current()) throw Error("CLEANUP_REVIEW_CANCELLED");
+      if (++count > 10000) throw Error("CLEANUP_JOURNAL_LIMIT");
+      if (!item.name.startsWith(prefix)) continue;
+      if (!item.isFile() || item.isSymbolicLink() || names.length >= 12)
+        throw Error("CLEANUP_JOURNAL_INVALID");
+      names.push(item.name);
+    }
+    return names.sort();
+  };
+  const names = await inventory();
   if (!names.length) throw Error("CLEANUP_JOURNAL_MISSING");
-  names.sort();
+  const digests = new Map<string, string>();
   let previous: string | null = null,
     pending: Event | null = null,
     completed = false,
@@ -181,10 +198,18 @@ export async function reviewCleanupAttempt(
     removed = 0,
     identity: string | null = null;
   let parentChainSha256: string | null = null;
+  let receiptSha256: string | null = null,
+    approvalSha256: string | null = null;
   const targets = new Set<string>();
+  const observations: {
+    targetSha256: string;
+    action: Action;
+    outcome: "ABSENT" | "UNKNOWN";
+  }[] = [];
   for (const [i, name] of names.entries()) {
     if (name !== filename(runId, attemptId, i + 1) || completed || uncertain)
       throw Error("CLEANUP_JOURNAL_CHAIN");
+    await active();
     const raw = await readLocalJson(guard.selected, name, 8192),
       r = exactRecord(raw.value, [
         "schemaVersion",
@@ -216,6 +241,8 @@ export async function reviewCleanupAttempt(
       throw Error("CLEANUP_JOURNAL_CHAIN");
     identity = current;
     parentChainSha256 = sha256(r.parentChainSha256);
+    receiptSha256 = sha256(r.receiptSha256);
+    approvalSha256 = sha256(r.approvalSha256);
     const event = exactRecord(r.event, [
       "phase",
       "targetSha256",
@@ -238,6 +265,11 @@ export async function reviewCleanupAttempt(
       )
         throw Error("CLEANUP_JOURNAL_CHAIN");
       pending = null;
+      observations.push({
+        targetSha256: event.targetSha256!,
+        action: event.action!,
+        outcome: event.outcome as "ABSENT" | "UNKNOWN",
+      });
       if (event.outcome === "UNKNOWN") uncertain = true;
       else removed++;
     } else if (event.phase === "completed") {
@@ -246,12 +278,25 @@ export async function reviewCleanupAttempt(
       uncertain = event.outcome === "PARTIAL";
     }
     previous = hash(raw.bytes);
+    digests.set(name, previous);
   }
-  await guard.verify();
+  for (const [name, digest] of digests) {
+    await active();
+    if (
+      hash((await readLocalJson(guard.selected, name, 8192)).bytes) !== digest
+    )
+      throw Error("CLEANUP_JOURNAL_CHANGED");
+  }
+  if (JSON.stringify(await inventory()) !== JSON.stringify(names))
+    throw Error("CLEANUP_JOURNAL_CHANGED");
+  await active();
   return {
     runId,
     attemptId,
     parentChainSha256,
+    receiptSha256,
+    approvalSha256,
+    observations,
     chainSha256: previous,
     removed,
     completed,
@@ -265,27 +310,53 @@ export async function reviewCleanupAttempt(
 }
 
 /** Offline review only: no imported attempt can authorize any deletion. */
-export async function reviewCleanupAttempts(root: string, runId: string) {
-  const guard = await rootGuard(root);
+export async function reviewCleanupAttempts(
+  root: string,
+  runId: string,
+  current: () => boolean = () => true,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
+) {
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== localPath(root)) throw Error("CLEANUP_ROOT_CHANGED");
   const prefix = "cleanup-" + runtimeRunId(runId) + "-";
-  const attempts = new Set<string>();
-  let count = 0;
-  for await (const item of await opendir(guard.selected)) {
-    if (++count > 10000) throw Error("CLEANUP_JOURNAL_LIMIT");
-    if (!item.name.startsWith(prefix)) continue;
-    const match = /^([a-f0-9]{32})-\d{2}\.json$/.exec(
-      item.name.slice(prefix.length),
+  const inventory = async () => {
+    if (!current()) throw Error("CLEANUP_REVIEW_CANCELLED");
+    await guard.verify();
+    const attempts = new Set<string>();
+    let count = 0;
+    for await (const item of await opendir(guard.selected)) {
+      if (!current()) throw Error("CLEANUP_REVIEW_CANCELLED");
+      if (++count > 10000) throw Error("CLEANUP_JOURNAL_LIMIT");
+      if (!item.name.startsWith(prefix)) continue;
+      const match = /^([a-f0-9]{32})-\d{2}\.json$/.exec(
+        item.name.slice(prefix.length),
+      );
+      if (!match || !item.isFile() || item.isSymbolicLink())
+        throw Error("CLEANUP_JOURNAL_INVALID");
+      attempts.add(match[1]!);
+      if (attempts.size > 32) throw Error("CLEANUP_JOURNAL_LIMIT");
+    }
+    return [...attempts].sort();
+  };
+  const ids = await inventory();
+  const result = [];
+  for (const id of ids)
+    result.push(
+      await reviewCleanupAttempt(guard.selected, runId, id, current, guard),
     );
-    if (!match || !item.isFile() || item.isSymbolicLink())
-      throw Error("CLEANUP_JOURNAL_INVALID");
-    attempts.add(match[1]!);
-    if (attempts.size > 32) throw Error("CLEANUP_JOURNAL_LIMIT");
+  for (const review of result) {
+    const again = await reviewCleanupAttempt(
+      guard.selected,
+      runId,
+      review.attemptId,
+      current,
+      guard,
+    );
+    if (again.chainSha256 !== review.chainSha256)
+      throw Error("CLEANUP_JOURNAL_CHANGED");
   }
-  const result = await Promise.all(
-    [...attempts]
-      .sort()
-      .map((id) => reviewCleanupAttempt(guard.selected, runId, id)),
-  );
+  if (JSON.stringify(await inventory()) !== JSON.stringify(ids))
+    throw Error("CLEANUP_JOURNAL_CHANGED");
   await guard.verify();
   return result;
 }

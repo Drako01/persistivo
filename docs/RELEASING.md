@@ -70,3 +70,23 @@ confirmation PUBLISH_PERSISTIVO, the unchanged version, and registries both.
 The existing failed run is bound to the old commit and must not be rerun for recovery.
 The recovery workflow verifies and reuses the corrective PR's exact qualified artifact,
 never the old tree's VSIX. Do not bump the version merely to retry an unpublished release.
+
+
+## Stable 1.0 acceptance
+
+The candidate remains pending until the owner has reviewed the Windows, WSL and native consumer/Harness validation logs on the same reviewed source SHA and recorded their SHA-256 digests. The qualified acceptance document requires a v1 object with reviewedSourceSha, priorVsixSha256 (exact published 0.5.0 artifact), localReports (one each windows/wsl/contracts with sourceSha, result PASS and logSha256), ownerAcceptance, operatorAcceptance and visualAcceptance. These are explicit owner declarations, not signed test attestations. Do not fill in unobserved results. After qualification, only acceptance.json and CHANGELOG.md may change before the PR's exact-head Quality; any other source change requires new owner validation. Hosted Quality downloads and verifies the exact prior VSIX and exercises both upgrade hosts. Publish rejects NOT_RUN or mismatched prior hashes for 1.0.0 and reuses the qualified artifact. Existing pre-1.0 release gates remain intact.
+
+
+### Owner acceptance preparation
+
+Local Windows/WSL qualification requires `PERSISTIVO_PRIOR_VSIX` and `PERSISTIVO_PRIOR_SHA256` for the exact published 0.5.0 VSIX. The contracts runner also requires `PERSISTIVO_EXPECTED_SOURCE_SHA` matching the other two hosts. After actually reviewing successful logs, the owner can run `node tools/release/prepare-v1-acceptance.mjs WINDOWS_LOG WSL_LOG CONTRACTS_LOG PRIOR_VSIX PRIOR_SHA256 --accept-owner --accept-operator --accept-visual` to preview qualified acceptance JSON. This performs no Git or registry writes. It rejects absent/mismatched scope, upgrade, runtime and contract markers. The preview is not signed evidence or a substitute for reviewing every test result. Apply acceptance and finalize changelog only after the actual owner decisions.
+
+For 1.0.0, the pre-merge metadata gate additionally verifies the reviewed SHA is a real ancestor with pending acceptance, and that only acceptance (required) and changelog (optional) changed. Quality uses full Git ancestry for that check without adding a fifth required job. Acceptance preparation requires the explicit offline-quality marker, exact-SHA M3/M4/M5 matrix markers and pending human acceptance markers from local scripts.
+
+### M8 distribution byte verification
+
+Marketplace and Open VSX now independently download the exact published version and compare its SHA-256 with the already qualified VSIX. A duplicate is not accepted as a distribution receipt without matching public bytes; visibility retries are bounded, redirect destinations restricted, and a mismatched package fails without overwrite or repack. Successful jobs retain per-registry JSON receipts as separate workflow artifacts. GitHub Release retains its six existing assets. Registry availability and any registry-side repackaging remain external qualification requirements. Tests written; actual publication and exact-head validation NOT_RUN; no authorization granted. CODE_COMPLETE=NO.
+
+### Integrated candidate evidence — 2026-12-05
+
+The authorized publish workflow now retains a consolidated distribution dossier as an Actions artifact, binding exact version, artifact SHA-256, qualification source SHA, merged SHA and workflow run/attempt. GitHub Release success requires the existing exact-tag and six-asset verification. Marketplace/Open VSX are independently rechecked for exact publicly downloadable bytes, including destinations skipped during partial recovery. Missing/mismatched bytes or failed jobs keep the dossier incomplete. The dossier neither grants release authority nor republishes/rebuilds the package. v1 acceptance also requires native MongoDB and SQL Server abrupt-crash recovery evidence from WSL. Exact workflow execution NOT_RUN.

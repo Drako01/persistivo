@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.0.0] — 2026-12-05
+
+- Add six-engine deterministic demo preview, create-only publication and read-only verification; integrate source, credentials and capability review in onboarding.
+- Harden typed SQL Server grammar and nested MongoDB array observations; share exact-byte/workspace-bound Enterprise policy publication across CLI and editor.
+
+- Add localized framework onboarding, workspace- and source-bound CLI/editor publication, and Prisma provider-lock review.
+- Add typed T-SQL data observations, per-index MongoDB drift and dependency evolution, historical enterprise policy observations, strict native output decoding and MCP lifecycle guards.
+- Bind local qualification logs to exact verified VSIX bytes and reject contradictory evidence; retain owner and CI gates.
+
+- Add isolated MongoDB single-node replica DML transaction probes, topology-bound journal and independent restore, and redacted document evolution policy.
+- Extend Liquibase JSON/XML/YAML and Goose native phase review across four relational dialects; share seven native framework ledger contracts with SQL Server.
+
+- Expand the owner-authorized scope to M6–M10 in one cumulative delivery; SQL Server and MongoDB require independent implementation and qualification.
+- Add bounded SQL Server batch review and declared MongoDB metadata comparison; these commands are offline, nonexecutable and unverified.
+- Add scoped ecosystem exchange and reviewed framework manifest creation, native Vinculivo and opt-in Probato SARIF export.
+- Strengthen release asset integrity verification and installed extension lifecycle checks.
+- Add candidate SQL Server Developer and MongoDB standalone owned synthetic rehearsal, journal review, cancellation, independently approved cleanup, and native backup/restore across distinct disposable targets.
+- Add localized Control Center and CLI entry points and cumulative Windows/WSL qualification runners; all new engine qualification remains NOT_RUN.
+- Fix MongoDB synthetic rehearsal and metadata programs that used top-level `await` under `mongosh --file`; programs now run inside one async function.
+- Fix SQL Server Developer rehearsal startup: the official `sqlservr` file capability requires exactly `NET_BIND_SERVICE`; target and live isolation verify that single capability and nothing else.
+- Fix MongoDB TLS metadata capture on Linux: mongosh cannot open a socket stdin, so the credential-free program runs from a private 0600 file and the password travels only through the child environment.
+- Accept SQL Server 2025 (17.0) metadata sources. SQL Server 2022 for Linux cannot serve strict TDS 8.0. Owned rehearsal remains qualified on 2022 only, and one shared version grammar now backs all M9 contracts.
+- Fix the SQL Server metadata least-privilege guard, which rejected the `VIEW SECURITY DEFINITION` and `VIEW PERFORMANCE DEFINITION` permissions that SQL Server 2022+ derives from `VIEW DEFINITION`.
+- Fail the WSL runner at preflight when `mongosh` or ODBC `sqlcmd` 18 is missing instead of after the long matrices.
+- Normalize the Windows drive letter spelling at every workspace guard so CLI, MCP and Harness paths match `realpath`.
+- Prefix the WSL runner's os-release banner so it never collides with the unique `VERSION` acceptance marker.
+- Qualified on `40fdecb`: full Windows, WSL and native contract validation PASS, upgrading from the official 0.5.0 VSIX, with owner, operator and visual acceptance.
+
 ## [0.5.0] — 2026-12-04
 
 - Add canonical redacted evidence, explicit baseline comparison, conservative gates and bounded archives.

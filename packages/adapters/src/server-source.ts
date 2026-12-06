@@ -416,6 +416,7 @@ export function parseServerSourceResult(raw: string, p: ServerSource) {
 type Options = {
   expectedEngine?: "mysql" | "mariadb";
   root: string;
+  binding?: Awaited<ReturnType<typeof rootGuard>>;
   profileFile: string;
   client: string;
   current: () => boolean;
@@ -491,8 +492,10 @@ export function serverClientFailure(stderr: string, code: unknown) {
   return "SERVER_METADATA_BLOCKED_CLIENT";
 }
 export async function captureServerSource(o: Options) {
-  const guard = await rootGuard(o.root),
-    deadline = Date.now() + 60000;
+  const guard = o.binding ?? (await rootGuard(o.root));
+  if (guard.selected !== resolve(o.root)) throw Error("SOURCE_ROOT_MISMATCH");
+  await guard.verify();
+  const deadline = Date.now() + 60000;
   const current = () =>
     o.current() && !o.signal.aborted && Date.now() < deadline;
   const checked = async () => {
@@ -556,9 +559,12 @@ export async function captureServerSource(o: Options) {
     host: p.host,
     ip: p.ip,
     profileSha256: initial.profileSha256,
+    workspaceSha256: guard.identitySha256,
     deadline,
   });
+  await guard.verify();
   const addresses = await resolveSource(p);
+  await guard.verify();
   await review("connect", {
     engine: p.engine,
     version: p.version,
@@ -572,9 +578,11 @@ export async function captureServerSource(o: Options) {
     clientSha256: p.clientSha256,
     profileSha256: initial.profileSha256,
     programSha256: hash(program),
+    workspaceSha256: guard.identitySha256,
     tls: "numeric-ip-certificate-identity",
     deadline,
   });
+  await guard.verify();
   let password = await o.password(serverCredentialKey(guard.selected, p));
   if (!current() || !password) return fail();
   let dir: string | undefined;
@@ -605,7 +613,12 @@ export async function captureServerSource(o: Options) {
         ),
       ]);
     const binding = hash(
-      JSON.stringify([initial.profileSha256, hash(program), addresses]),
+      JSON.stringify([
+        guard.identitySha256,
+        initial.profileSha256,
+        hash(program),
+        addresses,
+      ]),
     );
     const authority = await sourceReadOnly(binding, async () => {
       if (

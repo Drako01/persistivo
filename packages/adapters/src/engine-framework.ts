@@ -44,6 +44,7 @@ import { limits } from "../../core/src/migrations.js";
 import { readLocalJson, readBounded } from "./local-file.js";
 import { checkedPath, verifyFrameworkInputs } from "./framework-analysis.js";
 import { rootGuard } from "./runtime-journal-store.js";
+import { localPath } from "./local-path.js";
 const hash = (v: Buffer) => createHash("sha256").update(v).digest("hex");
 export function parseEngineFramework(input: unknown) {
   const r = exactRecord(input, [
@@ -91,7 +92,10 @@ export function parseEngineFramework(input: unknown) {
   return { framework, profile, entries };
 }
 export function reviewEngineFrameworkLedger(
-  manifest: ReturnType<typeof parseEngineFramework>,
+  manifest: Pick<
+    ReturnType<typeof parseEngineFramework>,
+    "framework" | "entries"
+  >,
   input: unknown,
 ) {
   if (!input || typeof input !== "object" || Array.isArray(input))
@@ -130,9 +134,13 @@ export async function analyzeEngineFramework(
   file: string,
   ledgerFile?: string,
   onSources?: (targets: readonly (FindingTarget | null)[]) => void,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
-  const guard = await rootGuard(root),
-    raw = await readLocalJson(guard.selected, file, 262144),
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== localPath(root))
+    throw Error("FRAMEWORK_ROOT_MISMATCH");
+  await guard.verify();
+  const raw = await readLocalJson(guard.selected, file, 262144),
     v2 =
       !!raw.value &&
       typeof raw.value === "object" &&
@@ -194,6 +202,13 @@ export async function analyzeEngineFramework(
         ignoreBOM: true,
       }).decode(content),
       inspection = adapter.inspect(sql);
+    if (
+      manifest.framework === "goose" &&
+      /--\s*\+goose\s+(?:Up|Down|StatementBegin|StatementEnd|NO TRANSACTION)\b/i.test(
+        sql,
+      )
+    )
+      throw Error("GOOSE_NATIVE_PHASES_REQUIRE_SEPARATE_REVIEW");
     const risks =
       adapter.family === "postgresql"
         ? staticRisks(summarizeGrammar(sql), e.sha256)
@@ -256,6 +271,11 @@ export async function analyzeEngineFramework(
             ledgerCounts.NO_HEADS = Number(
               report.matchedHeads.length + report.unknownHeads === 0,
             );
+            ledgerCounts.HEAD_ALIGNMENT = Number(
+              report.headAlignment !== "aligned",
+            );
+            ledgerCounts.REDUNDANT_HEADS = report.redundantHeads.length;
+            ledgerCounts.HEAD_GRAPH_UNKNOWN = Number(!report.graphComplete);
           } else {
             ledgerCounts.UNKNOWN_VERSIONS = report.unknownVersions;
             ledgerCounts.REVERTED = report.revertedOrdinals.length;

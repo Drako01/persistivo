@@ -128,22 +128,22 @@ Cada registro de evidencia: ID | estado | fecha UTC | SHA exacto | PR/issue | co
 - [ ] **RF-39.3** — Paridad UI/CLI sobre fixture y reports golden; probar help, invalid input, denied approval, unsupported y output parcial. | Estado: POR_RECONCILIAR
 - [ ] **RF-40.1** — Ejemplos offline y sandbox opt-in para GitHub Actions; presupuesto, artifacts redacted, policy gates y least privilege; ningún secreto productivo. | Estado: POR_RECONCILIAR
 - [ ] **RF-40.2** — Mantener Quality de Ubuntu/Windows/macOS e Installed VSIX E2E; inspeccionar nombres exactos del ruleset antes de merge. Reutilizar artifacts, cache y ejecutar pruebas locales primero. | Estado: POR_RECONCILIAR
-- [ ] **RF-40.3** — Pruebas reales por motor en runners elegibles, salida fail-closed, workflow pinned SHA y recovery sin reintentar mutaciones. No neutralizar checks para ahorrar minutos. | Estado: POR_RECONCILIAR
+- [ ] **RF-40.3** — Pruebas reales por motor en runners elegibles, salida fail-closed, workflow pinned SHA y recovery sin reintentar mutaciones. No neutralizar checks para ahorrar minutos. | Estado: EN_CURSO (runners M9 y scripts acumulativos escritos; CI real pendiente)
 - [ ] **RF-41.1** — Flyway y Liquibase: discovery explícito, orden/repeatables y ledger metadata; cambiosets XML/YAML solo subset seguro, no includes remotos ni ejecución native implícita. | Estado: POR_RECONCILIAR
 - [ ] **RF-41.2** — Prisma, TypeORM, Alembic, golang-migrate y goose: SQL exportado/manifest y native metadata; up/down separados, heads/dirty/IDs y checksums solo si existen. | Estado: POR_RECONCILIAR
 - [ ] **RF-41.3** — Fixtures por formato: gaps, duplicate, version ambiguity, source changes y unsupported scripts. No ejecutar Python, TypeScript, ORM hooks o scripts importados. | Estado: POR_RECONCILIAR
-- [ ] **RF-41.4** — UI onboarding por framework, mapeo de archivos/ledger y source spans, CLI parity; documentar alcance real por adapter y casos no soportados. | Estado: POR_RECONCILIAR
-- [ ] **RF-42.1** — Envelope versionado producer/version/digest/scope/provenance/limitations; imports external-unverified, validar schema y tamper, sin permisos por evidencia. | Estado: POR_RECONCILIAR
-- [ ] **RF-42.2** — Integrar opt-in: Noditrivo impacto, Probato PR review, Orquestivo CI, Vinculivo contexto (schema real), Contractivo consumidores, Vivativo entorno; cada adapter con contrato y tests contra consumidor real antes de afirmar integración. | Estado: POR_RECONCILIAR
+- [ ] **RF-41.4** — UI onboarding por framework, mapeo de archivos/ledger y source spans, CLI parity; documentar alcance real por adapter y casos no soportados. | Estado: EN_CURSO (manifiesto create-only y onboarding seis motores, CLI/UI; paridad completa pendiente)
+- [ ] **RF-42.1** — Envelope versionado producer/version/digest/scope/provenance/limitations; imports external-unverified, validar schema y tamper, sin permisos por evidencia. | Estado: EN_CURSO (envelope scoped; pruebas NOT_RUN)
+- [ ] **RF-42.2** — Integrar opt-in: Noditrivo impacto, Probato PR review, Orquestivo CI, Vinculivo contexto (schema real), Contractivo consumidores, Vivativo entorno; cada adapter con contrato y tests contra consumidor real antes de afirmar integración. | Estado: EN_CURSO (seis adaptadores candidatos y runners de contratos nativos escritos, incluido Probato; calificación real pendiente)
 - [ ] **RF-42.3** — Intercambio por archivos primero, APIs públicas solo si se justifican. Sin dependencia obligatoria, secretos, DB de terceros ni mutaciones en sus repositorios; distinguir producer-only de E2E. | Estado: POR_RECONCILIAR
 - [ ] **RF-43.1** — EN/es-AR/pt-BR completos para comandos, errores, dialogs, settings, nueve vistas, documentación y ayuda; catálogo de keys, placeholders/plural/long strings. | Estado: POR_RECONCILIAR
-- [ ] **RF-43.2** — Wizard por engine/proyecto/framework, configuración create-only revisada, manejo de credenciales, demo sintética y setup checks offline; acción siguiente clara. | Estado: POR_RECONCILIAR
+- [ ] **RF-43.2** — Wizard por engine/proyecto/framework, configuración create-only revisada, manejo de credenciales, demo sintética y setup checks offline; acción siguiente clara. | Estado: EN_CURSO (onboarding por motor/framework, credenciales, checks offline y demo determinista seis motores con preview/create-only/verificación; calificación pendiente)
 - [ ] **RF-43.3** — Validar flujo completo de instalación normal con datos sintéticos, capturas reales EN/ES/PT cuando proceda, enlaces públicos inmutables y troubleshooting; no mockups presentados como real. | Estado: POR_RECONCILIAR
 - [ ] **RF-44.1** — PostgreSQL 16.16: conservar parser/runtime, metadata TLS, roles, typed DDL/DML, concurrent indexes, transaction groups, journal, backup independiente y recovery. | Estado: POR_RECONCILIAR
 - [ ] **RF-44.2** — MySQL 8.4.4: adapter propio InnoDB, SQL mode/collation, TLS metadata y catálogo, DDL implicit commit, DML savepoints, native dump/restore y cleanup exacto. | Estado: POR_RECONCILIAR
 - [ ] **RF-44.3** — MariaDB 11.4.5: adapter independiente, metadata y sintaxis propia, InnoDB, native mariadb-dump, rollback/restore y partial DDL; no asumir equivalencia con MySQL. | Estado: POR_RECONCILIAR
 - [ ] **RF-44.4** — SQLite: runtime exacto registrado, read-only source, WAL/sidecar policy fail-closed, owned native files, FK/PRAGMA, table rebuild, transactions, checkpoint y native backup; límites reales y cancel entre statements. | Estado: POR_RECONCILIAR
-- [ ] **RF-44.5** — Matriz por engine/version/platform/capability con scope, commands, fixture, CI/host evidence y unsupported; Linux trusted Docker para servers, no anunciar Windows Docker ni remote sin calificación independiente. | Estado: POR_RECONCILIAR
+- [ ] **RF-44.5** — Matriz por engine/version/platform/capability con scope, commands, fixture, CI/host evidence y unsupported; Linux trusted Docker para servers, no anunciar Windows Docker ni remote sin calificación independiente. | Estado: EN_CURSO (scripts acumulativos, calificación NOT_RUN)
 - [ ] **RF-44.6** — E2E por cada motor: onboarding, analysis, plan approvals, rehearsal good/regressed, invariants, rollback/forward/restore, failure/cancel/cleanup, reports y CLI; preservar todos los escenarios PostgreSQL anteriores. | Estado: POR_RECONCILIAR
 - [ ] **M6.G** — Salida: cuatro motores relacionales con contrato y pruebas independientes, CLI/UI parity, adapters honestos, i18n y onboarding completos. | Estado: POR_RECONCILIAR
 - [ ] **RNF-01.1** — Probar source read-only y aislamiento end-to-end: ningún SQL mutante a origen; role, identity, network y cleanup fail-closed; test adversarial de resource swap. | Estado: POR_RECONCILIAR
@@ -164,7 +164,7 @@ Cada registro de evidencia: ID | estado | fecha UTC | SHA exacto | PR/issue | co
 - [ ] **M7.04** — Confirmar documentación, README y screenshots EN/ES/PT: contenido real, links absolutos/públicos donde registry exige, extensión de imagen coincide con magic bytes, bytes remotos iguales, sin GIF retro. | Estado: POR_RECONCILIAR
 - [ ] **M7.05** — Resolver gates pendientes de aceptación humana, operador Docker y plataforma; registrar quién/fecha/entorno y pruebas. Si un gate depende del owner, solicitar acción puntual únicamente cuando no se pueda ejecutar legítimamente. | Estado: POR_RECONCILIAR
 - [ ] **M7.G** — Salida: candidato exacto calificado por matriz, sin fallas críticas abiertas; cada límite y unsupported visible. No equivaler test interno con certificación externa. | Estado: POR_RECONCILIAR
-- [ ] **M8.01** — Revisar RF-01–44, RNF-01–12 y gates M0–M7; cerrar cada criterio de alcance estable con evidencia actual o compatible justificada. RF-45/46 no son requisito de 1.0. | Estado: POR_RECONCILIAR
+- [ ] **M8.01** — Revisar RF-01–44, RNF-01–12 y gates M0–M7; cerrar cada criterio de alcance estable con evidencia actual o compatible justificada. RF-45/46 incorporados a 1.0.0 por mandato posterior del owner. | Estado: POR_RECONCILIAR
 - [ ] **M8.02** — Preparar versión SemVer autorizada, changelog EN/ES/PT cuando corresponda, manifest/publisher/engine/icon, instrucciones y release acceptance; no bajar versión ni republicar sin autorización. | Estado: POR_RECONCILIAR
 - [ ] **M8.03** — Ejecutar comandos existentes de package/candidate, inspect, installed y release con argumentos/versions del repo; construir VSIX una sola vez, inventario, SHA-256, SBOM, qualification receipt y provenance verificable. | Estado: POR_RECONCILIAR
 - [ ] **M8.04** — Verificar PR exact-head y tree integrado, cuatro checks verdes, sin conflictos, ruleset activo, review threads resueltos; AutoMerge solo autorizado y por protección, jamás bypass. No merge de paquete funcional incompleto. | Estado: POR_RECONCILIAR
@@ -173,14 +173,20 @@ Cada registro de evidencia: ID | estado | fecha UTC | SHA exacto | PR/issue | co
 - [ ] **M8.07** — Registrar release dossier, PR, checks, registry receipts, limitaciones, rollback/recovery permitido y decisión del owner. Mantener docs/CONTINUITY_STATE actualizado. | Estado: POR_RECONCILIAR
 - [ ] **M8.G** — Salida: PRODUCTION_GO=YES únicamente si todos los gates de alcance estable y aceptación son verificables y el owner aprobó. Significa producto apto para su alcance declarado, no garantía de seguridad de bases productivas. | Estado: POR_RECONCILIAR
 - [ ] **RF-45.1** — ADR/RFC de alcance, versiones soportadas, licencia de imagen, driver, TLS, metadata catalog y política de sandbox; fixture y capacidades independientes. | Estado: POR_RECONCILIAR
-- [ ] **RF-45.2** — Parser T-SQL/batches GO, identifiers, tipos, constraints/indexes, transacciones/DDL, dependencias y ledger; unknown fail-closed, sin ejecución de procedimientos arbitrarios. | Estado: POR_RECONCILIAR
-- [ ] **RF-45.3** — Own-only runtime con roles mínimos, identity/approval/journal, fixtures, invariants, rollback/forward/independent backup restore, cancellation/cleanup y evidencia por statement. | Estado: POR_RECONCILIAR
-- [ ] **RF-45.4** — Integrar registry, CLI y nueve vistas con onboarding/i18n; matrix real de SQL Server y regresiones de cuatro motores existentes. Publicar solo capacidades verificadas. | Estado: POR_RECONCILIAR
-- [ ] **RF-46.1** — RFC separado para colecciones, validators, indexes, document schema y transformaciones; no simular SQL ni asumir equivalencia relacional. | Estado: POR_RECONCILIAR
-- [ ] **RF-46.2** — Captura metadata-only con credencial mínima, normalización de documentos/validators, drift, index/dependency policy y cambios tipados; no ejecutar JavaScript/arbitrary scripts. | Estado: POR_RECONCILIAR
-- [ ] **RF-46.3** — Own-only disposable MongoDB con versión/digest, approvals, synthetic documents, invariants, transactions según topology, recovery/backup restore independiente y safe cleanup. | Estado: POR_RECONCILIAR
-- [ ] **RF-46.4** — UI/CLI/evidence/i18n y matriz real MongoDB con good/regressed, cancel/partial effects; preservar adapters relacionales, no afirmar ACID global ni recovery no probada. | Estado: POR_RECONCILIAR
-- [ ] **M9.G** — Salida: release incremental por motor después de RFC, implementación completa y calificación propia; nunca bloquear ni degradar el producto relacional estable. | Estado: POR_RECONCILIAR
+- [ ] **RF-45.2** — Parser T-SQL/batches GO, identifiers, tipos, constraints/indexes, transacciones/DDL, dependencias y ledger; unknown fail-closed, sin ejecución de procedimientos arbitrarios. | Estado: EN_CURSO (batches GO, proyección tipada acotada y catálogo con dependencias; ledger y semántica completa pendientes)
+- [ ] **RF-45.3** — Own-only runtime con roles mínimos, identity/approval/journal, fixtures, invariants, rollback/forward/independent backup restore, cancellation/cleanup y evidencia por statement. | Estado: EN_CURSO (runtime sintético, journal, cleanup, backup/restore nativos; matriz NOT_RUN)
+- [ ] **RF-45.4** — Integrar registry, CLI y nueve vistas con onboarding/i18n; matrix real de SQL Server y regresiones de cuatro motores existentes. Publicar solo capacidades verificadas. | Estado: EN_CURSO (registry, onboarding, CLI/UI tres idiomas candidatos; VSIX E2E pendiente)
+- [ ] **RF-46.1** — RFC separado para colecciones, validators, indexes, document schema y transformaciones; no simular SQL ni asumir equivalencia relacional. | Estado: EN_CURSO (modelo sintético independiente standalone; RFC integral pendiente)
+- [ ] **RF-46.2** — Captura metadata-only con credencial mínima, normalización de documentos/validators, drift, index/dependency policy y cambios tipados; no ejecutar JavaScript/arbitrary scripts. | Estado: EN_CURSO (captura nativa read-only candidata, drift y análisis documental; validación TLS real, política de cambios y dependencias pendientes)
+- [ ] **RF-46.3** — Own-only disposable MongoDB con versión/digest, approvals, synthetic documents, invariants, transactions según topology, recovery/backup restore independiente y safe cleanup. | Estado: EN_CURSO (runtime sintético, journal, cleanup, backup/restore nativos; matriz NOT_RUN)
+- [ ] **RF-46.4** — UI/CLI/evidence/i18n y matriz real MongoDB con good/regressed, cancel/partial effects; preservar adapters relacionales, no afirmar ACID global ni recovery no probada. | Estado: EN_CURSO (CLI/UI y runners reales escritos; E2E y matriz NOT_RUN)
+- [ ] **M9.G** — Salida: ambos motores completos y calificados en la única entrega 1.0.0; conservar regresiones. | Estado: POR_RECONCILIAR
+
+- [ ] **RF-47** — Portfolio multimotor, políticas y evolución por proyecto. | Estado: EN_CURSO
+- [ ] **RF-48** — Comparación por entorno, regresiones, impacto y remediación revisable. | Estado: EN_CURSO
+- [ ] **RF-49** — Gates organizacionales, API y exportación consolidada. | Estado: EN_CURSO
+- [ ] **RF-50** — MCP local y Harness ArmoTuSitio IDE. | Estado: EN_CURSO (servidor stdio, configuración opt-in, tests de proceso; host real NOT_RUN)
+- [ ] **M10.G** — Implementación integral y calificación independiente. | Estado: PENDIENTE
 
 ## Registro de evidencia
 
@@ -190,8 +196,8 @@ Cada registro de evidencia: ID | estado | fecha UTC | SHA exacto | PR/issue | co
 
 ## Resumen de cierre
 
-- Hitos M0–M9: recalcular desde sus criterios; no contar archivos ni commits como avance.
-- RF-01–44: alcance relacional estable; RF-45–46: expansión posterior.
+- Hitos M0–M10: recalcular desde sus criterios; no contar archivos ni commits como avance.
+- RF-01–44: alcance relacional estable; RF-45–46: expansión obligatoria M9; RF-47–50: alcance enterprise M10.
 - RNF-01–12 y gates de release: independientes del porcentaje funcional.
 - Paquete en curso / rama / HEAD / base / PR / siguiente criterio: completar en cada sesión.
 - CODE_COMPLETE=NO hasta completar el alcance de código acordado y tests.
@@ -450,3 +456,299 @@ Checkpoint de código `8d8f4a3b895be494f211cf628f72fe62226b07d9`, rama `feat/m3-
 ## M3 — calificación local aceptada (0.3.0)
 
 RF-16–23: subset implementado y sometido a calificación local integral Windows/WSL más revalidación TLS/VSIX. M3.G local PASS. Referencia del candidato funcional y evidencias: [../CONTINUITY_STATE.md](../CONTINUITY_STATE.md). Las entradas anteriores NOT_RUN y pendientes son históricas. Se autoriza PR con AutoMerge condicionado a CI obligatorio; publicación todavía pendiente. Los límites funcionales del subset y el bloqueo de cleanup Windows interrumpido permanecen vigentes. No se declara producción general ni soporte ilimitado de SQL.
+
+
+## Ampliación owner M6–M10 (2026-12-04)
+
+M9 RF-45/46 obligatorio en 1.0.0. M10 aprobado posteriormente: Enterprise Database Intelligence & Automation; RF-47–50. Ninguna casilla acreditada por este cambio.
+
+
+### Checkpoint acumulativo M6–M10
+
+Código: `acdd6e912fabc524892b7a0d6748b22196821065`. Ver [continuidad](../CONTINUITY_STATE.md) para pendientes exactos. Ninguna casilla nueva aprobada. NOT_RUN; aceptación pendiente.
+
+
+Checkpoint adicional: código funcional candidato documentado en CONTINUITY_STATE; ningún criterio nuevo acreditado hasta revisión y ejecución exactas.
+
+## Incremento candidato 1.0.0 — 2026-12-04
+
+Referencia de código: `d475229901f818f7227346eb4cadf93ace10b692`. Descubrimiento nativo y revisión de fases, Liquibase XML/YAML restringido, ledger Flyway repetibles, seis runners de contrato escritos, grupos transaccionales y ledger SQL Server, lock de restore y journal vinculado a plan. Estado EN_CURSO; pruebas NOT_RUN. No marcar casillas PASS ni sustituir evidencia histórica. Ver CONTINUITY_STATE.
+
+
+## Incremento 1.0.0 — implementación acumulativa adicional
+
+Código `894dfd9e83be773b1358c441f929f9a3f44ed5f4` (antes de este registro). RF-41/42: revisión de fases siete frameworks, contratos nativos y CI offline/owned opt-in. RF-45/46: fixtures TLS reales escritos, dependencias T-SQL acotadas, invariantes MongoDB ampliadas. RF-47–50: preparación de políticas, gate enterprise y runner Harness. RNF/M7–M8: calificación instalada ampliada y escenario de actualización con VSIX 0.5.0 exacto. Estado EN_CURSO / pruebas NOT_RUN. Criterios pendientes y límites en [CONTINUITY_STATE](../CONTINUITY_STATE.md); ninguna casilla PASS nueva.
+
+
+## Continuidad acumulativa M6–M10 — 2026-12-04 ART
+
+Código hasta `a913d53fb11389af8c74a177fc558d2499302907` en `feat/m6-m8-integral-product-delivery` (sin PR ni release intermedios). Incrementos:
+
+- `d5515b4`: RF-46.3/46.4, RF-25.2: verificación nativa MongoDB de pares sintéticos ID/importe, tipos escalares BSON, variante negativa same-total, proyección CLI/UI y journal. La igualdad de suma/conteo no implica integridad.
+- `5e17bd2`: RF-45.3/45.4, RF-25.2: caso same-total equivalente en SQL Server, consulta de pares exactos, verificación de tipo/nulabilidad e índice real; ambos runtimes bloquean up cuando setup presenta una aserción FAIL, y el revisor de journal rechaza un avance posterior a ese fallo.
+- `32e830d`: RF-46.3, RNF-01/06: observaciones MongoDB estrictas, números sin coerción de null/strings, cursor completo, índice primario y secundario esperados, validadores sin restricciones adicionales no reconocidas.
+- `8c1b12c`: RF-47–49, cobertura estricta de historial y comparaciones de entornos, violaciones explícitas, veredictos por comparación y recuento coherente en el gate, sin autoridad de release.
+- `a913d53`: RF-41.1–41.4, vínculo de versión Flyway undo/up y orden nativo para Flyway, Prisma, go-migrate y goose; regresiones positivas/negativas escritas.
+
+Pruebas nuevas y ampliadas en tests/m9-mongo-plan.test.mjs, tests/m9-mongo-observation.test.mjs, tests/m9-sqlserver-plan.test.mjs, tests/m10-enterprise.test.mjs, tests/m10-policy.test.mjs y tests/m6-framework-phases.test.mjs. Los dos runners reales M9 incluyen el escenario same-total, que exige detectar dos pares alterados aun con suma correcta; down no repara una pérdida de datos no contemplada por su plan. No se ejecutaron en este entorno. Los cambios en checks y hashes de plan M9 requieren regenerar planes y evidencias de candidatos previos; no se altera evidencia histórica.
+
+Estado: EN_CURSO, CODE_COMPLETE=NO, LOCAL_VALIDATION=NOT_RUN, QUALIFICATION_GO=NO, PRODUCTION_GO=NO, PR_CREATED=NO, PUBLICATION_AUTHORIZED=NO. Los planes externos F: son inaccesibles; se conservaron copias versionadas. DNS bloquea checkout directo; implementación mediante GitHub sin transferir PASS previos. Pendiente: topologías MongoDB adicionales, semántica avanzada de ambos motores, paridad restante de frameworks y UX, hardening RNF y gates M8; no abrir PR hasta cierre funcional real.
+
+
+
+## Continuidad M6–M10 — 2026-12-04 ART
+
+Código hasta `70b4bdf71524daf8df70a7b8faf97851022c838f` sobre `feat/m6-m8-integral-product-delivery`. Mandato owner: una única entrega funcional 1.0.0; validación local a cargo del owner después de cierre de código. Sin PR/release intermedio.
+
+- `39088b2`, `dc901f8`: RF-46.3/46.4, RNF-01/06 — MongoDB replica set de un nodo aislado en el mismo contenedor network-none, keyfile efímero, inicialización y verificación de primary, probes transaccionales DML abort/commit, plan/hash, approvals, journal, recovery y restore independiente vinculados a topología; onboarding y proyección EN/es-AR/pt-BR. Runner real candidato ampliado; no se afirma ACID global, failover ni sharding.
+- `cfb9dd0`: RF-46.2 — comparación de proyecciones de documento/validator/index, cambios de tipo/requeridos, debilitamiento de validación, TTL, unique y dependencias de índice; hashes/redacción, cobertura parcial y ausencia desconocida. CLI y Control Center comparten el contrato, sin mutaciones.
+- `e26e07b`: RF-41 — Liquibase JSON/XML/YAML con rutas locales relativas al changelog y cuatro dialectos, CLI/UI; Goose native Up/Down revisado por lexer del motor, sin aceptar delimitadores ni scripts ambiguos.
+- `70b4bdf`: RF-45.2 — SQL Server usa los mismos siete contratos de ledger nativo (Flyway, Liquibase, Prisma, TypeORM, Alembic, go-migrate y Goose); no interpreta checksum nativo como SHA de bytes. Nuevas pruebas de matriz y proyección UI.
+- RFC independientes: [SQL Server](../M9_SQLSERVER_RFC.md) y [MongoDB](../M9_MONGODB_RFC.md), decisiones de diseño y límites, no evidencia de calificación.
+
+Las verificaciones de formato, compilación, tests, runtime, CLI/host, coverage, benchmark, upgrade/VSIX y contratos externos de estos SHAs permanecen NOT_RUN. Checkout directo continúa sin resolver github.com; los commits se publicaron mediante GitHub. No solicitar validaciones intermedias al owner. No transferir PASS anteriores. Los hashes de plan MongoDB cambiaron por la nueva topología explícita; evidencias antiguas siguen históricas. Pendientes: reconciliar toda la semántica de T-SQL/contratos tipados y cobertura restante, paridad UX/CLI y hardening RNF del candidato; cierre de código por RF y posterior calificación real. El alcance no se reduce para marcar cierre.
+
+`CODE_COMPLETE=NO`; `LOCAL_VALIDATION=NOT_RUN`; `QUALIFICATION_GO=NO`; `PRODUCTION_GO=NO`; `PR_CREATED=NO`; `PUBLICATION_AUTHORIZED=NO`.
+
+
+
+## Continuidad acumulativa 1.0.0 — RF-41–50 (2026-12-04)
+
+Código hasta `bdbf8756477190589ebcdc18897d58cb4ad2ef11`, rama `feat/m6-m8-integral-product-delivery`. Sin PR intermedio.
+
+- RF-41/43: descubrimiento Flyway U por versión normalizada; selección de fases schemaVersion 2 con SHA-256 de los exports físicos, publicación create-only y onboarding EN/es-AR/pt-BR; Goose habilitado en los cuatro dialectos del adapter. Repeatables conservan revisión de discovery/ledger independiente; no se genera selección de fases que los omita.
+- RF-45.2: proyección T-SQL de índices, constraints y FK compuestas, acciones referenciales y ubicación exacta del statement; navegación en host, sin ejecución de SQL arbitrario.
+- RF-45.3/46.3: causas de terminación M9 cerradas y localizadas, validación de cleanup/terminal, comprobaciones Mongo de tipo escalar, identificación consistente de índices entre metadata y análisis documental. SQL Server compara también capturas nativas.
+- RF-47–50: findings Mongo incorporados al portfolio con binding de motor, scope e identidades; ausencia parcial no resuelve hallazgos. UI muestra gate, historial, impacto y remediaciones; export Markdown; MCP local expone revisión y gate, y configuración explícita del Harness.
+- M8.02–05: gate de aceptación 1.0.0 exige evidencias del owner Windows/WSL/contratos con SHA, aceptación humana/operador/visual y SHA del VSIX 0.5.0. Quality comprueba upgrade del VSIX previo exacto y publish requiere ambos recibos de upgrade; se conservan los cuatro checks obligatorios. acceptance permanece pending, sin fabricar resultados.
+
+Regresiones escritas; formato, compilación, tests, cobertura, host, matriz real, compatibilidad externa y publicación NOT_RUN para este SHA. Checkout directo bloqueado por DNS; conector GitHub permite desarrollo. No hay calificación de código completo: quedan pendientes de reconciliación integral los casos y contratos exigidos por M6–M10, particularmente pruebas adversariales/UX, paridad de todos los flujos y matriz/aceptación. No pedir validación parcial al owner. CODE_COMPLETE=NO; QUALIFICATION_GO=NO; PRODUCTION_GO=NO; PUBLICATION_AUTHORIZED=NO; PR_CREATED=NO.
+
+
+### Incremento de implementación 1.0.0
+
+RF-41/43: proveedor Prisma vinculado a migration_lock.toml cuando existe, rechazo de incompatibilidad y navegación a las fases descubiertas mediante slots privados del host. RF-45.2: tipos y constraints inline T-SQL con gramática acotada, detección de declaraciones contradictorias, índices duplicados y separadores CR/CRLF/LF. RF-46.2: comparación conjunta de capturas MongoDB con catálogo y semántica documental vinculados, sin perder cambios de opciones; contrato reutilizado por Enterprise. RF-47–49: versiones de entorno incompatibles explícitas, historial agregado, límites de portfolio/salida y export JUnit fail-closed. Se preserva el alcance y los gates; nuevas pruebas escritas, ejecución NOT_RUN. Código previo a este commit: `4f1aec1886a51132389d397674eae899604fe34f`. No se certifica cierre integral ni se abre PR parcial.
+
+
+### Implementación acumulativa 1.0.0 — código c0267ae
+
+RF-41/43: fases Flyway repeatable incluidas sin inferir down, ledger nativo de reruns y selección vinculada; RF-45/46: historial M9 paginado y revisión de journal, riesgos de transición de validators e índices MongoDB, proyecciones de aprobación/entorno. RF-47/48: clasificación de regresiones por cobertura, dependencias desconocidas e impacto. M8: aceptación verifica hashes exactos de los siete consumidores y evidencia TLS M9. Se incorporan regresiones; validación local reservada al owner, NOT_RUN. No se altera el alcance de salida, no se certifica CODE_COMPLETE ni se solicita validación intermedia. Sin PR ni release parcial.
+
+RF-48/RF-50: side-specific absence semantics and session-bound MCP root identity implemented with regression tests. Exact-head execution NOT_RUN; criteria and qualification gates unchanged.
+
+RF-45.3/RF-46.3/RNF-01.1/RNF-02.1: pre-destination archive and origin binding validation, buffer wiping on rejection, exact journal enum validation and cancellable history/journal review implemented. Regression tests written; exact-head NOT_RUN.
+
+RF-41/RF-43/RF-47/RNF-01.1/RNF-11.1: root-identity-bound approval for framework phases and enterprise portfolios, pre-publication input verification, CA rechecks and Linux directory sync. Regression tests written, exact-head NOT_RUN.
+
+M8.01/M8.04/RNF-12.1: pre-merge exact reviewed-source ancestor/diff gate, strict v1 receipt shape and required prior four-engine/quality log markers. No acceptance or release authority granted. Regression tests added; exact-head NOT_RUN.
+
+
+### Continuity — M6 phase dependency integration (2026-12-04)
+
+Framework phase review now combines declared and SQL-derived forward dependencies and reviews Down exports in reverse order with an explicitly unknown baseline. Missing Down exports and uncertain parser scope are represented as unknown; no rollback or execution authority is inferred. Control Center exposes the phase-specific results. Regression written; exact-head execution NOT_RUN. CODE_COMPLETE=NO; all existing qualification and publication requirements remain in force.
+
+### RF-45.2 / RF-47–49 candidate integration
+
+SQL Server dependency review retains ambiguous definitions instead of resurrecting their identity after a third CREATE, exposes unique forward candidates as unresolved, and projects dependency diagnostics in Control Center. Enterprise timelines expose version changes and reject ambiguous timestamps; strict coverage gates block uncomparable transitions. JSON, Markdown, JUnit and Control Center carry the result. Regression tests written, exact-head NOT_RUN; CODE_COMPLETE=NO. No PR or release.
+
+### RF-46.2 — document definition drift
+
+New document projections retain optional exact validator/index definition digests, cross-check them against full catalog captures, and detect changes to index options (including unique partial-filter changes) and array-item validator constraints. Older projections remain readable; unavailable legacy hashes do not establish a change. Array item interpretation remains partial, not an executable migration contract. Regression tests added; exact-head NOT_RUN. CODE_COMPLETE=NO; no publication authorization.
+
+### M8 distribution byte verification
+
+Marketplace and Open VSX now independently download the exact published version and compare its SHA-256 with the already qualified VSIX. A duplicate is not accepted as a distribution receipt without matching public bytes; visibility retries are bounded, redirect destinations restricted, and a mismatched package fails without overwrite or repack. Successful jobs retain per-registry JSON receipts as separate workflow artifacts. GitHub Release retains its six existing assets. Registry availability and any registry-side repackaging remain external qualification requirements. Tests written; actual publication and exact-head validation NOT_RUN; no authorization granted. CODE_COMPLETE=NO.
+
+### RF-41/43/45.2 — SQL Server phase workbench
+
+The existing phase selection, preview, create-only publication, discovery and Control Center contracts now accept SQL Server 2022 explicit SQL exports. Seven framework selection contracts share the restricted T-SQL inspector, statement spans, transaction groups, redacted forward/rollback dependencies and unknown coverage. Native discovery covers Flyway, Prisma, go-migrate and the supported two-directive Goose subset; Goose rejects GO inside combined phases. Prisma's provider lock binds SQL Server explicitly. The discovery confirmation reuses its original workspace identity and rechecks inventory before publication. No new runtime execution authority. Tests written; exact-head qualification NOT_RUN; CODE_COMPLETE=NO.
+
+
+### Continuidad acumulativa M8–M10 — 2026-12-05
+
+Rama única `feat/m6-m8-integral-product-delivery`. Código hasta `0ed14f09055d0c8c72f5e7bc4f8448c42de317a4`, más la proyección UI y documentación de este commit. Sin PR parcial, merge ni publicación.
+
+| Requisito | Implementación integrada | Regresión / calificación |
+| --- | --- | --- |
+| M8.05–07 | Descarga pública exacta, receipts Marketplace/Open VSX y dossier consolidado ligado a versión, SHA del VSIX, source/merge SHA y runs; no se repaqueta. | `tests/registry-artifact.test.mjs`, `tests/distribution-dossier.test.mjs`; publicación real NOT_RUN. |
+| RF-45.2, RF-46.2 | Capturas con binding exacto de envoltorio, digest de metadata, clasificación según cobertura del lado ausente y dependencias SQL Server no resueltas. Riesgos nativos SQL Server por constraints deshabilitados/no confiables e índices deshabilitados; política documental MongoDB. | `tests/m9-sqlserver-catalog.test.mjs`, `tests/m9-mongo-document.test.mjs`, `tools/relational/test-m9-source-real.mjs`; NOT_RUN. |
+| RF-45.3/46.3, M7.02 | Guard de identidad persistente, temporales verificados, revisión de intentos de cleanup ligada al journal y digest de destino; calificación nativa de caída abrupta del proceso sintético tras mutación observada y recuperación con nueva aprobación. | `tests/m9-journal.test.mjs`, `tools/relational/test-m9-crash-recovery.mjs`, matrices M9; NOT_RUN. |
+| RF-47–49 | Findings tipados y ligados a scope/objeto; acciones de revisión sin autoridad, riesgos de catálogo y ciclos/dependencias desconocidas, epochs contiguos por versión y timestamps de comparación; JSON/Markdown/JUnit/UI. | `tests/m10-portfolio-projection.test.mjs`, `tests/m10-enterprise.test.mjs`; NOT_RUN. |
+| M8.01–04 | Preparación de acceptance exige ahora los dos marcadores de crash recovery además de las matrices, upgrade del VSIX y contratos nativos previamente requeridos. | `tests/v1-acceptance-preparation.test.mjs`; NOT_RUN. |
+
+Los cambios de implementación no constituyen aceptación: sigue pendiente la reconciliación exhaustiva del paquete contra todos los RF/RNF, el formato/compilación y las regresiones integradas. Checkout directo sigue bloqueado por DNS, pnpm/Prettier no disponibles; no se inventan resultados ni se delega validación intermedia. El owner conserva la validación integral final. No se certifica código completo ni se altera `release/acceptance.json`.
+
+```ini
+VERSION_TARGET=1.0.0
+M8_CODE_COMPLETE=NO
+M9_CODE_COMPLETE=NO
+M10_CODE_COMPLETE=NO
+CODE_COMPLETE=NO
+OWNER_LOCAL_VALIDATION=PENDING
+QUALIFICATION_GO=NO
+PRODUCTION_GO=NO
+PUBLICATION_AUTHORIZED=NO
+PR_CREATED=NO
+```
+
+
+### RF-47–50 / M8 transport and policy hardening — 2026-12-05
+
+MCP initialization is single-flight; malformed readiness notifications and unsupported pagination or ambiguous tool envelopes cannot open a ready session or invoke a tool. Enterprise chronology uses fixed-width UTC timestamps and the drift threshold is applied to every observed transition in a contiguous version epoch, not just the latest transition. Registry byte receipts reject contradictory Content-Length and non-identity Content-Encoding, even for a matching digest. Regression tests added to the existing suites. Exact-head execution NOT_RUN; no qualification, acceptance, PR or release authority is granted. CODE_COMPLETE=NO. Baseline `deb269f1a93e529aba6b752604215098bd342da7`.
+
+
+### RF-41/43 — Prisma provider binding
+
+Prisma native discovery now emits phase selection schema 3, binding the exact migration_lock.toml SHA-256 or observed absence to the derived migration directory. Review and re-publication recheck provider and lock bytes; added, removed or modified locks invalidate the review. Legacy schema 1/2 selections remain readable without implying provider binding. The Control Center exposes the bound provider/digest/absence in three locales; regression covers CLI-shared review, changed bytes, wrong provider and formerly absent locks. No new execution authority. Tests written, exact-head NOT_RUN. CODE_COMPLETE=NO; no PR or release.
+
+
+### RF-45.2 — typed T-SQL data observation
+
+Added bounded redacted projections for explicitly schema-qualified literal INSERT VALUES (including multiple rows), UPDATE assignments, DELETE and single-table SELECT, with cardinalities, scalar categories and restricted equality/IS NULL predicates. Complex expressions, joins, SELECT INTO, unknown schema, variables and ambiguous statements remain lexical/unknown; no imported SQL execution. Qualified SELECT dependencies now participate in impact and framework review. CLI and Control Center expose the typed observations; regressions include unsupported grammar, redaction, dependency and locale cases. Exact-head validation NOT_RUN; CODE_COMPLETE=NO. No change to runtime or release authority.
+
+
+### RF-41/43/45/46/50 — installed integration and native output integrity
+
+The installed v1 smoke now exercises Prisma provider binding and mutation rejection, typed T-SQL data review with read dependencies and three-locale redacted rendering, and MCP malformed readiness rejection. Native SQL Server and MongoDB metadata transport now decodes bounded stdout bytes with fatal UTF-8 before normalization; duplicate MongoDB frames and malformed bytes are rejected. Regression tests written, execution NOT_RUN. No changes to release gates or authority. Prior implementation HEAD: `24b4faf37b29ea2c452aa43311e63100c26b213b`. CODE_COMPLETE=NO; owner validation pending; no PR or release.
+
+
+
+### RF-39/41/43 — framework onboarding and native discovery publication
+
+Added one localized onboarding entry for the database wizard and all seven framework paths, reusing existing editor operations and source slots. Native discovery preview/publish is now a shared adapter with CLI parity, root identity, exact report/ledger/source digest consent and create-only publication. Regression coverage includes stale approval, no overwrite and localized routing. No execution authority or acceptance changes. Code written; owner execution pending.
+
+
+### RF-39/41/43 — manifest publication parity
+
+Explicit SQL selection and local Liquibase changelogs share a create-only digest approval adapter across CLI and UI. The approval binds the workspace identity, exact selection/changelog bytes and SQL manifest; publication rechecks immediately before linking and refuses stale, cancelled, cross-workspace and duplicate publication. The old read-only CLI commands retain output compatibility. New preview/publish commands and adversarial tests are written; owner execution pending. No execution or release permission granted.
+
+
+### RF-45.2 / RF-46.2 — redacted index and dependency evolution
+
+Mongo catalog comparisons expose individual index changes; missing collections remain unknown at index level, and absence under partial inventory is not deletion. Document comparisons retain both previous and current dependency observations, including unknown disappearance and changed declared-field status. SQL Server risk changes respect missing-side coverage and propagate possible dependency impact even when only risk metadata changed. CLI and localized Control Center share the same results; stale Prisma and approval errors have localized closed diagnostics. Tests written; owner execution pending. No execution or publication authority.
+
+
+### RF-47–49 — historical policy observations
+
+Organization policy now evaluates known critical/high counts throughout each contiguous version epoch, not only its most recent snapshot. Per-snapshot observations retain exact timestamps, drift, coverage and verdict; the gate exposes blocked observation totals while keeping epoch-level violations deduplicated. Markdown and Control Center show the historical observations and scoped impact contexts; JUnit and MCP inherit the same non-authorizing aggregate. Tests written; owner execution pending. No release authority.
+
+
+### RNF-04/06/10 / M8.03 — exact local qualification binding
+
+The qualification process rechecks clean exact source identity after installed testing and after final artifact verification; oversized child output cannot qualify even on exit zero. Local Windows/WSL verification logs now retain the actual verified VSIX digest and source-bound JSON receipt. Acceptance rejects contradictory stage markers and missing/mismatched local VSIX evidence. Existing gates and owner approval remain mandatory. Installed smoke now exercises native discovery preview and actual create-only publication. Tests written; owner execution pending. No PR/release or code completion claim.
+
+
+### RF-45.2 — bounded static savepoint review
+
+The SQL Server batch and framework reviewers distinguish explicit savepoints and partial rollback from full rollback, with case-sensitive digest identities, scope isolation, conservative handling of duplicate/unknown names and rollback-invalidated later savepoints. UI exposes bounded redacted observations in all existing locales. This is static review only; no runtime authority. Regression written; owner execution NOT_RUN. No release or PR.
+
+### RF-47–50 / RNF-04 — exact enterprise observation and transport attribution
+
+Historical missing dependencies now block the exact observation where they are present, even when repaired later; epoch violations remain deduplicated. Incompatible environment versions retain scope and both capture timestamps in JSON, Markdown and the localized Control Center. MCP validates optional initialization, ping and tool metadata without breaking the minimal legacy handshake, and bounds the serialized wire response rather than the unescaped report alone. Regression tests written, NOT_RUN. No change to execution or release authority; CODE_COMPLETE remains NO. Baseline a373ad0bc328e5419e78fc6b1be3c3c94919030e.
+
+### RF-41.3/41.4 / RF-45.2 — exact phase coordinates and multi-target dependency review
+
+Goose native sections now retain the parser's exact offsets, reused by both discovery and explicit phase review (including CRLF and indented directives). T-SQL dependency review observes every bounded DROP TABLE target, including the exact IF EXISTS form, rejects ambiguous lists without partially invalidating known definitions, and enforces the source limit before constructing line offsets. Tests written, owner execution NOT_RUN; no new execution authority or acceptance. Baseline 055f87410f5c2b347272748ba93b0c17ba76f0fb.
+
+### M8 / RNF-06 — unambiguous local VSIX receipt
+
+Local Windows/WSL validation labels the final verified artifact receipt explicitly. Acceptance preparation rejects missing, malformed, duplicate or conflicting labelled receipts instead of selecting any matching JSON from noisy test output. Exact source/digest checks and all owner/operator/visual gates remain unchanged. Goose directive offsets explicitly reject absent match indices. New regressions NOT_RUN; no release or qualification authorization.
+
+### RF-45.2 / RF-45.4 — SQL Server native component-level catalog drift
+
+Native metadata captures now preserve separate redacted digests for tables, columns, composite indexes, checks and foreign keys. Component identity is scoped to its owning table; member ordering is canonical without losing ordinal metadata. CLI and the localized Control Center expose individual changes and preserve transitive impact. Legacy digest-only snapshots remain readable; missing components under partial coverage or a legacy snapshot are UNKNOWN. Duplicate components and missing names in native captures fail closed. No execution or publication authority. Regression tests written; integral local validation pending. Baseline 13dbbb9f9134475d1a28e92f303bbf10e763d6f4.
+
+### RF-41/43/45/46/50 / RNF-11 — workspace identity across interactive reviews
+
+Framework discovery, explicit phases and manifest publication now retain the original workspace identity before host prompts through review, approval, create-only publication and final review. M9 catalog/static review and Harness MCP configuration preview accept the same pre-prompt binding. Replacing a selected directory cannot redirect these operations to another workspace. CLI signatures remain backward compatible. Adversarial regression tests added; exact-head tests not run. No change to release or runtime authority; CODE_COMPLETE remains NO. Baseline 67ba00b4ba0d218d13538948b1a7ee4e224d2e78.
+
+### RF-46.2 — index visibility and wildcard dependency review
+
+Native MongoDB projections retain hidden index state (including explicitly unknown malformed metadata). Comparison reports hide/unhide as review-only operational changes without inferring loss of uniqueness or TTL enforcement. Legacy projections without visibility remain readable. Native wildcard key patterns are identified and never mapped to an exact declared field dependency. The localized Control Center exposes these diagnostics and retains collection identity in dependency changes. Regression tests written; execution NOT_RUN. No authority or acceptance change. Baseline e164953c8615000e9f9b91bc7f89a2ba1bb5540d.
+
+### RF-47–50 — scoped unresolved dependency edges and historical coverage
+
+Enterprise comparisons retain each unresolved consumer-to-target edge and its exact before/after observation instead of only a deduplicated missing-target count. Historical observations expose the original consumers, scope, environment and timestamp in JSON, Markdown and the three-locale Control Center. A complete later observation following a partial baseline is explicitly blocked by strict history coverage. Aggregate gate compatibility and non-authorizing semantics remain unchanged. Regression tests written; NOT_RUN. Baseline 7750739e335b299a82b7899a590f8a228a53824b.
+
+### RF-41.1/41.4 / RF-45.2 — SQL Server native Liquibase changelog parity
+
+The existing restricted local XML/YAML/JSON SQL-file changelog parser now accepts exact SQL Server versions. SQL Server exports use the existing schema-2 phase contract, not an incompatible legacy relational manifest. CLI preview identifies the create-only destination; the Control Center offers SQL Server in the same localized onboarding flow and navigates to the bound phase review. Missing rollback remains UNKNOWN; MongoDB, remote includes, entities and arbitrary native programs remain rejected. Existing four-engine manifest behavior is preserved. Added three-format, exact-byte approval, duplicate publication, source mutation, redaction and UI regressions; NOT_RUN. Baseline 715cb36721e364c972f7b9baad3332f2ece393fe. No PR/release or completion claim.
+
+### RF-41.2/41.4 / RF-45 — native revision phase exports for Alembic and TypeORM
+
+The existing manifest preview/publish use case now accepts a strict native-revision-phase-selection draft (schemaVersion 1, engine/version, framework, revisions). Alembic revision/down_revision/depends_on/path/down and TypeORM name/timestamp/path/down entries bind explicit Up and optional Down SQL, with graph/timestamp ordering, global path uniqueness and exact source digests. All five SQL engines share schema-2 phase review, CLI create-only publication and localized editor onboarding; MongoDB and executable ORM modules remain excluded. Legacy PostgreSQL forward-only native-manifest stays compatible. Shared editor manifest workflow removes duplicate routing. Matrix and stale Down approval regression tests written; NOT_RUN. Baseline 765825ef78d53599f697185305ed75fe8e766d20. No release or qualification authority.
+
+### M7/M8 — installed qualification for native phase and catalog changes
+
+The installed VSIX smoke now exercises create-only Alembic and Liquibase SQL Server phase publication, exact phase review, component-level SQL Server drift, MongoDB wildcard/hidden index review and scoped enterprise unresolved dependency edges. Three-locale projections are checked for canary redaction. The v1 artifact verifier requires the corresponding receipts at both editor versions (including upgraded installs); historical releases are unaffected. All tests remain NOT_RUN in this environment; no acceptance or release authority changed. Baseline 4b554eb4660d9cfbf4b7685b3765d1f69fa38021.
+
+### RF-41.2 / RF-41.4 — Alembic declared head graph reconciliation
+
+Review of current Alembic head metadata now distinguishes declared terminal revisions, their ancestors, redundant ancestor heads, missing graph links and cycles. Head alignment is review-only, never proof of applied history; unknown imported revision identities remain redacted. Integrated static policy includes graph and head discrepancy diagnostics, and the three-locale Control Center exposes ordinal observations. Regression tests written, not executed. Baseline 972607ba3f19bc82ee998adf8537cec7782f99ac. No release authority.
+
+### RF-41.1 — explicit Liquibase rollback phases
+
+Phase-aware XML/YAML/JSON import accepts one declared local rollback SQL file and binds Up/Down bytes to existing create-only approval across five SQL engines. Forward-only legacy APIs remain strict. Duplicate, escaping, remote or arbitrary declarations rejected. No execution or rollback verification claim; regression tests NOT_RUN. Baseline c55c98d6225174cd41263ed031527dab340f21a1.
+
+### RF-45.2 / RNF-04 — broader fixed SQL Server catalog metadata
+
+The catalog-only source program now includes type schema, identity seed/increment (not current value), computed column definition/persistence, generated/hidden columns, temporal history identity, index options and replication flags. Left joins retain index headers where no ordinary column is exposed. All raw metadata stays inside the redacted normalization boundary. Component grouping uses indexed table lookup and set membership instead of repeated global scans. Regression written; native server verification and full validation NOT_RUN. Baseline be607293ea5131502251bc8e287ff3784d70b397. No execution or release authority.
+
+### RF-47/48 — component-level catalog evidence in enterprise comparison
+
+SQL Server enterprise projection retains a separate optional canonical component digest. Direct component-only changes are detectable even with unchanged historical table digest; absent legacy component coverage is explicitly unknown and produces metadata collection guidance, never a fabricated drift event. JSON, Markdown and localized Control Center retain this distinction. Regression written, NOT_RUN. Baseline cdb8753d79d77fbbe3941b684a80d762765b432a. No publication authority.
+
+### RNF-01/04/11 / RF-48 — bound source capture and comparable component coverage
+
+Relational and M9 source adapters retain the host-selected workspace identity before any interactive profile/client prompts. DNS/connect approvals and source authority bind the workspace; replaced directories fail before credentials or external connection. M9 capture refuses redacted output exceeding the existing import size contract. Strict enterprise comparison now rejects asymmetric component coverage even when inventories declare completeness. Regression tests written; NOT_RUN. Baseline 8b3da5406027b8c988ef331ee214ec3d716c483c. No production or publication authorization.
+
+### RF-50 / RNF-04 — bounded MCP framing and explicit read-only tool contracts
+
+MCP uses one fixed-size request buffer with independent output frames instead of quadratic concatenation for fragmented input. Concurrent direct-handler tool calls are bounded to one active review. Generated descriptors declare read-only/non-destructive/local hints and the same filename grammar enforced by the adapter. Workspace mismatch is distinguished from invalid JSON at stdio transport; injected root bindings must match. Added exact-limit and fragmented-input regressions; NOT_RUN. Baseline 8473cf6a4ed796292c8883a1d374a648da2e73d1. No runtime, provider or release authority.
+
+### RF-46.2 — index metadata interpretation boundary
+
+MongoDB native analysis explicitly records whether index options were interpretable. Malformed boolean, TTL or filter metadata remains unknown in risk comparisons rather than masquerading as relaxed uniqueness or removed retention policy. Exact definition digests and valid visibility observations remain reviewable; the localized Control Center exposes unknown metadata. Legacy projections remain readable. Regression written, NOT_RUN. Baseline f9e004314807558efaf6085eb42247ab16445322. No execution or release authority.
+
+### RF-41/43/45.2 — native ledger visibility and installed rollback integration
+
+Phase review now projects native current-state metadata and ledger coverage/rank gaps in all three Control Center locales instead of hiding results outside generic ledger findings. SQL Server framework review retains the original workspace across interactive selection. Installed smoke covers the explicit local Liquibase rollback workflow and preserves the distinction between declared and verified recovery. Regression written, NOT_RUN. Baseline c12cb89673077b018a07d089df3aabbb1e410f6e. No release authority.
+
+
+### Cierre de código 1.0.0 — M6–M10 — 2026-12-05 ART
+
+Código hasta `fcb3b72ae5bf6f40c6e41af80841c791e01f9826` en `feat/m6-m8-integral-product-delivery`. Sin PR, merge ni release. Esta entrada separa el código completo de un producto calificado: la validación local integral del owner y la calificación siguen pendientes.
+
+Correcciones de esta sesión, todas encontradas ejecutando el producto real:
+
+- `a119028`: se restauró el typecheck estricto (literales, familia de motor, QuickPick y narrowing de clausura), se alinearon tres tests desactualizados y se normalizó el formato.
+- `5a8136b`: la tabla de soporte de frameworks se reconcilió con la discovery nativa.
+- `bbd6c24`: `mongosh --file` rechaza el `await` de nivel superior. Los programas internos MongoDB (rehearsal y metadata) ahora corren dentro de una única función async.
+- `7d2d253`: el binario oficial `sqlservr` trae la file capability `cap_net_bind_service=ep`. Con `cap-drop ALL` y `no-new-privileges` fallaba con exit 126. Ahora se concede solo `NET_BIND_SERVICE`, y las políticas de target y live verifican exactamente ese conjunto: CapBnd = 0x400, CapAmb = 0, y CapEff/CapPrm en 0 o 0x400.
+- `fcb3b72`: `realpath` devuelve la unidad en mayúscula, y VS Code, las shells e `import.meta.url` pueden entregarla en minúscula. Con eso se rechazaban raíces CLI/MCP y la ruta del CLI del Harness. Un único `localPath` alimenta ahora `rootGuard`, todas las comparaciones de raíz seleccionada y la ruta de proyecto de la extensión.
+
+Evidencia ejecutada en este entorno. No sustituye la validación del owner y no es calificación:
+
+- Windows, Node v24.22.3 (no es el pin 22.16.0), cwd con unidad en minúscula, sobre `fcb3b72`: `format:check`, `typecheck` y `build` PASS; suite 1306 tests, 1299 pass, 0 fail, 7 skip (solo POSIX).
+- WSL Ubuntu, Node v22.16.0, sobre `fcb3b72`: suite 1306 tests, 1302 pass, 0 fail, 4 skip.
+- Sobre `fcb3b72` (Windows): coverage gate exit 0, 98.00 % de líneas y 90.23 % de branches (umbral 80); benchmark offline exit 0. Sobre `a119028`: `qualify-candidate.mjs` exit 0 (VSIX 1.0.0 local).
+- M9 MongoDB real, `mongo:8.0.13@sha256:cf340b1e5283843c63eb12999922f20c463ae31285f746d30f05dcc21cd1d47c`, sobre `bbd6c24`: STANDALONE_FIXTURE, INDEPENDENT_RESTORE, SINGLE_NODE_REPLICA y CRASH_RECOVERY, todas PASS.
+- M9 SQL Server real, `16.0.4315.2@sha256:11927f5edc5122658e90b3a80ee36e8aef779310bf771415c1d89271859c73fd`, sobre `7d2d253`: DEVELOPER_FIXTURE, INDEPENDENT_RESTORE y CRASH_RECOVERY, todas PASS, exit 0, sin contenedores propios residuales.
+- Contratos externos (seis consumidores y Harness) con Node 22.16.0: PASS.
+- NOT_RUN aquí: runners TLS de origen M9 (falta `sqlcmd` en WSL), matriz Docker M3–M5, TLS MySQL/MariaDB, Extension Host e Installed VSIX con los pines exactos, upgrade desde el asset oficial 0.5.0, y CI del SHA exacto. `release/acceptance.json` permanece pending.
+
+```ini
+VERSION_TARGET=1.0.0
+M6_CODE_COMPLETE=YES
+M7_CODE_COMPLETE=YES
+M8_CODE_COMPLETE=YES
+M9_CODE_COMPLETE=YES
+M10_CODE_COMPLETE=YES
+CODE_COMPLETE=YES
+OWNER_LOCAL_VALIDATION=PENDING
+QUALIFICATION_GO=NO
+PRODUCTION_GO=NO
+PUBLICATION_AUTHORIZED=NO
+PR_CREATED=NO
+```
+

@@ -17,6 +17,149 @@ export type RelationalFailure =
 export function relationalFailure(error: unknown): RelationalFailure {
   const m = error instanceof Error ? error.message : "";
   if (m.length > 96 || !/^[A-Z0-9_]+$/.test(m)) return "BLOCKED";
+  // M6–M10: specific closed diagnostics; never reflect arbitrary client output.
+  if (
+    [
+      "MONGO_PLAN_CHANGED",
+      "SQLSERVER_PLAN_CHANGED",
+      "M9_SOURCE_CHANGED",
+      "M9_SOURCE_CERTIFICATE_CHANGED",
+      "M9_SOURCE_CLIENT_CHANGED",
+      "M9_RECOVERY_STALE",
+      "FRAMEWORK_SELECTION_CHANGED",
+      "FRAMEWORK_INVENTORY_CHANGED",
+      "PRISMA_LOCK_CHANGED",
+      "TSQL_SOURCE_CHANGED",
+      "TSQL_CATALOG_CHANGED",
+      "MONGO_METADATA_CHANGED",
+      "ENTERPRISE_INPUT_CHANGED",
+      "ENTERPRISE_POLICY_CHANGED",
+      "MCP_CLI_CHANGED",
+      "MCP_WORKSPACE_CHANGED",
+      "DEMO_FILE_CHANGED",
+      "DEMO_INVENTORY_CHANGED",
+      "DEMO_RECEIPT_CHANGED",
+      "DEMO_ROOT_CHANGED",
+    ].includes(m)
+  )
+    return "STALE";
+  if (
+    [
+      "M9_SOURCE_DENIED",
+      "M9_RECOVERY_DENIED",
+      "FRAMEWORK_DISCOVERY_APPROVAL",
+      "FRAMEWORK_MANIFEST_APPROVAL",
+      "DEMO_APPROVAL",
+    ].includes(m)
+  )
+    return "APPROVAL_DENIED";
+  if (
+    [
+      "MONGO_INTERRUPTED",
+      "SQLSERVER_INTERRUPTED",
+      "M9_SOURCE_CANCELLED",
+      "M9_HISTORY_CANCELLED",
+      "ENGINE_CONFIG_CANCELLED",
+      "DEMO_CANCELLED",
+      "SOURCE_PROFILE_CANCELLED",
+    ].includes(m)
+  )
+    return "INTERRUPTED";
+  if (
+    [
+      "MONGO_TARGET_ISOLATION",
+      "MONGO_TARGET_CHANGED",
+      "MONGO_LIVE_ISOLATION",
+      "MONGO_LIVE_BUDGETS",
+      "MONGO_DAEMON_CHANGED",
+      "MONGO_IMAGE_UNVERIFIED",
+      "SQLSERVER_TARGET_ISOLATION",
+      "SQLSERVER_TARGET_CHANGED",
+      "SQLSERVER_LIVE_ISOLATION",
+      "SQLSERVER_LIVE_BUDGETS",
+      "SQLSERVER_DAEMON_CHANGED",
+      "SQLSERVER_IMAGE_UNVERIFIED",
+      "M9_RECOVERY_TARGET_CHANGED",
+      "M9_RECOVERY_DAEMON_CHANGED",
+      "M9_RESTORE_TARGET_REUSED",
+      "M9_RECEIPT_UNSAFE",
+    ].includes(m)
+  )
+    return "IDENTITY";
+  if (["MONGO_ROLE_OR_VERSION_MISMATCH", "SQLSERVER_ROLE_MISMATCH"].includes(m))
+    return "PRIVILEGES";
+  if (
+    [
+      "M9_SOURCE_CA",
+      "M9_SOURCE_PIN_IP",
+      "M9_SOURCE_CERTIFICATE",
+      "M9_SOURCE_CERTIFICATE_TIME",
+    ].includes(m)
+  )
+    return "TLS";
+  if (
+    [
+      "M9_SOURCE_CLIENT",
+      "M9_SOURCE_CLIENT_PATH",
+      "MCP_STANDALONE_NODE_REQUIRED",
+      "MCP_NODE_INVALID",
+    ].includes(m)
+  )
+    return "CLIENT";
+  if (
+    [
+      "M9_SOURCE_PLATFORM",
+      "MONGO_TOPOLOGY_INVALID",
+      "MONGO_RUNTIME_PROFILE",
+      "SQLSERVER_RUNTIME_PROFILE",
+      "FRAMEWORK_DISCOVERY_UNSUPPORTED_FILE",
+      "UNSUPPORTED_GOOSE_DIRECTIVE",
+      "UNSUPPORTED_GOOSE_SECTION",
+    ].includes(m)
+  )
+    return "UNSUPPORTED";
+  if (
+    [
+      "MONGO_READY_BLOCKED",
+      "MONGO_REPLICA_NOT_PRIMARY",
+      "SQLSERVER_READY_BLOCKED",
+    ].includes(m)
+  )
+    return "CONNECTION";
+  if (
+    [
+      "MONGO_CHECK_INVALID",
+      "SQLSERVER_CHECK_INVALID",
+      "MONGO_TRANSACTION_INVARIANT",
+      "MONGO_TRANSACTION_WRITE",
+    ].includes(m)
+  )
+    return "INTEGRITY";
+  if (
+    [
+      "M9_JOURNAL_PLAN_BINDING",
+      "M9_JOURNAL_STATEMENT_BINDING",
+      "M9_JOURNAL_CHECK_BINDING",
+      "M9_JOURNAL_STAGE_ORDER",
+      "M9_JOURNAL_SEQUENCE",
+      "M9_JOURNAL_TERMINAL",
+      "M9_JOURNAL_TOPOLOGY",
+      "M9_RECEIPT_MISMATCH",
+      "M9_RESTORE_PLAN_CHANGED",
+    ].includes(m)
+  )
+    return "JOURNAL";
+  if (
+    [
+      "MONGO_COMMAND_FAILED",
+      "MONGO_CLEANUP_UNVERIFIED",
+      "SQLSERVER_CLEANUP_UNVERIFIED",
+      "M9_SOURCE_NATIVE_BLOCKED",
+      "M9_RECOVERY_RESIDUAL",
+      "DEMO_PARTIAL",
+    ].includes(m)
+  )
+    return "UNCERTAIN";
   // M5 diagnostics are allowlisted; never echo an exception, DSN, SQL or path.
   if (
     [

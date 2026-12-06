@@ -1,6 +1,6 @@
 import { randomBytes, createHash } from "node:crypto";
 import { link, lstat, open, opendir, realpath, unlink } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import {
   inspectRuntimeJournal,
   parseRuntimeJournalEntry,
@@ -9,16 +9,18 @@ import {
   type RuntimeCheckpoint,
 } from "../../core/src/runtime-journal.js";
 import { readBounded, readLocalJson } from "./local-file.js";
+import { localPath } from "./local-path.js";
 
 const hash = (value: string | Buffer) =>
   createHash("sha256").update(value).digest("hex");
 const name = (id: string, seq: number) =>
   "runtime-" + id + "-" + String(seq).padStart(3, "0") + ".json";
 export async function rootGuard(root: string) {
-  const selected = resolve(root),
+  const selected = localPath(root),
     before = await lstat(selected, { bigint: true });
   if (
     !before.isDirectory() ||
+    before.ino === 0n ||
     before.isSymbolicLink() ||
     (await realpath(selected)) !== selected
   )
@@ -34,7 +36,10 @@ export async function rootGuard(root: string) {
     )
       throw new Error("JOURNAL_ROOT_CHANGED");
   };
-  return { selected, verify };
+  const identitySha256 = hash(
+    JSON.stringify([selected, before.dev.toString(), before.ino.toString()]),
+  );
+  return { selected, verify, identitySha256 };
 }
 async function syncDirectory(path: string) {
   if (process.platform !== "linux") return; // file sync only on other platforms
@@ -46,7 +51,8 @@ async function syncDirectory(path: string) {
   }
 }
 export async function createRuntimeJournal(root: string) {
-  const { selected, verify } = await rootGuard(root),
+  const guard = await rootGuard(root),
+    { selected, verify } = guard,
     runId = randomBytes(16).toString("hex");
   const records: { entry: unknown; sha256: string }[] = [];
   let writing = false,
@@ -70,7 +76,7 @@ export async function createRuntimeJournal(root: string) {
           digest = hash(bytes);
         inspectRuntimeJournal([...records, { entry, sha256: digest }]);
         await verify();
-        await publishRuntimeArtifact(selected, name(runId, seq), bytes);
+        await publishRuntimeArtifact(selected, name(runId, seq), bytes, guard);
         await verify();
         records.push({ entry, sha256: digest });
       } catch (e) {
@@ -118,6 +124,7 @@ export async function publishRuntimeArtifact(
   root: string,
   file: string,
   bytes: string,
+  binding?: Awaited<ReturnType<typeof rootGuard>>,
 ) {
   const snapshot =
     /^relational-snapshot-[a-f0-9]{32}-(?:setup|up|down|forward)-snapshot-(?:before|after)\.json$/.test(
@@ -136,13 +143,15 @@ export async function publishRuntimeArtifact(
       !plan &&
       !report &&
       !rendered &&
-      !/^(?:cleanup-[a-f0-9]{32}-[a-f0-9]{32}-\d{2}|relational-cleanup-[a-f0-9]{32}|m4-workspace-check-[a-f0-9]{32}-[a-z0-9_]{1,64}-(?:intent|observed)|m4-restore-approval-[a-f0-9]{32}|relational-evidence-[a-f0-9]{32}|relational-[a-f0-9]{32}-\d{3}|runtime-[a-f0-9]{32}-\d{3}|runtime-evidence-[a-f0-9]{32}|independent-[a-f0-9]{32}-\d{3}|typed-[a-f0-9]{32}-\d{3}|statement-[a-f0-9]{32}-\d{3}|statement-binding-[a-f0-9]{32}|workspace-[a-f0-9]{32}-\d{3}|workspace-binding-[a-f0-9]{32}|workspace-evidence-[a-f0-9]{32}|workspace-independent-binding-[a-f0-9]{32}|workspace-independent-evidence-[a-f0-9]{32}|workspace-cleanup-[a-f0-9]{32}-(?:runtime|origin|destination))\.json$/.test(
+      !/^(?:m9-(?:mongo|mssql)-[a-f0-9]{32}-\d{3}|cleanup-[a-f0-9]{32}-[a-f0-9]{32}-\d{2}|relational-cleanup-[a-f0-9]{32}|m4-workspace-check-[a-f0-9]{32}-[a-z0-9_]{1,64}-(?:intent|observed)|m4-restore-approval-[a-f0-9]{32}|relational-evidence-[a-f0-9]{32}|relational-[a-f0-9]{32}-\d{3}|runtime-[a-f0-9]{32}-\d{3}|runtime-evidence-[a-f0-9]{32}|independent-[a-f0-9]{32}-\d{3}|typed-[a-f0-9]{32}-\d{3}|statement-[a-f0-9]{32}-\d{3}|statement-binding-[a-f0-9]{32}|workspace-[a-f0-9]{32}-\d{3}|workspace-binding-[a-f0-9]{32}|workspace-evidence-[a-f0-9]{32}|workspace-independent-binding-[a-f0-9]{32}|workspace-independent-evidence-[a-f0-9]{32}|workspace-cleanup-[a-f0-9]{32}-(?:runtime|origin|destination))\.json$/.test(
         file,
       )) ||
     Buffer.byteLength(bytes) > maxBytes
   )
     throw new Error("INVALID_RUNTIME_ARTIFACT");
-  const { selected, verify } = await rootGuard(root),
+  const guard = binding ?? (await rootGuard(root));
+  if (guard.selected !== localPath(root)) throw Error("JOURNAL_ROOT_CHANGED");
+  const { selected, verify } = guard,
     digest = hash(bytes);
   await verify();
   const temp = join(
@@ -185,6 +194,9 @@ export async function publishRuntimeArtifact(
     } finally {
       await h.close();
     }
+    await verifyTemp(Buffer.byteLength(bytes));
+    if (hash(await readBounded(temp, maxBytes)) !== digest)
+      throw Error("JOURNAL_TEMP_CHANGED");
     await verifyTemp(Buffer.byteLength(bytes));
     await link(temp, out); // immutable publish: never overwrite
     const actual = rendered

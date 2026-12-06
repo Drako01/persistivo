@@ -81,3 +81,101 @@ test("explicit config publication is create-only and immediately usable by the e
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("create-only publisher rejects stale bound workspace and changed inputs before link", async () => {
+  const { rename } = await import("node:fs/promises");
+  const { rootGuard } = await import(
+    "../dist/packages/adapters/src/runtime-journal-store.js"
+  );
+  const { saveNewReviewedConfiguration } = await import(
+    "../dist/packages/adapters/src/engine-config-publication.js"
+  );
+  const parent = await realpath(
+    await mkdtemp(join(tmpdir(), "persistivo-publish-binding-")),
+  );
+  const root = join(parent, "workspace");
+  try {
+    await mkdir(root);
+    const guard = await rootGuard(root);
+    await assert.rejects(
+      saveNewReviewedConfiguration(
+        root,
+        engineConfigFilename,
+        config,
+        () => true,
+        guard,
+        async () => {
+          throw Error("INPUT_CHANGED");
+        },
+      ),
+      /INPUT_CHANGED/,
+    );
+    assert.deepEqual(await readdir(root), []);
+    await rename(root, join(parent, "original"));
+    await mkdir(root);
+    await assert.rejects(
+      saveNewReviewedConfiguration(
+        root,
+        engineConfigFilename,
+        config,
+        () => true,
+        guard,
+      ),
+      /ROOT_CHANGED/,
+    );
+    assert.deepEqual(await readdir(root), []);
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
+});
+
+test("create-only publication rejects modified temporary bytes during source confirmation", async () => {
+  const { saveNewReviewedConfiguration } = await import(
+    "../dist/packages/adapters/src/engine-config-publication.js"
+  );
+  const { rootGuard, publishRuntimeArtifact } = await import(
+    "../dist/packages/adapters/src/runtime-journal-store.js"
+  );
+  const { rename } = await import("node:fs/promises");
+  const parent = await realpath(
+    await mkdtemp(join(tmpdir(), "persistivo-config-race-")),
+  );
+  const root = join(parent, "workspace");
+  try {
+    await mkdir(root);
+    const guard = await rootGuard(root);
+    await assert.rejects(
+      saveNewReviewedConfiguration(
+        root,
+        "persistivo-engine.json",
+        config,
+        () => true,
+        guard,
+        async () => {
+          const temp = (await readdir(root)).find((n) =>
+            n.startsWith(".persistivo-config-"),
+          );
+          const bytes = await readFile(join(root, temp));
+          bytes[0] ^= 1;
+          await writeFile(join(root, temp), bytes);
+        },
+      ),
+      /ENGINE_CONFIG_TEMP_CHANGED/,
+    );
+    assert.deepEqual(await readdir(root), []);
+    await rename(root, join(parent, "original"));
+    await mkdir(root);
+    await assert.rejects(
+      publishRuntimeArtifact(
+        root,
+        "runtime-" + "a".repeat(32) + "-001.json",
+        "{}\n",
+        guard,
+      ),
+      /JOURNAL_ROOT_CHANGED/,
+    );
+    assert.deepEqual(await readdir(root), []);
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
+});
